@@ -1,0 +1,413 @@
+<?php
+namespace EEMTS\Storage;
+
+use EEMTS\Logging\SystemLogger;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class LocalMediaStore {
+
+	private const BASE_SUBDIR = 'eemts-stories';
+	private const MAX_BYTES   = 41943040; // 40 MB
+
+	private const ALLOWED_MIME_EXT = [
+		'image/jpeg'      => 'jpg',
+		'image/png'       => 'png',
+		'image/webp'      => 'webp',
+		'image/gif'       => 'gif',
+		'video/mp4'       => 'mp4',
+		'video/quicktime' => 'mov',
+		'video/webm'      => 'webm',
+	];
+
+	private static function ensure_upload_guards( string $root_dir ): void {
+		if ( ! wp_mkdir_p( $root_dir ) ) {
+			return;
+		}
+		$index_file = trailingslashit( $root_dir ) . 'index.php';
+		if ( ! file_exists( $index_file ) ) {
+			@file_put_contents( $index_file, "<?php\n// Silence is golden.\n" );
+		}
+		$ht_file = trailingslashit( $root_dir ) . '.htaccess';
+		if ( ! file_exists( $ht_file ) ) {
+			$ht_rules = "Options -Indexes\n"
+				. "<IfModule mod_php.c>\n  php_flag engine off\n</IfModule>\n"
+				. "<FilesMatch \"\\.(php|phtml|php3|php4|php5|phar|cgi|pl|sh)$\">\n"
+				. "  <IfModule mod_authz_core.c>\n    Require all denied\n  </IfModule>\n"
+				. "  <IfModule !mod_authz_core.c>\n    Order allow,deny\n    Deny from all\n  </IfModule>\n"
+				. "</FilesMatch>\n";
+			@file_put_contents( $ht_file, $ht_rules );
+		}
+	}
+
+	/**
+	 * Inspects actual binary bytes via finfo (never trusts client-supplied MIME header).
+	 */
+	private static function detect_safe_mime( string $binary, string $filename ): string {
+		$detected = '';
+		if ( class_exists( '\finfo' ) ) {
+			$finfo    = new \finfo( FILEINFO_MIME_TYPE );
+			$detected = (string) $finfo->buffer( $binary );
+		} elseif ( function_exists( 'getimagesizefromstring' ) ) {
+			$img = @getimagesizefromstring( $binary );
+			if ( is_array( $img ) && ! empty( $img['mime'] ) ) {
+				$detected = (string) $img['mime'];
+			}
+		}
+
+		$detected = strtolower( trim( $detected ) );
+		if ( ! isset( self::ALLOWED_MIME_EXT[ $detected ] ) ) {
+			return '';
+		}
+
+		// Secondary filename/extension sanity check via WordPress
+		if ( function_exists( 'wp_check_filetype' ) ) {
+			$check = wp_check_filetype( $filename );
+			if ( ! empty( $check['ext'] ) && preg_match( '/^(php|phtml|phar|js|html|htm|svg|exe|sh)$/i', (string) $check['ext'] ) ) {
+				return '';
+			}
+		}
+
+		return $detected;
+	}
+
+	public static function save_story_bundle( string $record_type, string $record_code, int $program_id, array $files, array $meta ): array {
+		global $wpdb;
+
+		$total_bytes = 0;
+		foreach ( $files as $f ) {
+			$total_bytes += isset( $f['size'] ) ? (int) $f['size'] : strlen( (string) base64_decode( (string) ( $f['base64'] ?? '' ), true ) );
+		}
+		if ( $total_bytes > self::MAX_BYTES ) {
+			SystemLogger::caution( 'media', "Blocked oversized story upload for {$record_code} (" . round( $total_bytes / 1048576, 2 ) . ' MB)', [ 'record_code' => $record_code, 'bytes' => $total_bytes ] );
+			return [ 'error' => 'Total file size exceeds the 40MB limit.' ];
+		}
+
+		$upload_dir  = wp_upload_dir();
+		$base_root   = trailingslashit( $upload_dir['basedir'] ) . self::BASE_SUBDIR;
+		self::ensure_upload_guards( $base_root );
+
+		$nation_slug = sanitize_file_name( (string) ( $meta['nation'] ?? 'General' ) );
+		$date_str    = current_time( 'Y-m-d' );
+		$story_num   = max( 1, (int) ( $meta['story_number'] ?? 1 ) );
+		$story_label = sprintf( 'Story %02d', $story_num );
+
+		$rel_dir  = trailingslashit( self::BASE_SUBDIR ) . $nation_slug . '/' . sanitize_file_name( $record_code . ' - ' . $date_str ) . '/' . $story_label;
+		$abs_dir  = trailingslashit( $upload_dir['basedir'] ) . $rel_dir;
+		$base_url = trailingslashit( $upload_dir['baseurl'] ) . $rel_dir;
+
+		if ( ! wp_mkdir_p( $abs_dir ) ) {
+			return [ 'error' => 'Unable to create local story storage directory.' ];
+		}
+
+		$caption        = sanitize_textarea_field( (string) ( $meta['caption_text'] ?? '' ) );
+		$checklist      = isset( $meta['checklist'] ) ? wp_json_encode( $meta['checklist'] ) : '[]';
+		$user_email     = sanitize_email( (string) ( $meta['user_email'] ?? '' ) );
+		$story_type     = sanitize_key( (string) ( $meta['story_type'] ?? '' ) );
+		$subject_role   = sanitize_key( (string) ( $meta['subject_role'] ?? '' ) );
+		$story_title    = sanitize_text_field( (string) ( $meta['story_title'] ?? '' ) );
+		$direct_quote   = sanitize_textarea_field( (string) ( $meta['direct_quote'] ?? '' ) );
+		$mult_depth     = max( 0, min( 10, (int) ( $meta['multiplication_depth'] ?? 0 ) ) );
+		$beats_json     = isset( $meta['structured_beats'] ) && is_array( $meta['structured_beats'] )
+			? wp_json_encode( $meta['structured_beats'] )
+			: '';
+		$raw_consent    = sanitize_key( (string) ( $meta['consent_status'] ?? '' ) );
+		$consent_status = in_array( $raw_consent, [ 'yes', 'no', 'context' ], true ) ? $raw_consent : ( ! empty( $meta['safeguarding_confirmed'] ) ? 'yes' : '' );
+		$consent_notes  = sanitize_textarea_field( (string) ( $meta['consent_notes'] ?? '' ) );
+		$is_consented   = $consent_status !== '' || ! empty( $meta['safeguarding_confirmed'] );
+
+		$stories_table = $wpdb->prefix . 'eemts_stories';
+		$media_table   = $wpdb->prefix . 'eemts_story_media';
+
+		$existing_story_id = isset( $meta['story_id'] ) ? (int) $meta['story_id'] : 0;
+		if ( $existing_story_id > 0 ) {
+			$upd_cols = [
+				'caption_text'   => $caption,
+				'checklist_json' => $checklist,
+				'backup_status'  => 'pending',
+			];
+			if ( $story_type !== '' ) {
+				$upd_cols['story_type'] = $story_type;
+			}
+			if ( $subject_role !== '' ) {
+				$upd_cols['subject_role'] = $subject_role;
+			}
+			if ( array_key_exists( 'story_title', $meta ) ) {
+				$upd_cols['story_title'] = $story_title;
+			}
+			if ( array_key_exists( 'direct_quote', $meta ) ) {
+				$upd_cols['direct_quote'] = $direct_quote;
+			}
+			if ( array_key_exists( 'multiplication_depth', $meta ) ) {
+				$upd_cols['multiplication_depth'] = $mult_depth;
+			}
+			if ( $beats_json !== '' ) {
+				$upd_cols['structured_beats_json'] = $beats_json;
+			}
+			if ( $consent_status !== '' ) {
+				$upd_cols['consent_status']            = $consent_status;
+				$upd_cols['consent_notes']             = $consent_notes;
+				$upd_cols['safeguarding_confirmed']    = 1;
+				$upd_cols['safeguarding_confirmed_at'] = current_time( 'mysql' );
+			} elseif ( ! empty( $meta['safeguarding_confirmed'] ) ) {
+				$upd_cols['safeguarding_confirmed']    = 1;
+				$upd_cols['safeguarding_confirmed_at'] = current_time( 'mysql' );
+			}
+			$wpdb->update(
+				$stories_table,
+				$upd_cols,
+				[ 'id' => $existing_story_id ]
+			);
+			$story_id = $existing_story_id;
+			$row      = $wpdb->get_row( $wpdb->prepare( "SELECT local_folder_path FROM {$stories_table} WHERE id = %d", $story_id ) );
+			if ( $row && ! empty( $row->local_folder_path ) ) {
+				$abs_dir = (string) $row->local_folder_path;
+			}
+		} else {
+			$wpdb->insert(
+				$stories_table,
+				[
+					'record_type'               => $record_type,
+					'record_code'               => $record_code,
+					'program_id'                => $program_id,
+					'story_number'              => $story_num,
+					'story_type'                => $story_type,
+					'subject_role'              => $subject_role,
+					'story_title'               => $story_title,
+					'direct_quote'              => $direct_quote,
+					'multiplication_depth'      => $mult_depth,
+					'structured_beats_json'     => $beats_json,
+					'caption_text'              => $caption,
+					'checklist_json'            => $checklist,
+					'local_folder_path'         => $abs_dir,
+					'backup_status'             => 'pending',
+					'consent_status'            => $consent_status !== '' ? $consent_status : 'yes',
+					'consent_notes'             => $consent_notes,
+					'safeguarding_confirmed'    => $is_consented ? 1 : 0,
+					'safeguarding_confirmed_at' => $is_consented ? current_time( 'mysql' ) : null,
+					'created_by_email'          => $user_email,
+				]
+			);
+			$story_id = (int) $wpdb->insert_id;
+		}
+
+		$context_text = self::format_context_document( $record_code, $caption, $meta, $date_str );
+		file_put_contents( trailingslashit( $abs_dir ) . sanitize_file_name( $record_code . '_Story_Context.txt' ), $context_text );
+
+		foreach ( $files as $idx => $f ) {
+			$raw_b64 = (string) ( $f['base64'] ?? '' );
+			if ( $raw_b64 === '' ) {
+				continue;
+			}
+
+			$binary = base64_decode( $raw_b64, true );
+			if ( false === $binary || strlen( $binary ) === 0 ) {
+				continue;
+			}
+
+			$orig_name = sanitize_file_name( (string) ( $f['filename'] ?? ( 'media_' . ( $idx + 1 ) ) ) );
+			$real_mime = self::detect_safe_mime( $binary, $orig_name );
+			if ( $real_mime === '' ) {
+				SystemLogger::caution( 'media', "Rejected unsupported or spoofed file upload '{$orig_name}' on {$record_code}", [ 'record_code' => $record_code, 'filename' => $orig_name ] );
+				continue;
+			}
+
+			$safe_ext  = self::ALLOWED_MIME_EXT[ $real_mime ];
+			$base_stem = pathinfo( $orig_name, PATHINFO_FILENAME ) ?: ( 'media_' . ( $idx + 1 ) );
+			$dest_name = sanitize_file_name( $record_code . '_' . time() . '_' . $idx . '_' . $base_stem . '.' . $safe_ext );
+			$dest_path = trailingslashit( $abs_dir ) . $dest_name;
+			$dest_url  = trailingslashit( $base_url ) . $dest_name;
+
+			if ( false !== file_put_contents( $dest_path, $binary ) ) {
+				$wpdb->insert(
+					$media_table,
+					[
+						'story_id'      => $story_id,
+						'file_name'     => $dest_name,
+						'local_path'    => $dest_path,
+						'local_url'     => $dest_url,
+						'mime_type'     => $real_mime,
+						'file_size'     => strlen( $binary ),
+						'photo_caption' => sanitize_text_field( (string) ( $f['photo_caption'] ?? '' ) ),
+						'is_cover'      => ! empty( $f['is_cover'] ) ? 1 : 0,
+						'backup_status' => 'pending',
+					]
+				);
+			}
+		}
+
+		if ( ! empty( $meta['structured_beats']['chain'] ) && is_array( $meta['structured_beats']['chain'] ) ) {
+			self::sync_story_multiplication_nodes( $story_id, $record_type, $record_code, $program_id, $meta['structured_beats']['chain'] );
+		}
+
+		DriveBackupWorker::enqueue_story_backup( $story_id );
+
+		return [
+			'story_id'   => $story_id,
+			'folder_url' => $base_url,
+		];
+	}
+
+	/**
+	 * Synchronizes a story's 2 Timothy 2:2 generational chain into wp_eemts_multiplication_nodes
+	 * linked to the parent record's nation_id, zone_id, church_id, and program_id.
+	 *
+	 * @param array<int, mixed> $chain
+	 */
+	public static function sync_story_multiplication_nodes( int $story_id, string $record_type, string $record_code, int $program_id, array $chain ): void {
+		global $wpdb;
+		$m_table = $wpdb->prefix . 'eemts_multiplication_nodes';
+		$p_table = $wpdb->prefix . ( 'workshop' === $record_type ? 'eemts_workshops' : 'eemts_implementations' );
+		$parent  = $wpdb->get_row( $wpdb->prepare( "SELECT nation_id, zone_id, church_id, program_id FROM {$p_table} WHERE code = %s LIMIT 1", $record_code ) );
+
+		$nation_id = $parent ? (int) $parent->nation_id : 0;
+		$zone_id   = $parent ? (int) $parent->zone_id : 0;
+		$church_id = $parent ? (int) $parent->church_id : 0;
+		$pid       = $program_id > 0 ? $program_id : ( $parent ? (int) $parent->program_id : 0 );
+
+		$wpdb->delete( $m_table, [ 'story_id' => $story_id ], [ '%d' ] );
+
+		$prev_actor = 'Equipper';
+		foreach ( array_values( $chain ) as $idx => $entry ) {
+			$txt = trim( sanitize_text_field( (string) $entry ) );
+			if ( '' === $txt ) {
+				continue;
+			}
+			$gen_num = min( 6, $idx + 1 );
+			$wpdb->insert(
+				$m_table,
+				[
+					'nation_id'      => $nation_id,
+					'zone_id'        => $zone_id,
+					'church_id'      => $church_id,
+					'program_id'     => $pid,
+					'record_type'    => $record_type,
+					'record_code'    => $record_code,
+					'story_id'       => $story_id,
+					'generation_num' => $gen_num,
+					'equipper_name'  => $prev_actor,
+					'disciple_name'  => mb_substr( $txt, 0, 140, 'UTF-8' ),
+					'role_label'     => 'Generation ' . $gen_num,
+					'testimony_note' => $txt,
+				],
+				[ '%d', '%d', '%d', '%d', '%s', '%s', '%d', '%d', '%s', '%s', '%s', '%s' ]
+			);
+			$prev_actor = mb_substr( $txt, 0, 140, 'UTF-8' );
+		}
+	}
+
+	public static function delete_media_item( int $media_id ): bool {
+		global $wpdb;
+		$media_table = $wpdb->prefix . 'eemts_story_media';
+		$item        = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$media_table} WHERE id = %d", $media_id ) );
+		if ( ! $item ) {
+			return false;
+		}
+
+		if ( ! empty( $item->local_path ) && file_exists( (string) $item->local_path ) ) {
+			@unlink( (string) $item->local_path );
+		}
+
+		if ( ! empty( $item->drive_file_id ) ) {
+			DriveBackupWorker::enqueue_file_trash( (string) $item->drive_file_id );
+		}
+
+		$wpdb->delete( $media_table, [ 'id' => $media_id ], [ '%d' ] );
+		return true;
+	}
+
+	private static function format_context_document( string $code, string $caption, array $meta, string $date_str ): string {
+		$type_labels = [
+			'trainee_salvation'        => 'Workshop — Trainee Salvation / New Faith at Training',
+			'ojt_encounter'            => 'Workshop — On-the-Job Training (OJT) Encounter',
+			'gospel_clarity'           => 'Workshop — Gospel Clarity / Assurance Breakthrough',
+			'leader_mobilization'      => 'Workshop — Leader / Pastor Mobilization',
+			'general_workshop'         => 'Workshop — General Workshop Experience',
+			'life_transformation'      => 'Implementation — Life Transformation',
+			'gospel_witness'           => 'Implementation — Gospel Witness Story',
+			'spiritual_multiplication' => 'Implementation — Spiritual Multiplication (2 Tim 2:2)',
+			'impl_ojt_outreach'        => 'Implementation — Implementation OJT / Outreach',
+			'church_renewal'           => 'Implementation — Local Church Renewal',
+		];
+		$st_key   = (string) ( $meta['story_type'] ?? '' );
+		$st_label = $type_labels[ $st_key ] ?? ( $st_key !== '' ? ucwords( str_replace( '_', ' ', $st_key ) ) : 'Ministry Impact Story' );
+		$c_stat   = (string) ( $meta['consent_status'] ?? 'yes' );
+		$c_map    = [
+			'yes'     => 'YES — Permission granted to share photo/video and/or name',
+			'no'      => 'NO — Keep private / internal ministry reporting only (do not publish identifiable faces or names)',
+			'context' => 'CONDITIONAL — See specific permission context below',
+		];
+		$c_line  = $c_map[ $c_stat ] ?? 'Confirmed';
+		$c_notes = trim( (string) ( $meta['consent_notes'] ?? '' ) );
+
+		$doc = "EVANGELISM EXPLOSION INTERNATIONAL — EE STORY STUDIO BRIEF\n"
+			. "==========================================================\n"
+			. 'Event Code: ' . $code . "\n"
+			. 'Story Archetype: ' . $st_label . "\n"
+			. ( ! empty( $meta['story_title'] ) ? 'Headline: ' . (string) $meta['story_title'] . "\n" : '' )
+			. ( ! empty( $meta['subject_role'] ) ? 'Main Subject Role: ' . ucfirst( (string) $meta['subject_role'] ) . "\n" : '' )
+			. 'Program: ' . (string) ( $meta['program_name'] ?? '' ) . "\n"
+			. 'Nation: ' . (string) ( $meta['nation'] ?? '' ) . "\n"
+			. 'Host / Church & Location: ' . (string) ( $meta['host'] ?? '' ) . ' (' . (string) ( $meta['location'] ?? '' ) . ")\n"
+			. 'Submitted By: ' . (string) ( $meta['user_name'] ?? '' ) . ' (' . (string) ( $meta['user_email'] ?? '' ) . ")\n"
+			. 'Date Saved: ' . $date_str . "\n"
+			. 'Photo/Video & Name Permission: ' . $c_line . "\n"
+			. ( $c_notes !== '' ? 'Permission Context: ' . $c_notes . "\n" : '' );
+
+		$beats = is_array( $meta['structured_beats'] ?? null ) ? $meta['structured_beats'] : [];
+		if ( ! empty( $beats['chain'] ) && is_array( $beats['chain'] ) ) {
+			$doc .= "\nSPIRITUAL MULTIPLICATION CHAIN (2 TIMOTHY 2:2):\n"
+				. "-----------------------------------------------\n";
+			foreach ( $beats['chain'] as $idx => $gen ) {
+				$g_txt = trim( (string) $gen );
+				if ( $g_txt !== '' ) {
+					$doc .= sprintf( "Generation %d: %s\n", $idx + 1, $g_txt );
+				}
+			}
+		}
+
+		if ( ! empty( $meta['direct_quote'] ) ) {
+			$doc .= "\nPULL-QUOTE:\n"
+				. "-----------\n\"" . trim( (string) $meta['direct_quote'] ) . "\"\n";
+		}
+
+		$doc .= "\nAUTHENTIC TESTIMONY / STORY:\n"
+			. "----------------------------\n"
+			. $caption . "\n";
+
+		return $doc;
+	}
+
+	/**
+	 * Saves a verified profile photo into wp-content/uploads/eemts-avatars/ using finfo binary inspection.
+	 */
+	public static function save_user_avatar( string $email, string $base64, string $filename ): array {
+		$binary = base64_decode( $base64, true );
+		if ( false === $binary || strlen( $binary ) === 0 ) {
+			return [ 'error' => 'Invalid image data.' ];
+		}
+		if ( strlen( $binary ) > 5242880 ) { // 5 MB max for avatar
+			return [ 'error' => 'Profile photo exceeds 5MB limit.' ];
+		}
+		$mime = self::detect_safe_mime( $binary, $filename );
+		if ( ! in_array( $mime, [ 'image/jpeg', 'image/png', 'image/webp', 'image/gif' ], true ) ) {
+			return [ 'error' => 'Profile photo must be JPG, PNG, WebP, or GIF.' ];
+		}
+
+		$upload_dir = wp_upload_dir();
+		$avatar_dir = trailingslashit( $upload_dir['basedir'] ) . 'eemts-avatars';
+		$avatar_url = trailingslashit( $upload_dir['baseurl'] ) . 'eemts-avatars';
+		self::ensure_upload_guards( $avatar_dir );
+
+		$ext       = self::ALLOWED_MIME_EXT[ $mime ] ?? 'jpg';
+		$dest_name = 'avatar_' . substr( hash( 'sha256', strtolower( trim( $email ) ) ), 0, 12 ) . '_' . time() . '.' . $ext;
+		$dest_path = trailingslashit( $avatar_dir ) . $dest_name;
+
+		if ( false === file_put_contents( $dest_path, $binary ) ) {
+			return [ 'error' => 'Failed to save profile photo.' ];
+		}
+		return [ 'url' => trailingslashit( $avatar_url ) . $dest_name ];
+	}
+}

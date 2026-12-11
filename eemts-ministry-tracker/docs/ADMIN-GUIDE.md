@@ -1,0 +1,77 @@
+# EE Ministry Tracking System (EEMTS) — Administrator Deployment & Governance Handbook
+
+**Version:** 2.7.0  
+**Audience:** EEI System Administrators, Global Leaders, Continental Vice Presidents, and IT Stewards  
+**Platform Policy:** Strictly Internal Use — Manual Verification Required for All Accounts  
+
+---
+
+## 1. Ministry Overview & Architecture
+The **EE Ministry Tracking System (EEMTS)** is a self-contained WordPress plugin built for **Evangelism Explosion International (EEI)** to unify global reporting across **4 operational tiers** (`Global -> Continent -> Region -> Nation`), all active EE training programs, annual strategic plans, material supply chains, and field testimonies.
+
+- **Server Requirements:** WordPress `6.2+`, PHP `8.1+` (tested on PHP `8.4`), MySQL / MariaDB (`mysqlnd`), OpenSSL extension (required for AES-256-CBC secret encryption and Google Drive JWT), and Fileinfo (`finfo`) extension (required for binary media verification).
+- **Database Footprint:** 17 custom `wp_eemts_*` tables managed via WordPress `dbDelta()`, isolated from standard WordPress posts/pages.
+- **Full-Canvas Portal:** Activation automatically creates `/eemts-portal/`, overriding the active WordPress theme header/footer so leaders experience a distraction-free, installable Progressive Web App (PWA).
+
+---
+
+## 2. Installation & Initial Verification
+1. In **WordPress Admin → Plugins → Add New Plugin → Upload Plugin**, upload `eemts-ministry-tracker-v2.7.0.zip` and activate.
+2. Open **EEMTS Portal** in the left WordPress Admin sidebar (marked with the EE World Fish icon).
+3. Navigate to **Monitoring → System Health** and verify:
+   - All **17 / 17** `wp_eemts_*` database tables show **OK**.
+   - **Full-Canvas Portal Page** shows a live `/eemts-portal/` link.
+   - **OpenSSL** and **Fileinfo** show **Active**.
+
+---
+
+## 3. Step-by-Step Configuration Checklist
+
+### A. Portal Setup → Branding & Logos
+Upload your official EEI or national ministry assets via the native WordPress Media Library:
+- **Portal Name & Organization Name:** Defaults to *EE Ministry Tracking System* / *Evangelism Explosion International*.
+- **Ministry Logo (Color / Blue):** Displayed on the Login Screen, Portal Header, Admin Header, and Welcome & system emails.
+- **Browser Favicon:** `32×32` or `64×64` PNG/SVG/ICO for browser tabs.
+- **Mobile & Desktop App Icon (`512×512 PNG`):** Dedicated square icon with ~12% padding used when leaders install EEMTS on Android, iOS Home Screen, tablets, and desktops.
+
+### B. Portal Setup → Programs & Materials
+EEMTS ships pre-seeded with 14 official EE training programs (including *Hope for Kids*, *Classic EE*, *Everyday Evangelism*, *Share Your Faith Workshop*, *XEE®*, *Kids EE*, *EE For Generations (EE4G)*, *Faith Talks*, *Weavers*, *Prison EE*, *Deaf EE*, *Glasses for Missions*, *EE Changemakers*, and *Equip America*).
+- Click **Edit** on any program to customize its logo, material names (e.g., *Teacher's Book (TB)*, *Activity Book (AB)*), single-book vs. two-book mode (e.g., *Share Your Faith*), per-trainee consumption ratios, minimum story word count, or custom guiding questions.
+
+### C. Portal Setup → 4-Tier Geography
+- Manage **Continents (Tier 2)**, **Regions (Tier 3)**, and **Nations (Tier 4)** using the built-in catalog of **202 world nations with country flags** (including *DRC-East* and *DRC-West*).
+- Every nation requires a **National Director Name** and **National Director Email**, with optional **National Communications Coordinator Name** and **Email**. Existing nations can be edited anytime via the **Edit** button.
+
+### D. Access & Operations → Roles & Users (Manual Verification Protocol)
+Because EEMTS is strictly for **internal affiliated use**, Administrators must verify a leader's official Evangelism Explosion affiliation before granting access:
+1. Open **Access & Operations → Roles & Users**.
+2. Enter the leader's **Full Name** and **Authorized Email**.
+3. Check **one or more roles** from the 13 official EE leadership roles (including *Continental Hope for Kids Project Manager*) (*Implementation Fieldworker (IFW)*, *Volunteer*, *Hope for Kids Coordinator*, *National Communications Coordinator*, *Regional Coordinator*, *National Director*, *Regional Director*, *Continental Communications Coordinator*, *Continental Vice President*, *Global Leader*, *President*, *Chief Communications Officer*) or create custom roles with granular capabilities.
+4. Assign **Jurisdiction Scope(s)** (Global, Continent, Region, or Nation) and **Program Access**, then click **Save User Access**.
+
+### E. Communication & AI → Email & SMTP Auth
+1. Select **EEMTS Built-In Authenticated SMTP (Recommended)** and click your provider preset (**Gmail / Google Workspace**, **Microsoft 365**, **Brevo**, or **cPanel Mail**).
+2. Use a dedicated system sender mailbox (e.g., `eemts@eeworks.org`) rather than a personal account. For Google Workspace, generate a 16-character **Google App Password**.
+3. Ensure your domain DNS has valid **SPF**, **DKIM**, and **DMARC** records so Welcome Setup and PIN reset emails land in the Primary / Important inbox.
+4. Click **Send Live Test Welcome Email** and inspect the live SMTP transcript and **Monitoring → System Logs** (`category: mail`).
+
+### F. Communication & AI → LLM Translation
+1. Select **Gemini Free Tier LLM** (default model `gemini-2.5-flash-lite` with automatic fallback), **Google Cloud Translation v2**, or **Self-Hosted Ollama**.
+2. Paste your API key (encrypted at rest) and review the **EE Protected Terminology Glossary** so official EE acronyms (`TB = Teacher's Book`, `XEE®`, `OJT`, `HFK`, `EE4G`) are never mistranslated.
+3. Click **Test Live Translation** to confirm live French translation before rolling out to global users.
+
+### G. Communication & AI → Cloud Backup (Optional)
+Primary story files are always stored immediately on your WordPress server (`wp-content/uploads/eemts-stories/`). To mirror story folders and media asynchronously to Google Drive, enable secondary backup, enter your Master Drive Folder ID, and paste your Google Service Account JSON (ensure the Drive folder is shared as Editor with the service account email).
+
+---
+
+## 4. Security Hardening & Data Governance
+- **Move Secrets to `wp-config.php` (Optional Extra Hardening):**
+  ```php
+  define( 'EEMTS_SMTP_PASSWORD', 'your-smtp-app-password' );
+  define( 'EEMTS_TRANSLATE_API_KEY', 'your-gemini-api-key' );
+  define( 'EEMTS_DRIVE_SERVICE_JSON', '{"type":"service_account",...}' );
+  ```
+- **WordPress Privacy Tools:** EEMTS registers automatically with **WP Admin → Settings → Privacy → Policy Guide** and **Tools → Export/Erase Personal Data**.
+- **Safe Uninstall Protection:** Under **Monitoring → System Health → Data Governance**, *"Delete all EEMTS database tables and settings if plugin is uninstalled"* is **unchecked by default** to prevent accidental loss of global ministry records during updates.
+- **Database Backups:** Schedule automated daily MySQL backups of all `wp_eemts_*` tables and `wp-content/uploads/eemts-stories/` through your hosting control panel.

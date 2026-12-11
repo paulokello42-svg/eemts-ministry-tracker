@@ -1,0 +1,1107 @@
+<?php
+namespace EEMTS\Database;
+
+use EEMTS\Auth\UserManager;
+use EEMTS\Programs\ProgramRegistry;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Installer {
+
+	private const DB_VERSION_OPTION = 'eemts_db_version';
+	private const DB_VERSION        = '6.9.0';
+
+	public static function activate(): void {
+		self::create_tables();
+		self::seed_defaults();
+		self::write_security_shields();
+		self::ensure_cron_scheduled();
+		if ( did_action( 'init' ) ) {
+			self::ensure_portal_page();
+		} else {
+			add_action( 'init', [ __CLASS__, 'ensure_portal_page' ], 20 );
+		}
+		update_option( self::DB_VERSION_OPTION, self::DB_VERSION );
+	}
+
+	public static function maybe_upgrade(): void {
+		self::ensure_cron_scheduled();
+		if ( get_option( self::DB_VERSION_OPTION ) !== self::DB_VERSION ) {
+			self::create_tables();
+			self::seed_defaults();
+			self::write_security_shields();
+			if ( did_action( 'init' ) ) {
+				self::ensure_portal_page();
+			} else {
+				add_action( 'init', [ __CLASS__, 'ensure_portal_page' ], 20 );
+			}
+			if ( class_exists( '\EEMTS\Storage\DriveBackupWorker' ) ) {
+				\EEMTS\Storage\DriveBackupWorker::deduplicate_story_media();
+			}
+			if ( class_exists( '\EEMTS\I18n\Translator' ) ) {
+				$cur_g = (string) get_option( \EEMTS\I18n\Translator::OPTION_GLOSSARY, '' );
+				if ( '' === trim( $cur_g ) || substr_count( $cur_g, "\n" ) < 25 ) {
+					update_option( \EEMTS\I18n\Translator::OPTION_GLOSSARY, \EEMTS\I18n\Translator::get_default_glossary(), false );
+				}
+			}
+			update_option( self::DB_VERSION_OPTION, self::DB_VERSION );
+		}
+	}
+
+	/**
+	 * Writes server-level .htaccess rules inside the plugin folder so direct HTTP requests
+	 * to internal PHP classes, Markdown docs, or directory indexes return 403 Forbidden.
+	 */
+	public static function write_security_shields(): void {
+		if ( ! defined( 'EEMTS_PLUGIN_DIR' ) || ! is_writable( EEMTS_PLUGIN_DIR ) ) {
+			return;
+		}
+		$htaccess_file = trailingslashit( EEMTS_PLUGIN_DIR ) . '.htaccess';
+		$rules         = "# EEMTS Security Shield v3 — Deny Direct Access to Internal & Unminified Source\n"
+			. "Options -Indexes\n"
+			. "<FilesMatch \"^(\\.|composer\\.|package\\.|phpcs\\.|phpunit\\.)\">\n"
+			. "  <IfModule mod_authz_core.c>\n"
+			. "    Require all denied\n"
+			. "  </IfModule>\n"
+			. "  <IfModule !mod_authz_core.c>\n"
+			. "    Order allow,deny\n"
+			. "    Deny from all\n"
+			. "  </IfModule>\n"
+			. "</FilesMatch>\n"
+			. "<IfModule mod_authz_core.c>\n"
+			. "  <FilesMatch \"\\.(php|md|txt|json|log|sql|sh|bak|yml|yaml|xml)$\">\n"
+			. "    Require all denied\n"
+			. "  </FilesMatch>\n"
+			. "  <FilesMatch \"(?<!\\.min)\\.(js|css)$\">\n"
+			. "    Require all denied\n"
+			. "  </FilesMatch>\n"
+			. "</IfModule>\n"
+			. "<IfModule !mod_authz_core.c>\n"
+			. "  <FilesMatch \"\\.(php|md|txt|json|log|sql|sh|bak|yml|yaml|xml)$\">\n"
+			. "    Order allow,deny\n"
+			. "    Deny from all\n"
+			. "  </FilesMatch>\n"
+			. "  <FilesMatch \"(?<!\\.min)\\.(js|css)$\">\n"
+			. "    Order allow,deny\n"
+			. "    Deny from all\n"
+			. "  </FilesMatch>\n"
+			. "</IfModule>\n";
+		if ( ! file_exists( $htaccess_file ) || strpos( (string) file_get_contents( $htaccess_file ), 'EEMTS Security Shield v3' ) === false ) {
+			@file_put_contents( $htaccess_file, $rules );
+		}
+	}
+
+	public static function ensure_cron_scheduled(): void {
+		if ( ! wp_next_scheduled( 'eemts_daily_maintenance' ) ) {
+			wp_schedule_event( time() + 300, 'daily', 'eemts_daily_maintenance' );
+		}
+	}
+
+	public static function run_daily_maintenance(): void {
+		global $wpdb;
+		$p       = $wpdb->prefix;
+		$today   = current_time( 'Y-m-d' );
+		$month   = (int) gmdate( 'n' );
+		$cur_yr  = (int) gmdate( 'Y' );
+		$next_yr = $cur_yr + 1;
+
+		$daily_flag = 'eemts_maint_ran_' . $today;
+		if ( ! get_transient( $daily_flag ) ) {
+			set_transient( $daily_flag, 1, 86400 );
+			$overdue_cnt = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(id) FROM {$p}eemts_implementations WHERE status = 'Currently Ongoing' AND grad_date IS NOT NULL AND grad_date <> '' AND grad_date < %s",
+					$today
+				)
+			);
+			if ( $overdue_cnt > 0 && class_exists( '\EEMTS\Logging\SystemLogger' ) ) {
+				\EEMTS\Logging\SystemLogger::caution(
+					'maintenance',
+					sprintf( 'Daily Maintenance Audit: %d ongoing implementation(s) have passed their scheduled graduation date.', $overdue_cnt ),
+					[ 'overdueGraduations' => $overdue_cnt, 'date' => $today ]
+				);
+			}
+		}
+
+		if ( 12 === $month ) {
+			$nations = $wpdb->get_results( "SELECT id, name, nd_name, nd_email FROM {$p}eemts_nations WHERE is_active = 1 AND nd_email <> ''" );
+			foreach ( (array) $nations as $nat ) {
+				$nid      = (int) $nat->id;
+				$nd_email = sanitize_email( (string) $nat->nd_email );
+				if ( ! is_email( $nd_email ) ) {
+					continue;
+				}
+				$rem_opt = "eemts_sp_reminded_{$next_yr}_{$nid}";
+				if ( get_option( $rem_opt ) ) {
+					continue;
+				}
+				$target_sum = (int) $wpdb->get_var(
+					$wpdb->prepare( "SELECT COALESCE(SUM(target_events), 0) FROM {$p}eemts_strategic_plans WHERE nation_id = %d AND plan_year = %d", $nid, $next_yr )
+				);
+				if ( 0 === $target_sum && class_exists( '\EEMTS\Mail\SmtpMailer' ) && class_exists( '\EEMTS\Mail\EmailTemplate' ) ) {
+					update_option( $rem_opt, 1, false );
+					$nd_name    = sanitize_text_field( (string) ( $nat->nd_name ?: 'National Director' ) );
+					$portal_url = class_exists( '\EEMTS\Pwa\PwaHandler' ) ? \EEMTS\Pwa\PwaHandler::get_portal_url() : home_url( '/eemts-portal/' );
+					$tpl        = \EEMTS\Mail\EmailTemplate::build_strategic_plan_reminder_email( $nd_name, (string) $nat->name, $next_yr, $portal_url );
+					\EEMTS\Mail\SmtpMailer::send( $nd_email, $tpl['subject'], $tpl['html'], false, 'strategic_plan_reminder', $tpl['text'] );
+				}
+			}
+		}
+
+		// Monday Weekly Operational Digest (Overdue Graduations & Missing Stories)
+		if ( '1' === gmdate( 'N' ) && class_exists( '\EEMTS\Mail\SmtpMailer' ) && class_exists( '\EEMTS\Mail\EmailTemplate' ) ) {
+			$wk_key = 'eemts_weekly_digest_' . gmdate( 'o_W' );
+			if ( ! get_transient( $wk_key ) ) {
+				set_transient( $wk_key, 1, 604800 );
+				$portal_url = class_exists( '\EEMTS\Pwa\PwaHandler' ) ? \EEMTS\Pwa\PwaHandler::get_portal_url() : home_url( '/eemts-portal/' );
+				$nations    = $wpdb->get_results( "SELECT id, name, nd_name, nd_email FROM {$p}eemts_nations WHERE is_active = 1 AND is_setup_complete = 1 AND nd_email <> ''" ) ?: [];
+				foreach ( $nations as $nat ) {
+					$nid      = (int) $nat->id;
+					$nd_email = sanitize_email( (string) $nat->nd_email );
+					if ( ! is_email( $nd_email ) ) {
+						continue;
+					}
+					$overdue = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$p}eemts_implementations WHERE nation_id = %d AND status = 'Currently Ongoing' AND grad_date <> '' AND grad_date < %s", $nid, $today ) );
+					$ongoing = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$p}eemts_implementations WHERE nation_id = %d AND status = 'Currently Ongoing'", $nid ) );
+					$miss_ws = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(w.id) FROM {$p}eemts_workshops w WHERE w.nation_id = %d AND w.status = 'Completed' AND NOT EXISTS (SELECT 1 FROM {$p}eemts_stories s WHERE s.record_type = 'workshop' AND s.record_code = w.code)", $nid ) );
+					$miss_im = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(i.id) FROM {$p}eemts_implementations i WHERE i.nation_id = %d AND i.status = 'Graduated' AND NOT EXISTS (SELECT 1 FROM {$p}eemts_stories s WHERE s.record_type = 'implementation' AND s.record_code = i.code)", $nid ) );
+					$missing = $miss_ws + $miss_im;
+					if ( $overdue > 0 || $missing > 0 ) {
+						$nd_name = sanitize_text_field( (string) ( $nat->nd_name ?: 'National Director' ) );
+						$tpl     = \EEMTS\Mail\EmailTemplate::build_weekly_digest_email( $nd_name, (string) $nat->name, $overdue, $missing, $ongoing, $portal_url );
+						\EEMTS\Mail\SmtpMailer::send( $nd_email, $tpl['subject'], $tpl['html'], false, 'weekly_digest', $tpl['text'] );
+					}
+				}
+			}
+		}
+	}
+
+	public static function ensure_portal_page(): int {
+		if ( ! did_action( 'init' ) ) {
+			return 0;
+		}
+		$existing = get_pages( [
+			'meta_key'    => '_eemts_full_portal',
+			'meta_value'  => '1',
+			'post_status' => [ 'publish', 'draft', 'private' ],
+			'number'      => 1,
+		] );
+		if ( ! empty( $existing ) ) {
+			return (int) $existing[0]->ID;
+		}
+
+		$page_id = wp_insert_post( [
+			'post_title'   => 'EEMTS Ministry Portal',
+			'post_name'    => 'eemts-portal',
+			'post_content' => '[eemts_portal]',
+			'post_status'  => 'publish',
+			'post_type'    => 'page',
+		] );
+
+		if ( $page_id && ! is_wp_error( $page_id ) ) {
+			update_post_meta( (int) $page_id, '_eemts_full_portal', '1' );
+			return (int) $page_id;
+		}
+		return 0;
+	}
+
+	private static function create_tables(): void {
+		global $wpdb;
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+		$charset = $wpdb->get_charset_collate();
+		$p       = $wpdb->prefix;
+
+		$sql = [];
+
+		$sql[] = "CREATE TABLE {$p}eemts_continents (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			slug VARCHAR(60) NOT NULL,
+			name VARCHAR(100) NOT NULL,
+			sort_order INT NOT NULL DEFAULT 0,
+			is_active TINYINT(1) NOT NULL DEFAULT 1,
+			PRIMARY KEY  (id),
+			UNIQUE KEY slug (slug)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_regions (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			continent_id BIGINT UNSIGNED NOT NULL,
+			name VARCHAR(120) NOT NULL,
+			sort_order INT NOT NULL DEFAULT 0,
+			is_active TINYINT(1) NOT NULL DEFAULT 1,
+			PRIMARY KEY  (id),
+			KEY continent_id (continent_id),
+			KEY region_name (name)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_nations (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			continent_id BIGINT UNSIGNED NOT NULL,
+			region_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			name VARCHAR(120) NOT NULL,
+			iso_code VARCHAR(10) NOT NULL,
+			nd_name VARCHAR(150) NOT NULL DEFAULT '',
+			nd_email VARCHAR(255) NOT NULL DEFAULT '',
+			coord_name VARCHAR(150) NOT NULL DEFAULT '',
+			coord_email VARCHAR(255) NOT NULL DEFAULT '',
+			is_setup_complete TINYINT(1) NOT NULL DEFAULT 0,
+			offered_program_ids LONGTEXT NULL,
+			is_active TINYINT(1) NOT NULL DEFAULT 1,
+			PRIMARY KEY  (id),
+			KEY continent_id (continent_id),
+			KEY region_id (region_id),
+			KEY nation_name (name)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_programs (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			code_prefix VARCHAR(20) NOT NULL,
+			name VARCHAR(150) NOT NULL,
+			category VARCHAR(30) NOT NULL DEFAULT 'adult',
+			logo_url TEXT NULL,
+			description TEXT NULL,
+			data_collection_config LONGTEXT NULL,
+			story_collection_config LONGTEXT NULL,
+			is_active TINYINT(1) NOT NULL DEFAULT 1,
+			PRIMARY KEY  (id),
+			UNIQUE KEY code_prefix (code_prefix),
+			KEY category (category)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_roles (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			role_slug VARCHAR(100) NOT NULL,
+			role_name VARCHAR(120) NOT NULL,
+			scope_level VARCHAR(30) NOT NULL DEFAULT 'nation',
+			capabilities_json LONGTEXT NULL,
+			is_system TINYINT(1) NOT NULL DEFAULT 0,
+			is_active TINYINT(1) NOT NULL DEFAULT 1,
+			PRIMARY KEY  (id),
+			UNIQUE KEY role_slug (role_slug)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_users (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			wp_user_id BIGINT UNSIGNED NULL,
+			full_name VARCHAR(150) NOT NULL,
+			first_name VARCHAR(80) NOT NULL DEFAULT '',
+			last_name VARCHAR(80) NOT NULL DEFAULT '',
+			email VARCHAR(190) NOT NULL,
+			nation VARCHAR(120) NOT NULL DEFAULT '',
+			phone_country_code VARCHAR(15) NOT NULL DEFAULT '',
+			phone_number VARCHAR(40) NOT NULL DEFAULT '',
+			avatar_url TEXT NULL,
+			role VARCHAR(255) NOT NULL,
+			jurisdiction_scope LONGTEXT NULL,
+			program_ids LONGTEXT NULL,
+			is_comms TINYINT(1) NOT NULL DEFAULT 0,
+			is_active TINYINT(1) NOT NULL DEFAULT 1,
+			pin_hash VARCHAR(255) NOT NULL DEFAULT '',
+			pin_updated_at DATETIME NULL,
+			email_verified_at DATETIME NULL,
+			totp_secret VARCHAR(64) NOT NULL DEFAULT '',
+			totp_enabled TINYINT(1) NOT NULL DEFAULT 0,
+			totp_backup_codes LONGTEXT NULL,
+			login_count INT UNSIGNED NOT NULL DEFAULT 0,
+			last_login_at DATETIME NULL,
+			PRIMARY KEY  (id),
+			KEY email (email)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_code_sequences (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			entity_type VARCHAR(30) NOT NULL,
+			nation_id BIGINT UNSIGNED NOT NULL,
+			last_number BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			PRIMARY KEY  (id),
+			UNIQUE KEY entity_nation (entity_type, nation_id)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_workshops (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			code VARCHAR(60) NOT NULL,
+			program_id BIGINT UNSIGNED NOT NULL,
+			nation_id BIGINT UNSIGNED NOT NULL,
+			zone_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			church_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			trained_church_ids_json LONGTEXT NULL,
+			start_date DATE NULL,
+			end_date DATE NULL,
+			host VARCHAR(200) NOT NULL DEFAULT '',
+			location VARCHAR(200) NOT NULL DEFAULT '',
+			churches INT NOT NULL DEFAULT 0,
+			participants_count INT NOT NULL DEFAULT 0,
+			language VARCHAR(60) NOT NULL DEFAULT 'English (US)',
+			status VARCHAR(40) NOT NULL DEFAULT 'Scheduled',
+			tb_used INT NOT NULL DEFAULT 0,
+			ab_used INT NOT NULL DEFAULT 0,
+			ab_impl INT NOT NULL DEFAULT 0,
+			cancel_reason TEXT NULL,
+			custom_data_json LONGTEXT NULL,
+			comms_archived TINYINT(1) NOT NULL DEFAULT 0,
+			created_by_email VARCHAR(190) NOT NULL DEFAULT '',
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			UNIQUE KEY code (code),
+			KEY program_id (program_id),
+			KEY nation_id (nation_id),
+			KEY status (status),
+			KEY status_retry (status, next_retry_at),
+			KEY idx_nat_prog_status (nation_id, program_id, status),
+			KEY idx_nat_start (nation_id, start_date)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_implementations (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			code VARCHAR(60) NOT NULL,
+			program_id BIGINT UNSIGNED NOT NULL,
+			nation_id BIGINT UNSIGNED NOT NULL,
+			zone_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			church_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			source_workshop_code VARCHAR(60) NOT NULL DEFAULT '',
+			curriculum_level_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			church VARCHAR(200) NOT NULL DEFAULT '',
+			location VARCHAR(200) NOT NULL DEFAULT '',
+			coord_name VARCHAR(150) NOT NULL DEFAULT '',
+			coord_phone VARCHAR(80) NOT NULL DEFAULT '',
+			coord_email VARCHAR(190) NOT NULL DEFAULT '',
+			semester VARCHAR(40) NOT NULL DEFAULT '1',
+			language VARCHAR(60) NOT NULL DEFAULT 'English (US)',
+			status VARCHAR(40) NOT NULL DEFAULT 'Scheduled',
+			start_date DATE NULL,
+			grad_date DATE NULL,
+			target_participants INT NOT NULL DEFAULT 0,
+			enrolled_participants INT NOT NULL DEFAULT 0,
+			grad_participants INT NOT NULL DEFAULT 0,
+			materials_issued INT NOT NULL DEFAULT 0,
+			materials_used INT NOT NULL DEFAULT 0,
+			continuing VARCHAR(10) NULL,
+			reason_text TEXT NULL,
+			prev_children INT NOT NULL DEFAULT 0,
+			prev_ab_count INT NOT NULL DEFAULT 0,
+			custom_data_json LONGTEXT NULL,
+			comms_archived TINYINT(1) NOT NULL DEFAULT 0,
+			created_by_email VARCHAR(190) NOT NULL DEFAULT '',
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			UNIQUE KEY code (code),
+			KEY program_id (program_id),
+			KEY nation_id (nation_id),
+			KEY status (status),
+			KEY idx_nat_prog_status (nation_id, program_id, status),
+			KEY idx_nat_start (nation_id, start_date)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_stories (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			record_type VARCHAR(20) NOT NULL,
+			record_code VARCHAR(60) NOT NULL,
+			program_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			story_number INT NOT NULL DEFAULT 1,
+			story_type VARCHAR(50) NOT NULL DEFAULT '',
+			subject_role VARCHAR(40) NOT NULL DEFAULT '',
+			story_title VARCHAR(255) NOT NULL DEFAULT '',
+			direct_quote TEXT NULL,
+			multiplication_depth TINYINT UNSIGNED NOT NULL DEFAULT 0,
+			structured_beats_json LONGTEXT NULL,
+			caption_text LONGTEXT NULL,
+			checklist_json TEXT NULL,
+			local_folder_path TEXT NULL,
+			drive_folder_id VARCHAR(190) NULL,
+			drive_folder_url TEXT NULL,
+			backup_status VARCHAR(20) NOT NULL DEFAULT 'pending',
+			backup_error TEXT NULL,
+			consent_status VARCHAR(20) NOT NULL DEFAULT 'yes',
+			consent_notes TEXT NULL,
+			safeguarding_confirmed TINYINT(1) NOT NULL DEFAULT 0,
+			safeguarding_confirmed_at DATETIME NULL,
+			created_by_email VARCHAR(190) NOT NULL DEFAULT '',
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			KEY record_lookup (record_type, record_code),
+			KEY record_code_idx (record_code),
+			KEY story_type_idx (story_type),
+			KEY backup_status (backup_status),
+			KEY idx_prog_created (program_id, created_at)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_story_media (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			story_id BIGINT UNSIGNED NOT NULL,
+			file_name VARCHAR(255) NOT NULL,
+			local_path TEXT NOT NULL,
+			local_url TEXT NOT NULL,
+			mime_type VARCHAR(120) NOT NULL DEFAULT '',
+			file_size BIGINT NOT NULL DEFAULT 0,
+			photo_caption VARCHAR(255) NOT NULL DEFAULT '',
+			is_cover TINYINT(1) NOT NULL DEFAULT 0,
+			drive_file_id VARCHAR(190) NULL,
+			backup_status VARCHAR(20) NOT NULL DEFAULT 'pending',
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			KEY story_id (story_id),
+			KEY backup_status (backup_status),
+			KEY idx_story_cover (story_id, is_cover),
+			KEY idx_story_drive_fid (story_id, drive_file_id)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_inventory (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			nation_id BIGINT UNSIGNED NOT NULL,
+			program_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			language VARCHAR(60) NOT NULL DEFAULT 'English (US)',
+			material_type VARCHAR(20) NOT NULL DEFAULT 'AB',
+			init_qty BIGINT NOT NULL DEFAULT 0,
+			PRIMARY KEY  (id),
+			KEY nation_program (nation_id, program_id),
+			KEY idx_nat_prog_mat (nation_id, program_id, material_type)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_restock_requests (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			req_code VARCHAR(40) NOT NULL,
+			nation_id BIGINT UNSIGNED NOT NULL,
+			program_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			requester_name VARCHAR(150) NOT NULL DEFAULT '',
+			requester_email VARCHAR(190) NOT NULL DEFAULT '',
+			material_type VARCHAR(20) NOT NULL DEFAULT 'AB',
+			language VARCHAR(60) NOT NULL DEFAULT 'English (US)',
+			quantity BIGINT NOT NULL DEFAULT 0,
+			notes TEXT NULL,
+			status VARCHAR(40) NOT NULL DEFAULT 'Pending Review',
+			tracking_info TEXT NULL,
+			approver_email VARCHAR(190) NOT NULL DEFAULT '',
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			UNIQUE KEY req_code (req_code),
+			KEY status (status)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_audit_logs (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			logged_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			user_email VARCHAR(190) NOT NULL DEFAULT '',
+			user_name VARCHAR(150) NOT NULL DEFAULT '',
+			user_role VARCHAR(80) NOT NULL DEFAULT '',
+			action_type VARCHAR(80) NOT NULL,
+			details LONGTEXT NULL,
+			PRIMARY KEY  (id),
+			KEY action_type (action_type),
+			KEY idx_logged_at (logged_at),
+			KEY idx_user_email (user_email)
+		) {$charset};";
+
+
+		$sql[] = "CREATE TABLE {$p}eemts_translation_cache (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			source_hash CHAR(64) NOT NULL,
+			target_locale VARCHAR(20) NOT NULL,
+			source_text LONGTEXT NOT NULL,
+			translated_text LONGTEXT NOT NULL,
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			UNIQUE KEY hash_locale (source_hash, target_locale)
+		) {$charset};";
+
+
+		$sql[] = "CREATE TABLE {$p}eemts_strategic_plans (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			nation_id BIGINT UNSIGNED NOT NULL,
+			program_id BIGINT UNSIGNED NOT NULL,
+			plan_year SMALLINT UNSIGNED NOT NULL,
+			target_events INT UNSIGNED NOT NULL DEFAULT 0,
+			notes TEXT NULL,
+			updated_by_email VARCHAR(190) NOT NULL DEFAULT '',
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			UNIQUE KEY nation_prog_year (nation_id, program_id, plan_year),
+			KEY plan_year (plan_year)
+		) {$charset};";
+
+
+		$sql[] = "CREATE TABLE {$p}eemts_scope_profiles (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			scope_type VARCHAR(20) NOT NULL,
+			scope_key VARCHAR(120) NOT NULL,
+			ee_started_year SMALLINT UNSIGNED NULL,
+			multiplying_status VARCHAR(40) NOT NULL DEFAULT 'Emerging Nation',
+			multiplying_year SMALLINT UNSIGNED NULL,
+			gov_reg_status VARCHAR(60) NOT NULL DEFAULT 'Registered',
+			gov_reg_year SMALLINT UNSIGNED NULL,
+			gov_reg_number VARCHAR(100) NOT NULL DEFAULT '',
+			office_city VARCHAR(120) NOT NULL DEFAULT '',
+			about_summary TEXT NULL,
+			prayer_focus TEXT NULL,
+			pinned_events_json LONGTEXT NULL,
+			featured_story_ids_json LONGTEXT NULL,
+			updated_by BIGINT UNSIGNED NULL,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			UNIQUE KEY scope_unique (scope_type, scope_key),
+			KEY scope_type (scope_type)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_scope_team (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			scope_type VARCHAR(20) NOT NULL,
+			scope_key VARCHAR(120) NOT NULL,
+			group_type VARCHAR(20) NOT NULL DEFAULT 'board',
+			full_name VARCHAR(160) NOT NULL,
+			role_title VARCHAR(140) NOT NULL,
+			phone_number VARCHAR(50) NOT NULL DEFAULT '',
+			year_joined SMALLINT UNSIGNED NULL,
+			expertise_area VARCHAR(180) NOT NULL DEFAULT '',
+			member_status VARCHAR(20) NOT NULL DEFAULT 'Current',
+			year_left SMALLINT UNSIGNED NULL,
+			affiliation VARCHAR(160) NOT NULL DEFAULT '',
+			city VARCHAR(120) NOT NULL DEFAULT '',
+			bio TEXT NULL,
+			sort_order INT NOT NULL DEFAULT 10,
+			is_active TINYINT(1) NOT NULL DEFAULT 1,
+			created_by BIGINT UNSIGNED NULL,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			KEY team_scope (scope_type, scope_key, group_type, is_active)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_telemetry_events (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			event_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			session_hash VARCHAR(64) NOT NULL DEFAULT '',
+			user_email VARCHAR(190) NOT NULL DEFAULT '',
+			user_role VARCHAR(100) NOT NULL DEFAULT '',
+			event_type VARCHAR(40) NOT NULL DEFAULT 'tab_view',
+			event_target VARCHAR(100) NOT NULL DEFAULT '',
+			geo_country VARCHAR(100) NOT NULL DEFAULT '',
+			geo_country_code VARCHAR(10) NOT NULL DEFAULT '',
+			geo_region VARCHAR(120) NOT NULL DEFAULT '',
+			geo_city VARCHAR(120) NOT NULL DEFAULT '',
+			geo_timezone VARCHAR(80) NOT NULL DEFAULT '',
+			device_type VARCHAR(30) NOT NULL DEFAULT 'Desktop',
+			os_name VARCHAR(40) NOT NULL DEFAULT '',
+			browser_name VARCHAR(40) NOT NULL DEFAULT '',
+			access_mode VARCHAR(30) NOT NULL DEFAULT 'Web Browser',
+			network_type VARCHAR(30) NOT NULL DEFAULT '',
+			locale_code VARCHAR(20) NOT NULL DEFAULT 'en-GB',
+			PRIMARY KEY  (id),
+			KEY event_at (event_at),
+			KEY event_type (event_type),
+			KEY geo_country (geo_country),
+			KEY geo_country_date (geo_country, event_at),
+			KEY device_type (device_type)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_system_logs (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			logged_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			level VARCHAR(20) NOT NULL DEFAULT 'INFO',
+			category VARCHAR(40) NOT NULL DEFAULT 'system',
+			message TEXT NOT NULL,
+			context_json LONGTEXT NULL,
+			duration_ms INT UNSIGNED NOT NULL DEFAULT 0,
+			memory_kb INT UNSIGNED NOT NULL DEFAULT 0,
+			user_email VARCHAR(190) NOT NULL DEFAULT '',
+			request_uri VARCHAR(255) NOT NULL DEFAULT '',
+			PRIMARY KEY  (id),
+			KEY level (level),
+			KEY category (category),
+			KEY logged_at (logged_at)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_zones (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			nation_id BIGINT UNSIGNED NOT NULL,
+			name VARCHAR(150) NOT NULL,
+			code VARCHAR(40) NOT NULL DEFAULT '',
+			coord_name VARCHAR(150) NOT NULL DEFAULT '',
+			coord_email VARCHAR(190) NOT NULL DEFAULT '',
+			sort_order INT NOT NULL DEFAULT 0,
+			is_active TINYINT(1) NOT NULL DEFAULT 1,
+			PRIMARY KEY  (id),
+			KEY nation_id (nation_id),
+			KEY idx_nation_zone (nation_id, is_active)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_churches (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			nation_id BIGINT UNSIGNED NOT NULL,
+			zone_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			name VARCHAR(200) NOT NULL,
+			denomination VARCHAR(120) NOT NULL DEFAULT '',
+			city_town VARCHAR(160) NOT NULL DEFAULT '',
+			pastor_name VARCHAR(150) NOT NULL DEFAULT '',
+			pastor_phone VARCHAR(60) NOT NULL DEFAULT '',
+			coord_name VARCHAR(150) NOT NULL DEFAULT '',
+			coord_phone VARCHAR(60) NOT NULL DEFAULT '',
+			coord_email VARCHAR(190) NOT NULL DEFAULT '',
+			source_workshop_code VARCHAR(60) NOT NULL DEFAULT '',
+			is_active TINYINT(1) NOT NULL DEFAULT 1,
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			KEY nation_id (nation_id),
+			KEY zone_id (zone_id),
+			KEY idx_nation_church (nation_id, zone_id, is_active)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_program_levels (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			program_id BIGINT UNSIGNED NOT NULL,
+			level_order INT NOT NULL DEFAULT 1,
+			level_code VARCHAR(40) NOT NULL,
+			level_name VARCHAR(160) NOT NULL,
+			next_program_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			description TEXT NULL,
+			is_active TINYINT(1) NOT NULL DEFAULT 1,
+			PRIMARY KEY  (id),
+			UNIQUE KEY level_code (level_code),
+			KEY program_id (program_id)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_church_custody (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			church_id BIGINT UNSIGNED NOT NULL,
+			nation_id BIGINT UNSIGNED NOT NULL,
+			program_id BIGINT UNSIGNED NOT NULL,
+			language VARCHAR(60) NOT NULL DEFAULT 'English (US)',
+			material_type VARCHAR(20) NOT NULL DEFAULT 'AB',
+			books_issued BIGINT NOT NULL DEFAULT 0,
+			books_used BIGINT NOT NULL DEFAULT 0,
+			books_remaining BIGINT NOT NULL DEFAULT 0,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			UNIQUE KEY church_prog_lang_mat (church_id, program_id, language, material_type),
+			KEY church_id (church_id),
+			KEY nation_id (nation_id)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_multiplication_nodes (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			nation_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			zone_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			church_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			program_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			record_type VARCHAR(20) NOT NULL DEFAULT 'implementation',
+			record_code VARCHAR(60) NOT NULL DEFAULT '',
+			story_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			generation_num TINYINT UNSIGNED NOT NULL DEFAULT 1,
+			equipper_name VARCHAR(150) NOT NULL DEFAULT '',
+			disciple_name VARCHAR(150) NOT NULL DEFAULT '',
+			role_label VARCHAR(80) NOT NULL DEFAULT '',
+			testimony_note TEXT NULL,
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			KEY church_id (church_id),
+			KEY nation_id (nation_id),
+			KEY story_id (story_id)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_mail_logs (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			template_key VARCHAR(60) NOT NULL DEFAULT 'general',
+			recipient_email VARCHAR(190) NOT NULL,
+			subject VARCHAR(255) NOT NULL,
+			html_body LONGTEXT NULL,
+			text_body LONGTEXT NULL,
+			transport VARCHAR(120) NOT NULL DEFAULT '',
+			status VARCHAR(20) NOT NULL DEFAULT 'sent',
+			error_message TEXT NULL,
+			duration_ms INT UNSIGNED NOT NULL DEFAULT 0,
+			attempts TINYINT UNSIGNED NOT NULL DEFAULT 1,
+			next_retry_at DATETIME NULL,
+			message_id VARCHAR(190) NOT NULL DEFAULT '',
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			KEY template_key (template_key),
+			KEY status (status),
+			KEY next_retry_at (next_retry_at),
+			KEY created_at (created_at)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_user_passkeys (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			user_email VARCHAR(190) NOT NULL,
+			credential_id VARCHAR(255) NOT NULL,
+			public_key LONGTEXT NULL,
+			device_label VARCHAR(120) NOT NULL DEFAULT 'Biometric Device',
+			last_ip VARCHAR(64) NOT NULL DEFAULT '',
+			last_ua_hash VARCHAR(64) NOT NULL DEFAULT '',
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			last_used_at DATETIME NULL,
+			PRIMARY KEY  (id),
+			KEY user_email (user_email),
+			KEY credential_id (credential_id)
+		) {$charset};";
+
+		foreach ( $sql as $query ) {
+			dbDelta( $query );
+		}
+	}
+
+	private static function seed_defaults(): void {
+		global $wpdb;
+		$p = $wpdb->prefix;
+
+		// 1. Seed 7 Continents
+		$continents = [
+			[ 'africa',        'Africa',        1 ],
+			[ 'asia',          'Asia',          2 ],
+			[ 'europe',        'Europe',        3 ],
+			[ 'oceania',       'Oceania',       4 ],
+			[ 'eurasia',       'Eurasia',       5 ],
+			[ 'latin-america', 'Latin America', 6 ],
+			[ 'north-america', 'North America', 7 ],
+		];
+		$continent_ids = [];
+		foreach ( $continents as $c ) {
+			$cid = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$p}eemts_continents WHERE slug = %s", $c[0] ) );
+			if ( $cid <= 0 ) {
+				$wpdb->insert(
+					"{$p}eemts_continents",
+					[
+						'slug'       => $c[0],
+						'name'       => $c[1],
+						'sort_order' => $c[2],
+						'is_active'  => 1,
+					],
+					[ '%s', '%s', '%d', '%d' ]
+				);
+				$cid = (int) $wpdb->insert_id;
+			}
+			$continent_ids[ $c[0] ] = $cid;
+		}
+
+		// 2. Seed Africa's 5 Operational Regions & Full Global Nations Catalog (All 7 Continents)
+		$cont_id_by_name = [
+			'Africa'        => (int) ( $continent_ids['africa'] ?? 0 ),
+			'Asia'          => (int) ( $continent_ids['asia'] ?? 0 ),
+			'Europe'        => (int) ( $continent_ids['europe'] ?? 0 ),
+			'Oceania'       => (int) ( $continent_ids['oceania'] ?? 0 ),
+			'Eurasia'       => (int) ( $continent_ids['eurasia'] ?? 0 ),
+			'Latin America' => (int) ( $continent_ids['latin-america'] ?? 0 ),
+			'North America' => (int) ( $continent_ids['north-america'] ?? 0 ),
+		];
+
+		// Rename any legacy nation labels so existing ND/Coordinator setups migrate seamlessly
+		$legacy_renames = [
+			'United States'           => 'United States of America',
+			'Czechia'                 => 'Czech Republic',
+			'Bosnia and Herzegovina'  => 'Bosnia-Herzegovina',
+			'North Macedonia'         => 'Macedonia',
+			'Timor-Leste'             => 'Timor Leste',
+			'Republic of the Congo'   => 'Congo Brazzaville',
+			'Congo (Republic of the)' => 'Congo Brazzaville',
+			'Côte d’Ivoire'           => "Cote d'Ivoire",
+			"Côte d'Ivoire"           => "Cote d'Ivoire",
+		];
+		foreach ( $legacy_renames as $old_nm => $new_nm ) {
+			$wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$p}eemts_nations SET name = %s WHERE LOWER(name) = %s",
+					$new_nm,
+					strtolower( $old_nm )
+				)
+			);
+		}
+
+		$africa_id  = $cont_id_by_name['Africa'] ?? 0;
+		$region_ids = [];
+		if ( $africa_id > 0 ) {
+			$africa_regions = [
+				'East Africa'         => 1,
+				'Great Lakes'         => 2,
+				'West Africa English' => 3,
+				'West Africa French'  => 4,
+				'Southern Africa'     => 5,
+			];
+			foreach ( $africa_regions as $rname => $order ) {
+				$rid = (int) $wpdb->get_var(
+					$wpdb->prepare( "SELECT id FROM {$p}eemts_regions WHERE continent_id = %d AND LOWER(name) = %s", $africa_id, strtolower( $rname ) )
+				);
+				if ( $rid <= 0 ) {
+					$wpdb->insert(
+						"{$p}eemts_regions",
+						[
+							'continent_id' => $africa_id,
+							'name'         => $rname,
+							'sort_order'   => $order,
+							'is_active'    => 1,
+						],
+						[ '%d', '%s', '%d', '%d' ]
+					);
+					$rid = (int) $wpdb->insert_id;
+				} else {
+					$wpdb->update(
+						"{$p}eemts_regions",
+						[ 'sort_order' => $order, 'is_active' => 1 ],
+						[ 'id' => $rid ],
+						[ '%d', '%d' ],
+						[ '%d' ]
+					);
+				}
+				$region_ids[ $rname ] = $rid;
+			}
+		}
+
+		foreach ( \EEMTS\Geography\WorldNations::all() as $wn ) {
+			$c_name = (string) $wn['continent'];
+			$r_name = (string) ( $wn['region'] ?? '' );
+			$n_name = (string) $wn['name'];
+			$iso3   = (string) $wn['iso3'];
+			$cid    = (int) ( $cont_id_by_name[ $c_name ] ?? 0 );
+			if ( $cid <= 0 ) {
+				continue;
+			}
+			$rid = ( 'Africa' === $c_name && '' !== $r_name ) ? (int) ( $region_ids[ $r_name ] ?? 0 ) : 0;
+
+			// Match by continent + name first; fallback to global name match (except Cyprus which exists in both Europe and Asia)
+			$existing_id = (int) $wpdb->get_var(
+				$wpdb->prepare( "SELECT id FROM {$p}eemts_nations WHERE continent_id = %d AND LOWER(name) = %s LIMIT 1", $cid, strtolower( $n_name ) )
+			);
+			if ( $existing_id <= 0 && 'cyprus' !== strtolower( $n_name ) ) {
+				$existing_id = (int) $wpdb->get_var(
+					$wpdb->prepare( "SELECT id FROM {$p}eemts_nations WHERE LOWER(name) = %s LIMIT 1", strtolower( $n_name ) )
+				);
+			}
+
+			if ( $existing_id > 0 ) {
+				$wpdb->update(
+					"{$p}eemts_nations",
+					[
+						'continent_id' => $cid,
+						'region_id'    => $rid,
+						'name'         => $n_name,
+						'iso_code'     => $iso3,
+						'is_active'    => 1,
+					],
+					[ 'id' => $existing_id ],
+					[ '%d', '%d', '%s', '%s', '%d' ],
+					[ '%d' ]
+				);
+			} else {
+				$wpdb->insert(
+					"{$p}eemts_nations",
+					[
+						'continent_id' => $cid,
+						'region_id'    => $rid,
+						'name'         => $n_name,
+						'iso_code'     => $iso3,
+						'is_active'    => 1,
+					],
+					[ '%d', '%d', '%s', '%s', '%d' ]
+				);
+			}
+		}
+
+		// Deactivate legacy empty 'West & Central Africa' region once nations are migrated into West Africa English / French / Great Lakes
+		if ( $africa_id > 0 ) {
+			$legacy_wca_id = (int) $wpdb->get_var(
+				$wpdb->prepare( "SELECT id FROM {$p}eemts_regions WHERE continent_id = %d AND LOWER(name) = %s", $africa_id, 'west & central africa' )
+			);
+			if ( $legacy_wca_id > 0 ) {
+				$rem_cnt = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$p}eemts_nations WHERE region_id = %d AND is_active = 1", $legacy_wca_id ) );
+				if ( 0 === $rem_cnt ) {
+					$wpdb->update( "{$p}eemts_regions", [ 'is_active' => 0 ], [ 'id' => $legacy_wca_id ], [ '%d' ], [ '%d' ] );
+				}
+			}
+		}
+
+		// 3. Seed all 14 EE Training Programs & enforce canonical program categories
+		foreach ( ProgramRegistry::get_default_programs() as $prog ) {
+			$prog_exists = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$p}eemts_programs WHERE code_prefix = %s", $prog['code_prefix'] ) );
+			if ( $prog_exists <= 0 ) {
+				$wpdb->insert( $p . 'eemts_programs', $prog );
+			} else {
+				$wpdb->update(
+					$p . 'eemts_programs',
+					[ 'category' => (string) $prog['category'] ],
+					[ 'id' => $prog_exists ],
+					[ '%s' ],
+					[ '%d' ]
+				);
+			}
+		}
+
+		// Normalize legacy pre-graduation rows: Scheduled/Ongoing classes cannot have graduated participants before graduation
+		$wpdb->query(
+			"UPDATE {$p}eemts_implementations
+			 SET enrolled_participants = CASE WHEN enrolled_participants = 0 AND grad_participants > 0 THEN grad_participants ELSE enrolled_participants END,
+			     grad_participants = 0
+			 WHERE status IN ('Scheduled', 'Currently Ongoing') AND grad_participants > 0"
+		);
+
+		// Backfill nation setup state for existing nations that already configured strategic plans or inventory
+		$unconfigured_nations = $wpdb->get_results( "SELECT id FROM {$p}eemts_nations WHERE is_setup_complete = 0" );
+		foreach ( (array) $unconfigured_nations as $un ) {
+			$nid      = (int) $un->id;
+			$sp_pids  = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT program_id FROM {$p}eemts_strategic_plans WHERE nation_id = %d AND target_events > 0", $nid ) ) );
+			$inv_pids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT program_id FROM {$p}eemts_inventory WHERE nation_id = %d AND init_qty > 0", $nid ) ) );
+			$merged   = array_values( array_unique( array_filter( array_merge( $sp_pids, $inv_pids ) ) ) );
+			if ( ! empty( $merged ) ) {
+				$wpdb->update(
+					"{$p}eemts_nations",
+					[
+						'is_setup_complete'   => 1,
+						'offered_program_ids' => wp_json_encode( $merged ),
+					],
+					[ 'id' => $nid ],
+					[ '%d', '%s' ],
+					[ '%d' ]
+				);
+			}
+		}
+
+		// 4. Seed Default System Roles in wp_eemts_roles (including Zonal & Church Coordinators)
+		foreach ( UserManager::get_seed_roles() as $rl ) {
+			$role_exists = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$p}eemts_roles WHERE role_slug = %s", $rl['role_slug'] ) );
+			if ( $role_exists <= 0 ) {
+				$wpdb->insert( $p . 'eemts_roles', $rl );
+			}
+		}
+
+		// 5. Phase 1 Deep Hierarchy Migration: Ensure every active nation has a default 'National / General Zone'
+		$active_nations = $wpdb->get_results( "SELECT id, name, iso_code FROM {$p}eemts_nations WHERE is_active = 1" ) ?: [];
+		$default_zone_by_nation = [];
+		foreach ( $active_nations as $an ) {
+			$nid   = (int) $an->id;
+			$z_id  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$p}eemts_zones WHERE nation_id = %d ORDER BY sort_order ASC, id ASC LIMIT 1", $nid ) );
+			if ( $z_id <= 0 ) {
+				$z_code = 'ZN-' . strtoupper( substr( preg_replace( '/[^A-Za-z]/', '', (string) ( $an->iso_code ?: $an->name ) ), 0, 3 ) ) . '-01';
+				$wpdb->insert(
+					"{$p}eemts_zones",
+					[
+						'nation_id'  => $nid,
+						'name'       => 'National / General LAT',
+						'code'       => $z_code,
+						'sort_order' => 1,
+						'is_active'  => 1,
+					],
+					[ '%d', '%s', '%s', '%d', '%d' ]
+				);
+				$z_id = (int) $wpdb->insert_id;
+			}
+			$default_zone_by_nation[ $nid ] = $z_id;
+		}
+
+		// Normalize legacy default 'National / General Zone' labels to EE's official 'National / General LAT'
+		$wpdb->query( "UPDATE {$p}eemts_zones SET name = 'National / General LAT' WHERE name = 'National / General Zone'" );
+		$wpdb->query( "UPDATE {$p}eemts_roles SET role_name = 'LAT Coordinator' WHERE role_slug = 'zonal-coordinator' AND role_name = 'Zonal Coordinator'" );
+
+		// Deduplicate historical Workshops & Implementations into wp_eemts_churches and link church_id / zone_id
+		$unlinked_ws = $wpdb->get_results( "SELECT id, code, nation_id, zone_id, host, location FROM {$p}eemts_workshops WHERE church_id = 0 AND host <> ''" ) ?: [];
+		foreach ( $unlinked_ws as $uw ) {
+			$nid    = (int) $uw->nation_id;
+			$zid    = (int) $uw->zone_id > 0 ? (int) $uw->zone_id : ( $default_zone_by_nation[ $nid ] ?? 0 );
+			$ch_id  = \EEMTS\Geography\JurisdictionManager::ensure_church_for_record( $nid, $zid, (string) $uw->host, (string) $uw->location, [], (string) $uw->code );
+			if ( $ch_id > 0 ) {
+				$wpdb->update( "{$p}eemts_workshops", [ 'zone_id' => $zid, 'church_id' => $ch_id ], [ 'id' => (int) $uw->id ], [ '%d', '%d' ], [ '%d' ] );
+			}
+		}
+
+		$unlinked_im = $wpdb->get_results( "SELECT id, code, nation_id, zone_id, church, location, coord_name, coord_phone, coord_email FROM {$p}eemts_implementations WHERE church_id = 0 AND church <> ''" ) ?: [];
+		foreach ( $unlinked_im as $ui ) {
+			$nid   = (int) $ui->nation_id;
+			$zid   = (int) $ui->zone_id > 0 ? (int) $ui->zone_id : ( $default_zone_by_nation[ $nid ] ?? 0 );
+			$ch_id = \EEMTS\Geography\JurisdictionManager::ensure_church_for_record(
+				$nid,
+				$zid,
+				(string) $ui->church,
+				(string) $ui->location,
+				[
+					'coord_name'  => (string) ( $ui->coord_name ?? '' ),
+					'coord_phone' => (string) ( $ui->coord_phone ?? '' ),
+					'coord_email' => (string) ( $ui->coord_email ?? '' ),
+				]
+			);
+			if ( $ch_id > 0 ) {
+				$wpdb->update( "{$p}eemts_implementations", [ 'zone_id' => $zid, 'church_id' => $ch_id ], [ 'id' => (int) $ui->id ], [ '%d', '%d' ], [ '%d' ] );
+			}
+		}
+
+		// 6. Phase 2 Curriculum Levels Seeding
+		$prog_id_by_prefix = [];
+		foreach ( (array) $wpdb->get_results( "SELECT id, code_prefix FROM {$p}eemts_programs" ) as $pr ) {
+			$prog_id_by_prefix[ strtoupper( trim( (string) $pr->code_prefix ) ) ] = (int) $pr->id;
+		}
+		foreach ( ProgramRegistry::get_default_program_levels() as $lvl ) {
+			$p_pref  = strtoupper( (string) $lvl[0] );
+			$np_pref = strtoupper( (string) $lvl[4] );
+			$pid     = $prog_id_by_prefix[ $p_pref ] ?? 0;
+			$npid    = $prog_id_by_prefix[ $np_pref ] ?? $pid;
+			if ( $pid <= 0 ) {
+				continue;
+			}
+			$l_code   = (string) $lvl[2];
+			$l_exists = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$p}eemts_program_levels WHERE level_code = %s", $l_code ) );
+			if ( $l_exists <= 0 ) {
+				$wpdb->insert(
+					"{$p}eemts_program_levels",
+					[
+						'program_id'      => $pid,
+						'level_order'     => (int) $lvl[1],
+						'level_code'      => $l_code,
+						'level_name'      => (string) $lvl[3],
+						'next_program_id' => $npid,
+						'description'     => (string) $lvl[5],
+						'is_active'       => 1,
+					],
+					[ '%d', '%d', '%s', '%s', '%d', '%s', '%d' ]
+				);
+			}
+		}
+
+		// Backfill Local Church Book Custody from historical implementations if table is currently empty
+		$custody_cnt = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}eemts_church_custody" );
+		if ( 0 === $custody_cnt ) {
+			$cust_rows = $wpdb->get_results(
+				"SELECT church_id, nation_id, program_id, language, SUM(materials_issued) AS tot_iss, SUM(materials_used) AS tot_usd
+				 FROM {$p}eemts_implementations
+				 WHERE church_id > 0 AND status <> 'Halted' AND (materials_issued > 0 OR materials_used > 0)
+				 GROUP BY church_id, nation_id, program_id, language"
+			) ?: [];
+			foreach ( $cust_rows as $cr ) {
+				$iss = max( 0, (int) $cr->tot_iss );
+				$usd = max( 0, (int) $cr->tot_usd );
+				$rem = max( 0, $iss - $usd );
+				$wpdb->insert(
+					"{$p}eemts_church_custody",
+					[
+						'church_id'       => (int) $cr->church_id,
+						'nation_id'       => (int) $cr->nation_id,
+						'program_id'      => (int) $cr->program_id,
+						'language'        => (string) ( $cr->language ?: 'English (US)' ),
+						'material_type'   => 'AB',
+						'books_issued'    => $iss,
+						'books_used'      => $usd,
+						'books_remaining' => $rem,
+					],
+					[ '%d', '%d', '%d', '%s', '%s', '%d', '%d', '%d' ]
+				);
+			}
+		}
+
+		// Backfill Generational Multiplication Nodes from existing stories containing structured_beats_json.chain
+		$mult_cnt = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}eemts_multiplication_nodes" );
+		if ( 0 === $mult_cnt ) {
+			$story_chains = $wpdb->get_results( "SELECT id, record_type, record_code, program_id, structured_beats_json FROM {$p}eemts_stories WHERE structured_beats_json LIKE '%chain%'" ) ?: [];
+			foreach ( $story_chains as $sc_row ) {
+				$beats = json_decode( (string) $sc_row->structured_beats_json, true );
+				if ( is_array( $beats ) && ! empty( $beats['chain'] ) && is_array( $beats['chain'] ) ) {
+					\EEMTS\Storage\LocalMediaStore::sync_story_multiplication_nodes(
+						(int) $sc_row->id,
+						(string) $sc_row->record_type,
+						(string) $sc_row->record_code,
+						(int) $sc_row->program_id,
+						$beats['chain']
+					);
+				}
+			}
+		}
+	}
+}
