@@ -26,6 +26,24 @@ export const LEGACY_EVENTS = {
 /** Not a data change: the global Year / From filter asks the calendar to show a date (detail: { target }). */
 export const CALENDAR_JUMP_EVENT = 'eemts:calendar-jump';
 
+export interface StrategicPlanProgram {
+	programId: number;
+	programName: string;
+	target: number;
+	completed: number;
+	pct: number;
+}
+
+export interface StrategicPlanData {
+	year: number | string;
+	totalCompleted: number;
+	totalTarget: number;
+	overallPct: number;
+	missingPrograms?: string[];
+	byProgram?: StrategicPlanProgram[];
+	byNation?: Array<Record<string, unknown>>;
+}
+
 /** The subset of the legacy state object that React screens may read. Extend as screens migrate. */
 export interface LegacyState {
 	context: Record<string, unknown> | null;
@@ -33,6 +51,9 @@ export interface LegacyState {
 	implementations: Array<Record<string, unknown>>;
 	restocks: Array<Record<string, unknown>>;
 	programs: Array<Record<string, unknown>>;
+	allPrograms?: Array<Record<string, unknown>>;
+	inventory?: { byProgram?: Array<Record<string, unknown>>; [key: string]: unknown };
+	strategicPlan?: StrategicPlanData | null;
 	activeContinent: string;
 	activeRegion: string;
 	activeNation: string;
@@ -87,7 +108,8 @@ export type DrilldownSpec =
 	| { kind: 'health'; metric: 'activation' | 'discipleship' | 'retention' | 'multiplier' }
 	| { kind: 'chart-status'; status: string }
 	| { kind: 'chart-month'; monthIdx: number; monthLabel: string }
-	| { kind: 'chart-contributor'; byProgram: boolean; label: string; value: number };
+	| { kind: 'chart-contributor'; byProgram: boolean; label: string; value: number }
+	| { kind: 'strategic-plan-prog'; programId: number };
 
 /**
  * Record row actions implemented once in state.js and shared by the legacy tables and React screens

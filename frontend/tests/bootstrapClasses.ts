@@ -91,6 +91,12 @@ type AstNode = { type?: string; value?: unknown; [key: string]: unknown };
 /** JSX attributes whose values are never class names (role="alert" is not the .alert class). */
 const NOT_CLASS_ATTR = /^(?:role|type|aria-.+|data-.+|id|name|href|title|placeholder|alt|lang|dir|autoComplete|inputMode)$/;
 
+/** Calls whose string arguments are DOM IDs rather than CSS class names. */
+const NOT_CLASS_CALL = /^(?:getElementById)$/;
+
+/** Prose sentences (periods, question marks, exclamation marks, em-dashes) are never CSS class lists. */
+const PROSE_PUNCT = /[.?!—]/;
+
 /** Text of every string literal and template-literal chunk in a file (JSX prose is not counted). */
 function stringTexts(file: string): string[] {
 	const ast = parseAst(readFileSync(file, 'utf8'), { lang: file.endsWith('.tsx') ? 'tsx' : 'ts' }) as unknown as AstNode;
@@ -102,10 +108,21 @@ function stringTexts(file: string): string[] {
 		}
 		if (!node || typeof node !== 'object') return;
 		const n = node as AstNode;
-		if (n.type === 'Literal' && typeof n.value === 'string') out.push(n.value);
-		else if (n.type === 'TemplateElement') out.push(String((n.value as { cooked?: string } | null)?.cooked ?? ''));
-		else if (n.type === 'JSXAttribute' && NOT_CLASS_ATTR.test(String((n.name as AstNode | undefined)?.name ?? ''))) return;
-		else if (n.type !== 'JSXText') for (const key of Object.keys(n)) if (key !== 'type') visit(n[key]);
+		if (n.type === 'Literal' && typeof n.value === 'string') {
+			if (!PROSE_PUNCT.test(n.value)) out.push(n.value);
+		} else if (n.type === 'TemplateElement') {
+			const cooked = String((n.value as { cooked?: string } | null)?.cooked ?? '');
+			if (!PROSE_PUNCT.test(cooked)) out.push(cooked);
+		} else if (n.type === 'JSXAttribute' && NOT_CLASS_ATTR.test(String((n.name as AstNode | undefined)?.name ?? ''))) {
+			return;
+		} else if (n.type === 'CallExpression') {
+			const callee = n.callee as AstNode | undefined;
+			const method = callee?.type === 'MemberExpression' ? String((callee.property as AstNode | undefined)?.name ?? '') : String(callee?.name ?? '');
+			if (NOT_CLASS_CALL.test(method)) return;
+			for (const key of Object.keys(n)) if (key !== 'type') visit(n[key]);
+		} else if (n.type !== 'JSXText') {
+			for (const key of Object.keys(n)) if (key !== 'type') visit(n[key]);
+		}
 	};
 	visit(ast);
 	return out;

@@ -11,13 +11,13 @@
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type TouchEvent } from 'react';
 import { FlagImg } from '../components/FlagImg';
 import { Icon } from '../components/Icon';
-import { LegacyIsland } from '../components/LegacyIsland';
 import { rovingTabProps } from '../components/rovingTabs';
 import { getGovernanceHub, type GovernanceScope, type TeamMemberRecord, type TrainingProgram, type UpcomingEvent } from '../governance';
 import { getLegacy } from '../legacy';
 import { tr } from '../i18n';
 import { useLegacyState } from '../useLegacyState';
 import { usePaneOpened } from '../usePaneOpened';
+import { StockSection } from './restocks/StockSection';
 import {
 	continentPath,
 	defaultDirectoryTab,
@@ -1128,6 +1128,7 @@ export function RestocksScreen() {
 				<Directory scope={scope} tab={dirTab} onTab={(tab) => setDirPick({ scopeId, tab })} />
 				<TeamSection scope={scope} />
 				<AnnualTargets scope={scope} />
+				<StockSection scope={scope} />
 			</div>
 		);
 	}
@@ -1136,9 +1137,6 @@ export function RestocksScreen() {
 		<div className="eemts-rx-governance">
 			{scope && !load.loading ? <Breadcrumbs scope={scope} /> : null}
 			{body}
-			<div style={load.loading || Boolean(load.error) || !scope ? { display: 'none' } : undefined}>
-				<LegacyIsland selector="#eemts-nation-stock-anchor" />
-			</div>
 		</div>
 	);
 }

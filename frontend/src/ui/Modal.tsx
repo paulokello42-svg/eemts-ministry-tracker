@@ -2,6 +2,9 @@ import { useEffect, useId, useRef, type KeyboardEvent as ReactKeyboardEvent, typ
 import { createPortal } from 'react-dom';
 import { Button } from './Button';
 import { cx } from './cx';
+import { isScrollLocked, lockScroll, unlockScroll } from './scrollLock';
+
+export { isScrollLocked };
 
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -12,36 +15,17 @@ const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), in
  */
 export const REACT_MODAL_ATTR = 'data-eemts-react-modal';
 
-/** A legacy Bootstrap modal (the confirm dialog, say) is open above this one. */
-function hasStackedLegacyModal(): boolean {
-	return document.querySelector('.modal.show') !== null;
-}
-
-// Page scroll lock shared by every open React modal (Bootstrap locks its own modals with inline
-// styles, so the two never undo each other).
-let lockCount = 0;
-function lockScroll(): void {
-	if (lockCount++ > 0) return;
-	const body = document.body;
-	const gap = window.innerWidth - document.documentElement.clientWidth;
-	body.style.setProperty('--eemts-ui-scrollbar', `${Math.max(0, gap)}px`);
-	body.classList.add('eemts-ui-scroll-lock');
-}
-function unlockScroll(): void {
-	if (lockCount === 0 || --lockCount > 0) return;
-	document.body.classList.remove('eemts-ui-scroll-lock');
-	document.body.style.removeProperty('--eemts-ui-scrollbar');
-}
-
-/** Test helper: is page scroll locked by a React modal? */
-export function isScrollLocked(): boolean {
-	return document.body.classList.contains('eemts-ui-scroll-lock');
+/** Another dialog (a legacy Bootstrap modal or a top-layer React confirm modal) sits above this one. */
+function hasStackedModalAbove(layer: 'base' | 'top'): boolean {
+	if (document.querySelector('.modal.show') !== null) return true;
+	if (layer === 'base' && document.querySelector(`[${REACT_MODAL_ATTR}="top"]`) !== null) return true;
+	return false;
 }
 
 /**
  * A modal fully controlled by React, without Bootstrap's CSS or JS (bootstrap.Modal would mutate
  * React-owned DOM). Rendered into document.body; traps Tab focus, keeps tall forms scrollable,
- * locks page scroll, and closes on Escape (unless a legacy confirm dialog sits above it), backdrop
+ * locks page scroll, and closes on Escape (unless a confirm dialog sits above it), backdrop
  * click or Close. Styles: `eemts-ui-modal-*` in styles.css, matching the portal's legacy modals.
  */
 export function Modal({
@@ -54,6 +38,8 @@ export function Modal({
 	actions,
 	size,
 	scrollable,
+	layer = 'base',
+	role = 'dialog',
 	onKeyDown,
 }: {
 	open: boolean;
@@ -68,6 +54,9 @@ export function Modal({
 	size?: 'lg' | 'xl';
 	/** Keeps header and footer pinned on tall dialogs (defaults true for lg/xl modals). */
 	scrollable?: boolean;
+	/** `top` stacks above other React modals (used by ConfirmHost). */
+	layer?: 'base' | 'top';
+	role?: 'dialog' | 'alertdialog';
 	onKeyDown?: (e: ReactKeyboardEvent<HTMLDivElement>) => void;
 }) {
 	const titleId = useId();
@@ -80,7 +69,7 @@ export function Modal({
 		if (!open) return;
 		const prevFocus = document.activeElement as HTMLElement | null;
 		const onKey = (e: KeyboardEvent) => {
-			if (hasStackedLegacyModal()) return;
+			if (hasStackedModalAbove(layer)) return;
 			if (e.key === 'Escape') {
 				closeRef.current();
 				return;
@@ -114,16 +103,17 @@ export function Modal({
 			unlockScroll();
 			prevFocus?.focus?.();
 		};
-	}, [open]);
+	}, [open, layer]);
 
 	if (!open) return null;
 	const useScroll = scrollable ?? (size === 'lg' || size === 'xl');
+	const isTop = layer === 'top';
 	return createPortal(
 		<>
 			<div
-				className="eemts-ui-modal"
-				{...{ [REACT_MODAL_ATTR]: '' }}
-				role="dialog"
+				className={cx('eemts-ui-modal', isTop && 'is-top')}
+				{...{ [REACT_MODAL_ATTR]: isTop ? 'top' : '' }}
+				role={role}
 				aria-modal="true"
 				aria-labelledby={titleId}
 				tabIndex={-1}
@@ -162,7 +152,7 @@ export function Modal({
 					</div>
 				</div>
 			</div>
-			<div className="eemts-ui-modal-backdrop" />
+			<div className={cx('eemts-ui-modal-backdrop', isTop && 'is-top')} />
 		</>,
 		document.body,
 	);

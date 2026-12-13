@@ -1,15 +1,13 @@
 /**
  * Dashboard tab (#pane-analytics), migrated from assets/js/analytics.js.
  *
- * React draws everything analytics.js drew: KPI cards, the trajectory chart, the Story Tracker, the
- * health gauge and cards, the three breakdown charts and the Top 10 leaderboard. Three sections are
- * still driven by other legacy modules and are hosted as legacy islands (moved, not copied): the
- * EE Story Coaching card (story-coach.js), the Annual Strategic Plan card (state.js) and the
- * Identity Wall (identity-wall.js). Drilldowns, nation drill and tab jumps go through the bridge.
+ * React draws the entire dashboard natively: KPI cards, the trajectory chart, the Story Tracker,
+ * EE Story Coaching (with the 30-guide Field Playbook modal), Annual Strategic Plan tracker,
+ * Evangelism Explosion Identity Wall, the health gauge and cards, the three breakdown charts and
+ * the Top 10 leaderboard. Drilldowns, nation drill and tab jumps go through the bridge.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../components/Icon';
-import { LegacyIsland } from '../components/LegacyIsland';
 import { NationBadge } from '../components/NationBadge';
 import { KpiSkeletonStrip, TableSkeleton } from '../components/Skeleton';
 import { tr } from '../i18n';
@@ -17,6 +15,9 @@ import { getLegacy, type DrilldownSpec } from '../legacy';
 import { LoadErrorAlert } from '../components/LoadErrorAlert';
 import { useLegacyState } from '../useLegacyState';
 import { chartTheme, churchConfig, compareConfig, isDarkTheme, statusConfig, trajectoryConfig } from './analytics/charts';
+import { IdentityWallCard } from './analytics/IdentityWallCard';
+import { StrategicPlanCard } from './analytics/StrategicPlanCard';
+import { StoryCoachCard } from './analytics/StoryCoachCard';
 import {
 	LIFECYCLE_STATUSES,
 	computeAnalytics,
@@ -365,17 +366,17 @@ export function AnalyticsScreen() {
 						</button>
 					</div>
 
-					<LegacyIsland selector="#pane-analytics .eemts-story-coach-card" className="tw-grow tw-flex tw-flex-col" />
+					<StoryCoachCard />
 				</div>
 			</div>
 
-			{/* Annual Strategic Plan (legacy: renderStrategicPlanCard in state.js, with its own collapse toggle) */}
-			<LegacyIsland selector="#eemts-strategic-plan-card" className="tw-mb-6 xl:tw-mb-12" />
+			{/* Annual Strategic Plan */}
+			<StrategicPlanCard />
 
-			{/* Identity Wall (legacy: identity-wall.js) | health gauge */}
+			{/* Identity Wall | health gauge */}
 			<div className="tw-grid tw-grid-cols-12 tw-gap-6 tw-mb-6 xl:tw-mb-12 tw-items-stretch">
 				<div className="tw-col-span-12 xl:tw-col-span-8">
-					<LegacyIsland selector="#eemts-identity-wall-section" className="tw-h-full tw-flex tw-flex-col" />
+					<IdentityWallCard />
 				</div>
 				<div className="tw-col-span-12 xl:tw-col-span-4">
 					<div className="eemts-card tw-p-6 tw-h-full tw-flex tw-flex-col tw-justify-between">

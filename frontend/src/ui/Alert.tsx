@@ -2,7 +2,7 @@
 import type { HTMLAttributes } from 'react';
 import { cx } from './cx';
 
-export type AlertTone = 'danger' | 'success';
+export type AlertTone = 'danger' | 'success' | 'warning';
 
 /** role defaults to "alert"; pass role="status" for a non-urgent message. */
 export function Alert({ tone, className, ...rest }: HTMLAttributes<HTMLDivElement> & { tone: AlertTone }) {

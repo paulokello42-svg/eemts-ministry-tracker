@@ -1,6 +1,8 @@
 /** React UI primitives that replace Bootstrap's components (frontend/README.md, "Moving off Bootstrap"). */
 export { Alert, type AlertTone } from './Alert';
 export { Button, buttonClass, type ButtonVariant } from './Button';
+export { ConfirmHost, mountConfirm } from './ConfirmHost';
 export { cx } from './cx';
+export { Drawer, REACT_DRAWER_ATTR } from './Drawer';
 export { isScrollLocked, Modal, REACT_MODAL_ATTR } from './Modal';
 export { controlClass, FieldError, Label, type ControlKind } from './Field';

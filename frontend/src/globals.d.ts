@@ -76,6 +76,9 @@ declare global {
 	interface EemtsModals {
 		/** Runs the portal's after-save step: refresh, then the story builder prompt when due. */
 		notifySaved?(meta: EemtsSavedMeta): Promise<void>;
+		openRestockModal?(defaultProgramId?: number | string, defaultNation?: string): void;
+		openAddBooksModal?(defaultProgramId?: number | string, defaultNation?: string): void;
+		openHfkGuidanceModal?(row: Record<string, unknown>): void;
 		[key: string]: unknown;
 	}
 
@@ -127,6 +130,9 @@ declare global {
 		EEMTS_Stories?: EemtsStories;
 		EEMTS_Modals?: EemtsModals;
 		EEMTS_ReactForms?: EemtsReactForms;
+		EEMTS_ReactConfirm?: {
+			ask(title: string, message: string, confirmLabel?: string, isDanger?: boolean): Promise<boolean>;
+		};
 		/** Zones, program levels and workshops for the record forms' scope selects. */
 		EEMTS_DEEP_HIERARCHY?: {
 			zones?: Array<{ id: number | string; name: string; nation_name?: string }>;

@@ -305,6 +305,9 @@ window.EEMTS_UI = (() => {
 	}
 
 	function confirmDialog(title, message, confirmLabel = 'Confirm', isDanger = false) {
+		if (window.EEMTS_ReactConfirm && typeof window.EEMTS_ReactConfirm.ask === 'function') {
+			return window.EEMTS_ReactConfirm.ask(title, message, confirmLabel, isDanger);
+		}
 		return new Promise((resolve) => {
 			const modalEl = document.getElementById('eemtsConfirmModal');
 			if (!modalEl || !window.bootstrap) {

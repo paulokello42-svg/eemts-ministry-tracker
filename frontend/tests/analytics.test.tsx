@@ -309,29 +309,56 @@ describe('AnalyticsScreen', () => {
 		expect(FakeChart.instances.every((c) => c.destroyed)).toBe(true);
 	});
 
-	it('hosts the legacy Story Coach, Strategic Plan and Identity Wall, and hands them back on unmount', () => {
-		document.body.innerHTML = `<div id="pane-analytics">
-			<aside class="eemts-card eemts-story-coach-card"><button id="eemts-coach-next">next</button></aside>
-			<div id="eemts-strategic-plan-card"><button id="btn-toggle-strategic-plan">sp</button></div>
-			<section id="eemts-identity-wall-section"></section>
-		</div>`;
-		const legacyClick = vi.fn();
-		document.getElementById('btn-toggle-strategic-plan')!.addEventListener('click', legacyClick);
-		const pane = document.getElementById('pane-analytics')!;
-		const order = () => [...pane.children].map((c) => c.id || c.className);
+	it('renders native React Story Coach + Playbook modal, Strategic Plan, and Identity Wall', () => {
+		document.body.innerHTML = `<button id="btn-open-strategic-plan"></button><button id="btn-manage-nation-programs"></button>`;
+		const openPlanSpy = vi.fn();
+		document.getElementById('btn-open-strategic-plan')!.addEventListener('click', openPlanSpy);
 
-		const { container, unmount } = mount();
-		expect(pane.children).toHaveLength(0);
-		const sp = container.querySelector('[data-eemts-legacy-island="#eemts-strategic-plan-card"] #eemts-strategic-plan-card');
-		expect(sp).not.toBeNull();
-		expect(container.querySelector('#eemts-coach-next')).not.toBeNull();
-		expect(container.querySelector('#eemts-identity-wall-section')).not.toBeNull();
-		fireEvent.click(screen.getByRole('button', { name: 'sp' }));
-		expect(legacyClick).toHaveBeenCalledTimes(1);
+		mount({
+			context: { isAdmin: true, canRequestBooks: true },
+			activeProgramId: 2,
+			programs: [{ id: 2, name: 'Hope for Kids' }],
+			strategicPlan: {
+				year: 2026,
+				totalCompleted: 12,
+				totalTarget: 20,
+				overallPct: 60,
+				missingPrograms: ['XEE'],
+				byProgram: [{ programId: 2, programName: 'Hope for Kids', completed: 12, target: 20, pct: 60 }],
+			},
+		});
 
-		unmount();
-		expect(order()).toEqual(['eemts-card eemts-story-coach-card', 'eemts-strategic-plan-card', 'eemts-identity-wall-section']);
-		expect(pane.innerHTML).not.toContain('eemts-legacy-island');
+		// Strategic Plan card renders progress, missing-targets alert, program drilldown, and modal trigger.
+		const spSection = screen.getByRole('region', { name: 'Annual Strategic Plan' });
+		expect(within(spSection).getByText('2026 Strategic Plan')).toBeTruthy();
+		expect(within(spSection).getByText('12 / 20 Events (60%)')).toBeTruthy();
+		expect(within(spSection).getByText(/Action Required/)).toBeTruthy();
+		fireEvent.click(within(spSection).getByTitle('Filter dashboard by Hope for Kids'));
+		expect(fake.actions.drilldown).toHaveBeenCalledWith({ kind: 'strategic-plan-prog', programId: 2 });
+		fireEvent.click(within(spSection).getByRole('button', { name: /Set \/ Update Plan/ }));
+		expect(openPlanSpy).toHaveBeenCalledTimes(1);
+
+		// EE Story Coaching renders contextual Kids tip, pillar navigation, and native React Playbook modal.
+		const coach = screen.getByRole('complementary', { name: 'EE Story Coaching' });
+		expect(within(coach).getByText('Spotlight 1 / 30')).toBeTruthy();
+		expect(within(coach).getByText(/Hope for Kids Tip:/)).toBeTruthy();
+		fireEvent.click(within(coach).getByRole('button', { name: 'Next coaching guide' }));
+		expect(within(coach).getByText('Spotlight 2 / 30')).toBeTruthy();
+		fireEvent.click(within(coach).getByRole('button', { name: /All 30/ }));
+		const dialog = screen.getByRole('dialog');
+		expect(within(dialog).getByText('EE Field Storytelling Playbook')).toBeTruthy();
+		fireEvent.change(within(dialog).getByRole('searchbox'), { target: { value: 'watermark' } });
+		expect(within(dialog).getByText(/phone camera watermarks/i)).toBeTruthy();
+		fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]!);
+		expect(screen.queryByRole('dialog')).toBeNull();
+
+		// Evangelism Explosion Identity Wall switches pillars and advances slides.
+		const wall = screen.getByRole('region', { name: 'Evangelism Explosion Identity Wall' });
+		expect(within(wall).getByText('01 / 01')).toBeTruthy();
+		fireEvent.click(within(wall).getByRole('tab', { name: 'Core Values' }));
+		expect(within(wall).getByText('01 / 08')).toBeTruthy();
+		fireEvent.click(within(wall).getByRole('button', { name: 'Next' }));
+		expect(within(wall).getByText('02 / 08')).toBeTruthy();
 	});
 
 	it('renders without Chart.js', () => {

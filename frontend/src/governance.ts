@@ -196,6 +196,7 @@ export interface GovernanceScope {
 	canEdit?: boolean;
 	canManagePrograms?: boolean;
 	canManageTeam?: boolean;
+	canApproveHfk?: boolean;
 	showStock?: boolean;
 	stories?: GovernanceStory[];
 	profile?: NationProfile;

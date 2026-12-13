@@ -364,17 +364,65 @@ describe('RestocksScreen', () => {
 		expect(hub.openScope).toHaveBeenCalledWith('region', 'East Africa');
 	});
 
-	it('hosts the legacy National Stock card and gives it back on unmount', () => {
-		document.body.innerHTML = '<div id="legacy-pane"><section id="eemts-nation-stock-anchor"><button id="btn-refresh-restocks">Refresh</button></section></div>';
-		const onRefresh = vi.fn();
-		document.getElementById('btn-refresh-restocks')!.addEventListener('click', onRefresh);
-		const { container, unmount } = mount(NATION());
-		const stock = container.querySelector('#eemts-nation-stock-anchor');
-		expect(stock).not.toBeNull();
-		fireEvent.click(document.getElementById('btn-refresh-restocks')!);
-		expect(onRefresh).toHaveBeenCalledTimes(1);
-		unmount();
-		expect(document.querySelector('#legacy-pane > #eemts-nation-stock-anchor')).not.toBeNull();
+	it('renders the native React National Stock balances, restocks ledger and approval actions when showStock is true', async () => {
+		const openAddBooks = vi.fn();
+		const openRestock = vi.fn();
+		const openHfkGuidance = vi.fn();
+		window.EEMTS_Modals = { openAddBooksModal: openAddBooks, openRestockModal: openRestock, openHfkGuidanceModal: openHfkGuidance };
+		try {
+			mount(
+				NATION({ showStock: true, canApproveHfk: true }),
+				{
+					context: { isAdmin: true, canRequestBooks: true, canRequestHfkRestock: true },
+					programs: [{ id: 1, name: 'Hope for Kids', code_prefix: 'HFK', data_collection_config: { brand_primary: '#003595' } }],
+					inventory: {
+						byProgram: [
+							{
+								programId: 1,
+								programName: 'Hope for Kids',
+								primaryMaterialName: "Teacher's Book (TB)",
+								secondaryMaterialName: 'Activity Book (AB)',
+								initPrimary: 100,
+								currPrimary: 80,
+								initSecondary: 200,
+								currSecondary: 160,
+							},
+						],
+					},
+					restocks: [
+						{
+							req_code: 'HFK-2026-001',
+							nation_name: 'Kenya',
+							program_id: 1,
+							program_name: 'Hope for Kids',
+							material_type: "Teacher's Book (TB)",
+							language: 'English (US)',
+							quantity: 50,
+							status: 'Pending ND Approval',
+						},
+					],
+				},
+			);
+			expect(screen.getByRole('heading', { name: 'National Stock' })).toBeTruthy();
+			expect(screen.getByText('HFK-2026-001')).toBeTruthy();
+			fireEvent.click(screen.getByRole('button', { name: /Add Books to Stock/ }));
+			expect(openAddBooks).toHaveBeenCalledWith(0, 'Kenya');
+			fireEvent.click(screen.getByRole('button', { name: /Request HFK Restock/ }));
+			expect(openRestock).toHaveBeenCalledWith(0, 'Kenya');
+
+			// Clicking a healthy stock balance opens the React stock detail modal (no Bootstrap).
+			const stockSection = screen.getByRole('region', { name: 'National Stock' });
+			fireEvent.click(within(stockSection).getByRole('button', { name: 'Hope for Kids' }));
+			expect(screen.getByRole('dialog', { name: 'Hope for Kids' })).toBeTruthy();
+			fireEvent.keyDown(document, { key: 'Escape' });
+
+			// Opening the HFK Restock approvals modal shows projected delta (80 + 50 = 130).
+			fireEvent.click(screen.getByRole('button', { name: /Hope for Kids Restock \(1\)/ }));
+			const hfkDlg = screen.getByRole('dialog', { name: 'Hope for Kids Restock Approvals' });
+			expect(within(hfkDlg).getByText('130')).toBeTruthy();
+		} finally {
+			delete window.EEMTS_Modals;
+		}
 	});
 
 	it('does not reuse the selectors the legacy governance listeners act on', () => {

@@ -278,6 +278,32 @@ const GLYPHS = {
 			<circle cx="12" cy="12" r="2" />
 		</>
 	),
+	pause: (
+		<>
+			<rect x="14" y="4" width="4" height="16" rx="1" />
+			<rect x="6" y="4" width="4" height="16" rx="1" />
+		</>
+	),
+	bookOpen: (
+		<>
+			<path d="M12 7v14" />
+			<path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+		</>
+	),
+	bookPlus: (
+		<>
+			<path d="M12 7v6" />
+			<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
+			<path d="M9 10h6" />
+		</>
+	),
+	alertTriangle: (
+		<>
+			<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+			<path d="M12 9v4" />
+			<path d="M12 17h.01" />
+		</>
+	),
 } satisfies Record<string, ReactElement>;
 
 export type IconName = keyof typeof GLYPHS;

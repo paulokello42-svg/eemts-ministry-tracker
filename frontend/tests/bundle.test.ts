@@ -46,9 +46,10 @@ describe.skipIf(!existsSync(bundlePath))('built bundle (assets/react/eemts-react
 		window.EEMTS_Legacy = makeLegacy({
 			workshops: [{ code: 'KEN-WS-001', programId: 1, programName: 'EE', nation: 'Kenya', status: 'Completed', storyCount: 1 }],
 			implementations: [{ code: 'KEN-IM-001', programId: 2, programName: 'Hope for Kids', nation: 'Kenya', status: 'Graduated', storyCount: 1 }],
+			strategicPlan: { year: 2026, totalCompleted: 1, totalTarget: 5, overallPct: 20, byProgram: [{ programId: 1, programName: 'EE', completed: 1, target: 5, pct: 20 }] },
 		}).bridge;
 		delete window.Chart;
-		window.EEMTS_GovernanceHub = makeGovernanceHub({ scopeType: 'nation', scopeKey: 'Kenya', displayName: 'Kenya', stories: [{ id: 1, recordType: 'workshop', recordCode: 'KEN-WS-001', storyTitle: 'Revival' }], stats: { workshopsTotal: 1, workshopsCompleted: 1 } }) as unknown as GovernanceHub;
+		window.EEMTS_GovernanceHub = makeGovernanceHub({ scopeType: 'nation', scopeKey: 'Kenya', displayName: 'Kenya', showStock: true, stories: [{ id: 1, recordType: 'workshop', recordCode: 'KEN-WS-001', storyTitle: 'Revival' }], stats: { workshopsTotal: 1, workshopsCompleted: 1 } }) as unknown as GovernanceHub;
 		window.EEMTS_CONFIG = { version: '6.9.1', restUrl: '/wp-json/eemts/v1', nonce: 'n', react: { screens: ['workshops', 'implementations', 'calendar', 'admin', 'analytics', 'stories', 'restocks', 'forms'], available: true } };
 		try {
 			runBundle();
@@ -73,16 +74,18 @@ describe.skipIf(!existsSync(bundlePath))('built bundle (assets/react/eemts-react
 			// No context yet: the admin screen renders its access notice without calling admin endpoints.
 			const adm = document.getElementById('pane-admin')!;
 			await waitFor(() => expect(adm.querySelector('[data-eemts-react-root]')?.textContent ?? '').toContain('available to administrators'));
-			// Analytics ranks Kenya and moves the legacy Strategic Plan card into its layout.
+			// Analytics ranks Kenya and renders Strategic Plan, Story Coach and Identity Wall natively in React.
 			const ana = document.getElementById('pane-analytics')!;
 			await waitFor(() => expect(ana.querySelector('[data-eemts-react-root] tbody')?.textContent ?? '').toContain('Kenya'));
-			expect(ana.querySelector('[data-eemts-react-root] #eemts-strategic-plan-card')).not.toBeNull();
+			expect(ana.querySelector('[data-eemts-react-root] section[aria-label="Annual Strategic Plan"]')).not.toBeNull();
+			expect(ana.querySelector('[data-eemts-react-root] aside[aria-label="EE Story Coaching"]')).not.toBeNull();
+			expect(ana.querySelector('[data-eemts-react-root] section[aria-label="Evangelism Explosion Identity Wall"]')).not.toBeNull();
 			const sto = document.getElementById('pane-stories')!;
 			await waitFor(() => expect(sto.querySelector('[data-eemts-react-root] article')?.textContent ?? '').toContain('Revival'));
-			// The governance hub: Kenya's hero, with the legacy National Stock card moved in.
+			// The governance hub: Kenya's hero and its native React National Stock section.
 			const gov = document.getElementById('pane-restocks')!;
 			await waitFor(() => expect(gov.querySelector('[data-eemts-react-root] h2')?.textContent ?? '').toBe('Kenya'));
-			expect(gov.querySelector('[data-eemts-react-root] #eemts-nation-stock-anchor')).not.toBeNull();
+			expect(gov.querySelector('[data-eemts-react-root] section[aria-label="National Stock"]')).not.toBeNull();
 			expect(gov.classList.contains('eemts-react-owned')).toBe(true);
 		} finally {
 			delete window.EEMTS_Legacy;
