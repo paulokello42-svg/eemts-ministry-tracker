@@ -202,7 +202,7 @@ describe('CalendarScreen', () => {
 		const menu = screen.getByRole('button', { name: /Schedule Workshop/ }).closest('ul')!;
 		expect(menu.style.position).toBe('fixed');
 		fireEvent.scroll(window);
-		expect(menu.classList.contains('show')).toBe(false);
+		expect(menu.classList.contains('is-open')).toBe(false);
 		fireEvent.click(addBtn);
 		fireEvent.click(screen.getByRole('button', { name: /Schedule Workshop/ }));
 		expect(fake.actions.addWorkshop).toHaveBeenCalledWith(undefined);

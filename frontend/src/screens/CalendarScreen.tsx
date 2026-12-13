@@ -70,7 +70,7 @@ function EventPill({ entry, iso, onOpen }: { entry: DayEntry; iso: string; onOpe
 				onOpen(ev);
 			}}
 		>
-			{ev.isPinned && <Icon name="pin" className="eemts-icon-xs flex-shrink-0" />}
+			{ev.isPinned && <Icon name="pin" className="eemts-icon-xs tw-shrink-0" />}
 			<span className="eemts-cal-pill-txt">{ev.title}</span>
 			<span className="eemts-cal-pill-tag eemts-tabular">{pillTag(ev, iso)}</span>
 		</button>
@@ -114,7 +114,7 @@ function DayCell({ cell, entries, isToday, week, onDay, onEvent }: { cell: GridC
 					>{`${extra} more...`}</button>
 				)}
 				{week && !entries.length && (
-					<div className="text-muted text-center py-4" style={{ fontSize: '0.74rem' }}>
+					<div className="tw-text-eemts-muted tw-text-center tw-py-6" style={{ fontSize: '0.74rem' }}>
 						—
 					</div>
 				)}
@@ -160,11 +160,11 @@ function AgendaView({
 	const items = agendaItems(events, cursor);
 	if (!items.length) {
 		return (
-			<div className="p-4">
+			<div className="tw-p-6">
 				<div className="eemts-gov-empty">
 					<div>No ministry events match the current filter.</div>
 					{hasFilters && (
-						<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold mt-2" onClick={onClearFilters}>
+						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-mt-2" onClick={onClearFilters}>
 							Clear Filters
 						</button>
 					)}
@@ -173,7 +173,7 @@ function AgendaView({
 		);
 	}
 	return (
-		<div className="p-3 p-md-4 d-flex flex-column gap-2">
+		<div className="tw-p-4 md:tw-p-6 tw-flex tw-flex-col tw-gap-2">
 			{items.map((it) =>
 				it.type === 'gap' ? (
 					<div className="eemts-cal-gap-divider" key={it.key}>
@@ -185,27 +185,27 @@ function AgendaView({
 						className={`eemts-cal-agenda-row${it.ev.isPinned ? ' is-pinned-row' : ''}`}
 						onClick={() => onEvent(it.ev)}
 					>
-						<div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+						<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2">
 							<button
 								type="button"
-								className="eemts-rx-row-trigger d-flex align-items-center gap-3 flex-wrap"
+								className="eemts-rx-row-trigger tw-flex tw-items-center tw-gap-4 tw-flex-wrap"
 								onClick={(e) => {
 									e.stopPropagation();
 									onEvent(it.ev);
 								}}
 							>
 								<span className="eemts-cal-agenda-date eemts-tabular">{fmtRangeShort(it.ev.startDate, it.ev.endDate)}</span>
-								<strong className="text-dark">{it.ev.title}</strong>
+								<strong className="tw-text-eemts-text">{it.ev.title}</strong>
 								{it.ev.isPinned && (
-									<span className="eemts-badge-gold d-inline-flex align-items-center gap-1">
+									<span className="eemts-badge-gold tw-inline-flex tw-items-center tw-gap-1">
 										<Icon name="pin" />
 										Pinned
 									</span>
 								)}
 							</button>
-							<div className="d-flex align-items-center gap-2">
+							<div className="tw-flex tw-items-center tw-gap-2">
 								{it.ev.nation && (
-									<span className="small fw-semibold text-dark">
+									<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text">
 										<FlagImg nation={it.ev.nation} className="eemts-real-flag-xs" decorative />
 										{it.ev.nation}
 									</span>
@@ -215,7 +215,7 @@ function AgendaView({
 								</span>
 								<button
 									type="button"
-									className={`btn btn-sm eemts-cal-pin-icon-btn${it.ev.isPinned ? ' is-pinned' : ''}`}
+									className={`eemts-ui-btn eemts-ui-btn-sm eemts-cal-pin-icon-btn${it.ev.isPinned ? ' is-pinned' : ''}`}
 									title={it.ev.isPinned ? 'Unpin event' : 'Mark event as pinned'}
 									aria-label={it.ev.isPinned ? `Unpin ${it.ev.code}` : `Pin ${it.ev.code}`}
 									aria-pressed={it.ev.isPinned}
@@ -228,11 +228,11 @@ function AgendaView({
 								</button>
 							</div>
 						</div>
-						<div className="eemts-cal-proportional-bar-row mt-2">
+						<div className="eemts-cal-proportional-bar-row tw-mt-2">
 							<div className="eemts-cal-proportional-track">
 								<div className="eemts-cal-proportional-fill" style={{ width: `${it.barPct}%`, background: it.ev.brandPrimary || '#003595' }} />
 							</div>
-							<span className="small text-muted eemts-tabular">{it.durationDays === 1 ? '1 day' : `${it.durationDays} days`}</span>
+							<span className="eemts-ui-small tw-text-eemts-muted eemts-tabular">{it.durationDays === 1 ? '1 day' : `${it.durationDays} days`}</span>
 						</div>
 					</div>
 				),
@@ -276,11 +276,11 @@ function AddEventMenu({ onAdd }: { onAdd: (kind: 'workshop' | 'implementation') 
 		onAdd(kind);
 	};
 	return (
-		<div className="dropdown" ref={ref}>
+		<div className="eemts-ui-menu-anchor" ref={ref}>
 			<button
 				ref={btnRef}
 				type="button"
-				className={`btn btn-sm eemts-btn-primary fw-semibold dropdown-toggle d-inline-flex align-items-center gap-1${open ? ' show' : ''}`}
+				className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary tw-font-semibold eemts-ui-caret tw-inline-flex tw-items-center tw-gap-1"
 				aria-haspopup="menu"
 				aria-expanded={open}
 				onClick={toggle}
@@ -288,14 +288,14 @@ function AddEventMenu({ onAdd }: { onAdd: (kind: 'workshop' | 'implementation') 
 				<Icon name="plus" />
 				<span>{tr('Add Event')}</span>
 			</button>
-			<ul className={`dropdown-menu dropdown-menu-end eemts-dropdown-menu${open ? ' show' : ''}`} style={open ? place : undefined}>
+			<ul className={`eemts-ui-menu is-end eemts-dropdown-menu${open ? ' is-open' : ''}`} style={open ? place : undefined}>
 				<li>
-					<button type="button" className="dropdown-item small fw-semibold py-2 d-flex align-items-center gap-2" onClick={() => pick('workshop')}>
+					<button type="button" className="eemts-ui-menu-item eemts-ui-small tw-font-semibold tw-py-2 tw-flex tw-items-center tw-gap-2" onClick={() => pick('workshop')}>
 						<Icon name="calendarPlus" className="eemts-icon-xs eemts-text-blue" /> Schedule Workshop
 					</button>
 				</li>
 				<li>
-					<button type="button" className="dropdown-item small fw-semibold py-2 d-flex align-items-center gap-2" onClick={() => pick('implementation')}>
+					<button type="button" className="eemts-ui-menu-item eemts-ui-small tw-font-semibold tw-py-2 tw-flex tw-items-center tw-gap-2" onClick={() => pick('implementation')}>
 						<Icon name="church" className="eemts-icon-xs eemts-text-green" /> Schedule Implementation
 					</button>
 				</li>
@@ -403,8 +403,8 @@ export function CalendarScreen() {
 	if (loadError) return <LoadErrorAlert message={loadError} />;
 	return (
 		<div className="eemts-rx-calendar">
-			<div className="eemts-cal-single-toolbar mb-3">
-				<div className="eemts-seg-pills flex-shrink-0" role="tablist" aria-label="Event type">
+			<div className="eemts-cal-single-toolbar tw-mb-4">
+				<div className="eemts-seg-pills tw-shrink-0" role="tablist" aria-label="Event type">
 					{TYPE_TABS.map((t, idx) => (
 						<button
 							key={t.id}
@@ -415,37 +415,37 @@ export function CalendarScreen() {
 							className={`eemts-seg-pill${type === t.id ? ' is-active' : ''}`}
 							onClick={() => setType(t.id)}
 						>
-							<span>{tr(t.label)}</span> <span className="eemts-tabular opacity-75 ms-1">{`(${counts[t.id]})`}</span>
+							<span>{tr(t.label)}</span> <span className="eemts-tabular tw-opacity-75 tw-ms-1">{`(${counts[t.id]})`}</span>
 						</button>
 					))}
 				</div>
 				<div className="eemts-cal-toolbar-right">
-					<select className="form-select form-select-sm eemts-cal-view-sel" aria-label="Filter Event Status" value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
+					<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm eemts-cal-view-sel" aria-label="Filter Event Status" value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
 						<option value="all">All Statuses</option>
 						<option value="upcoming">Upcoming &amp; Ongoing</option>
 						<option value="completed">Completed / Graduated</option>
 					</select>
 					<div className="eemts-cal-search-wrap">
-						<Icon name="search" className="eemts-icon-xs text-muted" />
+						<Icon name="search" className="eemts-icon-xs tw-text-eemts-muted" />
 						<input type="text" className="eemts-cal-search-input" placeholder="Search events, churches, cities..." aria-label="Search events" value={query} onChange={(e) => setQuery(e.target.value)} />
 					</div>
 				</div>
 			</div>
 
-			<section className="eemts-card p-0 overflow-hidden mb-4" aria-label="Ministry Calendar">
+			<section className="eemts-card tw-p-0 tw-overflow-hidden tw-mb-6" aria-label="Ministry Calendar">
 				<div className="eemts-cal-board-head">
-					<div className="d-flex align-items-center gap-3">
+					<div className="tw-flex tw-items-center tw-gap-4">
 						<button type="button" className="eemts-cal-date-tile" title="Today's Date — Click to jump to Today" onClick={() => setCursor(localToday())}>
 							<span className="eemts-cal-tile-mon">{today.toLocaleDateString('en-US', { month: 'short' }).toUpperCase()}</span>
 							<span className="eemts-cal-tile-day eemts-tabular">{pad2(today.getDate())}</span>
 						</button>
 						<div>
-							<h4 className="eemts-card-title mb-0">{cursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h4>
+							<h4 className="eemts-card-title tw-mb-0">{cursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h4>
 							{viewMode === 'week' && <div className="eemts-card-sub eemts-tabular">{fmtRangeShort(toIsoDate(weekStart), toIsoDate(addDays(weekStart, 6)))}</div>}
 						</div>
 					</div>
 
-					<div className="d-flex align-items-center gap-2 flex-wrap ms-auto">
+					<div className="tw-flex tw-items-center tw-gap-2 tw-flex-wrap tw-ms-auto">
 						<div className="eemts-cal-nav-group" role="group" aria-label="Calendar Navigation">
 							<button type="button" className="eemts-cal-grp-btn" aria-label="Previous period" onClick={() => setCursor((c) => shiftCursor(c, viewMode, -1))}>
 								<Icon name="chevronLeft" />
@@ -472,19 +472,19 @@ export function CalendarScreen() {
 
 				<div id="eemts-rx-cal-panel" role="tabpanel" className="eemts-rx-cal-canvas">
 					{isLoading && !all.length ? (
-						<div className="p-4" aria-busy="true" aria-label="Loading calendar">
-							<div className="eemts-skel mb-3" style={{ height: 42, width: '100%' }} />
-							<div className="eemts-skel mb-2" style={{ height: 180, width: '100%' }} />
+						<div className="tw-p-6" aria-busy="true" aria-label="Loading calendar">
+							<div className="eemts-skel tw-mb-4" style={{ height: 42, width: '100%' }} />
+							<div className="eemts-skel tw-mb-2" style={{ height: 180, width: '100%' }} />
 						</div>
 					) : viewMode === 'agenda' ? (
 						<AgendaView events={filtered} cursor={cursor} onEvent={openEvent} onPin={(ev) => void togglePin(ev)} hasFilters={hasFilters} onClearFilters={clearFilters} />
 					) : (
 						<>
 							{hasFilters && !filtered.length && (
-								<div className="px-3 px-md-4 pt-3">
-									<div className="eemts-gov-empty py-2">
+								<div className="tw-px-4 md:tw-px-6 tw-pt-4">
+									<div className="eemts-gov-empty tw-py-2">
 										No events match the current filter.{' '}
-										<button type="button" className="btn btn-sm btn-link p-0 ms-1 fw-semibold" onClick={clearFilters}>
+										<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-link tw-p-0 tw-ms-1 tw-font-semibold" onClick={clearFilters}>
 											Clear Filters
 										</button>
 									</div>
@@ -503,11 +503,11 @@ export function CalendarScreen() {
 				title={modalEvent ? modalEvent.title : modal?.kind === 'day' ? longDate(modal.iso) : ''}
 				footer={
 					modalEvent ? (
-						<div className="d-flex align-items-center gap-2 flex-wrap">
+						<div className="tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
 							{canPin && modalEvent.code && (
 								<button
 									type="button"
-									className={`btn btn-sm ${modalEvent.isPinned ? 'eemts-btn-light-blue' : 'eemts-btn-outline'} fw-semibold d-inline-flex align-items-center gap-1`}
+									className={`eemts-ui-btn eemts-ui-btn-sm ${modalEvent.isPinned ? 'eemts-btn-light-blue' : 'eemts-btn-outline'} tw-font-semibold tw-inline-flex tw-items-center tw-gap-1`}
 									disabled={pinBusy}
 									aria-pressed={modalEvent.isPinned}
 									onClick={() => void togglePin(modalEvent)}
@@ -518,7 +518,7 @@ export function CalendarScreen() {
 							)}
 							<button
 								type="button"
-								className="btn btn-sm eemts-btn-primary fw-semibold"
+								className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary tw-font-semibold"
 								onClick={() => {
 									setModal(null);
 									legacy.actions.openRecordInTab(modalEvent.kind, modalEvent.code);
@@ -533,11 +533,11 @@ export function CalendarScreen() {
 				{modalEvent ? (
 					<EventDetails ev={modalEvent} />
 				) : modal?.kind === 'day' && modal.events.length ? (
-					<div className="d-flex flex-column gap-2">
+					<div className="tw-flex tw-flex-col tw-gap-2">
 						{modal.events.map((ev) => (
 							<div
 								key={ev.id}
-								className="eemts-cal-event-card p-3"
+								className="eemts-cal-event-card tw-p-4"
 								role="button"
 								tabIndex={0}
 								onClick={() => openEvent(ev)}
@@ -548,8 +548,8 @@ export function CalendarScreen() {
 									}
 								}}
 							>
-								<div className="d-flex justify-content-between align-items-center mb-1">
-									<strong className="small text-dark">{ev.title}</strong>
+								<div className="tw-flex tw-justify-between tw-items-center tw-mb-1">
+									<strong className="eemts-ui-small tw-text-eemts-text">{ev.title}</strong>
 									<span className="eemts-cal-code-pill eemts-tabular">{ev.code}</span>
 								</div>
 								<div className="eemts-card-sub">
@@ -563,11 +563,11 @@ export function CalendarScreen() {
 					<div className="eemts-gov-empty">
 						No events scheduled on this date.
 						{canAdd && (
-							<div className="d-flex flex-wrap justify-content-center gap-2 mt-3">
-								<button type="button" className="btn btn-sm eemts-btn-primary fw-semibold" onClick={() => add('workshop', modal.iso)}>
+							<div className="tw-flex tw-flex-wrap tw-justify-center tw-gap-2 tw-mt-4">
+								<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary tw-font-semibold" onClick={() => add('workshop', modal.iso)}>
 									+ Schedule Workshop
 								</button>
-								<button type="button" className="btn btn-sm eemts-btn-green fw-semibold" onClick={() => add('implementation', modal.iso)}>
+								<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-green tw-font-semibold" onClick={() => add('implementation', modal.iso)}>
 									+ Schedule Implementation
 								</button>
 							</div>

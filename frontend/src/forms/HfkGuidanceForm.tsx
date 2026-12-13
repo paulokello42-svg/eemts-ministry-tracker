@@ -175,7 +175,7 @@ export function HfkGuidanceForm({ request, onClose }: { request: GuidanceRequest
 						<strong>
 							{reqCode} • {nation}
 						</strong>
-						<span className="badge bg-secondary">{str(row.status)}</span>
+						<span className="eemts-soft-badge">{str(row.status)}</span>
 					</div>
 					<div className="tw-text-eemts-muted">
 						Requested{' '}

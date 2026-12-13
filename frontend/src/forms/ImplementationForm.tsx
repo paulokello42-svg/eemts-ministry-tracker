@@ -368,9 +368,9 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 											['No', 'No — Halting / Concluded'],
 										] as const
 									).map(([val, text]) => (
-										<div key={val} className="form-check">
-											<input className={`form-check-input${errors.continuing ? ' is-invalid' : ''}`} type="radio" id={id(`cont-${val}`)} name={id('continuing')} checked={values.continuing === val} onChange={() => set('continuing', val)} />
-											<label className="form-check-label eemts-ui-small tw-font-bold" htmlFor={id(`cont-${val}`)}>
+										<div key={val} className="eemts-ui-choice">
+											<input className="eemts-ui-radio" type="radio" id={id(`cont-${val}`)} name={id('continuing')} checked={values.continuing === val} aria-invalid={Boolean(errors.continuing)} onChange={() => set('continuing', val)} />
+											<label className="eemts-ui-small tw-font-bold" htmlFor={id(`cont-${val}`)}>
 												{text}
 											</label>
 										</div>

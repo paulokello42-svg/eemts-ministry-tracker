@@ -144,8 +144,8 @@ describe('AdminScreen', () => {
 		await screen.findByText('grace@ee.org');
 		const list = screen.getByRole('listbox', { name: /Assign Role/ });
 		const chips = screen.getByRole('group', { name: /Assign Role/ });
-		expect(list.className).toContain('d-none d-md-block');
-		expect(chips.className).toContain('d-md-none');
+		expect(list.className).toContain('tw-hidden md:tw-block');
+		expect(chips.className).toContain('md:tw-hidden');
 		fireEvent.click(screen.getByRole('button', { name: 'Data Clerk' }));
 		expect(screen.getByRole('button', { name: 'Data Clerk' }).getAttribute('aria-pressed')).toBe('true');
 		expect((list as HTMLSelectElement).selectedOptions[0]?.value).toBe('Data Clerk');

@@ -9,6 +9,7 @@ import { TableBodySkeleton } from '../components/Skeleton';
 import { apiFetch, apiPost } from '../legacy';
 import { tr } from '../i18n';
 import { toastError } from '../records/RecordTable';
+import { FieldError as UiFieldError } from '../ui';
 import { useLegacyState } from '../useLegacyState';
 import { usePaneOpened } from '../usePaneOpened';
 import {
@@ -37,11 +38,7 @@ function errorMessage(err: unknown, fallback: string): string {
 }
 
 function FieldError({ id, message }: { id: string; message?: string }) {
-	return message ? (
-		<div className="invalid-feedback d-block" id={id}>
-			{message}
-		</div>
-	) : null;
+	return <UiFieldError id={id}>{message}</UiFieldError>;
 }
 
 function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: AdminRole[]; rolesError: string; onRetryRoles: () => void; onSaved: () => Promise<void> }) {
@@ -102,14 +99,14 @@ function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: A
 
 	return (
 		<form noValidate onSubmit={(e) => void submit(e)} aria-label="Grant or update user access">
-			<div className="row g-2">
-				<div className="col-md-6">
-					<label className="visually-hidden" htmlFor={`${uid}-fullName`}>
+			<div className="tw-grid tw-grid-cols-12 tw-gap-2">
+				<div className="tw-col-span-12 md:tw-col-span-6">
+					<label className="tw-sr-only" htmlFor={`${uid}-fullName`}>
 						Full Name
 					</label>
 					<input
 						type="text"
-						className={`form-control form-control-sm eemts-pill-input${errors.fullName ? ' is-invalid' : ''}`}
+						className="eemts-ui-control eemts-ui-control-sm eemts-pill-input"
 						placeholder="Full Name *"
 						value={values.fullName}
 						onChange={(e) => set('fullName', e.target.value)}
@@ -117,13 +114,13 @@ function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: A
 					/>
 					<FieldError id={`${uid}-fullName-err`} message={errors.fullName} />
 				</div>
-				<div className="col-md-6">
-					<label className="visually-hidden" htmlFor={`${uid}-email`}>
+				<div className="tw-col-span-12 md:tw-col-span-6">
+					<label className="tw-sr-only" htmlFor={`${uid}-email`}>
 						Email Address
 					</label>
 					<input
 						type="email"
-						className={`form-control form-control-sm eemts-pill-input${errors.email ? ' is-invalid' : ''}`}
+						className="eemts-ui-control eemts-ui-control-sm eemts-pill-input"
 						placeholder="Email Address *"
 						value={values.email}
 						onChange={(e) => set('email', e.target.value)}
@@ -131,14 +128,14 @@ function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: A
 					/>
 					<FieldError id={`${uid}-email-err`} message={errors.email} />
 				</div>
-				<div className="col-12">
-					<label className="form-label small fw-semibold mb-1" htmlFor={`${uid}-roles`} id={`${uid}-roles-lbl`}>
-						Assign Role(s) <span className="text-muted fw-normal d-none d-md-inline">(Hold Ctrl/Cmd to select multiple)</span>
+				<div className="tw-col-span-12">
+					<label className="eemts-ui-label eemts-ui-small tw-font-semibold tw-mb-1" htmlFor={`${uid}-roles`} id={`${uid}-roles-lbl`}>
+						Assign Role(s) <span className="tw-text-eemts-muted tw-font-normal tw-hidden md:tw-inline">(Hold Ctrl/Cmd to select multiple)</span>
 					</label>
 					<select
 						multiple
 						size={4}
-						className={`form-select form-select-sm eemts-rx-role-select d-none d-md-block${errors.roles ? ' is-invalid' : ''}`}
+						className="eemts-ui-control eemts-ui-control-sm eemts-rx-role-select tw-hidden md:tw-block"
 						value={values.roles}
 						onChange={(e) =>
 							set(
@@ -157,7 +154,7 @@ function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: A
 					{roles.length > 0 && (
 						<div
 							id={`${uid}-roles-chips`}
-							className="eemts-rx-role-chips mt-md-2 d-md-none"
+							className="eemts-rx-role-chips md:tw-mt-2 md:tw-hidden"
 							role="group"
 							aria-labelledby={`${uid}-roles-lbl`}
 							aria-describedby={errors.roles ? `${uid}-roles-err` : undefined}
@@ -179,22 +176,22 @@ function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: A
 						</div>
 					)}
 					{rolesError && (
-						<div className="small eemts-rx-danger-text mt-1" role="alert">
+						<div className="eemts-ui-small eemts-rx-danger-text tw-mt-1" role="alert">
 							{rolesError}{' '}
-							<button type="button" className="btn btn-sm btn-link p-0 fw-semibold" onClick={onRetryRoles}>
+							<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-link tw-p-0 tw-font-semibold" onClick={onRetryRoles}>
 								Retry
 							</button>
 						</div>
 					)}
 					<FieldError id={`${uid}-roles-err`} message={errors.roles} />
 				</div>
-				<div className="col-md-6">
-					<label className="visually-hidden" htmlFor={`${uid}-scope`}>
+				<div className="tw-col-span-12 md:tw-col-span-6">
+					<label className="tw-sr-only" htmlFor={`${uid}-scope`}>
 						Scope
 					</label>
 					<input
 						type="text"
-						className={`form-control form-control-sm eemts-pill-input${errors.scope ? ' is-invalid' : ''}`}
+						className="eemts-ui-control eemts-ui-control-sm eemts-pill-input"
 						placeholder="Scope (e.g. East Africa or Uganda, Kenya)"
 						value={values.scope}
 						onChange={(e) => set('scope', e.target.value)}
@@ -203,14 +200,14 @@ function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: A
 					<FieldError id={`${uid}-scope-err`} message={errors.scope} />
 				</div>
 				{notice && (
-					<div className="col-12">
-						<div className={`small mb-0 ${notice.tone === 'danger' ? 'text-danger' : 'text-muted'}`} role={notice.tone === 'danger' ? 'alert' : 'status'}>
+					<div className="tw-col-span-12">
+						<div className={`eemts-ui-small tw-mb-0 ${notice.tone === 'danger' ? 'eemts-rx-danger-text' : 'tw-text-eemts-muted'}`} role={notice.tone === 'danger' ? 'alert' : 'status'}>
 							{notice.text}
 						</div>
 					</div>
 				)}
-				<div className="col-12 mt-2">
-					<button type="submit" className="btn btn-sm eemts-btn-primary fw-semibold px-3" disabled={saving}>
+				<div className="tw-col-span-12 tw-mt-2">
+					<button type="submit" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary tw-font-semibold tw-px-4" disabled={saving}>
 						{saving ? 'Saving...' : 'Save User Access'}
 					</button>
 				</div>
@@ -221,15 +218,15 @@ function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: A
 
 function UsersTable({ load, onRevoke, onRetry, revoking }: { load: Load<AdminUser[]>; onRevoke: (u: AdminUser) => void; onRetry: () => void; revoking: string | null }) {
 	return (
-		<div className="table-responsive mt-4">
-			<table className="table eemts-airy-table table-sm align-middle mb-0">
+		<div className="eemts-ui-table-wrap tw-mt-6">
+			<table className="eemts-ui-table eemts-airy-table tw-align-middle tw-mb-0">
 				<thead>
 					<tr>
 						<th>{tr('Name')}</th>
 						<th>{tr('Role')}</th>
 						<th>{tr('Scope')}</th>
 						<th>
-							<span className="visually-hidden">Actions</span>
+							<span className="tw-sr-only">Actions</span>
 						</th>
 					</tr>
 				</thead>
@@ -238,9 +235,9 @@ function UsersTable({ load, onRevoke, onRetry, revoking }: { load: Load<AdminUse
 						<TableBodySkeleton rows={3} colSpan={4} />
 					) : load.status === 'error' ? (
 						<tr>
-							<td colSpan={4} className="text-center py-3" role="alert">
-								<span className="eemts-rx-danger-text small me-2">{load.message}</span>
-								<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold" onClick={onRetry}>
+							<td colSpan={4} className="tw-text-center tw-py-4" role="alert">
+								<span className="eemts-rx-danger-text eemts-ui-small tw-me-2">{load.message}</span>
+								<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" onClick={onRetry}>
 									Retry
 								</button>
 							</td>
@@ -250,14 +247,14 @@ function UsersTable({ load, onRevoke, onRetry, revoking }: { load: Load<AdminUse
 							<tr key={String(u.id)}>
 								<td>
 									<strong>{u.full_name}</strong>
-									<div className="small text-muted">{u.email}</div>
+									<div className="eemts-ui-small tw-text-eemts-muted">{u.email}</div>
 								</td>
 								<td>{u.role}</td>
-								<td className="small">{u.jurisdiction_scope}</td>
+								<td className="eemts-ui-small">{u.jurisdiction_scope}</td>
 								<td>
 									<button
 										type="button"
-										className="btn btn-sm btn-outline-danger"
+										className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-danger-outline"
 										title="Revoke access"
 										aria-label={`Revoke access for ${u.full_name}`}
 										disabled={revoking === String(u.id)}
@@ -270,7 +267,7 @@ function UsersTable({ load, onRevoke, onRetry, revoking }: { load: Load<AdminUse
 						))
 					) : (
 						<tr>
-							<td colSpan={4} className="text-center text-muted">
+							<td colSpan={4} className="tw-text-center tw-text-eemts-muted">
 								No users added yet.
 							</td>
 						</tr>
@@ -283,10 +280,10 @@ function UsersTable({ load, onRevoke, onRetry, revoking }: { load: Load<AdminUse
 
 function AuditCard({ load, onRetry }: { load: Load<AuditLog[]>; onRetry: () => void }) {
 	return (
-		<div className="eemts-card p-3 p-md-4">
-			<h6 className="eemts-card-title mb-3">{tr('Recent System Audit Log')}</h6>
-			<div className="table-responsive" style={{ maxHeight: 380, overflow: 'auto' }}>
-				<table className="table eemts-airy-table table-sm align-middle mb-0 small">
+		<div className="eemts-card tw-p-4 md:tw-p-6">
+			<h6 className="eemts-card-title tw-mb-4">{tr('Recent System Audit Log')}</h6>
+			<div className="eemts-ui-table-wrap" style={{ maxHeight: 380, overflow: 'auto' }}>
+				<table className="eemts-ui-table eemts-airy-table tw-align-middle tw-mb-0 eemts-ui-small">
 					<thead>
 						<tr>
 							<th>{tr('Time')}</th>
@@ -300,9 +297,9 @@ function AuditCard({ load, onRetry }: { load: Load<AuditLog[]>; onRetry: () => v
 							<TableBodySkeleton rows={4} colSpan={4} />
 						) : load.status === 'error' ? (
 							<tr>
-								<td colSpan={4} className="text-center py-3" role="alert">
-									<span className="eemts-rx-danger-text small me-2">{load.message}</span>
-									<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold" onClick={onRetry}>
+								<td colSpan={4} className="tw-text-center tw-py-4" role="alert">
+									<span className="eemts-rx-danger-text eemts-ui-small tw-me-2">{load.message}</span>
+									<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" onClick={onRetry}>
 										Retry
 									</button>
 								</td>
@@ -310,7 +307,7 @@ function AuditCard({ load, onRetry }: { load: Load<AuditLog[]>; onRetry: () => v
 						) : load.data.length ? (
 							load.data.map((l, i) => (
 								<tr key={String(l.id ?? `${l.logged_at}-${i}`)}>
-									<td className="text-nowrap">{l.logged_at}</td>
+									<td className="tw-whitespace-nowrap">{l.logged_at}</td>
 									<td>{l.user_name}</td>
 									<td>
 										<span className="eemts-soft-badge">{l.action_type}</span>
@@ -320,7 +317,7 @@ function AuditCard({ load, onRetry }: { load: Load<AuditLog[]>; onRetry: () => v
 							))
 						) : (
 							<tr>
-								<td colSpan={4} className="text-center text-muted">
+								<td colSpan={4} className="tw-text-center tw-text-eemts-muted">
 									No audit events recorded yet.
 								</td>
 							</tr>
@@ -353,14 +350,14 @@ function SystemLogsCard() {
 	}, [level, refresh]);
 
 	return (
-		<div className="eemts-card p-4">
-			<div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+		<div className="eemts-card tw-p-6">
+			<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-4">
 				<div>
-					<h6 className="eemts-card-title mb-0">{tr('EEMTS System Logs & Performance Telemetry')}</h6>
+					<h6 className="eemts-card-title tw-mb-0">{tr('EEMTS System Logs & Performance Telemetry')}</h6>
 					<div className="eemts-card-sub">{load.status === 'ready' ? systemLogSummary(load.data.stats) : DEFAULT_SYSLOG_SUMMARY}</div>
 				</div>
-				<div className="d-flex flex-wrap align-items-center gap-2">
-					<select className="form-select form-select-sm eemts-pill-input w-auto" aria-label="Log level" value={level} onChange={(e) => setLevel(e.target.value)}>
+				<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
+					<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm eemts-pill-input tw-w-auto" aria-label="Log level" value={level} onChange={(e) => setLevel(e.target.value)}>
 						<option value="">All Levels</option>
 						{LOG_LEVELS.map((l) => (
 							<option key={l} value={l}>
@@ -368,20 +365,20 @@ function SystemLogsCard() {
 							</option>
 						))}
 					</select>
-					<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold" disabled={load.status === 'loading'} onClick={() => void refresh(level)}>
-						<Icon name="refresh" className="eemts-icon-xs me-1" /> Refresh
+					<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" disabled={load.status === 'loading'} onClick={() => void refresh(level)}>
+						<Icon name="refresh" className="eemts-icon-xs tw-me-1" /> Refresh
 					</button>
 				</div>
 			</div>
-			<div className="table-responsive" style={{ maxHeight: 360, overflow: 'auto' }}>
-				<table className="table eemts-airy-table table-sm align-middle mb-0 small">
+			<div className="eemts-ui-table-wrap" style={{ maxHeight: 360, overflow: 'auto' }}>
+				<table className="eemts-ui-table eemts-airy-table tw-align-middle tw-mb-0 eemts-ui-small">
 					<thead>
 						<tr>
 							<th>{tr('Time')}</th>
 							<th>{tr('Level')}</th>
 							<th>{tr('Category')}</th>
 							<th>{tr('Message')}</th>
-							<th className="text-end">{tr('Speed')}</th>
+							<th className="tw-text-end">{tr('Speed')}</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -389,9 +386,9 @@ function SystemLogsCard() {
 							<TableBodySkeleton rows={4} colSpan={5} />
 						) : load.status === 'error' ? (
 							<tr>
-								<td colSpan={5} className="text-center py-3" role="alert">
-									<span className="eemts-rx-danger-text small me-2">{load.message}</span>
-									<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold" onClick={() => void refresh(level)}>
+								<td colSpan={5} className="tw-text-center tw-py-4" role="alert">
+									<span className="eemts-rx-danger-text eemts-ui-small tw-me-2">{load.message}</span>
+									<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" onClick={() => void refresh(level)}>
 										Retry
 									</button>
 								</td>
@@ -399,20 +396,20 @@ function SystemLogsCard() {
 						) : load.data.logs.length ? (
 							load.data.logs.map((r, i) => (
 								<tr key={String(r.id ?? `${r.logged_at}-${i}`)}>
-									<td className="text-nowrap">{r.logged_at}</td>
+									<td className="tw-whitespace-nowrap">{r.logged_at}</td>
 									<td>
-										<span className={`badge ${levelClass(r.level)}`}>{r.level}</span>
+										<span className={`eemts-ui-badge ${levelClass(r.level)}`}>{r.level}</span>
 									</td>
 									<td>
 										<code>{r.category}</code>
 									</td>
 									<td>{r.message}</td>
-									<td className="text-end text-nowrap">{durationText(r.duration_ms)}</td>
+									<td className="tw-text-end tw-whitespace-nowrap">{durationText(r.duration_ms)}</td>
 								</tr>
 							))
 						) : (
 							<tr>
-								<td colSpan={5} className="text-center text-muted py-3">
+								<td colSpan={5} className="tw-text-center tw-text-eemts-muted tw-py-4">
 									No EEMTS system log entries found.
 								</td>
 							</tr>
@@ -476,34 +473,34 @@ export function AdminScreen() {
 
 	if (isLoadingCtx) {
 		return (
-			<div className="eemts-card p-3 p-md-4 eemts-rx-admin" aria-busy="true" aria-label="Loading admin console">
-				<div className="eemts-skel eemts-skel-lg mb-3" style={{ width: '36%' }} />
-				<div className="eemts-skel mb-2" style={{ width: '100%', height: 120 }} />
+			<div className="eemts-card tw-p-4 md:tw-p-6 eemts-rx-admin" aria-busy="true" aria-label="Loading admin console">
+				<div className="eemts-skel eemts-skel-lg tw-mb-4" style={{ width: '36%' }} />
+				<div className="eemts-skel tw-mb-2" style={{ width: '100%', height: 120 }} />
 			</div>
 		);
 	}
 
 	if (!allowed) {
 		return (
-			<div className="eemts-card p-3 p-md-4 eemts-rx-admin">
-				<p className="text-muted mb-0">The admin console is available to administrators and user managers.</p>
+			<div className="eemts-card tw-p-4 md:tw-p-6 eemts-rx-admin">
+				<p className="tw-text-eemts-muted tw-mb-0">The admin console is available to administrators and user managers.</p>
 			</div>
 		);
 	}
 
 	return (
-		<div className="row g-4 eemts-rx-admin">
-			<div className="col-lg-6">
-				<div className="eemts-card p-3 p-md-4">
-					<h6 className="eemts-card-title mb-3">{tr('Grant / Update User Access')}</h6>
+		<div className="tw-grid tw-grid-cols-12 tw-gap-6 eemts-rx-admin">
+			<div className="tw-col-span-12 lg:tw-col-span-6">
+				<div className="eemts-card tw-p-4 md:tw-p-6">
+					<h6 className="eemts-card-title tw-mb-4">{tr('Grant / Update User Access')}</h6>
 					<UserAccessCard roles={roles} rolesError={rolesError} onRetryRoles={() => void loadConsole()} onSaved={loadConsole} />
 					<UsersTable load={users} onRevoke={(u) => void revoke(u)} onRetry={() => void loadConsole()} revoking={revoking} />
 				</div>
 			</div>
-			<div className="col-lg-6">
+			<div className="tw-col-span-12 lg:tw-col-span-6">
 				<AuditCard load={audit} onRetry={() => void loadConsole()} />
 			</div>
-			<div className="col-12">
+			<div className="tw-col-span-12">
 				<SystemLogsCard />
 			</div>
 		</div>

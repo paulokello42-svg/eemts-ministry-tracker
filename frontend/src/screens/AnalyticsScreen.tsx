@@ -111,13 +111,13 @@ function CollapseButton({ collapsed, onToggle, show, hide, label }: { collapsed:
 	return (
 		<button
 			type="button"
-			className={`btn btn-sm eemts-btn-outline fw-semibold flex-shrink-0 text-nowrap ${show ? 'py-1 px-3' : ''}`}
+			className={`eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-shrink-0 tw-whitespace-nowrap ${show ? 'tw-py-1 tw-px-4' : ''}`}
 			aria-expanded={!collapsed}
 			title={label}
 			aria-label={show ? undefined : label}
 			onClick={onToggle}
 		>
-			<Icon name={collapsed ? 'chevronDown' : 'chevronUp'} className={show ? 'eemts-icon-xs me-1' : 'eemts-icon-xs'} />
+			<Icon name={collapsed ? 'chevronDown' : 'chevronUp'} className={show ? 'eemts-icon-xs tw-me-1' : 'eemts-icon-xs'} />
 			{show && hide && <span>{tr(collapsed ? show : hide)}</span>}
 		</button>
 	);
@@ -164,12 +164,12 @@ function Gauge({ metric }: { metric: GaugeMetric }) {
 function OverdueBadge({ row, podium }: { row: LeaderRow; podium?: boolean }) {
 	if (row.dueGrad > 0) {
 		return podium ? (
-			<span className="eemts-badge-red mt-2">{`${row.dueGrad} Overdue (−${row.penalty} pts)`}</span>
+			<span className="eemts-badge-red tw-mt-2">{`${row.dueGrad} Overdue (−${row.penalty} pts)`}</span>
 		) : (
 			<span className="eemts-badge-red eemts-lb-status-pill" title={`Penalty: -50 pts × ${row.dueGrad} overdue graduations`}>{`${row.dueGrad} Overdue (−${row.penalty})`}</span>
 		);
 	}
-	return podium ? <span className="eemts-badge-green-soft mt-2">On Schedule</span> : <span className="eemts-badge-green-soft eemts-lb-status-pill">Healthy</span>;
+	return podium ? <span className="eemts-badge-green-soft tw-mt-2">On Schedule</span> : <span className="eemts-badge-green-soft eemts-lb-status-pill">Healthy</span>;
 }
 
 /** Click or Enter / Space on a leaderboard nation drills the whole portal down to it. */
@@ -244,11 +244,11 @@ export function AnalyticsScreen() {
 		return (
 			<div className="eemts-rx-analytics">
 				<KpiSkeletonStrip />
-				<div className="eemts-card p-3 p-md-4 mb-4" aria-busy="true">
-					<div className="eemts-skel eemts-skel-lg mb-3" style={{ width: '32%' }} />
+				<div className="eemts-card tw-p-4 md:tw-p-6 tw-mb-6" aria-busy="true">
+					<div className="eemts-skel eemts-skel-lg tw-mb-4" style={{ width: '32%' }} />
 					<div className="eemts-skel" style={{ height: 220, width: '100%' }} />
 				</div>
-				<div className="eemts-card p-3 p-md-4">
+				<div className="eemts-card tw-p-4 md:tw-p-6">
 					<TableSkeleton rows={4} cols={5} label="Loading leaderboard" />
 				</div>
 			</div>
@@ -258,16 +258,16 @@ export function AnalyticsScreen() {
 	return (
 		<div className="eemts-rx-analytics">
 			{/* HERO: KPIs + trajectory (left) | Story Tracker + EE Story Coaching (right) */}
-			<div className="d-flex justify-content-between align-items-center mb-2">
+			<div className="tw-flex tw-justify-between tw-items-center tw-mb-2">
 				<span className="eemts-section-eyebrow">OVERVIEW</span>
 				<CollapseButton collapsed={heroCollapsed} onToggle={toggleHero} show="Show Overview" hide="Hide Overview" />
 			</div>
-			<div className="row g-4 mb-4 mb-xl-5 align-items-stretch" style={heroCollapsed ? { display: 'none' } : undefined} data-section="hero">
-				<div className="col-xl-8 d-flex flex-column gap-4">
-					<div className="row g-3 g-md-4">
+			<div className="tw-grid tw-grid-cols-12 tw-gap-6 tw-mb-6 xl:tw-mb-12 tw-items-stretch" style={heroCollapsed ? { display: 'none' } : undefined} data-section="hero">
+				<div className="tw-col-span-12 xl:tw-col-span-8 tw-flex tw-flex-col tw-gap-6">
+					<div className="tw-grid tw-grid-cols-12 tw-gap-4 md:tw-gap-6">
 						{m.kpis.map((k) => (
-							<div className="col-6 col-md-3" key={k.key}>
-								<button type="button" className="eemts-mini-kpi w-100 text-start" title="View details" onClick={() => drill({ kind: 'kpi', kpiKey: k.key })}>
+							<div className="tw-col-span-6 md:tw-col-span-3" key={k.key}>
+								<button type="button" className="eemts-mini-kpi tw-w-full tw-text-start" title="View details" onClick={() => drill({ kind: 'kpi', kpiKey: k.key })}>
 									<div className="eemts-mini-kpi-icon">
 										<Icon name={k.icon} className="eemts-icon-md" />
 									</div>
@@ -280,14 +280,14 @@ export function AnalyticsScreen() {
 						))}
 					</div>
 
-					<div className="eemts-card p-4 p-xl-4 flex-grow-1 d-flex flex-column">
-						<div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+					<div className="eemts-card tw-p-6 tw-grow tw-flex tw-flex-col">
+						<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-start tw-gap-2 tw-mb-4">
 							<div>
-								<h5 className="eemts-card-title mb-1">{`${input.scopeLabel} Ministry`}</h5>
+								<h5 className="eemts-card-title tw-mb-1">{`${input.scopeLabel} Ministry`}</h5>
 							</div>
-							<div className="d-flex align-items-center gap-2">
+							<div className="tw-flex tw-items-center tw-gap-2">
 								<span className="eemts-period-chip">
-									<Icon name="calendar" className="eemts-icon-xs me-1" /> {input.periodLabel || 'All Time'}
+									<Icon name="calendar" className="eemts-icon-xs tw-me-1" /> {input.periodLabel || 'All Time'}
 								</span>
 								<button type="button" className="eemts-corner-arrow" title="View Workshops" aria-label="View Workshops" onClick={() => actions.showTab('workshops')}>
 									<Icon name="arrowUpRight" className="eemts-icon-sm" />
@@ -295,17 +295,17 @@ export function AnalyticsScreen() {
 							</div>
 						</div>
 
-						<div className="d-flex flex-wrap align-items-end gap-4 gap-md-5 mb-4">
+						<div className="tw-flex tw-flex-wrap tw-items-end tw-gap-6 md:tw-gap-12 tw-mb-6">
 							<div>
 								<div className="eemts-headline-lbl">Peak Activity Month</div>
-								<div className="d-flex align-items-center gap-2">
+								<div className="tw-flex tw-items-center tw-gap-2">
 									<span className="eemts-headline-num">{m.peakMonth}</span>
 									<span className="eemts-delta-pill eemts-delta-blue">{m.peakText}</span>
 								</div>
 							</div>
 							<div>
 								<div className="eemts-headline-lbl">Workshop Completion Rate</div>
-								<div className="d-flex align-items-center gap-2">
+								<div className="tw-flex tw-items-center tw-gap-2">
 									<CountUp className="eemts-headline-num" value={m.wsCompRate} suffix="%" />
 									<span className="eemts-delta-pill eemts-delta-green">{m.secondaryText}</span>
 								</div>
@@ -313,7 +313,7 @@ export function AnalyticsScreen() {
 						</div>
 
 						<ChartCanvas
-							wrapClass="eemts-chart-wrap-hero flex-grow-1 position-relative"
+							wrapClass="eemts-chart-wrap-hero tw-grow tw-relative"
 							label="Monthly ministry trajectory"
 							dataKey={trajKey}
 							config={() => trajectoryConfig(m, reachedLabel, trainedLabel, chartTheme(isDark))}
@@ -323,11 +323,11 @@ export function AnalyticsScreen() {
 					</div>
 				</div>
 
-				<div className="col-xl-4 d-flex flex-column gap-4">
-					<div className="eemts-card p-4">
-						<div className="d-flex justify-content-between align-items-start mb-3">
+				<div className="tw-col-span-12 xl:tw-col-span-4 tw-flex tw-flex-col tw-gap-6">
+					<div className="eemts-card tw-p-6">
+						<div className="tw-flex tw-justify-between tw-items-start tw-mb-4">
 							<div>
-								<h6 className="eemts-card-title mb-1">{tr('Story Tracker')}</h6>
+								<h6 className="eemts-card-title tw-mb-1">{tr('Story Tracker')}</h6>
 								<div className="eemts-card-sub">{m.story.status}</div>
 							</div>
 							<button type="button" className="eemts-corner-arrow" title="View Workshops & Stories" aria-label="View stories" onClick={() => actions.openStoriesView('all')}>
@@ -335,7 +335,7 @@ export function AnalyticsScreen() {
 							</button>
 						</div>
 						<div
-							className="eemts-runway-track mb-3"
+							className="eemts-runway-track tw-mb-4"
 							role="progressbar"
 							aria-label="Story coverage"
 							aria-valuenow={m.story.coveragePct}
@@ -344,45 +344,45 @@ export function AnalyticsScreen() {
 						>
 							<div className={`eemts-runway-fill${m.story.isLow ? ' is-low' : ''}`} style={{ width: `${m.story.coveragePct}%` }} />
 						</div>
-						<div className="d-flex justify-content-between align-items-baseline mb-2">
-							<div className="fw-bold text-dark fs-5">{m.story.headline}</div>
+						<div className="tw-flex tw-justify-between tw-items-baseline tw-mb-2">
+							<div className="tw-font-bold tw-text-eemts-text tw-text-xl">{m.story.headline}</div>
 							<span className="eemts-soft-badge">{`${m.story.coveragePct}% Coverage`}</span>
 						</div>
-						<div className="eemts-story-split-grid mb-3">
-							<button type="button" className="eemts-story-split-box text-start" title="Open workshop stories" onClick={() => actions.openStoriesView('workshop')}>
+						<div className="eemts-story-split-grid tw-mb-4">
+							<button type="button" className="eemts-story-split-box tw-text-start" title="Open workshop stories" onClick={() => actions.openStoriesView('workshop')}>
 								<div className="eemts-card-sub" style={{ fontSize: '0.72rem' }}>Workshops</div>
-								<div className="fw-bold text-dark">{m.story.wsCount}</div>
+								<div className="tw-font-bold tw-text-eemts-text">{m.story.wsCount}</div>
 								<div className="eemts-card-sub" style={{ fontSize: '0.7rem' }}>{m.story.wsSub}</div>
 							</button>
-							<button type="button" className="eemts-story-split-box text-start" title="Open implementation stories" onClick={() => actions.openStoriesView('implementation')}>
+							<button type="button" className="eemts-story-split-box tw-text-start" title="Open implementation stories" onClick={() => actions.openStoriesView('implementation')}>
 								<div className="eemts-card-sub" style={{ fontSize: '0.72rem' }}>Implementations</div>
-								<div className="fw-bold text-dark">{m.story.implCount}</div>
+								<div className="tw-font-bold tw-text-eemts-text">{m.story.implCount}</div>
 								<div className="eemts-card-sub" style={{ fontSize: '0.7rem' }}>{m.story.implSub}</div>
 							</button>
 						</div>
-						<button type="button" className="eemts-pill-action-btn w-100 text-uppercase" style={{ letterSpacing: '0.04em' }} onClick={() => actions.openStoriesView('all')}>
+						<button type="button" className="eemts-pill-action-btn tw-w-full tw-uppercase" style={{ letterSpacing: '0.04em' }} onClick={() => actions.openStoriesView('all')}>
 							VIEW STORIES
 						</button>
 					</div>
 
-					<LegacyIsland selector="#pane-analytics .eemts-story-coach-card" className="flex-grow-1 d-flex flex-column" />
+					<LegacyIsland selector="#pane-analytics .eemts-story-coach-card" className="tw-grow tw-flex tw-flex-col" />
 				</div>
 			</div>
 
 			{/* Annual Strategic Plan (legacy: renderStrategicPlanCard in state.js, with its own collapse toggle) */}
-			<LegacyIsland selector="#eemts-strategic-plan-card" className="mb-4 mb-xl-5" />
+			<LegacyIsland selector="#eemts-strategic-plan-card" className="tw-mb-6 xl:tw-mb-12" />
 
 			{/* Identity Wall (legacy: identity-wall.js) | health gauge */}
-			<div className="row g-4 mb-4 mb-xl-5 align-items-stretch">
-				<div className="col-xl-8">
-					<LegacyIsland selector="#eemts-identity-wall-section" className="h-100 d-flex flex-column" />
+			<div className="tw-grid tw-grid-cols-12 tw-gap-6 tw-mb-6 xl:tw-mb-12 tw-items-stretch">
+				<div className="tw-col-span-12 xl:tw-col-span-8">
+					<LegacyIsland selector="#eemts-identity-wall-section" className="tw-h-full tw-flex tw-flex-col" />
 				</div>
-				<div className="col-xl-4">
-					<div className="eemts-card p-4 h-100 d-flex flex-column justify-content-between">
+				<div className="tw-col-span-12 xl:tw-col-span-4">
+					<div className="eemts-card tw-p-6 tw-h-full tw-flex tw-flex-col tw-justify-between">
 						<div>
-							<div className="d-flex justify-content-between align-items-start mb-2">
+							<div className="tw-flex tw-justify-between tw-items-start tw-mb-2">
 								<div>
-									<h6 className="eemts-card-title mb-1">{gauge.title}</h6>
+									<h6 className="eemts-card-title tw-mb-1">{gauge.title}</h6>
 									<div className="eemts-card-sub">{gauge.sub}</div>
 								</div>
 								{/* Bootstrap's data API opens the legacy glossary modal (React does not own it). */}
@@ -390,26 +390,26 @@ export function AnalyticsScreen() {
 									<Icon name="arrowUpRight" className="eemts-icon-sm" />
 								</button>
 							</div>
-							<div className="eemts-gauge-tabs mb-3" role="group" aria-label="Health metric">
+							<div className="eemts-gauge-tabs tw-mb-4" role="group" aria-label="Health metric">
 								{GAUGE_TABS.map((g) => (
 									<button key={g.id} type="button" className={`eemts-gauge-tab${gaugeMode === g.id ? ' active' : ''}`} aria-pressed={gaugeMode === g.id} onClick={() => setGaugeMode(g.id)}>
 										{tr(g.label)}
 									</button>
 								))}
 							</div>
-							<div className="eemts-gauge-wrap my-3">
+							<div className="eemts-gauge-wrap tw-my-4">
 								<Gauge metric={gauge} />
 							</div>
-							<p className="text-center eemts-card-sub mt-2 mb-3">{gauge.note}</p>
+							<p className="tw-text-center eemts-card-sub tw-mt-2 tw-mb-4">{gauge.note}</p>
 						</div>
-						<div className="row g-2 text-center pt-3 border-top">
-							<div className="col-6">
+						<div className="tw-grid tw-grid-cols-2 tw-gap-2 tw-text-center tw-pt-4 tw-border-0 tw-border-t tw-border-solid tw-border-eemts-border">
+							<div>
 								<div className="eemts-card-sub">{labels.ongoing_label}</div>
-								<div className="fs-5 fw-bold text-dark">{m.ongoingReached.toLocaleString()}</div>
+								<div className="tw-text-xl tw-font-bold tw-text-eemts-text">{m.ongoingReached.toLocaleString()}</div>
 							</div>
-							<div className="col-6 border-start">
+							<div className="tw-border-0 tw-border-s tw-border-solid tw-border-eemts-border">
 								<div className="eemts-card-sub">{labels.graduated_label}</div>
-								<div className="fs-5 fw-bold text-dark">{m.gradReached.toLocaleString()}</div>
+								<div className="tw-text-xl tw-font-bold tw-text-eemts-text">{m.gradReached.toLocaleString()}</div>
 							</div>
 						</div>
 					</div>
@@ -417,52 +417,52 @@ export function AnalyticsScreen() {
 			</div>
 
 			{/* Ministry health strip */}
-			<div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-				<h6 className="eemts-section-eyebrow mb-0">{tr('Ministry Health')}</h6>
+			<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-2">
+				<h6 className="eemts-section-eyebrow tw-mb-0">{tr('Ministry Health')}</h6>
 				<CollapseButton collapsed={healthCollapsed} onToggle={toggleHealth} show="Show Health" hide="Hide Health" />
 			</div>
-			<div className="row g-3 g-md-4 mb-4 mb-xl-5" style={healthCollapsed ? { display: 'none' } : undefined} data-section="health">
+			<div className="tw-grid tw-grid-cols-12 tw-gap-4 md:tw-gap-6 tw-mb-6 xl:tw-mb-12" style={healthCollapsed ? { display: 'none' } : undefined} data-section="health">
 				{m.health.map((p) => (
-					<div className="col-6 col-xl-3" key={p.metric}>
-						<button type="button" className="eemts-health-card is-interactive w-100 text-start" title={`Inspect ${p.title} cohort`} onClick={() => drill({ kind: 'health', metric: p.metric })}>
-							<div className="d-flex justify-content-between align-items-center mb-2">
+					<div className="tw-col-span-6 xl:tw-col-span-3" key={p.metric}>
+						<button type="button" className="eemts-health-card is-interactive tw-w-full tw-text-start" title={`Inspect ${p.title} cohort`} onClick={() => drill({ kind: 'health', metric: p.metric })}>
+							<div className="tw-flex tw-justify-between tw-items-center tw-mb-2">
 								<span className="eemts-health-badge">{p.big}</span>
-								<Icon name={p.icon} className="eemts-icon-sm text-muted" />
+								<Icon name={p.icon} className="eemts-icon-sm tw-text-eemts-muted" />
 							</div>
-							<div className="fw-semibold small text-dark">{p.title}</div>
-							<div className="eemts-card-sub mb-1">{p.math}</div>
-							<div className="small fw-medium eemts-text-blue" style={{ fontSize: '0.74rem' }}>{p.detail}</div>
+							<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{p.title}</div>
+							<div className="eemts-card-sub tw-mb-1">{p.math}</div>
+							<div className="eemts-ui-small tw-font-medium eemts-text-blue" style={{ fontSize: '0.74rem' }}>{p.detail}</div>
 						</button>
 					</div>
 				))}
 			</div>
 
 			{/* Program & lifecycle breakdown */}
-			<div className="d-flex justify-content-between align-items-center mb-2">
+			<div className="tw-flex tw-justify-between tw-items-center tw-mb-2">
 				<span className="eemts-section-eyebrow">PROGRAM &amp; LIFECYCLE BREAKDOWN</span>
 				<CollapseButton collapsed={chartsCollapsed} onToggle={toggleCharts} show="Show Charts" hide="Hide Charts" />
 			</div>
-			<div className="row g-4 mb-4 mb-xl-5" style={chartsCollapsed ? { display: 'none' } : undefined} data-section="charts">
-				<div className="col-lg-4">
-					<div className="eemts-card p-4 h-100">
-						<div className="d-flex justify-content-between align-items-center mb-3">
+			<div className="tw-grid tw-grid-cols-12 tw-gap-6 tw-mb-6 xl:tw-mb-12" style={chartsCollapsed ? { display: 'none' } : undefined} data-section="charts">
+				<div className="tw-col-span-12 lg:tw-col-span-4">
+					<div className="eemts-card tw-p-6 tw-h-full">
+						<div className="tw-flex tw-justify-between tw-items-center tw-mb-4">
 							<div>
-								<h6 className="eemts-card-title mb-0">{tr('Implementation Lifecycle')}</h6>
+								<h6 className="eemts-card-title tw-mb-0">{tr('Implementation Lifecycle')}</h6>
 								<div className="eemts-card-sub">Active status distribution</div>
 							</div>
 							<span className="eemts-soft-badge">{`${m.totalImpl} Total`}</span>
 						</div>
-						<ChartCanvas wrapClass="eemts-chart-wrap-sm position-relative eemts-rx-chart-click" label="Implementation lifecycle" dataKey={statusKey} config={() => statusConfig(m, statusLabels, chartTheme(isDark), drill)} />
+						<ChartCanvas wrapClass="eemts-chart-wrap-sm tw-relative eemts-rx-chart-click" label="Implementation lifecycle" dataKey={statusKey} config={() => statusConfig(m, statusLabels, chartTheme(isDark), drill)} />
 					</div>
 				</div>
-				<div className="col-lg-4">
-					<div className="eemts-card p-4 h-100">
-						<div className="mb-3">
-							<h6 className="eemts-card-title mb-0">{tr('Monthly Church Mobilization')}</h6>
+				<div className="tw-col-span-12 lg:tw-col-span-4">
+					<div className="eemts-card tw-p-6 tw-h-full">
+						<div className="tw-mb-4">
+							<h6 className="eemts-card-title tw-mb-0">{tr('Monthly Church Mobilization')}</h6>
 							<div className="eemts-card-sub">Churches trained vs. launching classes</div>
 						</div>
 						<ChartCanvas
-							wrapClass="eemts-chart-wrap-sm position-relative eemts-rx-chart-click"
+							wrapClass="eemts-chart-wrap-sm tw-relative eemts-rx-chart-click"
 							label="Monthly church mobilization"
 							dataKey={churchKey}
 							config={() => churchConfig(m, chartTheme(isDark), drill)}
@@ -471,17 +471,17 @@ export function AnalyticsScreen() {
 						/>
 					</div>
 				</div>
-				<div className="col-lg-4">
-					<div className="eemts-card p-4 h-100">
-						<div className="d-flex justify-content-between align-items-center mb-3">
+				<div className="tw-col-span-12 lg:tw-col-span-4">
+					<div className="eemts-card tw-p-6 tw-h-full">
+						<div className="tw-flex tw-justify-between tw-items-center tw-mb-4">
 							<div>
-								<h6 className="eemts-card-title mb-0">{contributors.groupByProgram ? 'Top EE Programs' : 'Top Nations'}</h6>
+								<h6 className="eemts-card-title tw-mb-0">{contributors.groupByProgram ? 'Top EE Programs' : 'Top Nations'}</h6>
 								<div className="eemts-card-sub">Combined trained &amp; reached</div>
 							</div>
 							<span className="eemts-soft-badge">{`${contributors.entries.length} Active`}</span>
 						</div>
 						<ChartCanvas
-							wrapClass="eemts-chart-wrap-sm position-relative eemts-rx-chart-click"
+							wrapClass="eemts-chart-wrap-sm tw-relative eemts-rx-chart-click"
 							label={contributors.groupByProgram ? 'Top EE Programs' : 'Top Nations'}
 							dataKey={compareKey}
 							config={() => compareConfig(m, chartTheme(isDark), drill)}
@@ -493,42 +493,42 @@ export function AnalyticsScreen() {
 			</div>
 
 			{/* Top 10 leaderboard */}
-			<div className="eemts-card p-4">
-				<div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+			<div className="eemts-card tw-p-6">
+				<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-4 tw-mb-4">
 					<div>
-						<h5 className="eemts-card-title mb-1">{`${input.scopeLabel} Top Performers (Top 10)`}</h5>
+						<h5 className="eemts-card-title tw-mb-1">{`${input.scopeLabel} Top Performers (Top 10)`}</h5>
 					</div>
-					<div className="d-flex flex-wrap align-items-center gap-2">
-						<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold" aria-expanded={showFormula} onClick={() => setShowFormula((v) => !v)}>
-							<Icon name="calculator" className="eemts-icon-xs me-1" /> Formula
+					<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
+						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" aria-expanded={showFormula} onClick={() => setShowFormula((v) => !v)}>
+							<Icon name="calculator" className="eemts-icon-xs tw-me-1" /> Formula
 						</button>
 						<button
 							type="button"
-							className="btn btn-sm eemts-btn-primary fw-semibold"
+							className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary tw-font-semibold"
 							disabled={!m.leaderboard.length}
 							onClick={() => downloadCsv(leaderboardCsv(m.leaderboard, sortKey), 'eemts-top10-leaderboard.csv')}
 						>
-							<Icon name="download" className="eemts-icon-xs me-1" /> Export Top 10
+							<Icon name="download" className="eemts-icon-xs tw-me-1" /> Export Top 10
 						</button>
 						<CollapseButton collapsed={lbCollapsed} onToggle={toggleLb} label="Collapse or expand leaderboard" />
 					</div>
 				</div>
 				<div style={lbCollapsed ? { display: 'none' } : undefined} data-section="leaderboard">
 					{showFormula && (
-						<div className="eemts-formula-box mb-3 p-3 small">
+						<div className="eemts-formula-box tw-mb-4 tw-p-4 eemts-ui-small">
 							<strong>Composite Score:</strong>{' '}
 							<code>(Churches Impl. × 100) + (Ongoing Taught × 10) + (Graduated × 5) + (Completed WS × 1) − (Overdue Graduations × 50)</code>
 						</div>
 					)}
 
-					<div className="row g-3 mb-4">
+					<div className="tw-grid tw-grid-cols-12 tw-gap-4 tw-mb-6">
 						{podium.map((r, i) => {
 							const rank = i + 1;
 							return (
-								<div className="col-md-4" key={r.nation}>
-									<div className="eemts-podium-card h-100" {...nationProps(r.nation)}>
-										<div className="d-flex justify-content-between align-items-start mb-3">
-											<div className="d-flex align-items-center gap-2">
+								<div className="tw-col-span-12 md:tw-col-span-4" key={r.nation}>
+									<div className="eemts-podium-card tw-h-full" {...nationProps(r.nation)}>
+										<div className="tw-flex tw-justify-between tw-items-start tw-mb-4">
+											<div className="tw-flex tw-items-center tw-gap-2">
 												<span className={`eemts-medal-badge eemts-medal-${rank}`}>{`#${rank}`}</span>
 												<div>
 													<div>
@@ -537,21 +537,21 @@ export function AnalyticsScreen() {
 													<div className="eemts-card-sub">{`Rank ${rank}`}</div>
 												</div>
 											</div>
-											<div className="text-end">
-												<div className="fs-5 fw-bold eemts-text-blue">{r.score.toLocaleString()}</div>
+											<div className="tw-text-end">
+												<div className="tw-text-xl tw-font-bold eemts-text-blue">{r.score.toLocaleString()}</div>
 												<div className="eemts-card-sub" style={{ fontSize: '0.68rem' }}>INDEX</div>
 											</div>
 										</div>
-										<div className="row g-1 text-center rounded-3 p-2 small border eemts-rx-podium-stats">
+										<div className="tw-grid tw-grid-cols-4 tw-gap-1 tw-text-center tw-rounded-eemts-seg tw-p-2 eemts-ui-small tw-border tw-border-solid tw-border-eemts-border eemts-rx-podium-stats">
 											{[
 												[r.chImpl.toLocaleString(), 'Churches'],
 												[r.beingTaught.toLocaleString(), 'Ongoing'],
 												[r.graduated.toLocaleString(), 'Grad.'],
 												[r.ws.toLocaleString(), 'WS'],
 											].map(([v, l]) => (
-												<div className="col-3" key={l}>
-													<div className="fw-bold">{v}</div>
-													<div className="text-muted" style={{ fontSize: '0.66rem' }}>{l}</div>
+												<div key={l}>
+													<div className="tw-font-bold">{v}</div>
+													<div className="tw-text-eemts-muted" style={{ fontSize: '0.66rem' }}>{l}</div>
 												</div>
 											))}
 										</div>
@@ -564,7 +564,7 @@ export function AnalyticsScreen() {
 						})}
 					</div>
 
-					<div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+					<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-4">
 						<div className="eemts-sort-group" role="group" aria-label="Sort Leaderboard">
 							{SORTS.map((s) => (
 								<button key={s.id} type="button" className={`eemts-lb-sort-btn${sortKey === s.id ? ' active' : ''}`} aria-pressed={sortKey === s.id} onClick={() => setSortKey(s.id)}>
@@ -574,31 +574,31 @@ export function AnalyticsScreen() {
 						</div>
 					</div>
 
-					<div className="table-responsive">
-						<table className="table eemts-airy-table align-middle mb-0">
+					<div className="eemts-ui-table-wrap">
+						<table className="eemts-ui-table eemts-airy-table tw-align-middle tw-mb-0">
 							<thead>
 								<tr>
 									<th style={{ width: 68 }}>{tr('Rank')}</th>
 									<th>{tr('Nation & Health')}</th>
-									<th className="text-center">
+									<th className="tw-text-center">
 										Churches Impl. <span className="eemts-th-w">×100</span>
 									</th>
-									<th className="text-center">
+									<th className="tw-text-center">
 										<span>{labels.ongoing_label}</span> <span className="eemts-th-w">×10</span>
 									</th>
-									<th className="text-center">
+									<th className="tw-text-center">
 										<span>{labels.graduated_label}</span> <span className="eemts-th-w">×5</span>
 									</th>
-									<th className="text-center">
+									<th className="tw-text-center">
 										Completed WS <span className="eemts-th-w">×1</span>
 									</th>
-									<th style={{ minWidth: 180 }} className="text-end">{tr('Performance Index')}</th>
+									<th style={{ minWidth: 180 }} className="tw-text-end">{tr('Performance Index')}</th>
 								</tr>
 							</thead>
 							<tbody>
 								{sorted.length === 0 ? (
 									<tr>
-										<td colSpan={7} className="text-center text-muted py-4">
+										<td colSpan={7} className="tw-text-center tw-text-eemts-muted tw-py-6">
 											No nations with at least 1 completed workshop in the selected scope &amp; period.
 										</td>
 									</tr>
@@ -607,7 +607,7 @@ export function AnalyticsScreen() {
 										const rank = idx + 1;
 										return (
 											<tr className="eemts-lb-row" key={r.nation} onClick={() => void getLegacy().actions.drillNation(r.nation)}>
-												<td>{rank <= 3 ? <span className={`eemts-medal-badge eemts-medal-${rank}`}>{`#${rank}`}</span> : <span className="fw-semibold text-muted ps-2">{`#${rank}`}</span>}</td>
+												<td>{rank <= 3 ? <span className={`eemts-medal-badge eemts-medal-${rank}`}>{`#${rank}`}</span> : <span className="tw-font-semibold tw-text-eemts-muted tw-ps-2">{`#${rank}`}</span>}</td>
 												<td>
 													<div className="eemts-lb-nation-cell">
 														<button
@@ -631,12 +631,12 @@ export function AnalyticsScreen() {
 														<OverdueBadge row={r} />
 													</div>
 												</td>
-												<td className="text-center fw-semibold">{r.chImpl.toLocaleString()}</td>
-												<td className="text-center">{r.beingTaught.toLocaleString()}</td>
-												<td className="text-center">{r.graduated.toLocaleString()}</td>
-												<td className="text-center">{r.ws.toLocaleString()}</td>
-												<td className="text-end">
-													<div className="fw-bold eemts-text-blue">{`${r.score.toLocaleString()} pts`}</div>
+												<td className="tw-text-center tw-font-semibold">{r.chImpl.toLocaleString()}</td>
+												<td className="tw-text-center">{r.beingTaught.toLocaleString()}</td>
+												<td className="tw-text-center">{r.graduated.toLocaleString()}</td>
+												<td className="tw-text-center">{r.ws.toLocaleString()}</td>
+												<td className="tw-text-end">
+													<div className="tw-font-bold eemts-text-blue">{`${r.score.toLocaleString()} pts`}</div>
 													<div className="eemts-score-bar-track">
 														<div className="eemts-score-bar-fill" style={{ width: `${scoreBarPct(r, sorted)}%` }} />
 													</div>

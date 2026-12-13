@@ -313,7 +313,7 @@ export function StoryFields({
 				<div className="tw-flex tw-flex-wrap tw-gap-2">
 					{CONSENTS.map((c) => (
 						<label key={c.value} className="eemts-inline-consent-pill">
-							<input type="radio" name={`${uid}-consent`} value={c.value} className="form-check-input tw-mt-0" checked={draft.consent === c.value} aria-invalid={Boolean(errors.consent)} onChange={() => set({ consent: c.value })} />{' '}
+							<input type="radio" name={`${uid}-consent`} value={c.value} className="eemts-ui-radio" checked={draft.consent === c.value} aria-invalid={Boolean(errors.consent)} onChange={() => set({ consent: c.value })} />{' '}
 							<span>
 								<strong>{c.strong}</strong>
 								{c.rest}
