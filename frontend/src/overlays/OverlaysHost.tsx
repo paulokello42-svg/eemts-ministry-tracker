@@ -11,6 +11,7 @@ import { BugReportModal } from './BugReportModal';
 import { ChurchProfileModal } from './ChurchProfileModal';
 import { CommandSearchModal } from './CommandSearchModal';
 import { GovEventDetailModal, GovNdModal } from './GovDetailModals';
+import { GovPinEventModal } from './GovPinEventModal';
 import { GovProfileModal } from './GovProfileModal';
 import { GovMemberDetailModal, GovTeamFormModal, type TeamFormRequest } from './GovTeamModals';
 import { HealthGlossaryModal } from './HealthGlossaryModal';
@@ -20,6 +21,7 @@ import { OfflineReviewModal } from './OfflineReviewModal';
 import { PolicyModal } from './PolicyModal';
 import { ProfileModal } from './ProfileModal';
 import { RecordDetailDrawer, type DrawerView } from './RecordDetailDrawer';
+import { SessionTimeoutModal } from './SessionTimeoutModal';
 import { StoryManagerModal } from './StoryManagerModal';
 import { StrategicPlanModal } from './StrategicPlanModal';
 
@@ -41,6 +43,8 @@ export function OverlaysHost() {
 	const [policyOpen, setPolicyOpen] = useState(false);
 	const [installSpec, setInstallSpec] = useState<EemtsInstallGuideSpec | null>(null);
 	const [storySpec, setStorySpec] = useState<EemtsStoryManagerSpec | null>(null);
+	const [sessionSpec, setSessionSpec] = useState<EemtsSessionTimeoutSpec | null>(null);
+	const [govPinScope, setGovPinScope] = useState<GovernanceScope | null>(null);
 	const [churchProfileId, setChurchProfileId] = useState<number | null>(null);
 	const [govProfileScope, setGovProfileScope] = useState<GovernanceScope | null>(null);
 	const [govNdScope, setGovNdScope] = useState<GovernanceScope | null>(null);
@@ -143,6 +147,16 @@ export function OverlaysHost() {
 				setStorySpec(spec);
 				return true;
 			},
+			openSessionTimeout: (spec: EemtsSessionTimeoutSpec) => {
+				if (!spec) return false;
+				setSessionSpec(spec);
+				return true;
+			},
+			openGovPinEvent: (scope: GovernanceScope) => {
+				if (!scope || !scope.canEdit) return false;
+				setGovPinScope(scope);
+				return true;
+			},
 		};
 		window.EEMTS_ReactOverlays = api;
 		const interceptPolicy = (ev: MouseEvent) => {
@@ -174,6 +188,8 @@ export function OverlaysHost() {
 			<PolicyModal open={policyOpen} onClose={() => setPolicyOpen(false)} />
 			<InstallAppModal spec={installSpec} onClose={() => setInstallSpec(null)} />
 			<StoryManagerModal spec={storySpec} onClose={() => setStorySpec(null)} />
+			<SessionTimeoutModal spec={sessionSpec} onClose={() => setSessionSpec(null)} />
+			<GovPinEventModal scope={govPinScope} onClose={() => setGovPinScope(null)} />
 			<ChurchProfileModal churchId={churchProfileId} onClose={() => setChurchProfileId(null)} />
 			<GovProfileModal scope={govProfileScope} onClose={() => setGovProfileScope(null)} />
 			<GovNdModal scope={govNdScope} onClose={() => setGovNdScope(null)} />

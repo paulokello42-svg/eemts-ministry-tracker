@@ -524,4 +524,50 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		expect(onSaved).toHaveBeenCalledTimes(1);
 		delete window.EEMTS_Stories;
 	});
+
+	it('opens mandatory SessionTimeoutModal and GovPinEventModal', async () => {
+		const apiFetch = fake.bridge.apiFetch as ReturnType<typeof vi.fn>;
+		const scope: GovernanceScope = {
+			scopeType: 'nation',
+			scopeKey: 'Kenya',
+			displayName: 'Kenya',
+			canEdit: true,
+			profile: { eeStartedYear: '1988', multiplyingStatus: 'Multiplying Nation', pinnedEvents: [] },
+		};
+		const hub = makeGovernanceHub(scope);
+		window.EEMTS_GovernanceHub = hub as unknown as GovernanceHub;
+
+		render(<OverlaysHost />);
+
+		// 1. Session Timeout mandatory alertdialog (Escape does not dismiss)
+		const onContinue = vi.fn(async () => {});
+		const onSignOut = vi.fn();
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openSessionTimeout({ totalSeconds: 60, onContinue, onSignOut })).toBe(true);
+		});
+		const alertDialog = screen.getByRole('alertdialog');
+		expect(within(alertDialog).getByText('Still working in EEMTS?')).toBeTruthy();
+		fireEvent.keyDown(document, { key: 'Escape' });
+		expect(screen.getByRole('alertdialog')).toBeTruthy();
+		fireEvent.click(within(alertDialog).getByRole('button', { name: 'Continue Session' }));
+		await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+		expect(onContinue).toHaveBeenCalledTimes(1);
+
+		// 2. Pin Upcoming Event modal (validates required fields and appends pinned event)
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openGovPinEvent(scope)).toBe(true);
+		});
+		const dialog = screen.getByRole('dialog');
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Pin to Schedule' }));
+		expect(within(dialog).getByText('Event title is required.')).toBeTruthy();
+		fireEvent.change(within(dialog).getByLabelText('Event Title *'), { target: { value: 'National Prayer Summit' } });
+		fireEvent.change(within(dialog).getByLabelText('Start Date *'), { target: { value: '2026-12-25' } });
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Pin to Schedule' }));
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		expect(apiFetch).toHaveBeenCalledWith(
+			'/governance/profile',
+			expect.objectContaining({ method: 'POST', body: expect.stringContaining('National Prayer Summit') }),
+		);
+		expect(hub.reload).toHaveBeenCalled();
+	});
 });

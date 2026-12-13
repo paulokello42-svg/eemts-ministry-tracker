@@ -40,6 +40,7 @@ export function Modal({
 	scrollable,
 	layer = 'base',
 	role = 'dialog',
+	dismissible = true,
 	onKeyDown,
 }: {
 	open: boolean;
@@ -57,6 +58,8 @@ export function Modal({
 	/** `top` stacks above other React modals (used by ConfirmHost). */
 	layer?: 'base' | 'top';
 	role?: 'dialog' | 'alertdialog';
+	/** Set false for mandatory dialogs (e.g. inactivity timeout) that require an explicit button choice. */
+	dismissible?: boolean;
 	onKeyDown?: (e: ReactKeyboardEvent<HTMLDivElement>) => void;
 }) {
 	const titleId = useId();
@@ -71,7 +74,7 @@ export function Modal({
 		const onKey = (e: KeyboardEvent) => {
 			if (hasStackedModalAbove(layer)) return;
 			if (e.key === 'Escape') {
-				closeRef.current();
+				if (dismissible) closeRef.current();
 				return;
 			}
 			if (e.key === 'Tab' && dialogRef.current) {
@@ -103,7 +106,7 @@ export function Modal({
 			unlockScroll();
 			prevFocus?.focus?.();
 		};
-	}, [open, layer]);
+	}, [open, layer, dismissible]);
 
 	if (!open) return null;
 	const useScroll = scrollable ?? (size === 'lg' || size === 'xl');
@@ -120,7 +123,7 @@ export function Modal({
 				ref={dialogRef}
 				onKeyDown={onKeyDown}
 				onMouseDown={(e) => {
-					if (e.target === e.currentTarget) onClose();
+					if (dismissible && e.target === e.currentTarget) onClose();
 				}}
 			>
 				<div className={cx('eemts-ui-modal-dialog', useScroll && 'is-scrollable', size && `is-${size}`)}>
@@ -132,11 +135,13 @@ export function Modal({
 									{title}
 								</h5>
 							</div>
-							<button type="button" className="eemts-ui-modal-close" aria-label="Close" onClick={onClose}>
-								<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
-									<path d="M18 6 6 18M6 6l12 12" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" />
-								</svg>
-							</button>
+							{dismissible && (
+								<button type="button" className="eemts-ui-modal-close" aria-label="Close" onClick={onClose}>
+									<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+										<path d="M18 6 6 18M6 6l12 12" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" />
+									</svg>
+								</button>
+							)}
 						</div>
 						<div className="eemts-ui-modal-body">{children}</div>
 						{actions ? (

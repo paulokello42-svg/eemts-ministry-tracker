@@ -170,6 +170,12 @@ declare global {
 		canEdit?: boolean;
 	}
 
+	interface EemtsSessionTimeoutSpec {
+		totalSeconds: number;
+		onContinue: () => Promise<void>;
+		onSignOut: (reason: string) => void;
+	}
+
 	interface EemtsReactOverlays {
 		openHealthGlossary(): boolean;
 		openCommandSearch(): boolean;
@@ -189,6 +195,8 @@ declare global {
 		openPolicy(): boolean;
 		openInstallGuide(spec: EemtsInstallGuideSpec): boolean;
 		openStoryManager(spec: EemtsStoryManagerSpec): boolean;
+		openSessionTimeout(spec: EemtsSessionTimeoutSpec): boolean;
+		openGovPinEvent(scope: GovernanceScope): boolean;
 	}
 
 	interface Window {

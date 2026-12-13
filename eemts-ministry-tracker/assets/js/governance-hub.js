@@ -1969,6 +1969,9 @@
 					return;
 				}
 				if (e.target.closest('#eemts-gov-pin-btn')) {
+					if (gState.current && window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openGovPinEvent === 'function') {
+						if (window.EEMTS_ReactOverlays.openGovPinEvent(gState.current)) return;
+					}
 					document.getElementById('eemts-gov-pin-form').reset();
 					if (window.bootstrap) bootstrap.Modal.getOrCreateInstance(document.getElementById('eemtsGovPinEventModal')).show();
 					return;
@@ -2506,6 +2509,9 @@
 			if (!cur || !cur.canEdit) {
 				toast('You do not have permission to pin events for this scope.', 'warning');
 				return;
+			}
+			if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openGovPinEvent === 'function') {
+				if (window.EEMTS_ReactOverlays.openGovPinEvent(cur)) return;
 			}
 			const form = document.getElementById('eemts-gov-pin-form');
 			if (form) form.reset();

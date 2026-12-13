@@ -4279,6 +4279,34 @@
 	function showInactivityPrompt() {
 		if (idlePromptOpen) return;
 		idlePromptOpen = true;
+		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openSessionTimeout === 'function') {
+			const handled = window.EEMTS_ReactOverlays.openSessionTimeout({
+				totalSeconds: IDLE_COUNTDOWN_SEC,
+				onContinue: async () => {
+					try {
+						const hbRes = await apiFetch('/auth/heartbeat', { method: 'POST' });
+						if (hbRes && hbRes.restNonce) cfg.nonce = hbRes.restNonce;
+						idlePromptOpen = false;
+						lastActivityAt = Date.now();
+						lastHeartbeatAt = Date.now();
+						window.EEMTS_UI.toast('Session extended for another 30 minutes.', 'success');
+					} catch (err) {
+						if (err && (err.status === 401 || err.status === 403)) {
+							performSignOut('Your session expired. Please sign in again.');
+						} else {
+							idlePromptOpen = false;
+							lastActivityAt = Date.now();
+							window.EEMTS_UI.toast('Connection slow — continuing session locally and will re-sync shortly.', 'warning');
+						}
+					}
+				},
+				onSignOut: (reason) => {
+					idlePromptOpen = false;
+					performSignOut(reason || '');
+				},
+			});
+			if (handled) return;
+		}
 		let remaining = IDLE_COUNTDOWN_SEC;
 		const cdEl = document.getElementById('eemts-idle-countdown');
 		const fillEl = document.getElementById('eemts-idle-progress-fill');
