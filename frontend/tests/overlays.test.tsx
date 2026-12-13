@@ -167,4 +167,84 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		expect(fake.actions.editImplementation).toHaveBeenCalledWith('KEN-IM-001');
 		expect(screen.queryByRole('dialog')).toBeNull();
 	});
+
+	it('opens Strategic Plan and Offered Programs modals and saves payloads via apiFetch', async () => {
+		const apiFetch = fake.bridge.apiFetch as ReturnType<typeof vi.fn>;
+		render(<OverlaysHost />);
+
+		// Strategic Plan
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openStrategicPlan()).toBe(true);
+		});
+		let dialog = screen.getByRole('dialog');
+		expect(within(dialog).getByText('Set / Update Annual Strategic Plan')).toBeTruthy();
+		const plannedInputs = within(dialog).getAllByLabelText('Planned Events:') as HTMLInputElement[];
+		expect(plannedInputs).toHaveLength(2);
+		fireEvent.change(plannedInputs[0]!, { target: { value: '15' } });
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Save Annual Strategic Plan' }));
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		expect(apiFetch).toHaveBeenCalledWith(
+			'/strategic-plan',
+			expect.objectContaining({
+				method: 'POST',
+				body: expect.stringContaining('"targetEvents":15'),
+			}),
+		);
+		expect(fake.bridge.refreshWorkspace).toHaveBeenCalled();
+
+		// Offered Programs (protected programs with existing records are disabled)
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openManagePrograms()).toBe(true);
+		});
+		dialog = screen.getByRole('dialog');
+		expect(within(dialog).getByText('Offered Training Programs')).toBeTruthy();
+		expect(within(dialog).getAllByText('Has Records (Protected)')).toHaveLength(2);
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Save Offered Programs' }));
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		expect(apiFetch).toHaveBeenCalledWith(
+			'/nation-programs',
+			expect.objectContaining({
+				method: 'POST',
+				body: expect.stringContaining('"nation":"Kenya"'),
+			}),
+		);
+	});
+
+	it('validates and submits Bug Report modal and loads 360 Church Profile modal', async () => {
+		const apiFetch = fake.bridge.apiFetch as ReturnType<typeof vi.fn>;
+		render(<OverlaysHost />);
+
+		// Bug report inline validation + submit
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openBugReport()).toBe(true);
+		});
+		let dialog = screen.getByRole('dialog');
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Submit Bug Report' }));
+		expect(within(dialog).getByText(/Please describe what happened/)).toBeTruthy();
+		fireEvent.change(within(dialog).getByLabelText(/Describe what happened/), { target: { value: 'Filter button misaligned' } });
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Submit Bug Report' }));
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		expect(apiFetch).toHaveBeenCalledWith(
+			'/support/bug-report',
+			expect.objectContaining({
+				method: 'POST',
+				body: expect.stringContaining('Filter button misaligned'),
+			}),
+		);
+
+		// 360 Church Profile
+		apiFetch.mockResolvedValueOnce({
+			church: { name: 'Grace Chapel', nation_name: 'Kenya', city_town: 'Nairobi', coord_name: 'Pastor Paul' },
+			workshops: [{ code: 'KEN-WS-001', program_name: 'EE Classic', status: 'Completed', start_date: '2026-03-10', participants_count: 22 }],
+			implementations: [{ code: 'KEN-IM-001', program_name: 'Hope for Kids', status: 'Graduated', semester: 1, start_date: '2026-04-01', grad_participants: 25 }],
+		});
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openChurchProfile(7)).toBe(true);
+		});
+		dialog = screen.getByRole('dialog');
+		await waitFor(() => expect(within(dialog).getByText('Grace Chapel')).toBeTruthy());
+		expect(within(dialog).getByText('Pastor Paul')).toBeTruthy();
+		expect(within(dialog).getByText(/KEN-IM-001 · Hope for Kids/)).toBeTruthy();
+		expect(within(dialog).getByText(/KEN-WS-001 · EE Classic/)).toBeTruthy();
+	});
 });

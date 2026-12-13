@@ -6,15 +6,30 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { DrilldownSpec, RecordType } from '../legacy';
+import { BugReportModal } from './BugReportModal';
+import { ChurchProfileModal } from './ChurchProfileModal';
 import { CommandSearchModal } from './CommandSearchModal';
 import { HealthGlossaryModal } from './HealthGlossaryModal';
+import { ManageProgramsModal } from './ManageProgramsModal';
 import { OfflineReviewModal } from './OfflineReviewModal';
 import { RecordDetailDrawer, type DrawerView } from './RecordDetailDrawer';
+import { StrategicPlanModal } from './StrategicPlanModal';
+
+function canEditStrategicPlan(): boolean {
+	const ctx = window.EEMTS_Legacy?.getState()?.context;
+	if (!ctx) return false;
+	if (ctx.isAdmin) return Array.isArray(ctx.editableNations) && ctx.editableNations.length > 0;
+	return Array.isArray(ctx.ndNations) && ctx.ndNations.length > 0;
+}
 
 export function OverlaysHost() {
 	const [glossaryOpen, setGlossaryOpen] = useState(false);
 	const [cmdOpen, setCmdOpen] = useState(false);
 	const [offlineOpen, setOfflineOpen] = useState(false);
+	const [spOpen, setSpOpen] = useState(false);
+	const [mpOpen, setMpOpen] = useState(false);
+	const [bugOpen, setBugOpen] = useState(false);
+	const [churchProfileId, setChurchProfileId] = useState<number | null>(null);
 	const [drawerStack, setDrawerStack] = useState<DrawerView[]>([]);
 
 	useEffect(() => {
@@ -43,6 +58,31 @@ export function OverlaysHost() {
 				setDrawerStack([{ view: 'cohort', spec }]);
 				return true;
 			},
+			openStrategicPlan: () => {
+				if (!canEditStrategicPlan()) {
+					window.EEMTS_UI?.toast('Only National Directors or System Administrators can set annual Strategic Plans.', 'warning');
+					return true;
+				}
+				setSpOpen(true);
+				return true;
+			},
+			openManagePrograms: () => {
+				if (!canEditStrategicPlan()) {
+					window.EEMTS_UI?.toast('Only National Directors can manage offered training programs.', 'warning');
+					return true;
+				}
+				setMpOpen(true);
+				return true;
+			},
+			openBugReport: () => {
+				setBugOpen(true);
+				return true;
+			},
+			openChurchProfile: (churchId: number) => {
+				if (!churchId || churchId <= 0) return false;
+				setChurchProfileId(Number(churchId));
+				return true;
+			},
 		};
 		window.EEMTS_ReactOverlays = api;
 		return () => {
@@ -57,6 +97,10 @@ export function OverlaysHost() {
 			<HealthGlossaryModal open={glossaryOpen} onClose={() => setGlossaryOpen(false)} />
 			<CommandSearchModal open={cmdOpen} onClose={() => setCmdOpen(false)} />
 			<OfflineReviewModal open={offlineOpen} onClose={() => setOfflineOpen(false)} />
+			<StrategicPlanModal open={spOpen} onClose={() => setSpOpen(false)} />
+			<ManageProgramsModal open={mpOpen} onClose={() => setMpOpen(false)} />
+			<BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
+			<ChurchProfileModal churchId={churchProfileId} onClose={() => setChurchProfileId(null)} />
 			<RecordDetailDrawer
 				current={currentDrawer}
 				canGoBack={drawerStack.length > 1}

@@ -54,10 +54,12 @@ export function StrategicPlanCard() {
 	};
 
 	const openStrategicPlanModal = () => {
+		if (window.EEMTS_ReactOverlays?.openStrategicPlan()) return;
 		document.getElementById('btn-open-strategic-plan')?.click();
 	};
 
 	const openManageProgramsModal = () => {
+		if (window.EEMTS_ReactOverlays?.openManagePrograms()) return;
 		document.getElementById('btn-manage-nation-programs')?.click();
 	};
 

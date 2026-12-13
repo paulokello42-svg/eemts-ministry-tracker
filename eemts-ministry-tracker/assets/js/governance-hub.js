@@ -1537,6 +1537,9 @@
 	}
 
 	async function openChurchProfileModal(churchId) {
+		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openChurchProfile === 'function') {
+			if (window.EEMTS_ReactOverlays.openChurchProfile(Number(churchId))) return;
+		}
 		const modalEl = document.getElementById('eemtsChurchProfileModal');
 		const titleEl = document.getElementById('eemts-cp-title');
 		const bodyEl = document.getElementById('eemts-cp-body');

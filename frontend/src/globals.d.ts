@@ -143,6 +143,10 @@ declare global {
 		openOfflineReview(): boolean;
 		openRecord(type: RecordType, code: string, opts?: { pushSpec?: DrilldownSpec }): boolean;
 		openDrilldown(spec: DrilldownSpec): boolean;
+		openStrategicPlan(): boolean;
+		openManagePrograms(): boolean;
+		openBugReport(): boolean;
+		openChurchProfile(churchId: number): boolean;
 	}
 
 	interface Window {

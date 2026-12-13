@@ -223,6 +223,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 										style={{ fontSize: '0.74rem' }}
 										onClick={() => {
 											onClose();
+											if (window.EEMTS_ReactOverlays?.openChurchProfile(churchProfileId)) return;
 											window.EEMTS_GovernanceHub?.openChurchProfile?.(churchProfileId);
 										}}
 									>

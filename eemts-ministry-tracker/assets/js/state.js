@@ -1202,6 +1202,9 @@
 			if (window.bootstrap) {
 				bootstrap.Modal.getInstance(document.getElementById('eemtsProfileModal'))?.hide();
 			}
+			if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openBugReport === 'function') {
+				if (window.EEMTS_ReactOverlays.openBugReport()) return;
+			}
 			formEl.reset();
 			const envBadge = document.getElementById('bug-env-badge');
 			if (envBadge) {
@@ -2901,6 +2904,9 @@
 	}
 
 	function openStrategicPlanModal() {
+		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openStrategicPlan === 'function') {
+			if (window.EEMTS_ReactOverlays.openStrategicPlan()) return;
+		}
 		const ctx = state.context || {};
 		const esc = window.EEMTS_UI.escapeHtml;
 		const modalEl = document.getElementById('eemtsStrategicPlanModal');
@@ -2986,6 +2992,9 @@
 	}
 
 	function openManageProgramsModal() {
+		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openManagePrograms === 'function') {
+			if (window.EEMTS_ReactOverlays.openManagePrograms()) return;
+		}
 		const ctx = state.context || {};
 		const esc = window.EEMTS_UI.escapeHtml;
 		const modalEl = document.getElementById('eemtsManageProgramsModal');
