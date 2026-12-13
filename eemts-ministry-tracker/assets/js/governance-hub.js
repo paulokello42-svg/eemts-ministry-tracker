@@ -1581,76 +1581,147 @@
 		}
 	}
 
+	function hfkLegacyState() {
+		return window.EEMTS_Legacy && typeof window.EEMTS_Legacy.getState === 'function' ? window.EEMTS_Legacy.getState() : null;
+	}
+
+	/* Same rules as the Restocks tab (state.js renderRestocks) and RestRoutes::handle_process_restock: the server decides. */
+	function hfkRequestActionsHtml(r, ctx) {
+		const code = String(r.req_code || '');
+		const nation = String(r.nation_name || '');
+		const status = String(r.status || '');
+		const isAdmin = Boolean(ctx.isAdmin);
+		const isNd = isAdmin || (Array.isArray(ctx.ndNations) && ctx.ndNations.indexOf(nation) !== -1);
+		const isMgr = isAdmin || Boolean(ctx.isContinentalHfkManager);
+		if (status === 'Pending ND Approval') {
+			if (!isNd) return '<div class="eemts-card-sub mt-2">Awaiting the National Director of ' + esc(nation) + '.</div>';
+			return '<div class="eemts-hfk-actions d-flex flex-wrap gap-2 mt-2">'
+				+ '<button type="button" class="btn btn-sm eemts-btn-primary" data-hfk-act="ND Approve" data-code="' + esc(code) + '" aria-label="Approve and forward ' + esc(code) + ' to the Continental Hope for Kids Project Manager">Approve &amp; Forward to HFK Manager</button>'
+				+ '<button type="button" class="btn btn-sm btn-outline-danger" data-hfk-act="Denied" data-code="' + esc(code) + '" aria-label="Deny ' + esc(code) + '">Deny</button>'
+				+ '</div>';
+		}
+		if (status === 'Completed' || status === 'Denied') return '';
+		if (isMgr) {
+			const label = status === 'Pending Continental HFK Manager' ? 'Approve &amp; Issue Guidance' : 'Update Status &amp; Guidance';
+			return '<div class="eemts-hfk-actions d-flex flex-wrap gap-2 mt-2">'
+				+ '<button type="button" class="btn btn-sm eemts-btn-primary" data-hfk-guidance="1" data-code="' + esc(code) + '" aria-label="' + label.replace('&amp;', 'and') + ' for ' + esc(code) + '">' + label + '</button>'
+				+ '</div>';
+		}
+		return status === 'Pending Continental HFK Manager'
+			? '<div class="eemts-card-sub mt-2">Awaiting the Continental Hope for Kids Project Manager.</div>'
+			: '';
+	}
+
 	function populateHfkApprovalsModal() {
 		const host = document.getElementById('eemts-hfk-modal-list');
 		if (!host || !gState.current) return;
 		const nationName = (gState.current.displayName || '').toLowerCase();
-		const legacyState = window.EEMTS_Legacy && typeof window.EEMTS_Legacy.getState === 'function' ? window.EEMTS_Legacy.getState() : null;
+		const legacyState = hfkLegacyState();
+		const ctx = legacyState && legacyState.context ? legacyState.context : {};
 		const allReqs = legacyState && Array.isArray(legacyState.restocks) ? legacyState.restocks : [];
 		const structured = allReqs.filter(function (r) {
 			const code = String(r.req_code || '').toLowerCase();
 			const nat = String(r.nation_name || '').toLowerCase();
 			return code.indexOf('book-') !== 0 && (!nationName || nat === nationName);
 		});
+		// Requests waiting on someone come first; finished ones keep their order below.
+		const isOpen = function (r) { const st = String(r.status || ''); return st !== 'Completed' && st !== 'Denied'; };
+		structured.sort(function (a, b) { return Number(isOpen(b)) - Number(isOpen(a)); });
 		const stockRow = (gState.current.stock && Array.isArray(gState.current.stock.byProgram))
 			? gState.current.stock.byProgram.find(function (p) { return String(p.programName || '').toLowerCase().indexOf('hope for kids') !== -1; })
 			: null;
 		const availAb = stockRow ? Number(stockRow.currSecondary || 0) : null;
 		const availTb = stockRow ? Number(stockRow.currPrimary || 0) : null;
 
-		if (structured.length) {
-			host.innerHTML = '<div class="d-flex flex-column gap-2">' + structured.map(function (r) {
-				const reqNum = Number(r.quantity || 0);
-				const isTb = String(r.material_type || '').toUpperCase() === 'TB' || String(r.material_type || '').toLowerCase().indexOf('teacher') !== -1;
-				const curBal = isTb ? availTb : availAb;
-				const diffHtml = (curBal !== null && reqNum > 0)
-					? '<div class="eemts-diff-strip mt-2"><span class="eemts-diff-add">Requested: <strong>+' + reqNum.toLocaleString() + '</strong></span><span class="eemts-diff-add">Current: <strong>' + curBal.toLocaleString() + '</strong> &rarr; Projected: <strong>' + (curBal + reqNum).toLocaleString() + '</strong></span></div>'
-					: '';
-				return '<div class="eemts-sp-prog">'
-					+ '<div class="d-flex justify-content-between align-items-center mb-1">'
-					+ '  <strong>' + esc(r.req_code || '') + (r.program_name ? ' &middot; ' + esc(r.program_name) : '') + '</strong>'
-					+ '  <span class="eemts-soft-badge">' + esc(r.status || '') + '</span>'
-					+ '</div>'
-					+ '<div class="eemts-card-sub">' + esc(r.material_type || '') + ' (' + esc(r.language || '') + ') &middot; Qty: <strong>' + reqNum.toLocaleString() + '</strong></div>'
-					+ diffHtml
-					+ '</div>';
-			}).join('') + '</div>';
-			return;
-		}
-
-		const tbody = document.getElementById('eemts-restocks-tbody');
-		const rows = tbody ? Array.from(tbody.querySelectorAll('tr')) : [];
-		const matched = rows.filter(function (tr) {
-			const txt = (tr.textContent || '').toLowerCase();
-			return txt.indexOf('book-') === -1 && (!nationName || txt.indexOf(nationName) !== -1);
-		});
-		if (!matched.length) {
+		if (!structured.length) {
 			host.innerHTML = '<div class="eemts-gov-empty">No Hope for Kids restock requests currently listed for ' + esc(gState.current.displayName || 'this nation') + '.</div>';
 			return;
 		}
 
-		host.innerHTML = '<div class="d-flex flex-column gap-2">' + matched.map(function (tr) {
-			const tds = Array.from(tr.querySelectorAll('td'));
-			const codeTxt = tds[0] ? tds[0].textContent.trim() : '';
-			const progTxt = tds[2] ? tds[2].textContent.trim() : '';
-			const matTxt  = tds[3] ? tds[3].textContent.trim() : '';
-			const qtyTxt  = tds[4] ? tds[4].textContent.trim() : '';
-			const stTxt   = tds[5] ? tds[5].textContent.trim() : '';
-			const reqNum  = parseInt(qtyTxt.replace(/\D/g, ''), 10) || 0;
-			const isTb    = matTxt.toLowerCase().indexOf('teacher') !== -1 || matTxt.toUpperCase().indexOf('TB') === 0;
-			const curBal  = isTb ? availTb : availAb;
-			const diffHtml = (curBal !== null && reqNum > 0)
+		host.innerHTML = '<div class="d-flex flex-column gap-2">' + structured.map(function (r) {
+			const reqNum = Number(r.quantity || 0);
+			const isTb = String(r.material_type || '').toUpperCase() === 'TB' || String(r.material_type || '').toLowerCase().indexOf('teacher') !== -1;
+			const curBal = isTb ? availTb : availAb;
+			const diffHtml = (curBal !== null && reqNum > 0 && isOpen(r))
 				? '<div class="eemts-diff-strip mt-2"><span class="eemts-diff-add">Requested: <strong>+' + reqNum.toLocaleString() + '</strong></span><span class="eemts-diff-add">Current: <strong>' + curBal.toLocaleString() + '</strong> &rarr; Projected: <strong>' + (curBal + reqNum).toLocaleString() + '</strong></span></div>'
 				: '';
-			return '<div class="eemts-sp-prog">'
+			const who = r.requester_name ? '<div class="eemts-card-sub">Requested by ' + esc(r.requester_name) + '</div>' : '';
+			const notes = r.notes ? '<div class="eemts-card-sub">' + esc(r.notes) + '</div>' : '';
+			return '<div class="eemts-sp-prog" data-hfk-row="' + esc(r.req_code || '') + '">'
 				+ '<div class="d-flex justify-content-between align-items-center mb-1">'
-				+ '  <strong>' + esc(codeTxt) + (progTxt ? ' &middot; ' + esc(progTxt) : '') + '</strong>'
-				+ '  <span class="eemts-soft-badge">' + esc(stTxt) + '</span>'
+				+ '  <strong>' + esc(r.req_code || '') + (r.program_name ? ' &middot; ' + esc(r.program_name) : '') + '</strong>'
+				+ '  <span class="eemts-soft-badge">' + esc(r.status || '') + '</span>'
 				+ '</div>'
-				+ '<div class="eemts-card-sub">' + esc(matTxt) + ' &middot; Qty: <strong>' + esc(qtyTxt) + '</strong></div>'
+				+ '<div class="eemts-card-sub">' + esc(r.material_type || '') + ' (' + esc(r.language || '') + ') &middot; Qty: <strong>' + reqNum.toLocaleString() + '</strong></div>'
+				+ who
+				+ notes
 				+ diffHtml
+				+ hfkRequestActionsHtml(r, ctx)
 				+ '</div>';
 		}).join('') + '</div>';
+	}
+
+	async function onHfkApprovalAction(e) {
+		const btn = e.target && e.target.closest ? e.target.closest('button[data-code]') : null;
+		if (!btn || btn.disabled) return;
+		const code = btn.getAttribute('data-code') || '';
+		const legacyState = hfkLegacyState();
+		const rows = legacyState && Array.isArray(legacyState.restocks) ? legacyState.restocks : [];
+		const row = rows.find(function (x) { return String(x.req_code || '') === code; });
+		if (!row) {
+			toast('This request is no longer listed. Refresh and try again.', 'warning');
+			return;
+		}
+
+		if (btn.hasAttribute('data-hfk-guidance')) {
+			// One dialog at a time: close the list, then open the guidance tool (React form or legacy modal).
+			const openGuidance = function () {
+				if (window.EEMTS_Modals && typeof window.EEMTS_Modals.openHfkGuidanceModal === 'function') window.EEMTS_Modals.openHfkGuidanceModal(row);
+			};
+			const listModal = document.getElementById('eemtsHfkApprovalsModal');
+			const inst = listModal && window.bootstrap ? bootstrap.Modal.getInstance(listModal) : null;
+			if (inst && listModal.classList.contains('show')) {
+				listModal.addEventListener('hidden.bs.modal', openGuidance, { once: true });
+				inst.hide();
+			} else {
+				openGuidance();
+			}
+			return;
+		}
+
+		const action = btn.getAttribute('data-hfk-act');
+		if (action !== 'ND Approve' && action !== 'Denied') return;
+		const nation = String(row.nation_name || '');
+		const what = Number(row.quantity || 0).toLocaleString() + ' ' + String(row.material_type || '') + ' (' + String(row.language || '') + ')';
+		const ui = window.EEMTS_UI || {};
+		const ask = typeof ui.confirmDialog === 'function' ? ui.confirmDialog : function () { return Promise.resolve(true); };
+		const ok = action === 'ND Approve'
+			? await ask('Approve & Forward', 'Approve ' + code + ' (' + what + ' for ' + nation + ') and forward it to the Continental Hope for Kids Project Manager?', 'Approve & Forward', false)
+			: await ask('Deny Request', 'Deny ' + code + ' for ' + nation + '? The request is closed and no stock is added.', 'Deny', true);
+		if (!ok) return;
+
+		const card = btn.closest('[data-hfk-row]');
+		const buttons = card ? Array.from(card.querySelectorAll('button')) : [btn];
+		const label = btn.innerHTML;
+		buttons.forEach(function (b) { b.disabled = true; });
+		btn.textContent = 'Saving...';
+		try {
+			const res = await apiPost('/inventory/restock/process', { reqCode: code, action: action, trackingInfo: '' });
+			toast((res && res.message) || (action === 'Denied' ? 'Denied ' + code + '.' : 'Approved ' + code + '.'), 'success');
+			if (window.EEMTS_Legacy && typeof window.EEMTS_Legacy.refreshWorkspace === 'function') {
+				try { await window.EEMTS_Legacy.refreshWorkspace(); } catch (refreshErr) {}
+			}
+			populateHfkApprovalsModal();
+			const list = document.getElementById('eemts-hfk-modal-list');
+			if (list) {
+				list.setAttribute('tabindex', '-1');
+				list.focus();
+			}
+		} catch (err) {
+			btn.innerHTML = label;
+			buttons.forEach(function (b) { b.disabled = false; });
+			toast((err && err.message) || 'Action failed.', 'danger');
+		}
 	}
 
 	function applyProgramSelection(pid) {
@@ -2232,6 +2303,10 @@
 		const hfkBtn = document.getElementById('eemts-hfk-approvals-btn');
 		if (hfkBtn) {
 			hfkBtn.addEventListener('click', populateHfkApprovalsModal);
+		}
+		const hfkList = document.getElementById('eemts-hfk-modal-list');
+		if (hfkList) {
+			hfkList.addEventListener('click', onHfkApprovalAction);
 		}
 
 		const tabTrigger = document.getElementById('tab-btn-restocks');

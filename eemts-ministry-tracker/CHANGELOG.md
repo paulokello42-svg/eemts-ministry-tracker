@@ -145,6 +145,11 @@
   - Forms show errors next to the field, move the cursor to the first field that needs attention, warn before closing with unsaved changes, and submit with Ctrl/Cmd + Enter.
   - HFK Guidance: changing the fulfillment pathway replaces the next-steps text only if you have not edited it. Confirm Delivered (which adds stock) and Decline now ask for confirmation first.
   - Fix: when a National Director added books to their own nation and the connection dropped, sending again could add the books twice. A repeated request is now recognised and the books are added once.
+- **32. Hope for Kids Restock approvals on the nation page (`assets/js/governance-hub.js` + `.min.js`, `assets/css/eemts-portal.css` + `.min.css`):**
+  - The Hope for Kids Restock window on a nation page now has the same actions as the Restocks tab. The nation's National Director can Approve & Forward to the HFK Manager or Deny a new request, and the Continental Hope for Kids Project Manager can Approve & Issue Guidance (or Update Status & Guidance later), which opens the guidance form. Everyone else sees who the request is waiting for.
+  - Each request shows who asked and their note. Open requests are listed first, and finished ones no longer show a projected stock change.
+  - Approve and Deny ask for confirmation, show Saving... while they run, and refresh the list when done. If the server refuses, the buttons come back with the reason.
+  - On phones the action buttons are at least 44 px tall.
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11
