@@ -861,6 +861,7 @@
 	}
 
 	function renderDashboardUpcomingEvents() {
+		if (document.getElementById('eemts-dashboard-upcoming-events-section')?.classList.contains('eemts-react-owned')) return;
 		const monthsHost = document.getElementById('eemts-dash-cal-months');
 		const daysHost = document.getElementById('eemts-dash-cal-days');
 		const listHost = document.getElementById('eemts-dash-upcoming-list');
@@ -1315,12 +1316,19 @@
 		return ['global', 'Global'];
 	}
 
+	function activateTabEl(tabEl) {
+		if (!tabEl) return;
+		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.activateTab === 'function') {
+			if (window.EEMTS_ReactOverlays.activateTab(tabEl)) return;
+		}
+		if (window.bootstrap) bootstrap.Tab.getOrCreateInstance(tabEl).show();
+	}
+
 	function showTabAction(paneId) {
 		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.showTab === 'function') {
 			if (window.EEMTS_ReactOverlays.showTab(paneId)) return;
 		}
-		const tabBtn = document.getElementById(`tab-btn-${paneId}`);
-		if (tabBtn && window.bootstrap) bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+		activateTabEl(document.getElementById(`tab-btn-${paneId}`));
 	}
 
 	function openStoriesViewAction(filterKind = 'all') {
@@ -2530,9 +2538,8 @@
 			stories: 'tab-btn-stories',
 					};
 					const tabId = tabMap[target];
-					if (tabId && window.bootstrap) {
-						const tEl = document.getElementById(tabId);
-						if (tEl) bootstrap.Tab.getOrCreateInstance(tEl).show();
+					if (tabId) {
+						activateTabEl(document.getElementById(tabId));
 					}
 				});
 			});
@@ -3195,7 +3202,9 @@
 				after = () => {
 					if (tabTarget) {
 						const tabEl = document.getElementById(tabTarget);
-						if (tabEl && window.bootstrap) bootstrap.Tab.getOrCreateInstance(tabEl).show();
+						if (tabEl && !(window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.activateTab === 'function' && window.EEMTS_ReactOverlays.activateTab(tabEl)) && window.bootstrap) {
+							bootstrap.Tab.getOrCreateInstance(tabEl).show();
+						}
 						syncMobileNav(tabTarget);
 						window.scrollTo({ top: 0, behavior: 'smooth' });
 						if (trigger) trigger.focus();
@@ -4539,10 +4548,7 @@
 			const initUrl = new URL(window.location.href);
 			if (advanceWallSlide && initUrl.searchParams.get('deeplink') !== '1') {
 				// Every interactive sign-in lands on the Dashboard by default
-				const dashBtn = document.getElementById('tab-btn-analytics');
-				if (dashBtn && window.bootstrap) {
-					bootstrap.Tab.getOrCreateInstance(dashBtn).show();
-				}
+				activateTabEl(document.getElementById('tab-btn-analytics'));
 				initUrl.searchParams.set('tab', 'analytics');
 				initUrl.searchParams.delete('action');
 				window.history.replaceState({}, '', initUrl.toString());
@@ -4555,9 +4561,8 @@
 				if (urlScope && urlKey && window.EEMTS_GovernanceHub && typeof window.EEMTS_GovernanceHub.open === 'function') {
 					window.EEMTS_GovernanceHub.open(urlScope, urlKey);
 				}
-				if (urlTab && window.bootstrap) {
-					const targetBtn = document.getElementById(`tab-btn-${urlTab}`);
-					if (targetBtn) bootstrap.Tab.getOrCreateInstance(targetBtn).show();
+				if (urlTab) {
+					activateTabEl(document.getElementById(`tab-btn-${urlTab}`));
 				}
 				if (urlAction === 'new-ws' && window.EEMTS_Modals) {
 					setTimeout(() => window.EEMTS_Modals.openWorkshopModal(null, state.activeProgramId, state.activeNation), 300);
@@ -5106,8 +5111,7 @@
 		document.querySelectorAll('.eemts-mbn-item[data-tab-target]').forEach((btn) => {
 			btn.addEventListener('click', () => {
 				const targetId = btn.getAttribute('data-tab-target');
-				const tabEl = document.getElementById(targetId);
-				if (tabEl && window.bootstrap) bootstrap.Tab.getOrCreateInstance(tabEl).show();
+				activateTabEl(document.getElementById(targetId));
 				syncMobileNav(targetId);
 				window.scrollTo({ top: 0, behavior: 'smooth' });
 			});
@@ -5508,8 +5512,7 @@
 			},
 			togglePin: (code) => window.EEMTS_togglePinnedRecord(code),
 			openRecordInTab: (type, code) => {
-				const tabEl = document.getElementById(type === 'workshop' ? 'tab-btn-workshops' : 'tab-btn-implementations');
-				if (tabEl && window.bootstrap) bootstrap.Tab.getOrCreateInstance(tabEl).show();
+				activateTabEl(document.getElementById(type === 'workshop' ? 'tab-btn-workshops' : 'tab-btn-implementations'));
 				const searchEl = document.getElementById(type === 'workshop' ? 'ws-search' : 'impl-search');
 				if (searchEl) { searchEl.value = code; searchEl.dispatchEvent(new Event('input')); }
 			},

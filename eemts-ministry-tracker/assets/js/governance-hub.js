@@ -1900,7 +1900,9 @@
 				}
 				if (e.target.closest('#eemts-gov-open-calendar-btn')) {
 					const calTab = document.getElementById('tab-btn-calendar');
-					if (calTab && window.bootstrap) bootstrap.Tab.getOrCreateInstance(calTab).show();
+					if (calTab && !(window.EEMTS_ReactOverlays && window.EEMTS_ReactOverlays.activateTab && window.EEMTS_ReactOverlays.activateTab(calTab)) && window.bootstrap) {
+						bootstrap.Tab.getOrCreateInstance(calTab).show();
+					}
 					return;
 				}
 				if (e.target.closest('#eemts-gov-ev-prev')) {
@@ -2355,7 +2357,9 @@
 			gState.storyFilter = filterType || 'all';
 			gState.storyPageLimit = 24;
 			const tabBtn = document.getElementById('tab-btn-stories');
-			if (tabBtn && window.bootstrap) bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+			if (tabBtn && !(window.EEMTS_ReactOverlays && window.EEMTS_ReactOverlays.activateTab && window.EEMTS_ReactOverlays.activateTab(tabBtn)) && window.bootstrap) {
+				bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+			}
 			// The mobile bottom bar follows the tab change itself (state.js syncMobileNav on shown.bs.tab).
 			if (scopeType && scopeKey) {
 				gState.history = [];

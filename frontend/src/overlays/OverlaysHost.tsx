@@ -25,7 +25,7 @@ import { RecordDetailDrawer, type DrawerView } from './RecordDetailDrawer';
 import { SessionTimeoutModal } from './SessionTimeoutModal';
 import { StoryManagerModal } from './StoryManagerModal';
 import { StrategicPlanModal } from './StrategicPlanModal';
-import { bindPortalChrome, showPortalTabByPaneId } from './chromeController';
+import { activatePortalTab, bindPortalChrome, showPortalTabByPaneId } from './chromeController';
 
 function canEditStrategicPlan(): boolean {
 	const ctx = window.EEMTS_Legacy?.getState()?.context;
@@ -170,6 +170,7 @@ export function OverlaysHost() {
 				return true;
 			},
 			showTab: (paneId: string) => showPortalTabByPaneId(paneId),
+			activateTab: (tabEl: HTMLElement) => activatePortalTab(tabEl),
 		};
 		window.EEMTS_ReactOverlays = api;
 		const unbindChrome = bindPortalChrome({

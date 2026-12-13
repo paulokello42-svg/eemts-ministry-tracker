@@ -5,6 +5,7 @@
  * enabled for the page, so with no screens enabled the portal is byte-for-byte the legacy app.
  */
 import './styles.css';
+import { mountUpcomingEventsStrip } from './chrome/UpcomingEventsStrip';
 import { mountForms } from './forms/FormsHost';
 import { mountScreens } from './mount';
 import { mountOverlays } from './overlays/OverlaysHost';
@@ -19,6 +20,7 @@ if (formsOn) mountForms();
 if (mounted.length > 0 || formsOn) {
 	mountConfirm();
 	mountOverlays();
+	if (mounted.some((m) => m.id === 'analytics')) mountUpcomingEventsStrip();
 }
 
 window.EEMTS_React = {

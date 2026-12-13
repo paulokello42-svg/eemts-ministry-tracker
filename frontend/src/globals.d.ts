@@ -200,6 +200,7 @@ declare global {
 		openMobileMore(): boolean;
 		openMobileQuick(): boolean;
 		showTab(paneId: string): boolean;
+		activateTab(tabEl: HTMLElement): boolean;
 	}
 
 	interface Window {

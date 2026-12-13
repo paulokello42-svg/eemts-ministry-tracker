@@ -1,0 +1,560 @@
+/**
+ * Dashboard Upcoming Events Hero Strip (#eemts-dashboard-upcoming-events-section).
+ * Replaces the legacy renderDashboardUpcomingEvents() DOM builder in assets/js/state.js with
+ * a native React component (0 Bootstrap classes, Bootstrap-free Calendar jump, touch-swipe strip).
+ */
+import { Component, StrictMode, useMemo, useRef, useState, type ErrorInfo, type KeyboardEvent, type ReactNode, type TouchEvent } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { Icon } from '../components/Icon';
+import { NationBadge } from '../components/NationBadge';
+import { tr } from '../i18n';
+import type { RecordType } from '../legacy';
+import { OWNED_CLASS, ROOT_ATTR } from '../mount';
+import { showPortalTabByPaneId } from '../overlays/chromeController';
+import { addDays, pad2, parseIsoDate, toIsoDate } from '../screens/calendar/model';
+import { Button } from '../ui';
+import { useLegacyState } from '../useLegacyState';
+
+const MONTH_NAMES = [
+	'January',
+	'February',
+	'March',
+	'April',
+	'May',
+	'June',
+	'July',
+	'August',
+	'September',
+	'October',
+	'November',
+	'December',
+] as const;
+
+export interface DashboardEvent {
+	kind: RecordType;
+	code: string;
+	status: string;
+	title: string;
+	location: string;
+	detailMetric: string;
+	programName: string;
+	nation: string;
+	startDate: string;
+	endDate: string;
+}
+
+function localToday(): Date {
+	const d = new Date();
+	d.setHours(0, 0, 0, 0);
+	return d;
+}
+
+function participantTermOf(rec: Record<string, unknown>): string {
+	const cat = String(rec.programCategory ?? '').toLowerCase();
+	if (cat === 'children') return 'Children';
+	const prog = String(rec.programName ?? '');
+	if (/hfk|hope for kids/i.test(prog)) return 'Children';
+	return 'Participants';
+}
+
+function eventToneClass(ev: DashboardEvent): string {
+	if (ev.status === 'Completed' || ev.status === 'Graduated') return 'is-tone-milestone';
+	if (ev.kind === 'implementation') return 'is-tone-implementation';
+	return 'is-tone-workshop';
+}
+
+export function buildDashboardEvents(
+	workshops: ReadonlyArray<Record<string, unknown>>,
+	implementations: ReadonlyArray<Record<string, unknown>>,
+): DashboardEvent[] {
+	const out: DashboardEvent[] = [];
+
+	for (const w of workshops) {
+		if (w.status === 'Cancelled' || !w.startDate) continue;
+		const sIso = String(w.startDate).slice(0, 10);
+		const rawEnd = String(w.endDate || sIso).slice(0, 10);
+		const eIso = rawEnd >= sIso ? rawEnd : sIso;
+		const ch = Number(w.churches || 0);
+		const trn = Number(w.participants || 0);
+		const detailMetric =
+			ch > 0 || trn > 0
+				? `${ch.toLocaleString()} Church${ch === 1 ? '' : 'es'} · ${trn.toLocaleString()} Trainees`
+				: String(w.language || 'Training Session');
+		out.push({
+			kind: 'workshop',
+			code: String(w.code || ''),
+			status: String(w.status || 'Scheduled'),
+			title: String(w.host || w.location || w.code || 'Workshop'),
+			location: String(w.location || ''),
+			detailMetric,
+			programName: String(w.programName || 'EE Training'),
+			nation: String(w.nation || ''),
+			startDate: sIso,
+			endDate: eIso,
+		});
+	}
+
+	for (const im of implementations) {
+		const sDate = im.startDate ? String(im.startDate).slice(0, 10) : '';
+		const gDate = im.distDate ? String(im.distDate).slice(0, 10) : sDate;
+		if (im.status === 'Halted' || (!sDate && !gDate)) continue;
+		const startClean = sDate || gDate;
+		const endClean = gDate && gDate >= startClean ? gDate : startClean;
+		const semNum = String(im.semester || '1');
+		const tgtNum = Number(im.targetChildren || 0);
+		const enrNum = Number(im.actualEnrolled || 0);
+		const term = participantTermOf(im);
+		const detailMetric =
+			tgtNum > 0
+				? `Sem ${semNum} · ${enrNum > 0 ? `${enrNum.toLocaleString()}/` : ''}${tgtNum.toLocaleString()} ${term}`
+				: `Semester ${semNum}`;
+		out.push({
+			kind: 'implementation',
+			code: String(im.code || ''),
+			status: String(im.status || 'Scheduled'),
+			title: String(im.church || im.code || 'Implementation'),
+			location: String(im.location || ''),
+			detailMetric,
+			programName: String(im.programName || 'EE Training'),
+			nation: String(im.nation || ''),
+			startDate: startClean,
+			endDate: endClean,
+		});
+	}
+
+	out.sort((a, b) => a.startDate.localeCompare(b.startDate));
+	return out;
+}
+
+export function UpcomingEventsStrip() {
+	const state = useLegacyState((s) => s);
+	const today = useMemo(() => localToday(), []);
+	const todayIso = useMemo(() => toIsoDate(today), [today]);
+	const currentActualYm = `${today.getFullYear()}-${pad2(today.getMonth() + 1)}`;
+
+	const [stripStart, setStripStart] = useState<Date>(() => addDays(localToday(), -3));
+	const [selectedDate, setSelectedDate] = useState<string | null>(null);
+	const [monthFilter, setMonthFilter] = useState<string>('ALL');
+	const [viewMode, setViewMode] = useState<'carousel' | 'list'>('carousel');
+
+	const scrollerRef = useRef<HTMLDivElement>(null);
+	const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
+	const events = useMemo(
+		() => buildDashboardEvents(state?.workshops ?? [], state?.implementations ?? []),
+		[state?.workshops, state?.implementations],
+	);
+
+	const byDate = useMemo(() => {
+		const map: Record<string, number> = {};
+		for (const ev of events) {
+			const k = ev.startDate.slice(0, 10);
+			map[k] = (map[k] || 0) + 1;
+		}
+		return map;
+	}, [events]);
+
+	const focusDt = useMemo(() => {
+		if (selectedDate) return parseIsoDate(selectedDate) ?? stripStart;
+		return stripStart;
+	}, [selectedDate, stripStart]);
+
+	const curYear = focusDt.getFullYear();
+
+	const weekDays = useMemo(() => {
+		const out: Array<{ iso: string; wd: string; num: string; isWknd: boolean; isToday: boolean; isActive: boolean; hasEv: boolean }> = [];
+		for (let i = 0; i < 7; i++) {
+			const dt = addDays(stripStart, i);
+			const iso = toIsoDate(dt);
+			const isToday = iso === todayIso;
+			out.push({
+				iso,
+				wd: dt.toLocaleDateString('en-US', { weekday: 'short' }),
+				num: pad2(dt.getDate()),
+				isWknd: dt.getDay() === 0 || dt.getDay() === 6,
+				isToday,
+				isActive: selectedDate ? selectedDate === iso : isToday,
+				hasEv: Boolean(byDate[iso]),
+			});
+		}
+		return out;
+	}, [stripStart, todayIso, selectedDate, byDate]);
+
+	const filtered = useMemo(() => {
+		const weekStartIso = toIsoDate(stripStart);
+		const weekEndIso = toIsoDate(addDays(stripStart, 6));
+		const maxOngoingAgeIso = toIsoDate(addDays(today, -120));
+
+		if (selectedDate) {
+			return events.filter(
+				(e) => e.startDate <= selectedDate && e.endDate >= selectedDate && (e.startDate >= maxOngoingAgeIso || e.startDate === selectedDate),
+			);
+		}
+		if (monthFilter !== 'ALL') {
+			return events.filter((e) => e.startDate.startsWith(monthFilter) || e.endDate.startsWith(monthFilter));
+		}
+
+		const activeAndFuture = events.filter(
+			(e) => e.endDate >= todayIso && e.status !== 'Completed' && e.status !== 'Graduated' && e.startDate >= maxOngoingAgeIso,
+		);
+		const liveToday: DashboardEvent[] = [];
+		const thisWeek: DashboardEvent[] = [];
+		const future: DashboardEvent[] = [];
+		for (const ev of activeAndFuture) {
+			if (ev.startDate <= todayIso && ev.endDate >= todayIso) liveToday.push(ev);
+			else if (ev.startDate >= weekStartIso && ev.startDate <= weekEndIso) thisWeek.push(ev);
+			else future.push(ev);
+		}
+		const prioritized = [...liveToday, ...thisWeek, ...future];
+		return prioritized.length > 0 ? prioritized : events.slice(-16);
+	}, [events, selectedDate, monthFilter, stripStart, today, todayIso]);
+
+	const displaySlice = filtered.slice(0, 28);
+	const loading = Boolean(state?.isLoading && !state?.hasLoadedData && events.length === 0);
+
+	const handleResetToday = () => {
+		const now = localToday();
+		setStripStart(addDays(now, -3));
+		setSelectedDate(null);
+		setMonthFilter('ALL');
+	};
+
+	const handleSelectMonth = (ym: string) => {
+		if (monthFilter === ym) {
+			setMonthFilter('ALL');
+			setSelectedDate(null);
+			setStripStart(addDays(localToday(), -3));
+		} else {
+			setMonthFilter(ym);
+			setSelectedDate(null);
+			const mDt = parseIsoDate(`${ym}-01`);
+			if (mDt) setStripStart(mDt);
+		}
+	};
+
+	const handleScroll = (dir: -1 | 1) => {
+		const sc = scrollerRef.current;
+		if (!sc) return;
+		sc.scrollBy({ left: dir * Math.max(280, sc.clientWidth * 0.75), behavior: 'smooth' });
+	};
+
+	const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+		const touch = e.touches[0];
+		if (!touch) return;
+		touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+	};
+
+	const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+		const start = touchStartRef.current;
+		touchStartRef.current = null;
+		const touch = e.changedTouches[0];
+		if (!start || !touch) return;
+		const dx = touch.clientX - start.x;
+		const dy = touch.clientY - start.y;
+		if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+			setStripStart((prev) => addDays(prev, dx < 0 ? 7 : -7));
+		}
+	};
+
+	const openRecord = (ev: DashboardEvent) => {
+		if (window.EEMTS_ReactOverlays?.openRecord?.(ev.kind, ev.code)) return;
+		window.EEMTS_Legacy?.actions?.inspectRecord?.(ev.kind, ev.code);
+	};
+
+	const onCardKeyDown = (e: KeyboardEvent<HTMLElement>, ev: DashboardEvent) => {
+		if (e.key === 'Enter' || e.key === ' ') {
+			e.preventDefault();
+			openRecord(ev);
+		}
+	};
+
+	return (
+		<div className="eemts-rx-upcoming">
+			{/* Top Horizontal 12-Month Quick-Jump Bar */}
+			<div className="eemts-cal-months-bar tw-mb-3" role="tablist" aria-label="Select Month">
+				{MONTH_NAMES.map((mName, mIdx) => {
+					const ym = `${curYear}-${pad2(mIdx + 1)}`;
+					const isSelected = monthFilter === ym;
+					const isActualCurrent = ym === currentActualYm;
+					return (
+						<button
+							key={ym}
+							type="button"
+							role="tab"
+							aria-selected={isSelected}
+							className={`eemts-cal-month-tab${isSelected ? ' is-active' : ''}${isActualCurrent ? ' is-current-month' : ''}`}
+							title={isActualCurrent ? `Current Month (${mName})` : mName}
+							onClick={() => handleSelectMonth(ym)}
+						>
+							{mName}
+						</button>
+					);
+				})}
+			</div>
+
+			{/* 7-Day Date Strip */}
+			<div className="eemts-cal-strip-shell tw-mb-4">
+				<div className="eemts-cal-strip-row">
+					<button
+						type="button"
+						className="eemts-cal-nav-arrow"
+						aria-label="Previous week"
+						onClick={() => setStripStart((prev) => addDays(prev, -7))}
+					>
+						<Icon name="chevronLeft" className="eemts-icon-sm" />
+					</button>
+					<div className="eemts-cal-days-grid" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+						{weekDays.map((d) => (
+							<button
+								key={d.iso}
+								type="button"
+								aria-pressed={selectedDate === d.iso}
+								className={`eemts-cal-day-pill${d.isActive ? ' is-selected' : ''}${d.isToday ? ' is-today' : ''}${d.isWknd ? ' is-weekend' : ''}${d.hasEv ? ' has-events' : ''}`}
+								title={d.isToday ? `Today (${d.iso})` : d.iso}
+								onClick={() => setSelectedDate((cur) => (cur === d.iso ? null : d.iso))}
+							>
+								<span className="eemts-cal-day-wd">{d.isToday ? 'Today' : d.wd}</span>
+								<span className="eemts-cal-day-num eemts-tabular">{d.num}</span>
+								<span className="eemts-cal-day-dot" aria-hidden="true" />
+							</button>
+						))}
+					</div>
+					<button
+						type="button"
+						className="eemts-cal-nav-arrow"
+						aria-label="Next week"
+						onClick={() => setStripStart((prev) => addDays(prev, 7))}
+					>
+						<Icon name="chevronRight" className="eemts-icon-sm" />
+					</button>
+				</div>
+			</div>
+
+			{/* Schedule Overview Header + View Switcher */}
+			<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-3">
+				<div className="tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
+					<span className="eemts-cal-header-icon">
+						<Icon name="calendar" className="eemts-icon-sm" />
+					</span>
+					<h5 className="eemts-card-title tw-m-0">Schedule Overview</h5>
+					<span className="eemts-soft-badge eemts-tabular">
+						{filtered.length} Event{filtered.length === 1 ? '' : 's'}
+					</span>
+				</div>
+
+				<div className="tw-flex tw-items-center tw-gap-2 tw-flex-wrap eemts-ev-toolbar-wrap">
+					<div className="tw-flex tw-items-center tw-gap-2 eemts-ev-primary-controls">
+						<Button size="sm" variant="light-blue" title="Jump to Today / Current Events" onClick={handleResetToday}>
+							Today
+						</Button>
+						<div className="eemts-view-switcher" role="group" aria-label="Events Layout Mode">
+							<button
+								type="button"
+								className={`eemts-view-btn${viewMode === 'list' ? ' is-active' : ''}`}
+								aria-pressed={viewMode === 'list'}
+								onClick={() => setViewMode('list')}
+							>
+								<Icon name="list" /> <span>List</span>
+							</button>
+							<button
+								type="button"
+								className={`eemts-view-btn${viewMode === 'carousel' ? ' is-active' : ''}`}
+								aria-pressed={viewMode === 'carousel'}
+								onClick={() => setViewMode('carousel')}
+							>
+								<Icon name="columns" /> <span>Carousel</span>
+							</button>
+						</div>
+					</div>
+
+					<div className="tw-flex tw-items-center tw-gap-2 eemts-ev-secondary-controls">
+						{viewMode === 'carousel' && (
+							<div className="eemts-ui-btn-group tw-shrink-0" role="group" aria-label="Scroll Events">
+								<Button size="sm" variant="outline" className="tw-px-2" title="Scroll Backward" aria-label="Scroll Backward" onClick={() => handleScroll(-1)}>
+									<Icon name="arrowLeft" />
+								</Button>
+								<Button size="sm" variant="outline" className="tw-px-2" title="Scroll Forward" aria-label="Scroll Forward" onClick={() => handleScroll(1)}>
+									<Icon name="arrowRight" />
+								</Button>
+							</div>
+						)}
+						<Button
+							size="sm"
+							variant="outline"
+							onClick={() => showPortalTabByPaneId('calendar')}
+						>
+							<span>{tr('Calendar')}</span>
+							<Icon name="arrowUpRight" />
+						</Button>
+					</div>
+				</div>
+			</div>
+
+			{/* Event Cards / Rows / Skeletons / Empty State */}
+			{loading ? (
+				<div className="tw-grid tw-grid-cols-1 md:tw-grid-cols-3 tw-gap-3" aria-busy="true" aria-label="Loading upcoming events">
+					{[0, 1, 2].map((i) => (
+						<div key={i} className="eemts-skel tw-h-36 tw-rounded-xl" />
+					))}
+				</div>
+			) : !displaySlice.length ? (
+				<div className="eemts-gov-empty">
+					<span>No workshops or implementations scheduled for this selection.</span>{' '}
+					{(selectedDate || monthFilter !== 'ALL') && (
+						<Button size="sm" variant="light-blue" className="tw-ms-2" onClick={handleResetToday}>
+							Show Active Events
+						</Button>
+					)}
+				</div>
+			) : viewMode === 'list' ? (
+				<div className="tw-flex tw-flex-col tw-gap-2">
+					{displaySlice.slice(0, 8).map((ev) => {
+						const sDt = parseIsoDate(ev.startDate);
+						const eDt = parseIsoDate(ev.endDate || ev.startDate);
+						const diffDays = sDt && eDt ? Math.max(1, Math.round((eDt.getTime() - sDt.getTime()) / 86400000) + 1) : 1;
+						const durLabel = diffDays === 1 ? '1 day' : `${diffDays} days`;
+						const startShort = sDt ? sDt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ev.startDate;
+						const endShort =
+							eDt && ev.endDate !== ev.startDate
+								? eDt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+								: sDt
+									? String(sDt.getFullYear())
+									: '';
+						return (
+							<div
+								key={`${ev.kind}-${ev.code}`}
+								className={`eemts-cal-list-row ${eventToneClass(ev)}`}
+								role="button"
+								tabIndex={0}
+								onClick={() => openRecord(ev)}
+								onKeyDown={(e) => onCardKeyDown(e, ev)}
+							>
+								<div className="eemts-cal-list-date eemts-tabular">
+									<div className="tw-font-bold eemts-text-blue">{startShort}</div>
+									<div className="tw-text-eemts-muted tw-text-[0.7rem]">to</div>
+									<div className="tw-font-semibold tw-text-eemts-ink">{endShort}</div>
+								</div>
+								<div className="eemts-cal-list-meta">
+									<div className="tw-flex tw-items-center tw-gap-1 tw-text-eemts-muted eemts-ui-small tw-mb-1">
+										<Icon name="users" className="eemts-icon-xs tw-shrink-0" />
+										<span className="tw-truncate">{ev.detailMetric}</span>
+									</div>
+									<div className="tw-flex tw-items-center tw-gap-1 tw-text-eemts-muted eemts-ui-small tw-truncate">
+										<Icon name="mapPin" className="eemts-icon-xs tw-shrink-0" />
+										<span className="tw-truncate">
+											{ev.location || ev.nation || 'National Venue'} · {durLabel}
+										</span>
+									</div>
+								</div>
+								<div className="eemts-cal-list-main">
+									<div className="tw-flex tw-items-center tw-gap-2 tw-mb-1">
+										<span className="eemts-cal-list-title tw-truncate" title={ev.title}>
+											{ev.title}
+										</span>
+									</div>
+									<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
+										{ev.nation && <NationBadge nation={ev.nation} />}
+										<span className="eemts-cal-prog-pill">
+											<span>{ev.programName}</span>
+										</span>
+									</div>
+								</div>
+								<div className="eemts-cal-list-action">
+									<span className="eemts-cal-more-btn" aria-label="Inspect">
+										<Icon name="arrowUpRight" className="eemts-icon-sm" />
+									</span>
+								</div>
+							</div>
+						);
+					})}
+				</div>
+			) : (
+				<div className="eemts-cal-events-scroller" ref={scrollerRef}>
+					{displaySlice.map((ev) => {
+						const sDt = parseIsoDate(ev.startDate);
+						const eDt = parseIsoDate(ev.endDate || ev.startDate);
+						const startShort = sDt ? sDt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ev.startDate;
+						const endShort =
+							eDt && ev.endDate !== ev.startDate
+								? ` – ${eDt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
+								: '';
+						return (
+							<article
+								key={`${ev.kind}-${ev.code}`}
+								className={`eemts-cal-event-card ${eventToneClass(ev)}`}
+								role="button"
+								tabIndex={0}
+								onClick={() => openRecord(ev)}
+								onKeyDown={(e) => onCardKeyDown(e, ev)}
+							>
+								<div>
+									<div className="tw-flex tw-justify-between tw-items-center tw-gap-2 tw-mb-3">
+										<span className="eemts-cal-white-date-pill eemts-tabular">
+											<Icon name="calendar" />
+											<span>
+												{startShort}
+												{endShort}
+											</span>
+										</span>
+									</div>
+									<h6 className="eemts-cal-event-title tw-mb-2" title={ev.title}>
+										{ev.title}
+									</h6>
+									<div className="eemts-cal-event-sub tw-mb-3">
+										{ev.location && (
+											<>
+												<span>{ev.location}</span> ·{' '}
+											</>
+										)}
+										<span>{ev.detailMetric}</span>
+									</div>
+								</div>
+								<div className="tw-flex tw-justify-between tw-items-center tw-gap-2 tw-pt-2 tw-border-t tw-border-eemts-border">
+									<span className="eemts-cal-prog-pill tw-truncate">
+										<span className="tw-truncate">{ev.programName}</span>
+									</span>
+									{ev.nation && <NationBadge nation={ev.nation} />}
+								</div>
+							</article>
+						);
+					})}
+				</div>
+			)}
+		</div>
+	);
+}
+
+class StripBoundary extends Component<{ section: HTMLElement; children: ReactNode }, { failed: boolean }> {
+	override state = { failed: false };
+	static getDerivedStateFromError(): { failed: boolean } {
+		return { failed: true };
+	}
+	override componentDidCatch(error: Error, info: ErrorInfo): void {
+		this.props.section.classList.remove(OWNED_CLASS);
+		console.error('[EEMTS React] UpcomingEventsStrip failed; showing legacy strip instead.', error, info.componentStack);
+	}
+	override render(): ReactNode {
+		return this.state.failed ? null : this.props.children;
+	}
+}
+
+export function mountUpcomingEventsStrip(doc: Document = document): Root | null {
+	const section = doc.getElementById('eemts-dashboard-upcoming-events-section');
+	if (!section) return null;
+	let host = section.querySelector<HTMLElement>(`:scope > [${ROOT_ATTR}="upcoming-events"]`);
+	if (!host) {
+		host = doc.createElement('div');
+		host.setAttribute(ROOT_ATTR, 'upcoming-events');
+		section.prepend(host);
+	}
+	section.classList.add(OWNED_CLASS);
+	const root = createRoot(host);
+	root.render(
+		<StrictMode>
+			<StripBoundary section={section}>
+				<UpcomingEventsStrip />
+			</StripBoundary>
+		</StrictMode>,
+	);
+	return root;
+}

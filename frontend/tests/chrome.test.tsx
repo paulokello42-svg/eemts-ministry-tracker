@@ -68,6 +68,11 @@ describe('Bootstrap-free Portal Chrome (Tabs, Dropdowns, Mobile Bottom Sheets, P
 		expect(document.getElementById('pane-workshops')!.getAttribute('data-eemts-pane-open')).toBe('1');
 		expect(document.getElementById('pane-analytics')!.hasAttribute('data-eemts-pane-open')).toBe(false);
 		expect(shown).toHaveBeenCalledTimes(1);
+
+		// Programmatic activateTab() works without Bootstrap JS (used by state.js & governance-hub.js)
+		expect(window.EEMTS_ReactOverlays?.activateTab(document.getElementById('tab-btn-calendar')!)).toBe(true);
+		expect(document.getElementById('tab-btn-calendar')!.classList.contains('active')).toBe(true);
+		expect(document.getElementById('pane-calendar')!.getAttribute('data-eemts-pane-open')).toBe('1');
 	});
 
 	it('toggles dropdowns, respects auto-close="outside", and closes on Escape without Bootstrap JS', () => {
