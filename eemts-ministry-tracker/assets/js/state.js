@@ -3219,7 +3219,7 @@
 		drawerEl.addEventListener('hidden.bs.offcanvas', () => {
 			const active = document.activeElement;
 			const focusLost = !active || active === document.body || drawerEl.contains(active);
-			if (!focusLost || document.querySelector('.modal.show')) { opener = null; return; }
+			if (!focusLost || document.querySelector('.modal.show, [data-eemts-react-modal]')) { opener = null; return; }
 			let target = opener && opener.isConnected ? opener : null;
 			if (!target && openerSel) {
 				try { target = document.querySelector(openerSel); } catch (e) { target = null; }

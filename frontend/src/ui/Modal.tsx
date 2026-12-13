@@ -1,16 +1,48 @@
 import { useEffect, useId, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Button } from './Button';
+import { cx } from './cx';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-function hasStackedLegacyModal(selfEl: HTMLElement | null): boolean {
-	return Array.from(document.querySelectorAll('.modal.show')).some((el) => el !== selfEl && !el.classList.contains('eemts-rx-modal'));
+/**
+ * Marks an open React modal. Legacy code looks for it next to Bootstrap's `.modal.show`:
+ * ui.js stacks its confirm dialog above it, state.js leaves focus alone when a drawer closes under
+ * it, and i18n.js leaves its text to React. Keep the attribute name in step with those files.
+ */
+export const REACT_MODAL_ATTR = 'data-eemts-react-modal';
+
+/** A legacy Bootstrap modal (the confirm dialog, say) is open above this one. */
+function hasStackedLegacyModal(): boolean {
+	return document.querySelector('.modal.show') !== null;
+}
+
+// Page scroll lock shared by every open React modal (Bootstrap locks its own modals with inline
+// styles, so the two never undo each other).
+let lockCount = 0;
+function lockScroll(): void {
+	if (lockCount++ > 0) return;
+	const body = document.body;
+	const gap = window.innerWidth - document.documentElement.clientWidth;
+	body.style.setProperty('--eemts-ui-scrollbar', `${Math.max(0, gap)}px`);
+	body.classList.add('eemts-ui-scroll-lock');
+}
+function unlockScroll(): void {
+	if (lockCount === 0 || --lockCount > 0) return;
+	document.body.classList.remove('eemts-ui-scroll-lock');
+	document.body.style.removeProperty('--eemts-ui-scrollbar');
+}
+
+/** Test helper: is page scroll locked by a React modal? */
+export function isScrollLocked(): boolean {
+	return document.body.classList.contains('eemts-ui-scroll-lock');
 }
 
 /**
- * A Bootstrap-styled modal fully controlled by React (no bootstrap.Modal JS, which would mutate
+ * A modal fully controlled by React, without Bootstrap's CSS or JS (bootstrap.Modal would mutate
  * React-owned DOM). Rendered into document.body; traps Tab focus, keeps tall forms scrollable,
- * and closes on Escape (unless a legacy confirm dialog sits above it), backdrop click or Close.
+ * locks page scroll, and closes on Escape (unless a legacy confirm dialog sits above it), backdrop
+ * click or Close. Styles: `eemts-ui-modal-*` in styles.css, matching the portal's legacy modals.
  */
 export function Modal({
 	open,
@@ -48,7 +80,7 @@ export function Modal({
 		if (!open) return;
 		const prevFocus = document.activeElement as HTMLElement | null;
 		const onKey = (e: KeyboardEvent) => {
-			if (hasStackedLegacyModal(dialogRef.current)) return;
+			if (hasStackedLegacyModal()) return;
 			if (e.key === 'Escape') {
 				closeRef.current();
 				return;
@@ -75,14 +107,11 @@ export function Modal({
 			}
 		};
 		document.addEventListener('keydown', onKey);
-		document.body.classList.add('modal-open');
+		lockScroll();
 		dialogRef.current?.focus();
 		return () => {
 			document.removeEventListener('keydown', onKey);
-			// Keep scroll-lock if another Bootstrap or React modal is still visible.
-			if (!document.querySelector('.modal.show')) {
-				document.body.classList.remove('modal-open');
-			}
+			unlockScroll();
 			prevFocus?.focus?.();
 		};
 	}, [open]);
@@ -92,7 +121,8 @@ export function Modal({
 	return createPortal(
 		<>
 			<div
-				className="modal fade show d-block eemts-rx-modal"
+				className="eemts-ui-modal"
+				{...{ [REACT_MODAL_ATTR]: '' }}
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby={titleId}
@@ -103,32 +133,36 @@ export function Modal({
 					if (e.target === e.currentTarget) onClose();
 				}}
 			>
-				<div className={`modal-dialog modal-dialog-centered${useScroll ? ' modal-dialog-scrollable' : ''}${size ? ` modal-${size}` : ''}`}>
-					<div className="modal-content eemts-modal-content">
-						<div className="modal-header">
+				<div className={cx('eemts-ui-modal-dialog', useScroll && 'is-scrollable', size && `is-${size}`)}>
+					<div className="eemts-ui-modal-content eemts-modal-content">
+						<div className="eemts-ui-modal-header">
 							<div>
-								{eyebrow ? <div className="eemts-section-eyebrow mb-1">{eyebrow}</div> : null}
-								<h5 className="modal-title fw-semibold mb-0" id={titleId}>
+								{eyebrow ? <div className="eemts-section-eyebrow tw-mb-1">{eyebrow}</div> : null}
+								<h5 className="eemts-ui-modal-title" id={titleId}>
 									{title}
 								</h5>
 							</div>
-							<button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
+							<button type="button" className="eemts-ui-modal-close" aria-label="Close" onClick={onClose}>
+								<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+									<path d="M18 6 6 18M6 6l12 12" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" />
+								</svg>
+							</button>
 						</div>
-						<div className="modal-body">{children}</div>
+						<div className="eemts-ui-modal-body">{children}</div>
 						{actions ? (
-							<div className="modal-footer">{actions}</div>
+							<div className="eemts-ui-modal-footer">{actions}</div>
 						) : (
-							<div className="modal-footer justify-content-between">
+							<div className="eemts-ui-modal-footer is-split">
 								{footer ?? <span />}
-								<button type="button" className="btn btn-sm eemts-btn-outline" onClick={onClose}>
+								<Button size="sm" onClick={onClose}>
 									Close
-								</button>
+								</Button>
 							</div>
 						)}
 					</div>
 				</div>
 			</div>
-			<div className="modal-backdrop fade show" />
+			<div className="eemts-ui-modal-backdrop" />
 		</>,
 		document.body,
 	);

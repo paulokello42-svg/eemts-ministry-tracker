@@ -87,7 +87,7 @@ Rules:
    `{n} Completed`) so React updates them by `textContent`, and translate dynamic text with `tr()` from
    `src/i18n.ts`.
 9. Don't drive Bootstrap's JS (`bootstrap.Modal`, `bootstrap.Dropdown`) on React markup: it mutates the DOM
-   React owns. Use `src/components/Modal.tsx` (a controlled, Bootstrap-styled modal) and `useDismiss` for
+   React owns. Use `src/ui/Modal.tsx` (a controlled modal with no Bootstrap CSS or JS) and `useDismiss` for
    dropdowns. Legacy modals (record forms, Story Studio) are still opened through `getLegacy().actions`.
 10. The legacy renderer keeps drawing the hidden pane, which still updates shared chrome such as the tab
    badges. Don't duplicate those, and don't reuse legacy DOM ids inside React markup.
@@ -114,10 +114,12 @@ Rules:
 React replaces Bootstrap in three phases, one commit per step. Bootstrap's CSS and JS stay loaded until the end,
 because the legacy screens, modals and shell still use them.
 
-1. **React screens and forms** stop using Bootstrap classes: primitives in `src/ui/` (`Button`, `Alert`; more as
-   each step needs them) and `tw-` utilities. `components/Modal.tsx` gets its own step: legacy code detects open
-   modals through `.modal.show` and `body.modal-open` (`hasStackedLegacyModal`, the drawer focus code in
-   `state.js`), so that contract must keep working.
+1. **React screens and forms** stop using Bootstrap classes: primitives in `src/ui/` (`Button`, `Alert`, `Modal`;
+   more as each step needs them) and `tw-` utilities. An open `ui/Modal` carries `data-eemts-react-modal`
+   (`REACT_MODAL_ATTR`) instead of Bootstrap's `.modal.show`, and legacy code looks for both: `ui.js` stacks its
+   confirm dialog above it, `state.js` leaves focus alone when the record drawer closes under it, and `i18n.js`
+   leaves its text to React (`contract.test.ts` guards all three). It locks page scroll with
+   `body.eemts-ui-scroll-lock`, not Bootstrap's `modal-open`.
 2. **Legacy modals, drawers, tabs and the shell** move to React one by one, replacing `bootstrap.Modal`,
    `bootstrap.Offcanvas`, `bootstrap.Tab` and the `data-bs-*` markup.
 3. **Bootstrap is removed** from `portal-shell.php` (both the LTR and the RTL build) once nothing uses it. The

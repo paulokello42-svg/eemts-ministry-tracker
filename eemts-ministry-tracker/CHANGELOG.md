@@ -174,6 +174,10 @@
   - React now has its own button and alert components, styled to look exactly like the portal's, and the load-error banner, loading skeletons, the stock approval card and the empty nation badge use them and the portal's brand utilities instead of Bootstrap. Nothing changes on screen; this is the groundwork for removing Bootstrap once every screen and modal has moved.
   - Layout utilities switch at the same screen widths as before, so phone, tablet and desktop layouts stay where they were.
   - A developer check stops new Bootstrap classes from being added to the React screens, so the remaining count can only go down.
+- **38. React dialogs no longer use Bootstrap (step 2; `assets/react/`, `assets/js/ui.js`, `state.js`, `i18n.js` + `.min.js`):**
+  - The record forms (Workshop, Implementation, Restock, Add Books, HFK Guidance) and the calendar event details open in EEMTS's own dialog, which looks the same as before in light and dark mode, on phones and on wide screens.
+  - The page behind an open dialog no longer scrolls, and the content does not jump sideways when the scrollbar hides.
+  - Confirmations such as "Discard changes?" still open on top of these dialogs, closing the record drawer while one is open still leaves your place in the dialog, and switching language no longer risks rewriting a dialog's title behind React's back.
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11

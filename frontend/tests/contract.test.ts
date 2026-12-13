@@ -295,9 +295,23 @@ describe('UI audit P1-14 accessibility guards (command palette and record drawer
 			const js = plugin(file);
 			expect(js, file).toMatch(/bindDrawerFocusReturn\(document\.getElementById\(["']eemtsRecordDetailDrawer["']\)\)/);
 			expect(js, file).toMatch(/hidden\.bs\.offcanvas/);
-			expect(js, file).toMatch(/document\.querySelector\(["']\.modal\.show["']\)/);
+			expect(js, file).toMatch(/document\.querySelector\(["']\.modal\.show, \[data-eemts-react-modal\]["']\)/);
 		}
 		expect(plugin('templates/portal-shell.php')).toMatch(/id="eemtsRecordDrawerBackBtn"[^>]*aria-label=/);
+	});
+
+	it('legacy code sees an open React modal through its data-eemts-react-modal marker (React off Bootstrap)', () => {
+		const modal = readFileSync(resolve(pluginDir, '../frontend/src/ui/Modal.tsx'), 'utf8');
+		expect(modal).toMatch(/export const REACT_MODAL_ATTR = 'data-eemts-react-modal';/);
+		expect(modal).not.toMatch(/className="modal\b|(?<![\w-])modal-(?:backdrop|open|dialog|content|header|body|footer|title)\b/);
+		for (const file of ['assets/js/ui.js', 'assets/js/ui.min.js']) {
+			// The confirm dialog stacks above a React modal.
+			expect(plugin(file), file).toMatch(/hasParentModal\s*=\s*document\.querySelectorAll\(["']\.modal\.show, \[data-eemts-react-modal\]["']\)/);
+		}
+		for (const file of ['assets/js/i18n.js', 'assets/js/i18n.min.js']) {
+			// Page translation leaves a React modal's text to React.
+			expect(plugin(file), file).toMatch(/closest\(["']\[data-eemts-react-root\], \[data-eemts-react-forms\], \[data-eemts-react-modal\]["']\)/);
+		}
 	});
 });
 

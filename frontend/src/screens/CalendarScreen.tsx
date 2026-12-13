@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { FlagImg } from '../components/FlagImg';
 import { Icon } from '../components/Icon';
-import { Modal } from '../components/Modal';
+import { Modal } from '../ui';
 import { rovingTabProps } from '../components/rovingTabs';
 import { useDismiss } from '../components/useDismiss';
 import { tr } from '../i18n';

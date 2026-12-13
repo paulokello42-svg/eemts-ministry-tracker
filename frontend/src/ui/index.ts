@@ -2,3 +2,4 @@
 export { Alert, type AlertTone } from './Alert';
 export { Button, buttonClass, type ButtonVariant } from './Button';
 export { cx } from './cx';
+export { isScrollLocked, Modal, REACT_MODAL_ATTR } from './Modal';

@@ -8,7 +8,7 @@
  * so a double submit or a retry never files the request twice. Endpoints are the same.
  */
 import { useCallback, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { Modal } from '../components/Modal';
+import { Modal } from '../ui';
 import { getLegacy } from '../legacy';
 import { LanguageOptions, afterSave, confirmAsk as confirm, focusFirstInvalid } from './common';
 import { StockDeltaCard, useNationStock } from './stock/StockDeltaCard';

@@ -4,7 +4,7 @@
  * table's Graduate button (forceStatus: 'Graduated').
  */
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
-import { Modal } from '../components/Modal';
+import { Modal } from '../ui';
 import { getLegacy } from '../legacy';
 import { LanguageOptions, afterSave, confirmAsk as confirm, editableNations, focusFirstInvalid } from './common';
 import {

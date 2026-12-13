@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CALENDAR_JUMP_EVENT, type LegacyState } from '../src/legacy';
 import { CalendarScreen } from '../src/screens/CalendarScreen';
+import { isScrollLocked } from '../src/ui';
 import {
 	agendaItems,
 	buildDateIndex,
@@ -156,7 +157,7 @@ describe('CalendarScreen', () => {
 		fireEvent.click(within(cell('2026-06-10')).getByText('Grace Church'));
 		const dialog = screen.getByRole('dialog', { name: 'Grace Church' });
 		expect(within(dialog).getByText('Jun 10, 2026 – Jun 12, 2026')).toBeTruthy();
-		expect(document.body.classList.contains('modal-open')).toBe(true);
+		expect(isScrollLocked()).toBe(true);
 
 		await act(async () => {
 			fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as Pinned' }));
@@ -169,7 +170,7 @@ describe('CalendarScreen', () => {
 		fireEvent.click(within(dialog).getByRole('button', { name: 'Open in Workshops' }));
 		expect(fake.actions.openRecordInTab).toHaveBeenCalledWith('workshop', 'KEN-WS-001');
 		expect(screen.queryByRole('dialog')).toBeNull();
-		expect(document.body.classList.contains('modal-open')).toBe(false);
+		expect(isScrollLocked()).toBe(false);
 	});
 
 	it('hides the pin button from users who cannot pin, and closes on Escape', () => {

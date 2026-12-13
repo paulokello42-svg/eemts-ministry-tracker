@@ -7,7 +7,7 @@
  * multiplication chain drawn as text. Saving, offline queueing and the after-save step are the same.
  */
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { Modal } from '../components/Modal';
+import { Modal } from '../ui';
 import { getLegacy } from '../legacy';
 import { LanguageOptions, afterSave, confirmAsk as confirm, editableNations, focusFirstInvalid } from './common';
 import { defaultStoryPicks, storyArchetype, StoryFields } from './story/StoryFields';

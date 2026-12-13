@@ -53,7 +53,7 @@ export async function afterSave(meta: EemtsSavedMeta): Promise<void> {
  */
 export function focusFirstInvalid(): void {
 	window.setTimeout(() => {
-		const modal = document.querySelector('.eemts-rx-modal');
+		const modal = document.querySelector('.eemts-ui-modal');
 		const el =
 			modal?.querySelector<HTMLElement>('[aria-invalid="true"], input.is-invalid, select.is-invalid, textarea.is-invalid') ??
 			modal?.querySelector<HTMLElement>('[role="alert"]');

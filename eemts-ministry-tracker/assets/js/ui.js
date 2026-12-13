@@ -323,7 +323,8 @@ window.EEMTS_UI = (() => {
 				okBtn.className = isDanger ? 'btn btn-sm btn-danger fw-semibold' : 'btn btn-sm eemts-btn-primary fw-semibold';
 			}
 
-			const hasParentModal = document.querySelectorAll('.modal.show').length > 0;
+			// A Bootstrap modal or a React one (frontend/src/ui/Modal.tsx marks itself data-eemts-react-modal).
+			const hasParentModal = document.querySelectorAll('.modal.show, [data-eemts-react-modal]').length > 0;
 			if (hasParentModal) {
 				modalEl.style.zIndex = '1085';
 				setTimeout(() => {

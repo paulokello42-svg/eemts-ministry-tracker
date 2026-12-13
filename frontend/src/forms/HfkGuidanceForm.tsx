@@ -8,7 +8,7 @@
  * confirmation before Confirm Delivered (which credits stock) or Decline. Endpoint is the same.
  */
 import { useCallback, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { Modal } from '../components/Modal';
+import { Modal } from '../ui';
 import { getLegacy } from '../legacy';
 import { afterSave, confirmAsk as confirm, focusFirstInvalid } from './common';
 import { StockDeltaCard, useNationStock } from './stock/StockDeltaCard';

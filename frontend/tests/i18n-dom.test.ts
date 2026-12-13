@@ -33,7 +33,8 @@ beforeEach(() => {
 			<h2 id="react">Workshops</h2>
 			<div data-eemts-legacy-island="#coach"><h3 id="island">Story Coach</h3></div>
 		</div>
-		<div data-eemts-react-forms><h5 id="form" class="modal-title">Add Workshop</h5></div>`;
+		<div data-eemts-react-forms><h5 id="form" class="modal-title">Add Workshop</h5></div>
+		<div data-eemts-react-modal><h5 id="modal" class="eemts-ui-modal-title">Restock Request</h5></div>`;
 });
 
 afterEach(() => {
@@ -53,6 +54,7 @@ describe('i18n.js page translation next to React screens', () => {
 		expect(document.getElementById('island')!.textContent).toBe('ES:Story Coach');
 		expect(document.getElementById('react')!.textContent).toBe('Workshops');
 		expect(document.getElementById('form')!.textContent).toBe('Add Workshop');
+		expect(document.getElementById('modal')!.textContent).toBe('Restock Request');
 		expect(document.getElementById('react')!.hasAttribute('data-eemts-orig')).toBe(false);
 		// React's strings were still fetched, so tr() returns them once React re-renders.
 		expect(i18n.d('Workshops')).toBe('ES:Workshops');

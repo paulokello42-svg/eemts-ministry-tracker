@@ -162,7 +162,7 @@ window.EEMTS_I18N = (() => {
 	// React's text nodes, so its updates were lost and it could crash. Legacy islands inside
 	// React screens are still legacy markup and are translated as before.
 	function isReactText(el) {
-		return Boolean(el.closest('[data-eemts-react-root], [data-eemts-react-forms]')) && !el.closest('[data-eemts-legacy-island]');
+		return Boolean(el.closest('[data-eemts-react-root], [data-eemts-react-forms], [data-eemts-react-modal]')) && !el.closest('[data-eemts-legacy-island]');
 	}
 
 	async function translateDomTree(rootEl = document.body) {
