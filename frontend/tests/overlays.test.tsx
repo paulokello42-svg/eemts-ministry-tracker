@@ -1,0 +1,170 @@
+import { act } from 'react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OverlaysHost } from '../src/overlays/OverlaysHost';
+import { __resetLegacyStoreForTests } from '../src/useLegacyState';
+import { makeLegacy, makeUi } from './fakeLegacy';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, Record & Cohort Drawer)', () => {
+	let fake: ReturnType<typeof makeLegacy>;
+	let ui: ReturnType<typeof makeUi>;
+
+	beforeEach(() => {
+		fake = makeLegacy({
+			context: {
+				isAdmin: true,
+				canEnterRecords: true,
+				editableNations: ['Kenya'],
+				continentMap: { Africa: { 'East Africa': ['Kenya', 'Uganda'] } },
+			},
+			programs: [
+				{ id: 1, name: 'EE Classic', code_prefix: 'EEC', category: 'adults' },
+				{ id: 2, name: 'Hope for Kids', code_prefix: 'HFK', category: 'children' },
+			],
+			workshops: [
+				{
+					code: 'KEN-WS-001',
+					programId: 1,
+					programName: 'EE Classic',
+					nation: 'Kenya',
+					host: 'Grace Chapel',
+					location: 'Nairobi',
+					status: 'Completed',
+					startDate: '2026-03-10',
+					endDate: '2026-03-12',
+					churches: 4,
+					participants: 22,
+					storyCount: 2,
+				},
+			],
+			implementations: [
+				{
+					code: 'KEN-IM-001',
+					programId: 2,
+					programName: 'Hope for Kids',
+					nation: 'Kenya',
+					church: 'Hope Chapel',
+					location: 'Nairobi',
+					status: 'Graduated',
+					startDate: '2026-04-01',
+					distDate: '2026-06-15',
+					targetChildren: 30,
+					actualEnrolled: 28,
+					gradChildren: 25,
+					continuing: 'Yes',
+					coordName: 'Jane Doe',
+					coordPhone: '+254700000',
+					storyCount: 1,
+				},
+			],
+		});
+		ui = makeUi(true);
+		window.EEMTS_Legacy = fake.bridge;
+		window.EEMTS_UI = ui;
+	});
+
+	afterEach(() => {
+		cleanup();
+		__resetLegacyStoreForTests();
+		delete window.EEMTS_Legacy;
+		delete window.EEMTS_UI;
+		delete window.EEMTS_Offline;
+		delete window.EEMTS_ReactOverlays;
+		document.body.innerHTML = '';
+	});
+
+	it('opens the Health Glossary modal and closes cleanly', () => {
+		render(<OverlaysHost />);
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openHealthGlossary()).toBe(true);
+		});
+		const dialog = screen.getByRole('dialog');
+		expect(within(dialog).getByText('Ministry Health & Leaderboard Glossary')).toBeTruthy();
+		expect(within(dialog).getByText('Church Activation Rate & Launch Velocity')).toBeTruthy();
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Close Guide' }));
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+
+	it('opens Command Search, filters records and executes keyboard selection', () => {
+		render(<OverlaysHost />);
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openCommandSearch()).toBe(true);
+		});
+		const combo = screen.getByRole('combobox');
+		fireEvent.change(combo, { target: { value: 'Grace Chapel' } });
+		expect(screen.getByRole('option', { name: /KEN-WS-001 — Grace Chapel/ })).toBeTruthy();
+		fireEvent.keyDown(combo, { key: 'Enter' });
+		expect(fake.actions.openRecordInTab).toHaveBeenCalledWith('workshop', 'KEN-WS-001');
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+
+	it('opens Offline Sync Review modal, retries and discards refused items', async () => {
+		const refused: EemtsOfflineItem[] = [
+			{
+				id: 42,
+				endpoint: '/workshops',
+				payload: { code: 'KEN-WS-999', nation: 'Kenya' },
+				queuedAt: Date.now() - 60_000,
+				refused: true,
+				refusedAt: Date.now() - 10_000,
+				refusedStatus: 422,
+				refusedMessage: 'Invalid end date',
+			},
+		];
+		const retryRefused = vi.fn(async () => ({ synced: 1 }));
+		const discardRefused = vi.fn(async () => {
+			refused.length = 0;
+		});
+		window.EEMTS_Offline = {
+			getRefused: vi.fn(async () => [...refused]),
+			retryRefused,
+			discardRefused,
+			describeItem: () => ({ label: 'Workshop', details: 'KEN-WS-999 · Kenya' }),
+		};
+
+		render(<OverlaysHost />);
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openOfflineReview()).toBe(true);
+		});
+
+		await waitFor(() => expect(screen.getByText(/Workshop · KEN-WS-999 · Kenya/)).toBeTruthy());
+		expect(screen.getByText(/Reason: Invalid end date/)).toBeTruthy();
+
+		fireEvent.click(screen.getByRole('button', { name: /Try sending Workshop/ }));
+		await waitFor(() => expect(retryRefused).toHaveBeenCalledWith(42));
+
+		fireEvent.click(screen.getByRole('button', { name: /Discard Workshop/ }));
+		await waitFor(() => expect(discardRefused).toHaveBeenCalledWith(42));
+		await waitFor(() => expect(screen.getByText(/Nothing needs review/)).toBeTruthy());
+	});
+
+	it('drills from Tier 2 KPI cohort into Tier 3 Record Detail and navigates Back', () => {
+		render(<OverlaysHost />);
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openDrilldown({ kind: 'kpi', kpiKey: 'ws' })).toBe(true);
+		});
+		const drawer = screen.getByRole('dialog');
+		expect(within(drawer).getByText('Active & Completed Workshops')).toBeTruthy();
+
+		// Drill into Tier 3 record from the cohort list
+		fireEvent.click(within(drawer).getByRole('button', { name: /KEN-WS-001/ }));
+		expect(within(drawer).getByText('KEN-WS-001 — Grace Chapel')).toBeTruthy();
+		expect(within(drawer).getByRole('button', { name: /Edit Record/ })).toBeTruthy();
+
+		// Back returns to Tier 2 cohort
+		fireEvent.click(within(drawer).getByRole('button', { name: 'Back' }));
+		expect(within(drawer).getByText('Active & Completed Workshops')).toBeTruthy();
+
+		// Direct Tier 3 open triggers Edit action cleanly
+		act(() => {
+			window.EEMTS_ReactOverlays?.openRecord('implementation', 'KEN-IM-001');
+		});
+		expect(within(drawer).getByText('KEN-IM-001 — Hope Chapel')).toBeTruthy();
+		expect(within(drawer).getByText('Jane Doe')).toBeTruthy();
+		fireEvent.click(within(drawer).getByRole('button', { name: /Edit Record/ }));
+		expect(fake.actions.editImplementation).toHaveBeenCalledWith('KEN-IM-001');
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+});

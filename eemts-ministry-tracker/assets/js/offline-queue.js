@@ -499,6 +499,9 @@ window.EEMTS_Offline = (() => {
 	}
 
 	async function openReview() {
+		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openOfflineReview === 'function') {
+			if (window.EEMTS_ReactOverlays.openOfflineReview()) return;
+		}
 		await renderReview();
 		const modalEl = document.getElementById('eemtsOfflineReviewModal');
 		if (modalEl && window.bootstrap) window.bootstrap.Modal.getOrCreateInstance(modalEl).show();

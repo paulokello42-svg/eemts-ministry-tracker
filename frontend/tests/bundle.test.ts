@@ -54,10 +54,13 @@ describe.skipIf(!existsSync(bundlePath))('built bundle (assets/react/eemts-react
 		try {
 			runBundle();
 			expect(window.EEMTS_React?.mounted()).toEqual(['workshops', 'implementations', 'calendar', 'admin', 'analytics', 'stories', 'restocks', 'forms']);
-			// The record forms host registers itself for modals.js.
+			// The record forms and overlays hosts register themselves for legacy scripts.
 			await waitFor(() => expect(typeof window.EEMTS_ReactForms?.openWorkshop).toBe('function'));
 			expect(typeof window.EEMTS_ReactForms?.openImplementation).toBe('function');
+			await waitFor(() => expect(typeof window.EEMTS_ReactOverlays?.openCommandSearch).toBe('function'));
+			expect(typeof window.EEMTS_ReactOverlays?.openRecord).toBe('function');
 			expect(document.querySelector('[data-eemts-react-forms]')).not.toBeNull();
+			expect(document.querySelector('[data-eemts-react-overlays]')).not.toBeNull();
 			// The bundle has its own React copy, so this file's act() cannot flush it: wait for the DOM instead.
 			for (const [id, code] of [
 				['workshops', 'KEN-WS-001'],
@@ -91,6 +94,8 @@ describe.skipIf(!existsSync(bundlePath))('built bundle (assets/react/eemts-react
 			delete window.EEMTS_Legacy;
 			delete window.EEMTS_GovernanceHub;
 			delete window.EEMTS_ReactForms;
+			delete window.EEMTS_ReactOverlays;
+			delete window.EEMTS_ReactConfirm;
 		}
 	});
 });

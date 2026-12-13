@@ -250,6 +250,8 @@ export interface GovernanceHub {
 	openNationalDirector(): void;
 	openManagePrograms(): void;
 	openStrategicPlan(): void;
+	open?(scopeType: ScopeType, scopeKey: string): Promise<void>;
+	openChurchProfile?(churchId: number): void;
 	[key: string]: unknown;
 }
 

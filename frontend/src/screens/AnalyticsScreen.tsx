@@ -386,8 +386,13 @@ export function AnalyticsScreen() {
 									<h6 className="eemts-card-title tw-mb-1">{gauge.title}</h6>
 									<div className="eemts-card-sub">{gauge.sub}</div>
 								</div>
-								{/* Bootstrap's data API opens the legacy glossary modal (React does not own it). */}
-								<button type="button" className="eemts-corner-arrow" data-bs-toggle="modal" data-bs-target="#eemtsHealthGlossaryModal" title="Open Health Glossary" aria-label="Open Health Glossary">
+								<button
+									type="button"
+									className="eemts-corner-arrow"
+									title="Open Health Glossary"
+									aria-label="Open Health Glossary"
+									onClick={() => window.EEMTS_ReactOverlays?.openHealthGlossary()}
+								>
 									<Icon name="arrowUpRight" className="eemts-icon-sm" />
 								</button>
 							</div>

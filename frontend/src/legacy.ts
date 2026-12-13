@@ -109,7 +109,8 @@ export type DrilldownSpec =
 	| { kind: 'chart-status'; status: string }
 	| { kind: 'chart-month'; monthIdx: number; monthLabel: string }
 	| { kind: 'chart-contributor'; byProgram: boolean; label: string; value: number }
-	| { kind: 'strategic-plan-prog'; programId: number };
+	| { kind: 'strategic-plan-prog'; programId: number }
+	| { kind: 'story-tracker'; recordType?: 'workshop' | 'implementation' };
 
 /**
  * Record row actions implemented once in state.js and shared by the legacy tables and React screens

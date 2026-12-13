@@ -3252,6 +3252,9 @@
 	}
 
 	function openRecordDetailDrawer(type, code, opts = {}) {
+		if (!opts.fromBack && window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openRecord === 'function') {
+			if (window.EEMTS_ReactOverlays.openRecord(type, code, opts)) return;
+		}
 		const drawerEl = document.getElementById('eemtsRecordDetailDrawer');
 		const titleEl = document.getElementById('eemtsRecordDrawerTitle');
 		const eyeEl = document.getElementById('eemtsRecordDrawerEyebrow');
@@ -3426,6 +3429,9 @@
 
 	window.EEMTS_Drilldown = (() => {
 		function open(spec, opts = {}) {
+			if (!opts.fromBack && window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openDrilldown === 'function') {
+				if (window.EEMTS_ReactOverlays.openDrilldown(spec)) return;
+			}
 			const drawerEl = document.getElementById('eemtsRecordDetailDrawer');
 			const titleEl = document.getElementById('eemtsRecordDrawerTitle');
 			const eyeEl = document.getElementById('eemtsRecordDrawerEyebrow');
@@ -4515,6 +4521,9 @@
 		};
 
 		const openCommandSearch = () => {
+			if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openCommandSearch === 'function') {
+				if (window.EEMTS_ReactOverlays.openCommandSearch()) return;
+			}
 			const modalEl = document.getElementById('eemtsCommandSearchModal');
 			const inp = document.getElementById('eemts-cmd-search-input');
 			if (!modalEl || !window.bootstrap) return;

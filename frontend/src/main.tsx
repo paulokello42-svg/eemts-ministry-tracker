@@ -7,6 +7,7 @@
 import './styles.css';
 import { mountForms } from './forms/FormsHost';
 import { mountScreens } from './mount';
+import { mountOverlays } from './overlays/OverlaysHost';
 import { SCREENS } from './screens';
 import { mountConfirm } from './ui';
 
@@ -15,7 +16,10 @@ const mounted = mountScreens(enabled, SCREENS);
 // Record forms (Workshop, ...) for the whole portal, opened through EEMTS_Modals.
 const formsOn = enabled.includes('forms');
 if (formsOn) mountForms();
-if (mounted.length > 0 || formsOn) mountConfirm();
+if (mounted.length > 0 || formsOn) {
+	mountConfirm();
+	mountOverlays();
+}
 
 window.EEMTS_React = {
 	build: __EEMTS_REACT_BUILD__,

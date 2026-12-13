@@ -3,7 +3,7 @@
  * (assets/js/*.min.js), which load before the React bundle.
  */
 import type { GovernanceHub } from './governance';
-import type { LegacyBridge } from './legacy';
+import type { DrilldownSpec, LegacyBridge, RecordType } from './legacy';
 
 declare global {
 	const __EEMTS_REACT_BUILD__: 'production' | 'development';
@@ -21,6 +21,8 @@ declare global {
 		renderNationBadge(nation: string, extraClass?: string): string;
 		/** ISO 3166-1 alpha-2 code for a nation name, or '' when unknown. */
 		getNationIso2(nation: string): string;
+		nationWithFlag?(nation: string): string;
+		shareContent?(payload: { title: string; text: string; url: string }): void;
 		/** The legacy Bootstrap confirm modal; resolves true when confirmed. */
 		confirmDialog(title: string, message: string, confirmLabel?: string, isDanger?: boolean): Promise<boolean>;
 		/** Data-saver mode: defer story photos and videos until tapped. */
@@ -76,6 +78,8 @@ declare global {
 	interface EemtsModals {
 		/** Runs the portal's after-save step: refresh, then the story builder prompt when due. */
 		notifySaved?(meta: EemtsSavedMeta): Promise<void>;
+		openWorkshopModal?(row: Record<string, unknown> | null, defaultProgramId?: number | string | null, defaultNation?: string, opts?: Record<string, unknown>): void;
+		openImplementationModal?(row: Record<string, unknown> | null, defaultProgramId?: number | string | null, defaultNation?: string, opts?: Record<string, unknown>): void;
 		openRestockModal?(defaultProgramId?: number | string, defaultNation?: string): void;
 		openAddBooksModal?(defaultProgramId?: number | string, defaultNation?: string): void;
 		openHfkGuidanceModal?(row: Record<string, unknown>): void;
@@ -112,6 +116,35 @@ declare global {
 		defaults: { font: { family: string }; color: string };
 	}
 
+	interface EemtsOfflineItem {
+		id: number;
+		endpoint: string;
+		payload?: Record<string, unknown>;
+		queuedAt?: number;
+		refused?: boolean;
+		refusedAt?: number;
+		refusedStatus?: number;
+		refusedMessage?: string;
+	}
+
+	interface EemtsOffline {
+		getRefused(): Promise<EemtsOfflineItem[]>;
+		retryRefused(id: number): Promise<{ synced?: number; refused?: number; failed?: number; offline?: boolean } | null>;
+		discardRefused(id: number): Promise<void>;
+		describeItem(item: EemtsOfflineItem): { label: string; details: string };
+		openReview?(): Promise<void>;
+		renderStatus?(): Promise<void>;
+		[key: string]: unknown;
+	}
+
+	interface EemtsReactOverlays {
+		openHealthGlossary(): boolean;
+		openCommandSearch(): boolean;
+		openOfflineReview(): boolean;
+		openRecord(type: RecordType, code: string, opts?: { pushSpec?: DrilldownSpec }): boolean;
+		openDrilldown(spec: DrilldownSpec): boolean;
+	}
+
 	interface Window {
 		Chart?: EemtsChartConstructor;
 		EEMTS_CONFIG?: {
@@ -133,11 +166,15 @@ declare global {
 		EEMTS_ReactConfirm?: {
 			ask(title: string, message: string, confirmLabel?: string, isDanger?: boolean): Promise<boolean>;
 		};
-		/** Zones, program levels and workshops for the record forms' scope selects. */
+		EEMTS_ReactOverlays?: EemtsReactOverlays;
+		EEMTS_Offline?: EemtsOffline;
+		/** Zones, program levels, churches and workshops for the record forms and drawers. */
 		EEMTS_DEEP_HIERARCHY?: {
 			zones?: Array<{ id: number | string; name: string; nation_name?: string }>;
 			programLevels?: Array<{ id: number | string; program_id: number | string; level_name: string }>;
 			workshops?: Array<Record<string, unknown>>;
+			churches?: Array<{ id: number | string; name?: string; nation_name?: string; city_town?: string }>;
+			awaitingLaunchChurches?: Array<{ name?: string; nation_name?: string; city_town?: string; source_workshop_code?: string }>;
 			[key: string]: unknown;
 		};
 		EEMTS_React?: {
