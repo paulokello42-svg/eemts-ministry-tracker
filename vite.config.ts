@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from 'tailwindcss';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -12,11 +13,19 @@ import { fileURLToPath } from 'node:url';
  * Fixed names keep the release ZIP's file count stable (CLAUDE.md §2.5) and let portal-shell.php /
  * PwaHandler.php reference the bundle without a manifest. No code splitting: one script, one sheet.
  * The portal shell bypasses wp_enqueue_script, so React is bundled rather than taken from wp-element.
+ *
+ * Tailwind (tailwind.config.js) runs through PostCSS on frontend/src/styles.css: EEMTS brand tokens
+ * only, no preflight, `tw-` prefix, scoped to .eemts-portal-body (see BRAND_TOKENS.md).
  */
 export default defineConfig(({ mode }) => {
 	const production = mode !== 'development';
 	return {
 		plugins: [react()],
+		css: {
+			postcss: {
+				plugins: [tailwindcss({ config: fileURLToPath(new URL('./tailwind.config.js', import.meta.url)) })],
+			},
+		},
 		define: {
 			'process.env.NODE_ENV': JSON.stringify(production ? 'production' : 'development'),
 			__EEMTS_REACT_BUILD__: JSON.stringify(production ? 'production' : 'development'),

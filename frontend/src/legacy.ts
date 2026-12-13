@@ -15,7 +15,14 @@ export const LEGACY_EVENTS = {
 	dataUpdated: 'eemts:data-updated',
 	/** Jurisdiction scope changed (existing legacy event; detail: { scopeType, scopeKey, source }). */
 	scopeChanged: 'eemts:scope-changed',
+	/** A record was pinned or unpinned (detail: { code, pinned }). */
+	pinsChanged: 'eemts:pins-changed',
+	/** governance-hub.js loaded a scope, recorded a stories-view request or changed a featured story. */
+	governanceUpdated: 'eemts:governance-updated',
 } as const;
+
+/** Not a data change: the global Year / From filter asks the calendar to show a date (detail: { target }). */
+export const CALENDAR_JUMP_EVENT = 'eemts:calendar-jump';
 
 /** The subset of the legacy state object that React screens may read. Extend as screens migrate. */
 export interface LegacyState {
@@ -29,6 +36,8 @@ export interface LegacyState {
 	activeNation: string;
 	activeYear: string;
 	activeProgramId: number | string | null;
+	/** Upper-case record codes pinned on the calendar. */
+	pinnedRecordCodes?: string[];
 	[key: string]: unknown;
 }
 
@@ -40,11 +49,88 @@ export interface ApiFetchOptions {
 	signal?: AbortSignal;
 }
 
+export type RecordType = 'workshop' | 'implementation';
+
+/** CATEGORY_FALLBACK entries in state.js. */
+export interface CategoryLabels {
+	participant_term: string;
+	reached_label: string;
+	ongoing_label: string;
+	graduated_label: string;
+	target_label: string;
+	enrolled_label: string;
+}
+
+/** What the Analytics screen draws from: buildAnalyticsInput() in state.js (timeframe-filtered lists). */
+export interface AnalyticsInput {
+	workshops: Array<Record<string, unknown>>;
+	implementations: Array<Record<string, unknown>>;
+	categoryLabels: CategoryLabels;
+	/** Active nation, region or continent name, or 'Global'. */
+	scopeLabel: string;
+	/** 'All Time', 'Year 2026' or 'YYYY-MM-DD to YYYY-MM-DD'. */
+	periodLabel: string;
+	activeProgramId: number | string | null;
+}
+
+/** Specs understood by window.EEMTS_Drilldown.open() (the record inspector drawer in state.js). */
+export type DrilldownSpec =
+	| { kind: 'kpi'; kpiKey: 'ws' | 'ldr' | 'chr' | 'rch' }
+	| { kind: 'health'; metric: 'activation' | 'discipleship' | 'retention' | 'multiplier' }
+	| { kind: 'chart-status'; status: string }
+	| { kind: 'chart-month'; monthIdx: number; monthLabel: string }
+	| { kind: 'chart-contributor'; byProgram: boolean; label: string; value: number };
+
+/**
+ * Record row actions implemented once in state.js and shared by the legacy tables and React screens
+ * (they open the legacy modals, drawer and Story Studio, call the API, toast, and refresh the workspace).
+ */
+export interface LegacyActions {
+	inspectRecord(type: RecordType, code: string): void;
+	/** Opens the new-workshop modal, optionally with a start date (YYYY-MM-DD). */
+	addWorkshop(startDate?: string): void;
+	editWorkshop(code: string): void;
+	addImplementation(startDate?: string): void;
+	/** Pins or unpins a record on the calendar; resolves to the new pinned state. */
+	togglePin(code: string): Promise<boolean>;
+	/** Switches to the Workshops / Implementations tab and searches for the record. */
+	openRecordInTab(type: RecordType, code: string): void;
+	editImplementation(code: string): void;
+	quickStatus(type: RecordType, code: string, nextStatus: string): Promise<void>;
+	openStories(type: RecordType, code: string, programId: number | string): void;
+	deleteRecord(type: RecordType, code: string, hasStory: boolean): Promise<void>;
+	requestDelete(type: RecordType, code: string): Promise<void>;
+	rejectDelete(type: RecordType, code: string): Promise<void>;
+	/** Rejects if the API refuses; the caller reports the error. */
+	setApproval(type: RecordType, code: string, decision: string): Promise<void>;
+	/** Rejects if the API refuses; the caller reports the error. */
+	setArchived(kind: 'ws' | 'impl', code: string, isArchived: boolean): Promise<void>;
+	exportWorkshopsCsv(): void;
+	exportImplementationsCsv(): void;
+	/** Opens the cohort drilldown drawer. */
+	drilldown(spec: DrilldownSpec): void;
+	/** Narrows the global scope to a nation and opens its governance hub. */
+	drillNation(nation: string): Promise<void>;
+	/** Shows a portal tab by pane id (e.g. 'workshops' shows #tab-btn-workshops). */
+	showTab(paneId: string): void;
+	/** Shows the Stories tab for the current scope, filtered to all, workshop or implementation stories. */
+	openStoriesView(filterKind: 'all' | 'workshop' | 'implementation'): void;
+}
+
 export interface LegacyBridge {
 	getState(): LegacyState;
 	apiFetch<T = unknown>(path: string, options?: ApiFetchOptions): Promise<T>;
 	refreshWorkspace(): Promise<void>;
 	renderCurrentViews(): void;
+	/** Applies the global Year / date-range filters exactly as the legacy tables do. */
+	filterByTimeframe<T extends Record<string, unknown>>(rows: T[], primaryField: string, fallbackField: string): T[];
+	/** True for Hope for Kids records (they track TB/AB books instead of national books). */
+	isHfkRecord(row: Record<string, unknown>): boolean;
+	/** Participant wording for the active program category (children, youth, adults or mixed). */
+	getCategoryLabels(): CategoryLabels;
+	/** The analytics input for the current scope, program and timeframe. */
+	getAnalyticsInput(): AnalyticsInput;
+	actions: LegacyActions;
 }
 
 export function getLegacy(): LegacyBridge {

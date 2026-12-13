@@ -64,6 +64,33 @@
   - Screens are switched on site-wide with the `eemts_react_screens` option or filter, or previewed per page view with `?eemts_react=<ids>|all|off`. A failing React screen hands its tab back to the legacy screen.
   - `state.js` exposes a read-only bridge (`window.EEMTS_Legacy`) and `eemts:context-ready` / `eemts:data-updated` events.
   - The release ZIP now holds 68 files (adds `ReactScreens.php` and the two built React files).
+- **14. Workshops tab in React, off by default (`assets/react/`, `assets/js/state.js` & `.min.js`):**
+  - The Workshops tab is the first React screen. Preview it with `?eemts_react=workshops`; turn it on for everyone by adding `workshops` to the `eemts_react_screens` option. It shows the same KPIs, overdue / missing-story alerts, search, status filter, pagination, column choices and per-role row actions as the legacy tab.
+  - Row actions (complete, edit, stories, verification, Comms review, delete / request / approve / decline deletion, CSV export) now live in one set of named functions in `state.js`, used by both the legacy tables and the React screen through `window.EEMTS_Legacy.actions`. The legacy tables behave as before.
+- **15. Implementations tab in React, off by default (`assets/react/`, `assets/js/state.js` & `.min.js`):**
+  - Preview with `?eemts_react=implementations`; enable by adding `implementations` to the `eemts_react_screens` option. Same KPIs (with the program category wording), Needs Activation / Pending Graduation / Missing Stories alerts, search (including coordinator), status filter, columns, Graduate button and row actions as the legacy tab.
+  - Editing an implementation and its CSV export join the shared actions in `state.js` (`window.EEMTS_Legacy.actions`); the bridge also exposes the category labels.
+- **16. Calendar tab in React, off by default (`assets/react/`, `assets/js/state.js` & `.min.js`):**
+  - Preview with `?eemts_react=calendar`; enable by adding `calendar` to the `eemts_react_screens` option. Same Month / Week / Agenda views, type / status / search filters, open-schedule gaps, pinning, details modal, quick scheduling on an empty day and "Open in Workshops / Implementations" as the legacy calendar.
+  - `state.js` now emits `eemts:pins-changed` after a pin toggle and `eemts:calendar-jump` when the global Year / From filter changes, and exposes pin toggling, add-with-start-date and open-record-in-tab as shared actions. The legacy calendar is unchanged.
+- **17. Admin console in React, off by default (`assets/react/`):**
+  - Preview with `?eemts_react=admin`; enable by adding `admin` to the `eemts_react_screens` option. Same user access form, users table with revoke, audit log and system logs with level filter as the legacy console.
+  - The user form now shows field-level errors (name, email, roles, scope), a Saving... state, the server's error message when a save is refused, and a notice when the save is queued offline. Load failures show in the affected table instead of leaving it empty.
+- **18. Dashboard (Analytics) in React, off by default (`assets/react/`, `assets/js/state.js` & `.min.js`):**
+  - Preview with `?eemts_react=analytics`; enable by adding `analytics` to the `eemts_react_screens` option. Same KPI cards, trajectory chart, Story Tracker, health gauge and cards, lifecycle / church / contributor charts, drilldowns and Top 10 leaderboard (sort, formula, CSV export, nation drill) as the legacy dashboard. The Story Coach, Strategic Plan and Identity Wall are the legacy sections, placed inside the new layout. Collapsed sections stay collapsed across both versions.
+  - In dark mode the gauge and the lifecycle chart's centre number are now light on the dark card (the legacy dashboard drew them dark). Leaderboard rows can be opened from the keyboard.
+  - `state.js` builds the dashboard input in one function shared by both versions and exposes it, the drilldown drawer, nation drill, tab switching and the Stories view through `window.EEMTS_Legacy`. The legacy dashboard is unchanged.
+- **19. Stories tab in React, off by default (`assets/react/`, `assets/js/governance-hub.js` & `.min.js`):**
+  - Preview with `?eemts_react=stories`; enable by adding `stories` to the `eemts_react_screens` option. Same story cards, type / nation / program / media / consent filters, sorting, paging, featured stars, Drive sync, Low-Data Mode media and Story Studio manager as the legacy tab, and jumps from the Dashboard still open the requested kind of story.
+  - The story search box now filters as you type (the legacy box did nothing).
+  - `governance-hub.js` exposes its current scope data read-only, plus reload, featured-flag and story-manager calls, and dispatches `eemts:governance-updated` after a change. The legacy tabs are unchanged.
+- **20. Nation / Region / Continent / Global tab in React, off by default (`assets/react/`, `assets/js/governance-hub.js` & `.min.js`):**
+  - Preview with `?eemts_react=restocks`; enable by adding `restocks` to the `eemts_react_screens` option. Same breadcrumbs, hero (flag or scope emblem, status pills, National Director and Edit Status buttons), KPIs, Upcoming Events (month bar, 7-day strip with swipe, carousel and list), Offered Training Programs, directory and annual targets as the legacy tab. The National Stock card is the legacy card, placed inside the new layout. This completes the seven screens.
+  - The directory search box now filters as you type (the legacy box did nothing), program wordmarks stay readable in dark mode, and a failed load offers Retry.
+  - `governance-hub.js` reports its load state and history, and exposes drill-down, breadcrumb, program filter, event and modal calls for both versions. The legacy tab is unchanged.
+- **21. New interface on by default, with an admin switch (`includes/Frontend/ReactScreens.php`, `includes/Admin/AdminMenu.php`):**
+  - Every portal tab now uses the new React interface unless an admin chooses otherwise. WP Admin → EEMTS → System Health → **Portal Interface** has one checkbox per tab; unticked tabs go back to the previous interface on the next page load, with no deploy. A saved choice (even all unticked) replaces the default; `wp option delete eemts_react_screens` restores it.
+  - The previous interface stays in the portal for this release: an error in a new tab falls back to it automatically, and `?eemts_react=off` shows it for one page view.
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11

@@ -23,6 +23,8 @@
 		storyNationFilter: 'ALL',
 		storySort: 'newest',
 		storyPageLimit: 24,
+		storyRequest: { filter: 'all', seq: 0 },
+		loadState: { loading: false, error: '' },
 		selectedMember: null,
 		initialized: false,
 	};
@@ -230,6 +232,29 @@
 		return parseApiResponse(res);
 	}
 
+	/* React bridge: tells React screens (frontend/) that the hub's scope data or a stories-view request changed. */
+	function emitGovernanceUpdated() {
+		try {
+			window.dispatchEvent(new CustomEvent('eemts:governance-updated', {
+				detail: { scopeType: gState.current ? gState.current.scopeType : '', scopeKey: gState.current ? gState.current.scopeKey : '' }
+			}));
+		} catch (e) {}
+	}
+
+	function openStoryManagerFor(kind, code) {
+		if (!window.EEMTS_Stories || typeof window.EEMTS_Stories.openStoryManager !== 'function') return;
+		window.EEMTS_Stories.openStoryManager(
+			kind,
+			code,
+			(t, c) => apiGet(`/stories/${t}/${encodeURIComponent(c)}`),
+			null,
+			null,
+			() => { if (gState.current) loadScope(gState.current.scopeType, gState.current.scopeKey, false, true); },
+			{},
+			false
+		);
+	}
+
 	function toast(msg, type) {
 		if (window.EEMTS_UI && typeof window.EEMTS_UI.toast === 'function') {
 			window.EEMTS_UI.toast(msg, type || 'success');
@@ -276,6 +301,8 @@
 		if (!keepProgramFilter) {
 			gState.selectedProgramId = 0;
 		}
+		gState.loadState = { loading: true, error: '' };
+		emitGovernanceUpdated();
 
 		root.innerHTML = ''
 			+ '<div class="eemts-card p-4 mb-4"><div class="eemts-skel eemts-skel-lg mb-2" style="width:38%;"></div><div class="eemts-skel" style="width:55%;"></div></div>'
@@ -296,6 +323,7 @@
 			const qs = params.length ? ('?' + params.join('&')) : '';
 			const data = await apiGet('/governance' + qs);
 			gState.current = data;
+			gState.loadState = { loading: false, error: '' };
 			try {
 				window.dispatchEvent(new CustomEvent('eemts:scope-changed', {
 					detail: { scopeType: data.scopeType, scopeKey: data.scopeKey, source: 'governance' }
@@ -320,6 +348,7 @@
 			syncNationStockAndHfkButton(data);
 			renderBreadcrumbs();
 			renderGovernanceView();
+			emitGovernanceUpdated();
 			if (window.EEMTS_CalendarHub && typeof window.EEMTS_CalendarHub.refresh === 'function') {
 				window.EEMTS_CalendarHub.refresh();
 			}
@@ -334,6 +363,8 @@
 			}
 		} catch (err) {
 			root.innerHTML = '<div class="eemts-card p-4 text-danger small">Unable to load ministry workspace: ' + esc(err.message) + '</div>';
+			gState.loadState = { loading: false, error: String(err && err.message ? err.message : 'Request failed') };
+			emitGovernanceUpdated();
 		}
 	}
 
@@ -1401,6 +1432,22 @@
 		}
 	}
 
+	function openUpcomingEvent(idx) {
+		const evObj = (gState.current && Array.isArray(gState.current.upcoming)) ? gState.current.upcoming[idx] : null;
+		if (evObj && (evObj.eventKind === 'workshop' || evObj.eventKind === 'implementation') && typeof window.EEMTS_OpenRecordDrawer === 'function') {
+			window.EEMTS_OpenRecordDrawer(evObj.eventKind, evObj.code);
+			return;
+		}
+		openEventDetailModal(idx);
+	}
+
+	function goToCrumb(idx) {
+		const target = gState.history[idx];
+		if (!target) return;
+		gState.history = gState.history.slice(0, idx);
+		loadScope(target.scopeType, target.scopeKey, false, false);
+	}
+
 	function getFilteredNationalTeam(d) {
 		const lists = getNationalTeamLists(d);
 		const rawActive = gState.teamTab === 'board' ? lists.boardList : lists.staffList;
@@ -1541,10 +1588,7 @@
 			crumbEl.addEventListener('click', function (e) {
 				const btn = e.target.closest('[data-crumb-idx]');
 				if (!btn) return;
-				const idx = Number(btn.getAttribute('data-crumb-idx'));
-				const target = gState.history[idx];
-				gState.history = gState.history.slice(0, idx);
-				loadScope(target.scopeType, target.scopeKey, false, false);
+				goToCrumb(Number(btn.getAttribute('data-crumb-idx')));
 			});
 		}
 
@@ -1712,13 +1756,7 @@
 				}
 				const evCard = e.target.closest('[data-open-ev-idx]');
 				if (evCard) {
-					const idx = Number(evCard.getAttribute('data-open-ev-idx'));
-					const evObj = (gState.current && Array.isArray(gState.current.upcoming)) ? gState.current.upcoming[idx] : null;
-					if (evObj && (evObj.eventKind === 'workshop' || evObj.eventKind === 'implementation') && typeof window.EEMTS_OpenRecordDrawer === 'function') {
-						window.EEMTS_OpenRecordDrawer(evObj.eventKind, evObj.code);
-						return;
-					}
-					openEventDetailModal(idx);
+					openUpcomingEvent(Number(evCard.getAttribute('data-open-ev-idx')));
 					return;
 				}
 				const progTile = e.target.closest('[data-filter-prog-id]');
@@ -1908,19 +1946,8 @@
 					return;
 				}
 				const readBtn = e.target.closest('[data-open-story-event]');
-				if (readBtn && window.EEMTS_Stories && typeof window.EEMTS_Stories.openStoryManager === 'function') {
-					const evKind = readBtn.getAttribute('data-open-story-event');
-					const evCode = readBtn.getAttribute('data-open-story-code');
-					window.EEMTS_Stories.openStoryManager(
-						evKind,
-						evCode,
-						(t, c) => apiGet(`/stories/${t}/${encodeURIComponent(c)}`),
-						null,
-						null,
-						() => { if (gState.current) loadScope(gState.current.scopeType, gState.current.scopeKey, false, true); },
-						{},
-						false
-					);
+				if (readBtn) {
+					openStoryManagerFor(readBtn.getAttribute('data-open-story-event'), readBtn.getAttribute('data-open-story-code'));
 				}
 			});
 		});
@@ -2158,7 +2185,66 @@
 			gState.storyFilter = filterType || 'all';
 			renderStoriesHubView();
 			if (window.lucide) window.lucide.createIcons();
+			// Recorded after the scope has loaded, so a React screen sees the request with its final data.
+			gState.storyRequest = { filter: filterType || 'all', seq: gState.storyRequest.seq + 1 };
+			emitGovernanceUpdated();
 			window.scrollTo({ top: 0, behavior: 'smooth' });
+		},
+		/* Read-only access for React screens. Do not mutate the returned object. */
+		getCurrent: function () {
+			return gState.current;
+		},
+		/* The last completed openStoriesView() request: React applies the filter when seq changes. */
+		getStoryRequest: function () {
+			return gState.storyRequest;
+		},
+		reload: function () {
+			if (!gState.current) return loadScope('', '', false, false);
+			return loadScope(gState.current.scopeType, gState.current.scopeKey, false, true);
+		},
+		/* Records a confirmed (or rolled back) featured flag on the loaded scope data. */
+		setStoryFeatured: function (storyId, featured) {
+			const story = gState.current ? (gState.current.stories || []).find(function (item) { return Number(item.id) === Number(storyId); }) : null;
+			if (!story) return;
+			story.isFeatured = Boolean(featured);
+			renderStoriesHubView();
+			emitGovernanceUpdated();
+		},
+		openStoryManager: function (kind, code) {
+			openStoryManagerFor(kind, code);
+		},
+		/* Parent scopes visited before the current one (breadcrumbs). */
+		getHistory: function () {
+			return gState.history;
+		},
+		getLoadState: function () {
+			return gState.loadState;
+		},
+		/* Drills into a child scope, keeping the current one in the breadcrumbs. */
+		openScope: function (scopeType, scopeKey) {
+			return loadScope(scopeType, scopeKey, true, false);
+		},
+		goToCrumb: function (idx) {
+			goToCrumb(Number(idx));
+		},
+		/* Toggles the program filter (selecting the active program clears it), as a program logo does. */
+		selectProgram: function (programId) {
+			applyProgramSelection(Number(programId || 0));
+		},
+		openUpcomingEvent: function (idx) {
+			openUpcomingEvent(Number(idx));
+		},
+		openProfileEditor: function () {
+			openProfileModal();
+		},
+		openNationalDirector: function () {
+			openNationalDirectorModal();
+		},
+		openManagePrograms: function () {
+			document.getElementById('btn-manage-nation-programs')?.click();
+		},
+		openStrategicPlan: function () {
+			document.getElementById('btn-open-strategic-plan')?.click();
 		},
 		openChurchProfile: function (churchId) {
 			if (Number(churchId) > 0) {

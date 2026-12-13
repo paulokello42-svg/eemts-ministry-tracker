@@ -1,4 +1,11 @@
 import type { ComponentType } from 'react';
+import { AdminScreen } from './AdminScreen';
+import { AnalyticsScreen } from './AnalyticsScreen';
+import { CalendarScreen } from './CalendarScreen';
+import { ImplementationsScreen } from './ImplementationsScreen';
+import { RestocksScreen } from './RestocksScreen';
+import { StoriesScreen } from './StoriesScreen';
+import { WorkshopsScreen } from './WorkshopsScreen';
 
 /**
  * Screen ids. Each id maps to the legacy tab pane `#pane-<id>` in templates/portal-shell.php and must
@@ -15,4 +22,12 @@ export type ScreenId = (typeof SCREEN_IDS)[number];
  * To migrate a screen: create screens/<Name>Screen.tsx, add it here, add tests, then enable it.
  * See frontend/README.md for the full checklist.
  */
-export const SCREENS: Partial<Record<ScreenId, ComponentType>> = {};
+export const SCREENS: Partial<Record<ScreenId, ComponentType>> = {
+	analytics: AnalyticsScreen,
+	workshops: WorkshopsScreen,
+	implementations: ImplementationsScreen,
+	calendar: CalendarScreen,
+	admin: AdminScreen,
+	restocks: RestocksScreen,
+	stories: StoriesScreen,
+};

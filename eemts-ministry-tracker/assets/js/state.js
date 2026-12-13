@@ -1276,6 +1276,49 @@
 	}
 
 
+	function buildAnalyticsInput(wsTimed, implTimed) {
+		const scopeLabel = state.activeNation !== 'ALL_REGION'
+			? state.activeNation
+			: (state.activeRegion !== 'ALL_CONTINENT'
+				? state.activeRegion
+				: (state.activeContinent !== 'ALL_GLOBAL' ? state.activeContinent : 'Global'));
+
+		let periodLabel = state.activeYear === 'ALL' ? 'All Time' : `Year ${state.activeYear}`;
+		if (state.dateFrom || state.dateTo) {
+			periodLabel = `${state.dateFrom || '...'} to ${state.dateTo || '...'}`;
+		}
+
+		return {
+			workshops: wsTimed,
+			implementations: implTimed,
+			inventory: state.inventory,
+			categoryLabels: getCategoryLabels(),
+			scopeLabel,
+			periodLabel,
+			activeProgramId: state.activeProgramId,
+		};
+	}
+
+	function currentScopePair() {
+		if (state.activeNation && state.activeNation !== 'ALL_REGION') return ['nation', state.activeNation];
+		if (state.activeRegion && state.activeRegion !== 'ALL_CONTINENT') return ['region', state.activeRegion];
+		if (state.activeContinent && state.activeContinent !== 'ALL_GLOBAL') return ['continent', state.activeContinent];
+		return ['global', 'Global'];
+	}
+
+	function showTabAction(paneId) {
+		const tabBtn = document.getElementById(`tab-btn-${paneId}`);
+		if (tabBtn && window.bootstrap) bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+	}
+
+	function openStoriesViewAction(filterKind = 'all') {
+		showTabAction('stories');
+		const [stType, stKey] = currentScopePair();
+		if (window.EEMTS_GovernanceHub && typeof window.EEMTS_GovernanceHub.openStoriesView === 'function') {
+			window.EEMTS_GovernanceHub.openStoriesView(filterKind, stType, stKey);
+		}
+	}
+
 	function renderCurrentViews() {
 		const wsTimed = filterByTimeframe(state.workshops, 'startDate', 'endDate');
 		const implTimed = filterByTimeframe(state.implementations, 'startDate', 'distDate');
@@ -1291,26 +1334,7 @@
 		renderRestocks();
 		emitLegacyEvent('eemts:data-updated', {});
 
-		const scopeLabel = state.activeNation !== 'ALL_REGION'
-			? state.activeNation
-			: (state.activeRegion !== 'ALL_CONTINENT'
-				? state.activeRegion
-				: (state.activeContinent !== 'ALL_GLOBAL' ? state.activeContinent : 'Global'));
-
-		let periodLabel = state.activeYear === 'ALL' ? 'All Time' : `Year ${state.activeYear}`;
-		if (state.dateFrom || state.dateTo) {
-			periodLabel = `${state.dateFrom || '...'} to ${state.dateTo || '...'}`;
-		}
-
-		window.EEMTS_Analytics.render({
-			workshops: wsTimed,
-			implementations: implTimed,
-			inventory: state.inventory,
-			categoryLabels: getCategoryLabels(),
-			scopeLabel,
-			periodLabel,
-			activeProgramId: state.activeProgramId,
-		});
+		window.EEMTS_Analytics.render(buildAnalyticsInput(wsTimed, implTimed));
 		if (window.EEMTS_I18N && window.EEMTS_I18N.translateDomTree) {
 			window.EEMTS_I18N.translateDomTree(document.body);
 		}
@@ -3658,167 +3682,184 @@
 
 		document.querySelectorAll('.btn-quick-status').forEach((btn) => {
 			btn.addEventListener('click', async () => {
-				const type = btn.getAttribute('data-type');
-				const code = btn.getAttribute('data-code');
-				const nextStatus = btn.getAttribute('data-next-status');
-				if (type === 'implementation' && nextStatus === 'Graduated') {
-					const implRow = state.implementations.find((i) => i.code === code);
-					if (implRow) {
-						window.EEMTS_Modals.openImplementationModal(implRow, implRow.programId, implRow.nation, { forceStatus: 'Graduated' });
-						return;
-					}
-				}
 				btn.disabled = true;
 				try {
-					const res = await apiFetch(`/records/${type}/status`, {
-						method: 'POST',
-						body: JSON.stringify({ code, status: nextStatus }),
-					});
-					if (res && res.requiresStory) {
-						window.EEMTS_UI.toast(res.message || 'Please add a field story & photo first.', 'warning');
-						const row = (type === 'workshop' ? state.workshops : state.implementations).find((r) => r.code === code) || {};
-						const progCfg = (state.programs.find((p) => Number(p.id) === Number(row.programId)) || {}).story_collection_config || {};
-						window.EEMTS_Stories.openStoryManager(
-							type,
-							code,
-							(t, c) => apiFetch(`/stories/${t}/${encodeURIComponent(c)}`),
-							(mediaId) => apiFetch(`/stories/media/${mediaId}`, { method: 'DELETE' }),
-							async (t, c, bundles) => {
-								await apiFetch(`/stories/${t}/${encodeURIComponent(c)}`, { method: 'POST', body: JSON.stringify({ stories: bundles }) });
-							},
-							() => refreshWorkspace(),
-							progCfg,
-							true
-						);
-					} else {
-						window.EEMTS_UI.toast(`${code} marked ${nextStatus}.`, 'success');
-						await refreshWorkspace();
-					}
-				} catch (err) {
-					window.EEMTS_UI.toast(err.message || 'Status update failed.', 'danger');
+					await quickStatusAction(btn.getAttribute('data-type'), btn.getAttribute('data-code'), btn.getAttribute('data-next-status'));
 				} finally {
 					btn.disabled = false;
 				}
 			});
 		});
 
-	document.querySelectorAll('.btn-edit-ws').forEach((btn) => {
-			btn.addEventListener('click', () => {
-				const row = state.workshops.find((w) => w.code === btn.getAttribute('data-code'));
-				if (row) window.EEMTS_Modals.openWorkshopModal(row, row.programId, row.nation);
-			});
+		document.querySelectorAll('.btn-edit-ws').forEach((btn) => {
+			btn.addEventListener('click', () => editWorkshopAction(btn.getAttribute('data-code')));
 		});
 
 		document.querySelectorAll('.btn-edit-impl').forEach((btn) => {
-			btn.addEventListener('click', () => {
-				const row = state.implementations.find((i) => i.code === btn.getAttribute('data-code'));
-				if (row) window.EEMTS_Modals.openImplementationModal(row, row.programId, row.nation);
-			});
+			btn.addEventListener('click', () => editImplementationAction(btn.getAttribute('data-code')));
 		});
 
 		document.querySelectorAll('.btn-open-stories').forEach((btn) => {
-			btn.addEventListener('click', () => {
-				const rType = btn.getAttribute('data-type');
-				const rCode = btn.getAttribute('data-code');
-				const row = (rType === 'workshop' ? state.workshops : state.implementations).find((r) => r.code === rCode) || {};
-				const ctx = state.context || {};
-				const myEmail = String(ctx.email || '').toLowerCase().trim();
-				const editableNations = Array.isArray(ctx.editableNations) ? ctx.editableNations : [];
-				const ndNations = Array.isArray(ctx.ndNations) ? ctx.ndNations : [];
-				const inEditableNation = Boolean(ctx.isAdmin) || editableNations.includes(row.nation);
-				const isOwner = myEmail !== '' && String(row.createdByEmail || '').toLowerCase() === myEmail;
-				const isNdOrContOrAdmin = Boolean(ctx.isAdmin || ctx.isContinentalCommsOrAdmin || ndNations.includes(row.nation));
-				const canEditStory = inEditableNation && Boolean(ctx.canEnterRecords || ctx.isAdmin) && (isNdOrContOrAdmin || isOwner);
-
-				window.EEMTS_Stories.openStoryManager(
-					rType,
-					rCode,
-					(type, code) => apiFetch(`/stories/${type}/${encodeURIComponent(code)}`),
-					(mediaId) => apiFetch(`/stories/media/${mediaId}`, { method: 'DELETE' }),
-					async (type, code, bundles) => {
-						await apiFetch(`/stories/${type}/${encodeURIComponent(code)}`, {
-							method: 'POST',
-							body: JSON.stringify({ stories: bundles }),
-						});
-					},
-					() => refreshWorkspace(),
-					(state.programs.find((p) => Number(p.id) === Number(btn.getAttribute('data-prog-id'))) || {}).story_collection_config || {},
-					canEditStory
-				);
-			});
+			btn.addEventListener('click', () => openStoriesAction(btn.getAttribute('data-type'), btn.getAttribute('data-code'), btn.getAttribute('data-prog-id')));
 		});
 
 		document.querySelectorAll('.btn-del-row').forEach((btn) => {
-			btn.addEventListener('click', async () => {
-				const type = btn.getAttribute('data-type');
-				const code = btn.getAttribute('data-code');
-				const hasStory = btn.getAttribute('data-has-story') === '1';
-				const warnTxt = hasStory
-					? `Warning: ${code} has submitted field stories attached. Permanently remove ${type} row ${code}? This action is logged.`
-					: `Remove ${type} row ${code}? This action is logged.`;
-				if (!(await window.EEMTS_UI.confirmDialog('Confirm Record Deletion', warnTxt, 'Delete Row', true))) return;
-				try {
-					await apiFetch(`/records/${type}/${encodeURIComponent(code)}`, { method: 'DELETE' });
-					window.EEMTS_UI.toast(`Deleted ${code}.`, 'success');
-					await refreshWorkspace();
-				} catch (err) {
-					window.EEMTS_UI.toast(err.message || 'Deletion denied.', 'danger');
-				}
-			});
+			btn.addEventListener('click', () => deleteRowAction(btn.getAttribute('data-type'), btn.getAttribute('data-code'), btn.getAttribute('data-has-story') === '1'));
 		});
 
 		document.querySelectorAll('.btn-req-del-row').forEach((btn) => {
-			btn.addEventListener('click', async () => {
-				const type = btn.getAttribute('data-type');
-				const code = btn.getAttribute('data-code');
-				if (!(await window.EEMTS_UI.confirmDialog('Request Deletion Approval', `Submit a deletion request for ${code}? Your National Director or National Communications Coordinator must approve it.`, 'Request Deletion'))) return;
-				try {
-					const res = await apiFetch(`/records/${type}/${encodeURIComponent(code)}/delete-request`, { method: 'POST' });
-					window.EEMTS_UI.toast(res?.message || `Deletion requested for ${code}.`, 'primary');
-					await refreshWorkspace();
-				} catch (err) {
-					window.EEMTS_UI.toast(err.message || 'Unable to request deletion.', 'danger');
-				}
-			});
+			btn.addEventListener('click', () => requestDeleteAction(btn.getAttribute('data-type'), btn.getAttribute('data-code')));
 		});
 
 		document.querySelectorAll('.btn-rej-del-row').forEach((btn) => {
-			btn.addEventListener('click', async () => {
-				const type = btn.getAttribute('data-type');
-				const code = btn.getAttribute('data-code');
-				try {
-					await apiFetch(`/records/${type}/${encodeURIComponent(code)}/reject-delete`, { method: 'POST' });
-					window.EEMTS_UI.toast(`Declined deletion request for ${code}.`, 'success');
-					await refreshWorkspace();
-				} catch (err) {
-					window.EEMTS_UI.toast(err.message || 'Unable to decline request.', 'danger');
-				}
-			});
+			btn.addEventListener('click', () => rejectDeleteAction(btn.getAttribute('data-type'), btn.getAttribute('data-code')));
 		});
 
 		document.querySelectorAll('.row-approval-sel').forEach((sel) => {
-			sel.addEventListener('change', async () => {
-				const type = sel.getAttribute('data-type');
-				const code = sel.getAttribute('data-code');
-				await apiFetch(`/records/${type}/approval`, {
-					method: 'POST',
-					body: JSON.stringify({ code, decision: sel.value }),
-				});
-				window.EEMTS_UI.toast(`${code} marked as ${sel.value}.`, 'primary');
-			});
+			sel.addEventListener('change', () => setApprovalAction(sel.getAttribute('data-type'), sel.getAttribute('data-code'), sel.value));
 		});
 
 		document.querySelectorAll('.ws-archive-cb, .impl-archive-cb').forEach((cb) => {
-			cb.addEventListener('change', async (e) => {
+			cb.addEventListener('change', (e) => {
 				e.stopPropagation();
-				const code = cb.getAttribute('data-code');
-				const type = cb.classList.contains('ws-archive-cb') ? 'ws' : 'impl';
-				await apiFetch('/stories/archive', {
-					method: 'POST',
-					body: JSON.stringify({ type, code, isArchived: cb.checked }),
-				});
+				setArchivedAction(cb.classList.contains('ws-archive-cb') ? 'ws' : 'impl', cb.getAttribute('data-code'), cb.checked);
 			});
 		});
+	}
+
+	// Record row actions, shared by the legacy tables (bindRowEvents) and React screens (window.EEMTS_Legacy.actions).
+	async function quickStatusAction(type, code, nextStatus) {
+		if (type === 'implementation' && nextStatus === 'Graduated') {
+			const implRow = state.implementations.find((i) => i.code === code);
+			if (implRow) {
+				window.EEMTS_Modals.openImplementationModal(implRow, implRow.programId, implRow.nation, { forceStatus: 'Graduated' });
+				return;
+			}
+		}
+		try {
+			const res = await apiFetch(`/records/${type}/status`, {
+				method: 'POST',
+				body: JSON.stringify({ code, status: nextStatus }),
+			});
+			if (res && res.requiresStory) {
+				window.EEMTS_UI.toast(res.message || 'Please add a field story & photo first.', 'warning');
+				const row = (type === 'workshop' ? state.workshops : state.implementations).find((r) => r.code === code) || {};
+				const progCfg = (state.programs.find((p) => Number(p.id) === Number(row.programId)) || {}).story_collection_config || {};
+				window.EEMTS_Stories.openStoryManager(
+					type,
+					code,
+					(t, c) => apiFetch(`/stories/${t}/${encodeURIComponent(c)}`),
+					(mediaId) => apiFetch(`/stories/media/${mediaId}`, { method: 'DELETE' }),
+					async (t, c, bundles) => {
+						await apiFetch(`/stories/${t}/${encodeURIComponent(c)}`, { method: 'POST', body: JSON.stringify({ stories: bundles }) });
+					},
+					() => refreshWorkspace(),
+					progCfg,
+					true
+				);
+			} else {
+				window.EEMTS_UI.toast(`${code} marked ${nextStatus}.`, 'success');
+				await refreshWorkspace();
+			}
+		} catch (err) {
+			window.EEMTS_UI.toast(err.message || 'Status update failed.', 'danger');
+		}
+	}
+
+	function editWorkshopAction(code) {
+		const row = state.workshops.find((w) => w.code === code);
+		if (row) window.EEMTS_Modals.openWorkshopModal(row, row.programId, row.nation);
+	}
+
+	function editImplementationAction(code) {
+		const row = state.implementations.find((i) => i.code === code);
+		if (row) window.EEMTS_Modals.openImplementationModal(row, row.programId, row.nation);
+	}
+
+	function openStoriesAction(rType, rCode, progId) {
+		const row = (rType === 'workshop' ? state.workshops : state.implementations).find((r) => r.code === rCode) || {};
+		const ctx = state.context || {};
+		const myEmail = String(ctx.email || '').toLowerCase().trim();
+		const editableNations = Array.isArray(ctx.editableNations) ? ctx.editableNations : [];
+		const ndNations = Array.isArray(ctx.ndNations) ? ctx.ndNations : [];
+		const inEditableNation = Boolean(ctx.isAdmin) || editableNations.includes(row.nation);
+		const isOwner = myEmail !== '' && String(row.createdByEmail || '').toLowerCase() === myEmail;
+		const isNdOrContOrAdmin = Boolean(ctx.isAdmin || ctx.isContinentalCommsOrAdmin || ndNations.includes(row.nation));
+		const canEditStory = inEditableNation && Boolean(ctx.canEnterRecords || ctx.isAdmin) && (isNdOrContOrAdmin || isOwner);
+
+		window.EEMTS_Stories.openStoryManager(
+			rType,
+			rCode,
+			(type, code) => apiFetch(`/stories/${type}/${encodeURIComponent(code)}`),
+			(mediaId) => apiFetch(`/stories/media/${mediaId}`, { method: 'DELETE' }),
+			async (type, code, bundles) => {
+				await apiFetch(`/stories/${type}/${encodeURIComponent(code)}`, {
+					method: 'POST',
+					body: JSON.stringify({ stories: bundles }),
+				});
+			},
+			() => refreshWorkspace(),
+			(state.programs.find((p) => Number(p.id) === Number(progId)) || {}).story_collection_config || {},
+			canEditStory
+		);
+	}
+
+	async function deleteRowAction(type, code, hasStory) {
+		const warnTxt = hasStory
+			? `Warning: ${code} has submitted field stories attached. Permanently remove ${type} row ${code}? This action is logged.`
+			: `Remove ${type} row ${code}? This action is logged.`;
+		if (!(await window.EEMTS_UI.confirmDialog('Confirm Record Deletion', warnTxt, 'Delete Row', true))) return;
+		try {
+			await apiFetch(`/records/${type}/${encodeURIComponent(code)}`, { method: 'DELETE' });
+			window.EEMTS_UI.toast(`Deleted ${code}.`, 'success');
+			await refreshWorkspace();
+		} catch (err) {
+			window.EEMTS_UI.toast(err.message || 'Deletion denied.', 'danger');
+		}
+	}
+
+	async function requestDeleteAction(type, code) {
+		if (!(await window.EEMTS_UI.confirmDialog('Request Deletion Approval', `Submit a deletion request for ${code}? Your National Director or National Communications Coordinator must approve it.`, 'Request Deletion'))) return;
+		try {
+			const res = await apiFetch(`/records/${type}/${encodeURIComponent(code)}/delete-request`, { method: 'POST' });
+			window.EEMTS_UI.toast(res?.message || `Deletion requested for ${code}.`, 'primary');
+			await refreshWorkspace();
+		} catch (err) {
+			window.EEMTS_UI.toast(err.message || 'Unable to request deletion.', 'danger');
+		}
+	}
+
+	async function rejectDeleteAction(type, code) {
+		try {
+			await apiFetch(`/records/${type}/${encodeURIComponent(code)}/reject-delete`, { method: 'POST' });
+			window.EEMTS_UI.toast(`Declined deletion request for ${code}.`, 'success');
+			await refreshWorkspace();
+		} catch (err) {
+			window.EEMTS_UI.toast(err.message || 'Unable to decline request.', 'danger');
+		}
+	}
+
+	async function setApprovalAction(type, code, decision) {
+		await apiFetch(`/records/${type}/approval`, {
+			method: 'POST',
+			body: JSON.stringify({ code, decision }),
+		});
+		window.EEMTS_UI.toast(`${code} marked as ${decision}.`, 'primary');
+	}
+
+	async function setArchivedAction(kind, code, isArchived) {
+		await apiFetch('/stories/archive', {
+			method: 'POST',
+			body: JSON.stringify({ type: kind, code, isArchived }),
+		});
+	}
+
+	function exportImplementationsCsv() {
+		exportCsv('eemts-implementations.csv', filterByTimeframe(state.implementations, 'startDate', 'distDate'), ['code', 'programName', 'nation', 'semester', 'startDate', 'distDate', 'church', 'location', 'coordName', 'coordPhone', 'coordEmail', 'language', 'targetChildren', 'actualEnrolled', 'gradChildren', 'abIssued', 'abUsed', 'materialsIssuedByNational', 'status', 'approvalStatus', 'continuing', 'haltReason']);
+	}
+
+	function exportWorkshopsCsv() {
+		exportCsv('eemts-workshops.csv', filterByTimeframe(state.workshops, 'startDate', 'endDate'), ['code', 'programName', 'nation', 'startDate', 'endDate', 'host', 'location', 'language', 'churches', 'participants', 'tbUsed', 'abUsed', 'abImpl', 'traineePaidBooks', 'status', 'approvalStatus']);
 	}
 
 	function exportCsv(filename, rows, headers) {
@@ -4521,11 +4562,13 @@
 		document.getElementById('filter-year')?.addEventListener('change', (e) => {
 			state.activeYear = e.target.value;
 			if (window.EEMTS_CalendarHub && typeof window.EEMTS_CalendarHub.jumpToDate === 'function') window.EEMTS_CalendarHub.jumpToDate(state.activeYear);
+			emitLegacyEvent('eemts:calendar-jump', { target: state.activeYear });
 			renderCurrentViews();
 		});
 		document.getElementById('filter-date-from')?.addEventListener('change', (e) => {
 			state.dateFrom = e.target.value;
 			if (window.EEMTS_CalendarHub && typeof window.EEMTS_CalendarHub.jumpToDate === 'function') window.EEMTS_CalendarHub.jumpToDate(state.dateFrom);
+			emitLegacyEvent('eemts:calendar-jump', { target: state.dateFrom });
 			renderCurrentViews();
 		});
 		document.getElementById('filter-date-to')?.addEventListener('change', (e) => {
@@ -4803,31 +4846,12 @@
 		document.getElementById('btn-open-restock-tab')?.addEventListener('click', () =>
 			window.EEMTS_Modals.openRestockModal(state.activeProgramId, state.activeNation)
 		);
-		document.getElementById('btn-jump-workshops')?.addEventListener('click', () => {
-			const tabBtn = document.getElementById('tab-btn-workshops');
-			if (tabBtn && window.bootstrap) bootstrap.Tab.getOrCreateInstance(tabBtn).show();
-		});
-		const getCurrentScopePair = () => {
-			if (state.activeNation && state.activeNation !== 'ALL_REGION') return ['nation', state.activeNation];
-			if (state.activeRegion && state.activeRegion !== 'ALL_CONTINENT') return ['region', state.activeRegion];
-			if (state.activeContinent && state.activeContinent !== 'ALL_GLOBAL') return ['continent', state.activeContinent];
-			return ['global', 'Global'];
-		};
-		const navigateToStoriesTab = (filterKind = 'all') => {
-			const storiesTabBtn = document.getElementById('tab-btn-stories');
-			if (storiesTabBtn && window.bootstrap) {
-				bootstrap.Tab.getOrCreateInstance(storiesTabBtn).show();
-			}
-			const [stType, stKey] = getCurrentScopePair();
-			if (window.EEMTS_GovernanceHub && typeof window.EEMTS_GovernanceHub.openStoriesView === 'function') {
-				window.EEMTS_GovernanceHub.openStoriesView(filterKind, stType, stKey);
-			}
-		};
+		document.getElementById('btn-jump-workshops')?.addEventListener('click', () => showTabAction('workshops'));
 		['btn-jump-stories', 'btn-jump-stories-arrow'].forEach((id) => {
-			document.getElementById(id)?.addEventListener('click', () => navigateToStoriesTab('all'));
+			document.getElementById(id)?.addEventListener('click', () => openStoriesViewAction('all'));
 		});
-		document.getElementById('eemts-story-ws-box')?.addEventListener('click', () => navigateToStoriesTab('workshop'));
-		document.getElementById('eemts-story-impl-box')?.addEventListener('click', () => navigateToStoriesTab('implementation'));
+		document.getElementById('eemts-story-ws-box')?.addEventListener('click', () => openStoriesViewAction('workshop'));
+		document.getElementById('eemts-story-impl-box')?.addEventListener('click', () => openStoriesViewAction('implementation'));
 		document.getElementById('btn-hero-add-ws')?.addEventListener('click', () =>
 			window.EEMTS_Modals.openWorkshopModal(null, state.activeProgramId, state.activeNation)
 		);
@@ -4840,10 +4864,8 @@
 		document.getElementById('impl-search')?.addEventListener('input', () => { state.implPage = 1; renderCurrentViews(); });
 		document.getElementById('impl-status-filter')?.addEventListener('change', () => { state.implPage = 1; renderCurrentViews(); });
 
-		document.getElementById('btn-export-ws').onclick = () =>
-			exportCsv('eemts-workshops.csv', filterByTimeframe(state.workshops, 'startDate', 'endDate'), ['code', 'programName', 'nation', 'startDate', 'endDate', 'host', 'location', 'language', 'churches', 'participants', 'tbUsed', 'abUsed', 'abImpl', 'traineePaidBooks', 'status', 'approvalStatus']);
-		document.getElementById('btn-export-impl').onclick = () =>
-			exportCsv('eemts-implementations.csv', filterByTimeframe(state.implementations, 'startDate', 'distDate'), ['code', 'programName', 'nation', 'semester', 'startDate', 'distDate', 'church', 'location', 'coordName', 'coordPhone', 'coordEmail', 'language', 'targetChildren', 'actualEnrolled', 'gradChildren', 'abIssued', 'abUsed', 'materialsIssuedByNational', 'status', 'approvalStatus', 'continuing', 'haltReason']);
+		document.getElementById('btn-export-ws').onclick = () => exportWorkshopsCsv();
+		document.getElementById('btn-export-impl').onclick = () => exportImplementationsCsv();
 
 		document.getElementById('eemts-portal-user-form')?.addEventListener('submit', async (e) => {
 			e.preventDefault();
@@ -5182,6 +5204,50 @@
 		apiFetch: (path, options) => apiFetch(path, options || {}),
 		refreshWorkspace: () => refreshWorkspace(),
 		renderCurrentViews: () => renderCurrentViews(),
+		filterByTimeframe: (rows, primaryField, fallbackField) => filterByTimeframe(rows, primaryField, fallbackField),
+		isHfkRecord: (row) => isHfkRecord(row),
+		getCategoryLabels: () => getCategoryLabels(),
+		getAnalyticsInput: () => buildAnalyticsInput(
+			filterByTimeframe(state.workshops, 'startDate', 'endDate'),
+			filterByTimeframe(state.implementations, 'startDate', 'distDate')
+		),
+		actions: {
+			inspectRecord: (type, code) => openRecordDetailDrawer(type, code),
+			addWorkshop: (startDate) => {
+				window.EEMTS_Modals.openWorkshopModal(null, state.activeProgramId, state.activeNation);
+				const startEl = startDate ? document.getElementById('ws-start') : null;
+				if (startEl) startEl.value = startDate;
+			},
+			addImplementation: (startDate) => {
+				window.EEMTS_Modals.openImplementationModal(null, state.activeProgramId, state.activeNation);
+				const startEl = startDate ? document.getElementById('impl-start') : null;
+				if (startEl) startEl.value = startDate;
+			},
+			togglePin: (code) => window.EEMTS_togglePinnedRecord(code),
+			openRecordInTab: (type, code) => {
+				const tabEl = document.getElementById(type === 'workshop' ? 'tab-btn-workshops' : 'tab-btn-implementations');
+				if (tabEl && window.bootstrap) bootstrap.Tab.getOrCreateInstance(tabEl).show();
+				const searchEl = document.getElementById(type === 'workshop' ? 'ws-search' : 'impl-search');
+				if (searchEl) { searchEl.value = code; searchEl.dispatchEvent(new Event('input')); }
+			},
+			editImplementation: (code) => editImplementationAction(code),
+			editWorkshop: (code) => editWorkshopAction(code),
+			quickStatus: (type, code, nextStatus) => quickStatusAction(type, code, nextStatus),
+			openStories: (type, code, programId) => openStoriesAction(type, code, programId),
+			deleteRecord: (type, code, hasStory) => deleteRowAction(type, code, hasStory),
+			requestDelete: (type, code) => requestDeleteAction(type, code),
+			rejectDelete: (type, code) => rejectDeleteAction(type, code),
+			setApproval: (type, code, decision) => setApprovalAction(type, code, decision),
+			setArchived: (kind, code, isArchived) => setArchivedAction(kind, code, isArchived),
+			exportWorkshopsCsv: () => exportWorkshopsCsv(),
+			exportImplementationsCsv: () => exportImplementationsCsv(),
+			drilldown: (spec) => {
+				if (window.EEMTS_Drilldown && typeof window.EEMTS_Drilldown.open === 'function') window.EEMTS_Drilldown.open(spec);
+			},
+			drillNation: (nationName) => drilldownToNation(nationName),
+			showTab: (paneId) => showTabAction(paneId),
+			openStoriesView: (filterKind) => openStoriesViewAction(filterKind || 'all'),
+		},
 	};
 
 	async function init() {
@@ -5292,6 +5358,7 @@
 			if (window.EEMTS_CalendarHub && typeof window.EEMTS_CalendarHub.refresh === 'function') {
 				window.EEMTS_CalendarHub.refresh();
 			}
+			emitLegacyEvent('eemts:pins-changed', { code: up, pinned: window.EEMTS_isRecordPinned(up) });
 			return window.EEMTS_isRecordPinned(up);
 		} catch (err) {
 			if (window.EEMTS_UI && window.EEMTS_UI.toast) {

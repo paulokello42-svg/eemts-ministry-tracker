@@ -6,6 +6,7 @@ use EEMTS\Auth\SessionManager;
 use EEMTS\Auth\UserManager;
 use EEMTS\Compliance\PrivacyCompliance;
 use EEMTS\Database\Installer;
+use EEMTS\Frontend\ReactScreens;
 use EEMTS\Geography\JurisdictionManager;
 use EEMTS\Geography\WorldNations;
 use EEMTS\I18n\Translator;
@@ -52,6 +53,7 @@ class AdminMenu {
 		add_action( 'admin_post_eemts_test_translation', [ __CLASS__, 'post_test_translation' ] );
 		add_action( 'admin_post_eemts_reset_glossary', [ __CLASS__, 'post_reset_glossary' ] );
 		add_action( 'admin_post_eemts_save_governance', [ __CLASS__, 'post_save_governance' ] );
+		add_action( 'admin_post_eemts_save_react_screens', [ __CLASS__, 'post_save_react_screens' ] );
 		add_action( 'admin_post_eemts_repair_schema', [ __CLASS__, 'post_repair_schema' ] );
 		add_action( 'admin_post_eemts_recompute_geo', [ __CLASS__, 'post_recompute_geo' ] );
 		add_action( 'admin_post_eemts_save_bi_webhooks', [ __CLASS__, 'post_save_bi_webhooks' ] );
@@ -3086,6 +3088,36 @@ class AdminMenu {
 									</tbody>
 								</table>
 							</div>
+						</div>
+<?php
+							$react_on    = ReactScreens::enabled_screens();
+							$react_saved = ReactScreens::has_saved_choice();
+							$react_built = ReactScreens::bundle_available();
+						?>
+						<div class="eemts-adm-card">
+							<div class="eemts-adm-card-head">
+								<div>
+									<h3 class="eemts-adm-card-title">Portal Interface</h3>
+									<p class="eemts-adm-card-sub">Choose which portal tabs use the new interface. Unchecked tabs use the previous interface, which stays available, so switching back takes effect on the next page load. Anyone can also view one page with the previous interface by adding <code>?eemts_react=off</code> to the portal address.</p>
+								</div>
+								<span class="eemts-adm-pill <?php echo $react_saved ? 'eemts-adm-pill-blue' : 'eemts-adm-pill-neutral'; ?>"><?php echo $react_saved ? 'Custom selection' : 'Default: all tabs'; ?></span>
+							</div>
+							<?php if ( ! $react_built ) : ?>
+								<p><span class="eemts-adm-pill eemts-adm-pill-err">Interface files missing</span> The previous interface is used for every tab until <code>assets/react/</code> is restored.</p>
+							<?php endif; ?>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+								<input type="hidden" name="action" value="eemts_save_react_screens">
+								<?php wp_nonce_field( 'eemts_save_react_screens_nonce' ); ?>
+								<div class="eemts-adm-field" style="display:flex;flex-wrap:wrap;gap:10px 22px;">
+									<?php foreach ( ReactScreens::LABELS as $react_id => $react_label ) : ?>
+										<label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+											<input type="checkbox" name="react_screens[]" value="<?php echo esc_attr( $react_id ); ?>" <?php checked( in_array( $react_id, $react_on, true ) ); ?>>
+											<span><?php echo esc_html( $react_label ); ?></span>
+										</label>
+									<?php endforeach; ?>
+								</div>
+								<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm">Save Interface Setting</button>
+							</form>
 						</div>
 						<div class="eemts-adm-card">
 							<div class="eemts-adm-card-head">
@@ -6234,6 +6266,18 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 			wp_die( 'Unauthorized' );
 		}
 		update_option( PrivacyCompliance::OPTION_DELETE_ON_UNINSTALL, ! empty( $_POST['delete_on_uninstall'] ) ? 1 : 0 );
+		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=diagnostics&updated=1' ) );
+		exit;
+	}
+
+	/** Saves which portal tabs use the React screens (unchecked tabs use the legacy screens). */
+	public static function post_save_react_screens(): void {
+		check_admin_referer( 'eemts_save_react_screens_nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Unauthorized' );
+		}
+		$raw = isset( $_POST['react_screens'] ) && is_array( $_POST['react_screens'] ) ? array_map( 'strval', wp_unslash( $_POST['react_screens'] ) ) : [];
+		ReactScreens::save_screens( $raw );
 		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=diagnostics&updated=1' ) );
 		exit;
 	}

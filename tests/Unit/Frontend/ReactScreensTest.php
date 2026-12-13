@@ -22,7 +22,17 @@ final class ReactScreensTest extends TestCase {
 		}
 	}
 
-	public function test_nothing_is_enabled_by_default_and_no_tags_are_printed(): void {
+	public function test_every_screen_is_enabled_until_an_admin_saves_a_choice(): void {
+		$this->assertFalse( ReactScreens::has_saved_choice() );
+		$this->assertSame( ReactScreens::SCREENS, ReactScreens::enabled_screens() );
+		$this->assertSame( [ 'screens' => ReactScreens::SCREENS, 'available' => true ], ReactScreens::client_config() );
+		$this->assertNotSame( '', ReactScreens::script_tag() );
+		$this->assertCount( 2, ReactScreens::precache_urls() );
+	}
+
+	public function test_a_saved_empty_choice_keeps_every_tab_legacy_and_prints_no_tags(): void {
+		$this->options['eemts_react_screens'] = [];
+		$this->assertTrue( ReactScreens::has_saved_choice() );
 		$this->assertSame( [], ReactScreens::enabled_screens() );
 		$this->assertSame( [], ReactScreens::active_screens() );
 		$this->assertSame( '', ReactScreens::style_tag() );
@@ -36,7 +46,18 @@ final class ReactScreensTest extends TestCase {
 		$this->assertSame( [ 'workshops', 'stories' ], ReactScreens::enabled_screens() );
 	}
 
-	public function test_corrupt_option_is_ignored(): void {
+	public function test_save_screens_stores_a_clean_canonical_list(): void {
+		$this->assertSame( [ 'calendar', 'admin' ], ReactScreens::save_screens( [ 'admin', 'galaxy', 'Calendar', [ 'x' ] ] ) );
+		$this->assertSame( [ 'calendar', 'admin' ], $this->options['eemts_react_screens'] );
+		$this->assertSame( [], ReactScreens::save_screens( 'workshops' ) );
+		$this->assertSame( [], ReactScreens::enabled_screens() );
+	}
+
+	public function test_every_screen_has_an_admin_label(): void {
+		$this->assertSame( ReactScreens::SCREENS, array_keys( ReactScreens::LABELS ) );
+	}
+
+	public function test_corrupt_option_falls_back_to_the_legacy_screens(): void {
 		$this->options['eemts_react_screens'] = 'workshops';
 		$this->assertSame( [], ReactScreens::enabled_screens() );
 	}
@@ -80,7 +101,8 @@ final class ReactScreensTest extends TestCase {
 	}
 
 	public function test_preview_alone_does_not_precache_for_everyone(): void {
-		$_GET['eemts_react'] = 'workshops';
+		$this->options['eemts_react_screens'] = [];
+		$_GET['eemts_react']                  = 'workshops';
 		$this->assertNotSame( '', ReactScreens::script_tag() );
 		$this->assertSame( [], ReactScreens::precache_urls() );
 	}

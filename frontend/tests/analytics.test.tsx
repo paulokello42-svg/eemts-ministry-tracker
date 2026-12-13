@@ -1,0 +1,342 @@
+import { act } from 'react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LEGACY_EVENTS, type LegacyState } from '../src/legacy';
+import { AnalyticsScreen, COLLAPSE_KEYS } from '../src/screens/AnalyticsScreen';
+import { chartTheme, statusConfig } from '../src/screens/analytics/charts';
+import {
+	categorizeObstacle,
+	computeAnalytics,
+	computeLeaderboard,
+	gaugeSegments,
+	leaderboardCsv,
+	scoreBarPct,
+	sortLeaderboard,
+	type LeaderRow,
+} from '../src/screens/analytics/model';
+import { __resetLegacyStoreForTests } from '../src/useLegacyState';
+import { makeLegacy, makeUi } from './fakeLegacy';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const NOW = new Date('2026-12-13T12:00:00Z');
+
+const WS = (over: Record<string, unknown>): Record<string, unknown> => ({ programId: 1, programName: 'EE Classic', status: 'Completed', participants: 0, churches: 0, storyCount: 0, ...over });
+const IM = (over: Record<string, unknown>): Record<string, unknown> => ({ programId: 2, programName: 'Hope for Kids', storyCount: 0, ...over });
+
+/* Expected values below are worked out by hand from these rows (see the comments in each test). */
+const WORKSHOPS = [
+	WS({ code: 'A', nation: 'Kenya', startDate: '2026-03-10', endDate: '2026-03-12', participants: 20, churches: 4, storyCount: 2 }),
+	WS({ code: 'B', nation: 'Kenya', startDate: '2026-05-05', participants: 10, churches: 2 }),
+	WS({ code: 'C', nation: 'Uganda', startDate: '2026-03-20', participants: 5, churches: 1 }),
+	WS({ code: 'D', nation: 'Kenya', status: 'Scheduled', startDate: '2026-08-10', participants: 30 }),
+	WS({ code: 'E', nation: 'Kenya', status: 'Cancelled', startDate: '2026-08-10', participants: 99, churches: 9, storyCount: 9 }),
+	WS({ code: 'F', nation: 'Uganda', startDate: '2026-07-10' }),
+	WS({ code: 'G', nation: 'Uganda', startDate: '2026-07-11' }),
+];
+const IMPLEMENTATIONS = [
+	IM({ code: 'I1', nation: 'Kenya', church: 'Hope Chapel', status: 'Graduated', startDate: '2026-04-01', distDate: '2026-09-15', gradChildren: 30, actualEnrolled: 40, continuing: 'Yes', storyCount: 1, abIssued: 50 }),
+	IM({ code: 'I2', nation: 'Kenya', church: 'hope chapel ', status: 'Currently Ongoing', startDate: '2026-04-15', distDate: '2026-05-10', targetChildren: 20, abIssued: 20 }),
+	IM({ code: 'I3', nation: 'Uganda', church: 'Rock', status: 'Halted', startDate: '2026-06-01', haltReason: 'Not enough books' }),
+	IM({ code: 'I4', nation: 'Tanzania', church: 'Faith', status: 'Graduated', startDate: '2026-02-01', distDate: '2026-03-15', gradChildren: 10, targetChildren: 10, continuing: 'No', haltReason: 'pastor travelled' }),
+];
+const LABELS = {
+	participant_term: 'Children',
+	reached_label: 'Children Reached',
+	ongoing_label: 'Children Being Taught',
+	graduated_label: 'Children Graduated',
+	target_label: 'Target Children',
+	enrolled_label: 'Actual Children Enrolled',
+};
+const model = (activeProgramId: number | null = null) =>
+	computeAnalytics({ workshops: WORKSHOPS, implementations: IMPLEMENTATIONS, categoryLabels: LABELS, activeProgramId }, NOW);
+
+describe('analytics model (same rules as analytics.js)', () => {
+	it('groups halt reasons into obstacle families and capitalises anything else', () => {
+		expect(categorizeObstacle('Not enough books')).toBe('Insufficient Ministry Materials');
+		expect(categorizeObstacle('ABs ran out')).toBe('Insufficient Ministry Materials');
+		expect(categorizeObstacle('Pastor travelled')).toBe('Teacher / Leadership Availability');
+		expect(categorizeObstacle('no budget')).toBe('Financial / Funding Constraints');
+		expect(categorizeObstacle('exam period')).toBe('School Calendar / Holidays');
+		expect(categorizeObstacle('  floods ')).toBe('Floods');
+		expect(categorizeObstacle('')).toBe('');
+	});
+
+	it('computes the KPI cards, trajectory headlines and Story Tracker', () => {
+		const m = model();
+		// Active = not cancelled (6), completed 5; leaders 20+10+5, churches 4+2+1; reached 20 ongoing + 40 graduated.
+		expect(m.kpis.map((k) => [k.key, k.value, k.label])).toEqual([
+			['ws', 6, 'Active workshops (5 completed)'],
+			['ldr', 35, 'Children equipped'],
+			['chr', 7, 'Local churches mobilized'],
+			['rch', 60, 'Children Reached (3 stories)'],
+		]);
+		// March: 20 + 5 trained + 10 graduated (I4) = 35, the peak.
+		expect(m.peakMonth).toBe('Mar');
+		expect(m.peakText).toBe('35 peak impact');
+		expect(m.wsCompRate).toBe(83);
+		expect(m.secondaryText).toBe('67% graduated');
+		expect(m.story).toEqual({
+			status: '4 workshops & 1 implementation missing stories',
+			coveragePct: 29,
+			isLow: true,
+			headline: '3 Stories Submitted',
+			wsCount: '2 stories',
+			wsSub: '1 / 5 completed',
+			implCount: '1 stories',
+			implSub: '1 / 2 graduated',
+		});
+	});
+
+	it('computes the health gauge and cards', () => {
+		const m = model();
+		// Hope Chapel counted once (trimmed, lower-cased) + Faith = 2 of 7 trained churches.
+		expect(m.gauge.activation.pct).toBe(29);
+		// Launch days: Kenya 20 and 34 (from 12 Mar), Uganda 73 (from 20 Mar) → 42.
+		expect(m.gauge.activation.centerSub).toBe('Avg. 42d launch');
+		// 40 graduates of 40 + 10 enrolled.
+		expect(m.gauge.discipleship.pct).toBe(80);
+		expect(m.gauge.retention).toMatchObject({ pct: 50, centerSub: '1/2 returning', note: 'Primary obstacle: Insufficient Ministry Materials' });
+		expect(m.health.map((p) => [p.metric, p.big, p.detail])).toEqual([
+			['activation', '29%', 'Avg. 42 days to launch'],
+			['discipleship', '80%', '2 graduated semesters'],
+			['retention', '50%', 'Obstacle: Insufficient Ministry Materials (1)'],
+			// 40 graduates / 35 leaders; books 70 / 60 reached.
+			['multiplier', '1.14x', 'Material Ratio: 1.17:1'],
+		]);
+		expect([m.ongoingReached, m.gradReached]).toEqual([20, 40]);
+	});
+
+	it('translates the obstacle name where analytics.js did', () => {
+		const m = computeAnalytics({ workshops: [], implementations: [], categoryLabels: LABELS, activeProgramId: null }, NOW, (t) => `[${t}]`);
+		expect(m.health[2]!.detail).toBe('Obstacle: [No obstacles logged]');
+	});
+
+	it('builds the chart series and groups contributors by program, or by nation inside a program', () => {
+		const m = model();
+		expect(m.monthly.trained.slice(2, 7)).toEqual([25, 0, 10, 0, 0]);
+		expect(m.monthly.reached[4]).toBe(20);
+		expect(m.monthly.reached[8]).toBe(30);
+		expect(m.monthly.churchesLaunching.reduce((a, b) => a + b, 0)).toBe(3);
+		expect(m.statusCounts).toEqual({ Scheduled: 0, 'Currently Ongoing': 1, Graduated: 2, Halted: 1 });
+		expect(m.contributors).toEqual({ groupByProgram: true, entries: [['Hope for Kids', 60], ['EE Classic', 35]] });
+		expect(model(1).contributors).toEqual({ groupByProgram: false, entries: [['Kenya', 80], ['Tanzania', 10], ['Uganda', 5]] });
+	});
+
+	it('scores nations with a completed workshop, penalising overdue graduations', () => {
+		const rows = computeLeaderboard(WORKSHOPS.filter((w) => w.status === 'Completed'), IMPLEMENTATIONS, '2026-12-13');
+		// Kenya: 2 churches ×100 + 20 taught ×10 + 30 graduated ×5 + 2 WS − 1 overdue ×50. Tanzania has no workshop.
+		expect(rows.map((r) => [r.nation, r.score, r.dueGrad, r.penalty])).toEqual([
+			['Kenya', 502, 1, 50],
+			['Uganda', 3, 0, 0],
+		]);
+		expect(sortLeaderboard(rows, 'ws').map((r) => r.nation)).toEqual(['Uganda', 'Kenya']);
+		expect(scoreBarPct(rows[1]!, rows)).toBe(4);
+		expect(scoreBarPct(rows[0]!, rows)).toBe(100);
+		expect(leaderboardCsv(rows, 'ws').split('\n')).toEqual([
+			'Rank,Nation,Churches_Implementing,Ongoing_Taught,Graduated,Completed_Workshops,Overdue_Graduations,Performance_Index',
+			'1,"Uganda",0,0,0,3,0,3',
+			'2,"Kenya",2,20,30,2,1,502',
+		]);
+		// Not overdue before the graduation date.
+		expect(computeLeaderboard(WORKSHOPS.filter((w) => w.status === 'Completed'), IMPLEMENTATIONS, '2026-05-01')[0]!.dueGrad).toBe(0);
+	});
+
+	it('keeps only the top 10', () => {
+		const ws = Array.from({ length: 12 }, (_, i) => WS({ nation: `N${i}`, startDate: '2026-01-05' }));
+		const rows: LeaderRow[] = computeLeaderboard(ws, [], '2026-12-13');
+		expect(rows).toHaveLength(10);
+	});
+
+	it('lights gauge segments in proportion', () => {
+		expect(gaugeSegments(0).filter((s) => s.active)).toHaveLength(0);
+		expect(gaugeSegments(50).filter((s) => s.active)).toHaveLength(8);
+		expect(gaugeSegments(250).filter((s) => s.active)).toHaveLength(15);
+		expect(gaugeSegments(100)[0]).toMatchObject({ x1: '52.0', y1: '112.0', x2: '26.0', y2: '112.0' });
+	});
+
+	it('routes a doughnut slice to the status drilldown', () => {
+		const drill = vi.fn();
+		const cfg = statusConfig(model(), ['a', 'b', 'c', 'd'], chartTheme(true), drill) as { options: { onClick: (e: unknown, el: Array<{ index: number }>) => void; plugins: { eemtsCenterText: { color: string } } } };
+		cfg.options.onClick(null, [{ index: 3 }]);
+		expect(drill).toHaveBeenCalledWith({ kind: 'chart-status', status: 'Halted' });
+		expect(cfg.options.plugins.eemtsCenterText.color).toBe('#f1f5f9');
+	});
+});
+
+class FakeChart {
+	static instances: FakeChart[] = [];
+	static defaults = { font: { family: '' }, color: '' };
+	destroyed = false;
+	constructor(
+		public canvas: HTMLCanvasElement,
+		public config: { type: string; options: { onClick?: (e: unknown, el: Array<{ index: number }>) => void } },
+	) {
+		FakeChart.instances.push(this);
+	}
+	destroy(): void {
+		this.destroyed = true;
+	}
+}
+
+describe('AnalyticsScreen', () => {
+	let fake: ReturnType<typeof makeLegacy>;
+
+	function mount(overrides: Partial<LegacyState> = {}) {
+		fake = makeLegacy({ workshops: WORKSHOPS, implementations: IMPLEMENTATIONS, activeNation: 'Kenya', activeYear: '2026', ...overrides });
+		window.EEMTS_Legacy = fake.bridge;
+		window.EEMTS_UI = makeUi();
+		return render(<AnalyticsScreen />);
+	}
+
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(NOW);
+		localStorage.clear();
+		FakeChart.instances = [];
+		window.Chart = FakeChart as unknown as EemtsChartConstructor;
+	});
+
+	afterEach(() => {
+		cleanup();
+		vi.useRealTimers();
+		__resetLegacyStoreForTests();
+		delete window.EEMTS_Legacy;
+		delete window.EEMTS_UI;
+		delete window.Chart;
+		document.body.innerHTML = '';
+	});
+
+	it('shows the scope, period and KPI cards; a KPI opens its drilldown', () => {
+		mount();
+		expect(screen.getByRole('heading', { name: 'Kenya Ministry' })).toBeTruthy();
+		expect(screen.getByText('Year 2026')).toBeTruthy();
+		const kpi = screen.getByText('Children equipped').closest('button')!;
+		expect(kpi.textContent).toContain('35');
+		fireEvent.click(kpi);
+		expect(fake.actions.drilldown).toHaveBeenCalledWith({ kind: 'kpi', kpiKey: 'ldr' });
+	});
+
+	it('jumps to workshops and stories through the bridge', () => {
+		mount();
+		fireEvent.click(screen.getByRole('button', { name: 'View Workshops' }));
+		expect(fake.actions.showTab).toHaveBeenCalledWith('workshops');
+		fireEvent.click(screen.getByRole('button', { name: 'VIEW STORIES' }));
+		fireEvent.click(screen.getByTitle('Open implementation stories'));
+		expect(fake.actions.openStoriesView.mock.calls).toEqual([['all'], ['implementation']]);
+		expect(screen.getByRole('progressbar', { name: 'Story coverage' }).getAttribute('aria-valuenow')).toBe('29');
+	});
+
+	it('switches the gauge metric and opens health cohorts', () => {
+		mount();
+		expect(screen.getByRole('img', { name: '29%' })).toBeTruthy();
+		fireEvent.click(screen.getByRole('button', { name: 'Discipleship' }));
+		expect(screen.getByRole('heading', { name: 'Children Discipleship' })).toBeTruthy();
+		expect(screen.getByRole('img', { name: '80%' })).toBeTruthy();
+		fireEvent.click(screen.getByTitle('Inspect Leader Multiplier cohort'));
+		expect(fake.actions.drilldown).toHaveBeenCalledWith({ kind: 'health', metric: 'multiplier' });
+	});
+
+	it('ranks, sorts and exports the leaderboard; a nation drills the portal down', async () => {
+		mount();
+		const table = screen.getByRole('table');
+		const nations = () => within(table).getAllByRole('button').map((r) => r.getAttribute('aria-label'));
+		expect(nations()).toEqual(['Open Kenya', 'Open Uganda']);
+		expect(within(table).getByText('1 Overdue (−50)')).toBeTruthy();
+		fireEvent.click(screen.getByRole('button', { name: 'Workshops' }));
+		expect(nations()).toEqual(['Open Uganda', 'Open Kenya']);
+
+		fireEvent.keyDown(within(table).getAllByRole('button')[1]!, { key: 'Enter' });
+		expect(fake.actions.drillNation).toHaveBeenCalledWith('Kenya');
+
+		expect(screen.queryByText(/Composite Score/)).toBeNull();
+		fireEvent.click(screen.getByRole('button', { name: 'Formula' }));
+		expect(screen.getByText(/Composite Score/)).toBeTruthy();
+
+		let blob: Blob | undefined;
+		URL.createObjectURL = vi.fn((b: Blob) => {
+			blob = b;
+			return 'blob:x';
+		});
+		URL.revokeObjectURL = vi.fn();
+		const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+		fireEvent.click(screen.getByRole('button', { name: 'Export Top 10' }));
+		expect(click).toHaveBeenCalled();
+		expect((await blob!.text()).split('\n')[1]).toBe('1,"Uganda",0,0,0,3,0,3');
+		click.mockRestore();
+	});
+
+	it('shows an empty leaderboard row and disables export with no ranked nations', () => {
+		mount({ workshops: [], implementations: [] });
+		expect(screen.getByText(/No nations with at least 1 completed workshop/)).toBeTruthy();
+		expect((screen.getByRole('button', { name: 'Export Top 10' }) as HTMLButtonElement).disabled).toBe(true);
+	});
+
+	it('collapses sections with the same saved keys as the legacy dashboard', () => {
+		localStorage.setItem(COLLAPSE_KEYS.health, '1');
+		const { container } = mount();
+		const section = (name: string) => container.querySelector<HTMLElement>(`[data-section="${name}"]`)!;
+		expect(section('health').style.display).toBe('none');
+		fireEvent.click(screen.getByRole('button', { name: 'Show Health' }));
+		expect(section('health').style.display).toBe('');
+		expect(localStorage.getItem(COLLAPSE_KEYS.health)).toBe('0');
+		fireEvent.click(screen.getByRole('button', { name: 'Hide Charts' }));
+		expect(section('charts').style.display).toBe('none');
+		expect(localStorage.getItem(COLLAPSE_KEYS.charts)).toBe('1');
+	});
+
+	it('draws four charts, rebuilds them only when their data changes, and destroys them on unmount', () => {
+		const { unmount } = mount();
+		expect(FakeChart.instances.map((c) => c.config.type)).toEqual(['bar', 'doughnut', 'bar', 'bar']);
+		FakeChart.instances[2]!.config.options.onClick?.(null, [{ index: 4 }]);
+		expect(fake.actions.drilldown).toHaveBeenCalledWith({ kind: 'chart-month', monthIdx: 4, monthLabel: 'May' });
+
+		act(() => {
+			window.dispatchEvent(new CustomEvent(LEGACY_EVENTS.dataUpdated));
+		});
+		expect(FakeChart.instances).toHaveLength(4);
+
+		act(() => {
+			fake.state.implementations = IMPLEMENTATIONS.filter((i) => i.code !== 'I3');
+			window.dispatchEvent(new CustomEvent(LEGACY_EVENTS.dataUpdated));
+		});
+		// Only the doughnut and contributors change (I3 is halted: no reach, no launch).
+		expect(FakeChart.instances).toHaveLength(5);
+		expect(FakeChart.instances[1]!.destroyed).toBe(true);
+		expect(screen.getByText('3 Total')).toBeTruthy();
+
+		unmount();
+		expect(FakeChart.instances.every((c) => c.destroyed)).toBe(true);
+	});
+
+	it('hosts the legacy Story Coach, Strategic Plan and Identity Wall, and hands them back on unmount', () => {
+		document.body.innerHTML = `<div id="pane-analytics">
+			<aside class="eemts-card eemts-story-coach-card"><button id="eemts-coach-next">next</button></aside>
+			<div id="eemts-strategic-plan-card"><button id="btn-toggle-strategic-plan">sp</button></div>
+			<section id="eemts-identity-wall-section"></section>
+		</div>`;
+		const legacyClick = vi.fn();
+		document.getElementById('btn-toggle-strategic-plan')!.addEventListener('click', legacyClick);
+		const pane = document.getElementById('pane-analytics')!;
+		const order = () => [...pane.children].map((c) => c.id || c.className);
+
+		const { container, unmount } = mount();
+		expect(pane.children).toHaveLength(0);
+		const sp = container.querySelector('[data-eemts-legacy-island="#eemts-strategic-plan-card"] #eemts-strategic-plan-card');
+		expect(sp).not.toBeNull();
+		expect(container.querySelector('#eemts-coach-next')).not.toBeNull();
+		expect(container.querySelector('#eemts-identity-wall-section')).not.toBeNull();
+		fireEvent.click(screen.getByRole('button', { name: 'sp' }));
+		expect(legacyClick).toHaveBeenCalledTimes(1);
+
+		unmount();
+		expect(order()).toEqual(['eemts-card eemts-story-coach-card', 'eemts-strategic-plan-card', 'eemts-identity-wall-section']);
+		expect(pane.innerHTML).not.toContain('eemts-legacy-island');
+	});
+
+	it('renders without Chart.js', () => {
+		delete window.Chart;
+		mount();
+		expect(screen.getByText('Story Tracker')).toBeTruthy();
+	});
+});

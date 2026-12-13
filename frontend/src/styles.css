@@ -2,10 +2,85 @@
  * EEMTS React layer styles (built to assets/react/eemts-react.min.css; loaded only when a screen is
  * enabled). Bootstrap 5.3 and eemts-portal.css stay global, so React screens reuse their classes and
  * the --ee-* design tokens. Follow CLAUDE.md §3 (UI constitution) for every new screen.
+ *
+ * Tailwind (tailwind.config.js): brand tokens only, `tw-` prefix, no preflight, scoped to
+ * .eemts-portal-body. With preflight off, `base` only declares Tailwind's --tw-* helper variables.
  */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 /* A pane owned by React shows only the React root; the legacy markup stays in the DOM, hidden, so the
    error boundary can hand the pane back if the React screen fails. */
 .eemts-react-owned > :not([data-eemts-react-root]) {
 	display: none !important;
+}
+
+/* ---- Record tables (records/RecordTable.tsx: Workshops, Implementations) ---- */
+.eemts-rx-records .eemts-rx-delreq-badge {
+	background: #fdf0f0;
+	color: var(--ee-danger, #c22026);
+	border: 1px solid #f2c2c4;
+	border-radius: 12px;
+	font-weight: 600;
+}
+html[data-eemts-theme="dark"] .eemts-rx-records .eemts-rx-delreq-badge {
+	background: #2a1518;
+	color: #f5a3a7;
+	border-color: #5c2328;
+}
+.eemts-rx-records .dropdown-menu.show {
+	position: absolute;
+	inset: 100% 0 auto auto;
+	margin-top: 4px;
+	z-index: 1050;
+}
+
+/* ---- Calendar (CalendarScreen.tsx); mirrors the legacy #eemts-calendar-canvas rule ---- */
+@media (max-width: 991.98px) {
+	.eemts-rx-calendar .eemts-rx-cal-canvas {
+		overflow-x: auto;
+	}
+}
+
+/* ---- Admin console (AdminScreen.tsx) ---- */
+.eemts-rx-admin .eemts-rx-role-select {
+	border-radius: 12px;
+}
+.eemts-rx-admin .eemts-rx-log-badge {
+	border-radius: 12px;
+	font-weight: 600;
+}
+.eemts-rx-admin .eemts-rx-log-badge.is-error { background: #fdf0f0; color: var(--ee-danger, #c22026); }
+.eemts-rx-admin .eemts-rx-log-badge.is-caution { background: #fbf6e2; color: var(--ee-text, #231f20); }
+.eemts-rx-admin .eemts-rx-log-badge.is-perf { background: #ebf0f9; color: var(--ee-blue, #003595); }
+.eemts-rx-admin .eemts-rx-log-badge.is-info { background: #eef5f4; color: var(--ee-muted-green-deep, #34635c); }
+html[data-eemts-theme="dark"] .eemts-rx-admin .eemts-rx-log-badge.is-error { background: #2a1518; color: #f5a3a7; }
+html[data-eemts-theme="dark"] .eemts-rx-admin .eemts-rx-log-badge.is-caution { background: #2b2614; color: #f0dc8a; }
+html[data-eemts-theme="dark"] .eemts-rx-admin .eemts-rx-log-badge.is-perf { background: #16223d; color: #9db8ec; }
+html[data-eemts-theme="dark"] .eemts-rx-admin .eemts-rx-log-badge.is-info { background: #14272a; color: #9fd0c7; }
+
+/* ---- Analytics dashboard (AnalyticsScreen.tsx) ---- */
+.eemts-rx-analytics .eemts-rx-chart-click canvas,
+.eemts-rx-analytics .eemts-podium-card {
+	cursor: pointer;
+}
+/* Dark-mode parity for the SVG gauge (the legacy gauge kept dark ink and light segments). */
+html[data-eemts-theme="dark"] .eemts-rx-analytics .eemts-rx-gauge-val {
+	fill: #f1f5f9;
+}
+html[data-eemts-theme="dark"] .eemts-rx-analytics .eemts-rx-gauge-sub {
+	fill: #94a3b8;
+}
+html[data-eemts-theme="dark"] .eemts-rx-analytics .eemts-gauge-wrap line.is-off {
+	stroke: #263352;
+}
+html[data-eemts-theme="dark"] .eemts-rx-analytics .eemts-gauge-wrap line.is-on {
+	stroke: #4f87a9;
+}
+
+/* ---- Governance hub (RestocksScreen.tsx) ---- */
+/* The legacy program wordmark is fixed #231f20 ink; follow the text token so it stays readable in dark mode. */
+.eemts-rx-governance .eemts-rx-prog-word {
+	fill: var(--ee-text, #231f20);
 }

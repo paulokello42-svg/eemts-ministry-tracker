@@ -1,0 +1,497 @@
+/**
+ * Calendar tab (#pane-calendar), migrated from assets/js/calendar-hub.js.
+ *
+ * Month / Week / Agenda views of workshops and implementations, with type, status and text filters,
+ * event pinning (POST /calendar/pin-toggle through the shared legacy action) and a details modal.
+ * The legacy module keeps running on its hidden pane; this screen reads the same legacy state.
+ */
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { FlagImg } from '../components/FlagImg';
+import { Icon } from '../components/Icon';
+import { Modal } from '../components/Modal';
+import { useDismiss } from '../components/useDismiss';
+import { tr } from '../i18n';
+import { CALENDAR_JUMP_EVENT, getLegacy } from '../legacy';
+import { useLegacyState } from '../useLegacyState';
+import {
+	WEEKDAYS,
+	addDays,
+	agendaItems,
+	buildDateIndex,
+	countByType,
+	filterEvents,
+	fmtRangeShort,
+	jumpTarget,
+	longDate,
+	monthCells,
+	normalizeEvents,
+	pad2,
+	pillClass,
+	pillTag,
+	shiftCursor,
+	startOfWeekMonday,
+	toIsoDate,
+	weekCells,
+	type CalendarEvent,
+	type DayEntry,
+	type GridCell,
+	type StatusFilter,
+	type TypeFilter,
+	type ViewMode,
+} from './calendar/model';
+
+type Ctx = { canEnterRecords?: boolean; canApproveRecords?: boolean; isAdmin?: boolean } | null;
+
+type ModalState = { kind: 'event'; ev: CalendarEvent } | { kind: 'day'; iso: string; events: CalendarEvent[] } | null;
+
+const TYPE_TABS: Array<{ id: TypeFilter; label: string }> = [
+	{ id: 'all', label: 'All Events' },
+	{ id: 'workshop', label: 'Workshops' },
+	{ id: 'implementation', label: 'Implementations' },
+	{ id: 'pinned', label: 'Pinned Events' },
+];
+
+const localToday = (): Date => {
+	const d = new Date();
+	return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+};
+
+function EventPill({ entry, iso, onOpen }: { entry: DayEntry; iso: string; onOpen: (ev: CalendarEvent) => void }) {
+	const { ev } = entry;
+	return (
+		<button
+			type="button"
+			className={`eemts-cal-pill-item ${pillClass(ev)}${entry.isContinuation ? ' is-cont' : ''}`}
+			title={`${ev.title} (${ev.programName})`}
+			onClick={(e) => {
+				e.stopPropagation();
+				onOpen(ev);
+			}}
+		>
+			{ev.isPinned && <Icon name="pin" className="eemts-icon-xs flex-shrink-0" />}
+			<span className="eemts-cal-pill-txt">{ev.title}</span>
+			<span className="eemts-cal-pill-tag eemts-tabular">{pillTag(ev, iso)}</span>
+		</button>
+	);
+}
+
+function DayCell({ cell, entries, isToday, week, onDay, onEvent }: { cell: GridCell; entries: DayEntry[]; isToday: boolean; week: boolean; onDay: (iso: string) => void; onEvent: (ev: CalendarEvent) => void }) {
+	const visible = week ? entries : entries.slice(0, 3);
+	const extra = entries.length - visible.length;
+	return (
+		<div
+			className={`eemts-cal-cell${week ? ' is-week-cell' : ''}${cell.inMonth ? '' : ' is-outside'}${isToday ? ' is-today' : ''}`}
+			data-cal-cell-iso={cell.iso}
+			onClick={() => onDay(cell.iso)}
+		>
+			<div className="eemts-cal-cell-top">
+				<button
+					type="button"
+					className="eemts-cal-day-badge eemts-tabular"
+					aria-label={longDate(cell.iso)}
+					onClick={(e) => {
+						e.stopPropagation();
+						onDay(cell.iso);
+					}}
+				>
+					{cell.day}
+				</button>
+			</div>
+			<div className="eemts-cal-cell-events">
+				{visible.map((entry) => (
+					<EventPill key={entry.ev.id} entry={entry} iso={cell.iso} onOpen={onEvent} />
+				))}
+				{extra > 0 && (
+					<button
+						type="button"
+						className="eemts-cal-more-link"
+						onClick={(e) => {
+							e.stopPropagation();
+							onDay(cell.iso);
+						}}
+					>{`${extra} more...`}</button>
+				)}
+				{week && !entries.length && (
+					<div className="text-muted text-center py-4" style={{ fontSize: '0.74rem' }}>
+						—
+					</div>
+				)}
+			</div>
+		</div>
+	);
+}
+
+function GridView({ cells, byDate, todayIso, week, onDay, onEvent }: { cells: GridCell[]; byDate: Map<string, DayEntry[]>; todayIso: string; week: boolean; onDay: (iso: string) => void; onEvent: (ev: CalendarEvent) => void }) {
+	return (
+		<>
+			<div className="eemts-cal-wk-row">
+				{WEEKDAYS.map((w) => (
+					<div className="eemts-cal-wk-cell" key={w}>
+						{w}
+					</div>
+				))}
+			</div>
+			<div className={`eemts-cal-month-grid${week ? ' is-week-grid' : ''}`}>
+				{cells.map((c) => (
+					<DayCell key={c.iso} cell={c} entries={byDate.get(c.iso) ?? []} isToday={c.iso === todayIso} week={week} onDay={onDay} onEvent={onEvent} />
+				))}
+			</div>
+		</>
+	);
+}
+
+function AgendaView({ events, cursor, onEvent, onPin }: { events: CalendarEvent[]; cursor: Date; onEvent: (ev: CalendarEvent) => void; onPin: (ev: CalendarEvent) => void }) {
+	const items = agendaItems(events, cursor);
+	if (!items.length) {
+		return (
+			<div className="p-4">
+				<div className="eemts-gov-empty">No ministry events match the current filter.</div>
+			</div>
+		);
+	}
+	return (
+		<div className="p-3 p-md-4 d-flex flex-column gap-2">
+			{items.map((it) =>
+				it.type === 'gap' ? (
+					<div className="eemts-cal-gap-divider" key={it.key}>
+						<span>{`Open schedule window · ${it.days} days available`}</span>
+					</div>
+				) : (
+					<div
+						key={it.ev.id}
+						className={`eemts-cal-agenda-row${it.ev.isPinned ? ' is-pinned-row' : ''}`}
+						role="button"
+						tabIndex={0}
+						onClick={() => onEvent(it.ev)}
+						onKeyDown={(e) => {
+							if (e.key === 'Enter' || e.key === ' ') {
+								e.preventDefault();
+								onEvent(it.ev);
+							}
+						}}
+					>
+						<div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+							<div className="d-flex align-items-center gap-3 flex-wrap">
+								<span className="eemts-cal-agenda-date eemts-tabular">{fmtRangeShort(it.ev.startDate, it.ev.endDate)}</span>
+								<strong className="text-dark">{it.ev.title}</strong>
+								{it.ev.isPinned && (
+									<span className="eemts-badge-gold d-inline-flex align-items-center gap-1">
+										<Icon name="pin" />
+										Pinned
+									</span>
+								)}
+							</div>
+							<div className="d-flex align-items-center gap-2">
+								{it.ev.nation && (
+									<span className="small fw-semibold text-dark">
+										<FlagImg nation={it.ev.nation} className="eemts-real-flag-xs" />
+										{it.ev.nation}
+									</span>
+								)}
+								<span className="eemts-cal-prog-pill">
+									<span>{it.ev.programName}</span>
+								</span>
+								<button
+									type="button"
+									className={`btn btn-sm eemts-cal-pin-icon-btn${it.ev.isPinned ? ' is-pinned' : ''}`}
+									title={it.ev.isPinned ? 'Unpin event' : 'Mark event as pinned'}
+									aria-label={it.ev.isPinned ? `Unpin ${it.ev.code}` : `Pin ${it.ev.code}`}
+									aria-pressed={it.ev.isPinned}
+									onClick={(e) => {
+										e.stopPropagation();
+										onPin(it.ev);
+									}}
+								>
+									<Icon name="pin" />
+								</button>
+							</div>
+						</div>
+						<div className="eemts-cal-proportional-bar-row mt-2">
+							<div className="eemts-cal-proportional-track">
+								<div className="eemts-cal-proportional-fill" style={{ width: `${it.barPct}%`, background: it.ev.brandPrimary || '#003595' }} />
+							</div>
+							<span className="small text-muted eemts-tabular">{it.durationDays === 1 ? '1 day' : `${it.durationDays} days`}</span>
+						</div>
+					</div>
+				),
+			)}
+		</div>
+	);
+}
+
+function AddEventMenu({ onAdd }: { onAdd: (kind: 'workshop' | 'implementation') => void }) {
+	const [open, setOpen] = useState(false);
+	const ref = useRef<HTMLDivElement>(null);
+	const close = useCallback(() => setOpen(false), []);
+	useDismiss(ref, open, close);
+	const pick = (kind: 'workshop' | 'implementation') => {
+		setOpen(false);
+		onAdd(kind);
+	};
+	return (
+		<div className="dropdown" ref={ref}>
+			<button
+				type="button"
+				className={`btn btn-sm eemts-btn-primary fw-semibold dropdown-toggle d-inline-flex align-items-center gap-1${open ? ' show' : ''}`}
+				aria-expanded={open}
+				onClick={() => setOpen((o) => !o)}
+			>
+				<Icon name="plus" />
+				<span>{tr('Add Event')}</span>
+			</button>
+			<ul className={`dropdown-menu dropdown-menu-end eemts-dropdown-menu mt-1${open ? ' show' : ''}`}>
+				<li>
+					<button type="button" className="dropdown-item small fw-semibold py-2 d-flex align-items-center gap-2" onClick={() => pick('workshop')}>
+						<Icon name="calendarPlus" className="eemts-icon-xs eemts-text-blue" /> Schedule Workshop
+					</button>
+				</li>
+				<li>
+					<button type="button" className="dropdown-item small fw-semibold py-2 d-flex align-items-center gap-2" onClick={() => pick('implementation')}>
+						<Icon name="church" className="eemts-icon-xs eemts-text-green" /> Schedule Implementation
+					</button>
+				</li>
+			</ul>
+		</div>
+	);
+}
+
+function EventDetails({ ev }: { ev: CalendarEvent }) {
+	const row = (label: string, value: ReactNode, tabular = false) => (
+		<div className="eemts-gov-record-row">
+			<span className="eemts-gov-record-lbl">{label}</span>
+			<span className={`eemts-gov-record-val${tabular ? ' eemts-tabular' : ''}`}>{value}</span>
+		</div>
+	);
+	return (
+		<div className="eemts-gov-record-grid">
+			{row('Event Type', `${ev.kindLabel} (${ev.status})`)}
+			{row('Reference Code', ev.code, true)}
+			{row('Training Program', ev.programName)}
+			{ev.nation &&
+				row(
+					'Nation',
+					<>
+						<FlagImg nation={ev.nation} className="eemts-real-flag-xs" />
+						{ev.nation}
+					</>,
+				)}
+			{row('Venue / Location', ev.location || 'Confirmed Venue')}
+			{row('Dates', fmtRangeShort(ev.startDate, ev.endDate), true)}
+			{ev.participants > 0 && row('Participants', ev.participants.toLocaleString(), true)}
+		</div>
+	);
+}
+
+export function CalendarScreen() {
+	const legacy = getLegacy();
+	const workshops = useLegacyState((s) => s.workshops);
+	const implementations = useLegacyState((s) => s.implementations);
+	const programs = useLegacyState((s) => s.programs);
+	const activeProgramId = useLegacyState((s) => s.activeProgramId);
+	const pinnedCodes = useLegacyState((s) => s.pinnedRecordCodes ?? []);
+	const ctx = useLegacyState((s) => s.context) as Ctx;
+
+	const [viewMode, setViewMode] = useState<ViewMode>(() => (window.innerWidth < 640 ? 'agenda' : 'month'));
+	const [cursor, setCursor] = useState<Date>(() => {
+		const t = localToday();
+		return new Date(t.getFullYear(), t.getMonth(), 1);
+	});
+	const [type, setType] = useState<TypeFilter>('all');
+	const [status, setStatus] = useState<StatusFilter>('all');
+	const [query, setQuery] = useState('');
+	const [modal, setModal] = useState<ModalState>(null);
+	const [pinBusy, setPinBusy] = useState(false);
+	const closeModal = useCallback(() => setModal(null), []);
+
+	// The global Year / From filters move the calendar (legacy EEMTS_CalendarHub.jumpToDate).
+	useEffect(() => {
+		const onJump = (e: Event) => {
+			const dt = jumpTarget((e as CustomEvent<{ target?: string }>).detail?.target);
+			if (dt) setCursor(dt);
+		};
+		window.addEventListener(CALENDAR_JUMP_EVENT, onJump);
+		return () => window.removeEventListener(CALENDAR_JUMP_EVENT, onJump);
+	}, []);
+
+	const today = localToday();
+	const todayIso = toIsoDate(today);
+	const all = normalizeEvents({ workshops, implementations, programs, activeProgramId, pinnedCodes });
+	const counts = countByType(all);
+	const filtered = filterEvents(all, { type, status, query }, todayIso);
+	const byDate = buildDateIndex(filtered);
+	const canAdd = Boolean(ctx?.canEnterRecords || ctx?.isAdmin);
+	const canPin = Boolean(ctx?.canEnterRecords || ctx?.canApproveRecords || ctx?.isAdmin);
+
+	// Keep an open event modal in step with pin changes and data refreshes.
+	const modalEvent = modal?.kind === 'event' ? (all.find((e) => e.id === modal.ev.id) ?? modal.ev) : null;
+
+	const openEvent = (ev: CalendarEvent) => setModal({ kind: 'event', ev });
+	const openDay = (iso: string) => setModal({ kind: 'day', iso, events: (byDate.get(iso) ?? []).map((d) => d.ev) });
+	const add = (kind: 'workshop' | 'implementation', startDate?: string) => {
+		setModal(null);
+		if (kind === 'workshop') legacy.actions.addWorkshop(startDate);
+		else legacy.actions.addImplementation(startDate);
+	};
+	const togglePin = async (ev: CalendarEvent) => {
+		setPinBusy(true);
+		try {
+			await legacy.actions.togglePin(ev.code);
+		} finally {
+			setPinBusy(false);
+		}
+	};
+
+	const weekStart = startOfWeekMonday(cursor);
+
+	return (
+		<div className="eemts-rx-calendar">
+			<div className="eemts-cal-single-toolbar mb-3">
+				<div className="eemts-seg-pills flex-shrink-0" role="tablist" aria-label="Event type">
+					{TYPE_TABS.map((t) => (
+						<button key={t.id} type="button" role="tab" aria-selected={type === t.id} className={`eemts-seg-pill${type === t.id ? ' is-active' : ''}`} onClick={() => setType(t.id)}>
+							<span>{tr(t.label)}</span> <span className="eemts-tabular opacity-75 ms-1">{`(${counts[t.id]})`}</span>
+						</button>
+					))}
+				</div>
+				<div className="eemts-cal-toolbar-right">
+					<select className="form-select form-select-sm eemts-cal-view-sel" aria-label="Filter Event Status" value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
+						<option value="all">All Statuses</option>
+						<option value="upcoming">Upcoming &amp; Ongoing</option>
+						<option value="completed">Completed / Graduated</option>
+					</select>
+					<div className="eemts-cal-search-wrap">
+						<Icon name="search" className="eemts-icon-xs text-muted" />
+						<input type="text" className="eemts-cal-search-input" placeholder="Search events, churches, cities..." aria-label="Search events" value={query} onChange={(e) => setQuery(e.target.value)} />
+					</div>
+				</div>
+			</div>
+
+			<section className="eemts-card p-0 overflow-hidden mb-4" aria-label="Ministry Calendar">
+				<div className="eemts-cal-board-head">
+					<div className="d-flex align-items-center gap-3">
+						<button type="button" className="eemts-cal-date-tile" title="Today's Date — Click to jump to Today" onClick={() => setCursor(localToday())}>
+							<span className="eemts-cal-tile-mon">{today.toLocaleDateString('en-US', { month: 'short' }).toUpperCase()}</span>
+							<span className="eemts-cal-tile-day eemts-tabular">{pad2(today.getDate())}</span>
+						</button>
+						<div>
+							<h4 className="eemts-card-title mb-0">{cursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h4>
+							{viewMode === 'week' && <div className="eemts-card-sub eemts-tabular">{fmtRangeShort(toIsoDate(weekStart), toIsoDate(addDays(weekStart, 6)))}</div>}
+						</div>
+					</div>
+
+					<div className="d-flex align-items-center gap-2 flex-wrap ms-auto">
+						<div className="eemts-cal-nav-group" role="group" aria-label="Calendar Navigation">
+							<button type="button" className="eemts-cal-grp-btn" aria-label="Previous period" onClick={() => setCursor((c) => shiftCursor(c, viewMode, -1))}>
+								<Icon name="chevronLeft" />
+							</button>
+							<button type="button" className="eemts-cal-grp-btn is-today" onClick={() => setCursor(localToday())}>
+								{tr('Today')}
+							</button>
+							<button type="button" className="eemts-cal-grp-btn" aria-label="Next period" onClick={() => setCursor((c) => shiftCursor(c, viewMode, 1))}>
+								<Icon name="chevronRight" />
+							</button>
+						</div>
+
+						<div className="eemts-view-switcher" role="group" aria-label="Calendar View Mode">
+							{(['month', 'week', 'agenda'] as const).map((m) => (
+								<button key={m} type="button" className={`eemts-view-btn${viewMode === m ? ' is-active' : ''}`} aria-pressed={viewMode === m} onClick={() => setViewMode(m)}>
+									{m === 'month' ? 'Month' : m === 'week' ? 'Week' : 'Agenda'}
+								</button>
+							))}
+						</div>
+
+						{canAdd && <AddEventMenu onAdd={(k) => add(k)} />}
+					</div>
+				</div>
+
+				<div className="eemts-rx-cal-canvas">
+					{viewMode === 'agenda' ? (
+						<AgendaView events={filtered} cursor={cursor} onEvent={openEvent} onPin={(ev) => void togglePin(ev)} />
+					) : (
+						<GridView cells={viewMode === 'week' ? weekCells(cursor) : monthCells(cursor)} byDate={byDate} todayIso={todayIso} week={viewMode === 'week'} onDay={openDay} onEvent={openEvent} />
+					)}
+				</div>
+			</section>
+
+			<Modal
+				open={modal !== null}
+				onClose={closeModal}
+				eyebrow={modalEvent ? modalEvent.kindLabel.toUpperCase() : 'SCHEDULED EVENTS'}
+				title={modalEvent ? modalEvent.title : modal?.kind === 'day' ? longDate(modal.iso) : ''}
+				footer={
+					modalEvent ? (
+						<div className="d-flex align-items-center gap-2 flex-wrap">
+							{canPin && modalEvent.code && (
+								<button
+									type="button"
+									className={`btn btn-sm ${modalEvent.isPinned ? 'eemts-btn-light-blue' : 'eemts-btn-outline'} fw-semibold d-inline-flex align-items-center gap-1`}
+									disabled={pinBusy}
+									aria-pressed={modalEvent.isPinned}
+									onClick={() => void togglePin(modalEvent)}
+								>
+									<Icon name="pin" />
+									<span>{modalEvent.isPinned ? 'Pinned (Unpin)' : 'Mark as Pinned'}</span>
+								</button>
+							)}
+							<button
+								type="button"
+								className="btn btn-sm eemts-btn-primary fw-semibold"
+								onClick={() => {
+									setModal(null);
+									legacy.actions.openRecordInTab(modalEvent.kind, modalEvent.code);
+								}}
+							>
+								{`Open in ${modalEvent.kind === 'workshop' ? 'Workshops' : 'Implementations'}`}
+							</button>
+						</div>
+					) : undefined
+				}
+			>
+				{modalEvent ? (
+					<EventDetails ev={modalEvent} />
+				) : modal?.kind === 'day' && modal.events.length ? (
+					<div className="d-flex flex-column gap-2">
+						{modal.events.map((ev) => (
+							<div
+								key={ev.id}
+								className="eemts-cal-event-card p-3"
+								role="button"
+								tabIndex={0}
+								onClick={() => openEvent(ev)}
+								onKeyDown={(e) => {
+									if (e.key === 'Enter' || e.key === ' ') {
+										e.preventDefault();
+										openEvent(ev);
+									}
+								}}
+							>
+								<div className="d-flex justify-content-between align-items-center mb-1">
+									<strong className="small text-dark">{ev.title}</strong>
+									<span className="eemts-cal-code-pill eemts-tabular">{ev.code}</span>
+								</div>
+								<div className="eemts-card-sub">
+									{ev.nation && <FlagImg nation={ev.nation} className="eemts-real-flag-xs" />}
+									{`${ev.nation ? `${ev.nation} · ` : ''}${ev.programName} · ${ev.status}`}
+								</div>
+							</div>
+						))}
+					</div>
+				) : modal?.kind === 'day' ? (
+					<div className="eemts-gov-empty">
+						No events scheduled on this date.
+						{canAdd && (
+							<div className="d-flex flex-wrap justify-content-center gap-2 mt-3">
+								<button type="button" className="btn btn-sm eemts-btn-primary fw-semibold" onClick={() => add('workshop', modal.iso)}>
+									+ Schedule Workshop
+								</button>
+								<button type="button" className="btn btn-sm eemts-btn-green fw-semibold" onClick={() => add('implementation', modal.iso)}>
+									+ Schedule Implementation
+								</button>
+							</div>
+						)}
+					</div>
+				) : null}
+			</Modal>
+		</div>
+	);
+}

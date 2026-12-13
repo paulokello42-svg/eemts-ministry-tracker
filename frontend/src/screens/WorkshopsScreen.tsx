@@ -1,0 +1,181 @@
+/**
+ * Workshops tab (#pane-workshops), migrated from renderTables() / bindRowEvents() in state.js.
+ *
+ * Data and the global filters (scope, program, year, date range) still come from the legacy app;
+ * this screen owns only its local view state: search, status, alert filter, page and columns.
+ * Every write goes through the shared legacy actions (window.EEMTS_Legacy.actions), which open the
+ * same modals, drawer and Story Studio and refresh the workspace afterwards.
+ */
+import { NationBadge } from '../components/NationBadge';
+import { fmt, tr } from '../i18n';
+import { getLegacy } from '../legacy';
+import { paginate, rowPermissions, todayIso, type RecordContext } from '../records/model';
+import {
+	ActionsCell,
+	AlertPills,
+	EmptyRow,
+	KpiStrip,
+	Pagination,
+	RecordToolbar,
+	StatusCell,
+	StoriesCell,
+	VerificationCell,
+	inspectableRow,
+	useRecordList,
+	type RecordListState,
+} from '../records/RecordTable';
+import { useLegacyState } from '../useLegacyState';
+import {
+	HIDDEN_COLS_KEY,
+	STATUS_OPTIONS,
+	TOGGLE_COLUMNS,
+	TOTAL_COLUMNS,
+	filterWorkshops,
+	isMissingStory,
+	isOverdue,
+	summarize,
+	type Workshop,
+	type WorkshopAlert,
+} from './workshops/model';
+
+const statusBadgeClass = (s: string) => (s === 'Completed' ? 'eemts-badge-green-soft' : s === 'Cancelled' ? 'eemts-badge-red' : 'eemts-badge-blue');
+
+function WorkshopRow({ w, ctx, show, isHfk, today }: { w: Workshop; ctx: RecordContext | null; show: (col: string) => boolean; isHfk: boolean; today: string }) {
+	const perms = rowPermissions(w, ctx);
+	const rowClass = isOverdue(w, today) ? 'eemts-row-overdue-red' : isMissingStory(w) ? 'eemts-row-missing-story' : '';
+
+	return (
+		<tr {...inspectableRow('workshop', w.code, rowClass)}>
+			<td className="fw-bold eemts-text-blue text-nowrap">{w.code}</td>
+			{show('col-program') && <td className="col-program">{tr(w.programName)}</td>}
+			<td className="col-nation text-nowrap">
+				<NationBadge nation={w.nation} />
+			</td>
+			{show('col-dates') && (
+				<td className="small col-dates eemts-tabular text-nowrap">
+					{w.startDate || '—'}
+					<br />
+					<span className="text-muted">{w.endDate || ''}</span>
+				</td>
+			)}
+			<td>
+				<div className="fw-semibold text-dark">{tr(w.host || '—')}</div>
+				<div className="small text-muted">{tr(w.location || '—')}</div>
+			</td>
+			{show('col-language') && <td className="col-language small">{w.language || 'English (US)'}</td>}
+			<td className="eemts-tabular">{fmt(Number(w.churches) || 0)}</td>
+			<td className="eemts-tabular fw-semibold">{fmt(Number(w.participants) || 0)}</td>
+			{show('col-materials') && (
+				<td className="col-materials">
+					{isHfk ? (
+						<>
+							<div className="small eemts-tabular">
+								<strong>TB:</strong> {Number(w.tbUsed) || 0} · <strong>AB:</strong> {Number(w.abUsed) || 0}
+							</div>
+							<div className="text-muted eemts-tabular" style={{ fontSize: '0.72rem' }}>{`AB Impl: ${Number(w.abImpl) || 0}`}</div>
+						</>
+					) : (
+						<>
+							<div className="small eemts-tabular">
+								<strong>Nat:</strong> {(Number(w.tbUsed) || 0) + (Number(w.abUsed) || 0)}
+							</div>
+							<div className="text-muted eemts-tabular" style={{ fontSize: '0.72rem' }}>{`Trainee Paid: ${Number(w.traineePaidBooks) || 0}`}</div>
+						</>
+					)}
+				</td>
+			)}
+			<StatusCell status={w.status} badgeClass={statusBadgeClass(w.status)} row={w} />
+			{show('col-verification') && <VerificationCell type="workshop" row={w} canApprove={perms.canApprove} />}
+			{show('col-stories') && <StoriesCell type="workshop" row={w} canArchive={perms.canArchive} />}
+			<ActionsCell
+				type="workshop"
+				row={w}
+				perms={perms}
+				quick={perms.canEdit && w.status === 'Scheduled' ? { label: 'Complete', nextStatus: 'Completed', title: 'Mark Completed' } : undefined}
+				onEdit={() => getLegacy().actions.editWorkshop(w.code)}
+			/>
+		</tr>
+	);
+}
+
+export function WorkshopsScreen() {
+	const legacy = getLegacy();
+	const all = useLegacyState((s) => s.workshops) as Workshop[];
+	const ctx = useLegacyState((s) => s.context) as RecordContext | null;
+	const pageSize = useLegacyState((s) => Number(s.pageSize) || 25);
+	const list = useRecordList<WorkshopAlert>('ws-search', HIDDEN_COLS_KEY);
+
+	const today = todayIso();
+	// Re-derived on every render: legacy rows are mutable, so memoising on identity could show stale data.
+	const timed = legacy.filterByTimeframe(all, 'startDate', 'endDate');
+	const summary = summarize(timed, today);
+	const filtered = filterWorkshops(timed, { query: list.query, status: list.status, alert: list.alert }, today);
+	const pg = paginate(filtered, list.page, pageSize);
+	const visibleCols = TOTAL_COLUMNS - TOGGLE_COLUMNS.filter((c) => list.hidden.includes(c.id)).length;
+	const canEnter = Boolean(ctx?.canEnterRecords || ctx?.isAdmin);
+
+	return (
+		<div className="eemts-card p-4 eemts-rx-records eemts-rx-workshops">
+			<RecordToolbar
+				title="Workshops"
+				searchPlaceholder="Search code, host, location, language..."
+				searchLabel="Search workshops"
+				statusOptions={STATUS_OPTIONS}
+				list={list as RecordListState<string>}
+				columns={TOGGLE_COLUMNS}
+				onExport={() => legacy.actions.exportWorkshopsCsv()}
+				add={canEnter ? { label: 'Workshop', className: 'eemts-btn-primary', onClick: () => legacy.actions.addWorkshop() } : undefined}
+			/>
+
+			<KpiStrip
+				items={[
+					{ key: 'total', value: summary.total, label: `Workshops (${summary.completed} Completed)` },
+					{ key: 'churches', value: summary.churches, label: 'Churches Trained' },
+					{ key: 'trainees', value: summary.trainees, label: 'Trainees Equipped' },
+					{ key: 'books', value: summary.books, label: 'National Books Given' },
+				]}
+			/>
+
+			<AlertPills<WorkshopAlert>
+				groupLabel="Workshop alerts"
+				active={list.alert}
+				onToggle={list.toggleAlert}
+				pills={[
+					{ id: 'OVERDUE', count: summary.overdue, label: 'Overdue Workshop(s)', icon: 'clock', tone: 'red' },
+					{ id: 'MISSING_STORY', count: summary.missingStory, label: 'Missing Stories', icon: 'camera', tone: 'purple' },
+				]}
+			/>
+
+			<div className="table-responsive">
+				<table className="table eemts-airy-table align-middle">
+					<thead>
+						<tr>
+							<th>Code</th>
+							{list.show('col-program') && <th className="col-program">Program</th>}
+							<th className="col-nation">Nation</th>
+							{list.show('col-dates') && <th className="col-dates">Dates</th>}
+							<th>Host Church &amp; Location</th>
+							{list.show('col-language') && <th className="col-language">Language</th>}
+							<th>Churches</th>
+							<th>Trainees</th>
+							{list.show('col-materials') && <th className="col-materials">Materials</th>}
+							<th>Status</th>
+							{list.show('col-verification') && <th className="col-verification">Verification</th>}
+							{list.show('col-stories') && <th className="col-stories">Stories</th>}
+							<th>Actions</th>
+						</tr>
+					</thead>
+					<tbody>
+						{pg.rows.length ? (
+							pg.rows.map((w) => <WorkshopRow key={w.code} w={w} ctx={ctx} show={list.show} isHfk={legacy.isHfkRecord(w)} today={today} />)
+						) : (
+							<EmptyRow colSpan={visibleCols} label="No workshops match the current filter." onClear={list.clearFilters} />
+						)}
+					</tbody>
+				</table>
+			</div>
+
+			<Pagination total={filtered.length} page={pg.page} pageSize={pageSize} onPage={list.setPage} />
+		</div>
+	);
+}

@@ -1,0 +1,611 @@
+/**
+ * Dashboard tab (#pane-analytics), migrated from assets/js/analytics.js.
+ *
+ * React draws everything analytics.js drew: KPI cards, the trajectory chart, the Story Tracker, the
+ * health gauge and cards, the three breakdown charts and the Top 10 leaderboard. Three sections are
+ * still driven by other legacy modules and are hosted as legacy islands (moved, not copied): the
+ * EE Story Coaching card (story-coach.js), the Annual Strategic Plan card (state.js) and the
+ * Identity Wall (identity-wall.js). Drilldowns, nation drill and tab jumps go through the bridge.
+ */
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Icon } from '../components/Icon';
+import { LegacyIsland } from '../components/LegacyIsland';
+import { NationBadge } from '../components/NationBadge';
+import { tr } from '../i18n';
+import { getLegacy, type DrilldownSpec } from '../legacy';
+import { useLegacyState } from '../useLegacyState';
+import { chartTheme, churchConfig, compareConfig, isDarkTheme, statusConfig, trajectoryConfig } from './analytics/charts';
+import {
+	LIFECYCLE_STATUSES,
+	computeAnalytics,
+	gaugeSegments,
+	leaderboardCsv,
+	scoreBarPct,
+	sortLeaderboard,
+	type GaugeMetric,
+	type GaugeMode,
+	type LeaderRow,
+	type LeaderSortKey,
+} from './analytics/model';
+
+/** localStorage keys shared with bindCollapsibleSection() in state.js ('1' = collapsed). */
+export const COLLAPSE_KEYS = {
+	hero: 'eemts_dash_collapse_hero',
+	health: 'eemts_dash_collapse_health',
+	charts: 'eemts_dash_collapse_charts',
+	leaderboard: 'eemts_dash_collapse_lb',
+} as const;
+
+const GAUGE_TABS: Array<{ id: GaugeMode; label: string }> = [
+	{ id: 'activation', label: 'Activation' },
+	{ id: 'discipleship', label: 'Discipleship' },
+	{ id: 'retention', label: 'Retention' },
+];
+
+const SORTS: Array<{ id: LeaderSortKey; label: string }> = [
+	{ id: 'score', label: 'Index Score' },
+	{ id: 'chImpl', label: 'Churches' },
+	{ id: 'beingTaught', label: 'Ongoing' },
+	{ id: 'graduated', label: 'Graduated' },
+	{ id: 'ws', label: 'Workshops' },
+];
+
+const drill = (spec: DrilldownSpec): void => getLegacy().actions.drilldown(spec);
+
+function readCollapsed(key: string): boolean {
+	try {
+		return window.localStorage.getItem(key) === '1';
+	} catch {
+		return false;
+	}
+}
+
+function useCollapsed(key: string): [boolean, () => void] {
+	const [collapsed, setCollapsed] = useState(() => readCollapsed(key));
+	const toggle = (): void => {
+		setCollapsed((c) => {
+			try {
+				window.localStorage.setItem(key, c ? '0' : '1');
+			} catch {
+				/* storage unavailable: keep the in-memory state */
+			}
+			return !c;
+		});
+	};
+	return [collapsed, toggle];
+}
+
+function prefersMotion(): boolean {
+	return typeof window.matchMedia === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** Counts up to a new value over 450 ms (analytics.js animateCounter); instant under reduced motion. */
+function CountUp({ value, suffix = '', className }: { value: number; suffix?: string; className?: string }) {
+	const end = Math.max(0, Number(value) || 0);
+	const [shown, setShown] = useState(end);
+	const prev = useRef(end);
+	useEffect(() => {
+		const start = prev.current;
+		prev.current = end;
+		if (start === end || !prefersMotion()) {
+			setShown(end);
+			return undefined;
+		}
+		let frame = 0;
+		const t0 = performance.now();
+		const step = (now: number): void => {
+			const progress = Math.min(1, (now - t0) / 450);
+			const eased = 1 - Math.pow(1 - progress, 3);
+			setShown(Math.round(start + (end - start) * eased));
+			if (progress < 1) frame = requestAnimationFrame(step);
+		};
+		frame = requestAnimationFrame(step);
+		return () => cancelAnimationFrame(frame);
+	}, [end]);
+	return <span className={className}>{`${shown.toLocaleString()}${suffix}`}</span>;
+}
+
+function CollapseButton({ collapsed, onToggle, show, hide, label }: { collapsed: boolean; onToggle: () => void; show?: string; hide?: string; label?: string }) {
+	return (
+		<button
+			type="button"
+			className={`btn btn-sm eemts-btn-outline fw-semibold flex-shrink-0 text-nowrap ${show ? 'py-1 px-3' : ''}`}
+			aria-expanded={!collapsed}
+			title={label}
+			aria-label={show ? undefined : label}
+			onClick={onToggle}
+		>
+			<Icon name={collapsed ? 'chevronDown' : 'chevronUp'} className={show ? 'eemts-icon-xs me-1' : 'eemts-icon-xs'} />
+			{show && hide && <span>{tr(collapsed ? show : hide)}</span>}
+		</button>
+	);
+}
+
+/**
+ * A Chart.js canvas. The chart is rebuilt only when `dataKey` changes (data, labels or theme), as
+ * analytics.js rebuilt it on every render; nothing is drawn when Chart.js is not loaded.
+ */
+function ChartCanvas({ config, dataKey, wrapClass, empty, emptyMsg, label }: { config: () => Record<string, unknown>; dataKey: string; wrapClass: string; empty?: boolean; emptyMsg?: string; label: string }) {
+	const canvasRef = useRef<HTMLCanvasElement>(null);
+	const configRef = useRef(config);
+	configRef.current = config;
+	useEffect(() => {
+		const ChartJs = window.Chart;
+		const canvas = canvasRef.current;
+		if (!ChartJs || !canvas) return undefined;
+		const theme = chartTheme(isDarkTheme());
+		ChartJs.defaults.font.family = "'Open Sans'";
+		ChartJs.defaults.color = theme.tick;
+		const chart = new ChartJs(canvas, configRef.current());
+		return () => chart.destroy();
+	}, [dataKey]);
+	return (
+		<div className={wrapClass}>
+			<canvas ref={canvasRef} role="img" aria-label={label} />
+			{empty && <div className="eemts-chart-empty-pill" style={{ display: 'inline-flex' }}>{tr(emptyMsg ?? 'No records in selected filter window')}</div>}
+		</div>
+	);
+}
+
+function Gauge({ metric }: { metric: GaugeMetric }) {
+	return (
+		<svg viewBox="0 0 240 132" width="232" height="128" role="img" aria-label={`${metric.pct}%`}>
+			{gaugeSegments(metric.pct).map((s, i) => (
+				<line key={i} x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke={s.active ? '#003595' : '#e6edf5'} strokeWidth="10" strokeLinecap="round" className={s.active ? 'is-on' : 'is-off'} />
+			))}
+			<text className="eemts-rx-gauge-val" x="120" y="96" textAnchor="middle" fill="#231f20" fontFamily="'Open Sans'" fontSize="28" fontWeight="700">{`${Number(metric.pct).toLocaleString()}%`}</text>
+			<text className="eemts-rx-gauge-sub" x="120" y="117" textAnchor="middle" fill="#7b858b" fontFamily="'Open Sans'" fontSize="11.5" fontWeight="600">{metric.centerSub}</text>
+		</svg>
+	);
+}
+
+function OverdueBadge({ row, podium }: { row: LeaderRow; podium?: boolean }) {
+	if (row.dueGrad > 0) {
+		return podium ? (
+			<span className="eemts-badge-red mt-2">{`${row.dueGrad} Overdue (−${row.penalty} pts)`}</span>
+		) : (
+			<span className="eemts-badge-red eemts-lb-status-pill" title={`Penalty: -50 pts × ${row.dueGrad} overdue graduations`}>{`${row.dueGrad} Overdue (−${row.penalty})`}</span>
+		);
+	}
+	return podium ? <span className="eemts-badge-green-soft mt-2">On Schedule</span> : <span className="eemts-badge-green-soft eemts-lb-status-pill">Healthy</span>;
+}
+
+/** Click or Enter / Space on a leaderboard nation drills the whole portal down to it. */
+function nationProps(nation: string) {
+	const go = (): void => {
+		void getLegacy().actions.drillNation(nation);
+	};
+	return {
+		role: 'button',
+		tabIndex: 0,
+		'aria-label': `Open ${nation}`,
+		onClick: go,
+		onKeyDown: (e: KeyboardEvent) => {
+			if (e.key === 'Enter' || e.key === ' ') {
+				e.preventDefault();
+				go();
+			}
+		},
+	};
+}
+
+function downloadCsv(csv: string, filename: string): void {
+	const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+	const url = URL.createObjectURL(blob);
+	const a = document.createElement('a');
+	a.href = url;
+	a.download = filename;
+	a.click();
+	setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+export function AnalyticsScreen() {
+	const input = useLegacyState(() => getLegacy().getAnalyticsInput());
+	const isDark = isDarkTheme();
+	const labels = input.categoryLabels;
+	const m = computeAnalytics(input, new Date(), tr);
+
+	const [gaugeMode, setGaugeMode] = useState<GaugeMode>('activation');
+	const [sortKey, setSortKey] = useState<LeaderSortKey>('score');
+	const [showFormula, setShowFormula] = useState(false);
+	const [heroCollapsed, toggleHero] = useCollapsed(COLLAPSE_KEYS.hero);
+	const [healthCollapsed, toggleHealth] = useCollapsed(COLLAPSE_KEYS.health);
+	const [chartsCollapsed, toggleCharts] = useCollapsed(COLLAPSE_KEYS.charts);
+	const [lbCollapsed, toggleLb] = useCollapsed(COLLAPSE_KEYS.leaderboard);
+
+	const actions = getLegacy().actions;
+	const gauge = m.gauge[gaugeMode];
+	const sorted = sortLeaderboard(m.leaderboard, sortKey);
+	const podium = sorted.slice(0, 3);
+	const contributors = m.contributors;
+
+	const reachedLabel = tr(labels.reached_label);
+	const trainedLabel = tr(`${labels.participant_term} Trained`);
+	const statusLabels = LIFECYCLE_STATUSES.map((s) => tr(s));
+	const trajKey = JSON.stringify([m.monthly.reached, m.monthly.trained, m.monthly.peakIdx, reachedLabel, trainedLabel, isDark]);
+	const statusKey = JSON.stringify([m.statusCounts, m.totalImpl, statusLabels, isDark]);
+	const churchKey = JSON.stringify([m.monthly.churchesTrained, m.monthly.churchesLaunching, isDark]);
+	const compareKey = JSON.stringify([contributors, isDark]);
+	const hasChurchActivity = m.monthly.churchesTrained.some((v) => v > 0) || m.monthly.churchesLaunching.some((v) => v > 0);
+
+	return (
+		<div className="eemts-rx-analytics">
+			{/* HERO: KPIs + trajectory (left) | Story Tracker + EE Story Coaching (right) */}
+			<div className="d-flex justify-content-between align-items-center mb-2">
+				<span className="eemts-section-eyebrow">OVERVIEW</span>
+				<CollapseButton collapsed={heroCollapsed} onToggle={toggleHero} show="Show Overview" hide="Hide Overview" />
+			</div>
+			<div className="row g-4 mb-4 mb-xl-5 align-items-stretch" style={heroCollapsed ? { display: 'none' } : undefined} data-section="hero">
+				<div className="col-xl-8 d-flex flex-column gap-4">
+					<div className="row g-3 g-md-4">
+						{m.kpis.map((k) => (
+							<div className="col-6 col-md-3" key={k.key}>
+								<button type="button" className="eemts-mini-kpi w-100 text-start" title="View details" onClick={() => drill({ kind: 'kpi', kpiKey: k.key })}>
+									<div className="eemts-mini-kpi-icon">
+										<Icon name={k.icon} className="eemts-icon-md" />
+									</div>
+									<div className="eemts-mini-kpi-val" data-kpi-key={k.key}>
+										<CountUp value={k.value} />
+									</div>
+									<div className="eemts-mini-kpi-lbl">{tr(k.label)}</div>
+								</button>
+							</div>
+						))}
+					</div>
+
+					<div className="eemts-card p-4 p-xl-4 flex-grow-1 d-flex flex-column">
+						<div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+							<div>
+								<h5 className="eemts-card-title mb-1">{`${input.scopeLabel} Ministry`}</h5>
+							</div>
+							<div className="d-flex align-items-center gap-2">
+								<span className="eemts-period-chip">
+									<Icon name="calendar" className="eemts-icon-xs me-1" /> {input.periodLabel || 'All Time'}
+								</span>
+								<button type="button" className="eemts-corner-arrow" title="View Workshops" aria-label="View Workshops" onClick={() => actions.showTab('workshops')}>
+									<Icon name="arrowUpRight" className="eemts-icon-sm" />
+								</button>
+							</div>
+						</div>
+
+						<div className="d-flex flex-wrap align-items-end gap-4 gap-md-5 mb-4">
+							<div>
+								<div className="eemts-headline-lbl">Peak Activity Month</div>
+								<div className="d-flex align-items-center gap-2">
+									<span className="eemts-headline-num">{m.peakMonth}</span>
+									<span className="eemts-delta-pill eemts-delta-blue">{m.peakText}</span>
+								</div>
+							</div>
+							<div>
+								<div className="eemts-headline-lbl">Workshop Completion Rate</div>
+								<div className="d-flex align-items-center gap-2">
+									<CountUp className="eemts-headline-num" value={m.wsCompRate} suffix="%" />
+									<span className="eemts-delta-pill eemts-delta-green">{m.secondaryText}</span>
+								</div>
+							</div>
+						</div>
+
+						<ChartCanvas
+							wrapClass="eemts-chart-wrap-hero flex-grow-1 position-relative"
+							label="Monthly ministry trajectory"
+							dataKey={trajKey}
+							config={() => trajectoryConfig(m, reachedLabel, trainedLabel, chartTheme(isDark))}
+							empty={m.monthly.maxMonthVal === 0}
+							emptyMsg="No completed workshops or active classes in this period"
+						/>
+					</div>
+				</div>
+
+				<div className="col-xl-4 d-flex flex-column gap-4">
+					<div className="eemts-card p-4">
+						<div className="d-flex justify-content-between align-items-start mb-3">
+							<div>
+								<h6 className="eemts-card-title mb-1">Story Tracker</h6>
+								<div className="eemts-card-sub">{m.story.status}</div>
+							</div>
+							<button type="button" className="eemts-corner-arrow" title="View Workshops & Stories" aria-label="View stories" onClick={() => actions.openStoriesView('all')}>
+								<Icon name="arrowUpRight" className="eemts-icon-sm" />
+							</button>
+						</div>
+						<div
+							className="eemts-runway-track mb-3"
+							role="progressbar"
+							aria-label="Story coverage"
+							aria-valuenow={m.story.coveragePct}
+							aria-valuemin={0}
+							aria-valuemax={100}
+						>
+							<div className={`eemts-runway-fill${m.story.isLow ? ' is-low' : ''}`} style={{ width: `${m.story.coveragePct}%` }} />
+						</div>
+						<div className="d-flex justify-content-between align-items-baseline mb-2">
+							<div className="fw-bold text-dark fs-5">{m.story.headline}</div>
+							<span className="eemts-soft-badge">{`${m.story.coveragePct}% Coverage`}</span>
+						</div>
+						<div className="eemts-story-split-grid mb-3">
+							<button type="button" className="eemts-story-split-box text-start" title="Open workshop stories" onClick={() => actions.openStoriesView('workshop')}>
+								<div className="eemts-card-sub" style={{ fontSize: '0.72rem' }}>Workshops</div>
+								<div className="fw-bold text-dark">{m.story.wsCount}</div>
+								<div className="eemts-card-sub" style={{ fontSize: '0.7rem' }}>{m.story.wsSub}</div>
+							</button>
+							<button type="button" className="eemts-story-split-box text-start" title="Open implementation stories" onClick={() => actions.openStoriesView('implementation')}>
+								<div className="eemts-card-sub" style={{ fontSize: '0.72rem' }}>Implementations</div>
+								<div className="fw-bold text-dark">{m.story.implCount}</div>
+								<div className="eemts-card-sub" style={{ fontSize: '0.7rem' }}>{m.story.implSub}</div>
+							</button>
+						</div>
+						<button type="button" className="eemts-pill-action-btn w-100 text-uppercase" style={{ letterSpacing: '0.04em' }} onClick={() => actions.openStoriesView('all')}>
+							VIEW STORIES
+						</button>
+					</div>
+
+					<LegacyIsland selector="#pane-analytics .eemts-story-coach-card" className="flex-grow-1 d-flex flex-column" />
+				</div>
+			</div>
+
+			{/* Annual Strategic Plan (legacy: renderStrategicPlanCard in state.js, with its own collapse toggle) */}
+			<LegacyIsland selector="#eemts-strategic-plan-card" className="mb-4 mb-xl-5" />
+
+			{/* Identity Wall (legacy: identity-wall.js) | health gauge */}
+			<div className="row g-4 mb-4 mb-xl-5 align-items-stretch">
+				<div className="col-xl-8">
+					<LegacyIsland selector="#eemts-identity-wall-section" className="h-100 d-flex flex-column" />
+				</div>
+				<div className="col-xl-4">
+					<div className="eemts-card p-4 h-100 d-flex flex-column justify-content-between">
+						<div>
+							<div className="d-flex justify-content-between align-items-start mb-2">
+								<div>
+									<h6 className="eemts-card-title mb-1">{gauge.title}</h6>
+									<div className="eemts-card-sub">{gauge.sub}</div>
+								</div>
+								{/* Bootstrap's data API opens the legacy glossary modal (React does not own it). */}
+								<button type="button" className="eemts-corner-arrow" data-bs-toggle="modal" data-bs-target="#eemtsHealthGlossaryModal" title="Open Health Glossary" aria-label="Open Health Glossary">
+									<Icon name="arrowUpRight" className="eemts-icon-sm" />
+								</button>
+							</div>
+							<div className="eemts-gauge-tabs mb-3" role="group" aria-label="Health metric">
+								{GAUGE_TABS.map((g) => (
+									<button key={g.id} type="button" className={`eemts-gauge-tab${gaugeMode === g.id ? ' active' : ''}`} aria-pressed={gaugeMode === g.id} onClick={() => setGaugeMode(g.id)}>
+										{tr(g.label)}
+									</button>
+								))}
+							</div>
+							<div className="eemts-gauge-wrap my-3">
+								<Gauge metric={gauge} />
+							</div>
+							<p className="text-center eemts-card-sub mt-2 mb-3">{gauge.note}</p>
+						</div>
+						<div className="row g-2 text-center pt-3 border-top">
+							<div className="col-6">
+								<div className="eemts-card-sub">{labels.ongoing_label}</div>
+								<div className="fs-5 fw-bold text-dark">{m.ongoingReached.toLocaleString()}</div>
+							</div>
+							<div className="col-6 border-start">
+								<div className="eemts-card-sub">{labels.graduated_label}</div>
+								<div className="fs-5 fw-bold text-dark">{m.gradReached.toLocaleString()}</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			{/* Ministry health strip */}
+			<div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+				<h6 className="eemts-section-eyebrow mb-0">Ministry Health</h6>
+				<CollapseButton collapsed={healthCollapsed} onToggle={toggleHealth} show="Show Health" hide="Hide Health" />
+			</div>
+			<div className="row g-3 g-md-4 mb-4 mb-xl-5" style={healthCollapsed ? { display: 'none' } : undefined} data-section="health">
+				{m.health.map((p) => (
+					<div className="col-6 col-xl-3" key={p.metric}>
+						<button type="button" className="eemts-health-card is-interactive w-100 text-start" title={`Inspect ${p.title} cohort`} onClick={() => drill({ kind: 'health', metric: p.metric })}>
+							<div className="d-flex justify-content-between align-items-center mb-2">
+								<span className="eemts-health-badge">{p.big}</span>
+								<Icon name={p.icon} className="eemts-icon-sm text-muted" />
+							</div>
+							<div className="fw-semibold small text-dark">{p.title}</div>
+							<div className="eemts-card-sub mb-1">{p.math}</div>
+							<div className="small fw-medium eemts-text-blue" style={{ fontSize: '0.74rem' }}>{p.detail}</div>
+						</button>
+					</div>
+				))}
+			</div>
+
+			{/* Program & lifecycle breakdown */}
+			<div className="d-flex justify-content-between align-items-center mb-2">
+				<span className="eemts-section-eyebrow">PROGRAM &amp; LIFECYCLE BREAKDOWN</span>
+				<CollapseButton collapsed={chartsCollapsed} onToggle={toggleCharts} show="Show Charts" hide="Hide Charts" />
+			</div>
+			<div className="row g-4 mb-4 mb-xl-5" style={chartsCollapsed ? { display: 'none' } : undefined} data-section="charts">
+				<div className="col-lg-4">
+					<div className="eemts-card p-4 h-100">
+						<div className="d-flex justify-content-between align-items-center mb-3">
+							<div>
+								<h6 className="eemts-card-title mb-0">Implementation Lifecycle</h6>
+								<div className="eemts-card-sub">Active status distribution</div>
+							</div>
+							<span className="eemts-soft-badge">{`${m.totalImpl} Total`}</span>
+						</div>
+						<ChartCanvas wrapClass="eemts-chart-wrap-sm position-relative eemts-rx-chart-click" label="Implementation lifecycle" dataKey={statusKey} config={() => statusConfig(m, statusLabels, chartTheme(isDark), drill)} />
+					</div>
+				</div>
+				<div className="col-lg-4">
+					<div className="eemts-card p-4 h-100">
+						<div className="mb-3">
+							<h6 className="eemts-card-title mb-0">Monthly Church Mobilization</h6>
+							<div className="eemts-card-sub">Churches trained vs. launching classes</div>
+						</div>
+						<ChartCanvas
+							wrapClass="eemts-chart-wrap-sm position-relative eemts-rx-chart-click"
+							label="Monthly church mobilization"
+							dataKey={churchKey}
+							config={() => churchConfig(m, chartTheme(isDark), drill)}
+							empty={!hasChurchActivity}
+							emptyMsg="No church mobilization logged in this period"
+						/>
+					</div>
+				</div>
+				<div className="col-lg-4">
+					<div className="eemts-card p-4 h-100">
+						<div className="d-flex justify-content-between align-items-center mb-3">
+							<div>
+								<h6 className="eemts-card-title mb-0">{contributors.groupByProgram ? 'Top EE Programs' : 'Top Nations'}</h6>
+								<div className="eemts-card-sub">Combined trained &amp; reached</div>
+							</div>
+							<span className="eemts-soft-badge">{`${contributors.entries.length} Active`}</span>
+						</div>
+						<ChartCanvas
+							wrapClass="eemts-chart-wrap-sm position-relative eemts-rx-chart-click"
+							label={contributors.groupByProgram ? 'Top EE Programs' : 'Top Nations'}
+							dataKey={compareKey}
+							config={() => compareConfig(m, chartTheme(isDark), drill)}
+							empty={contributors.entries.length === 0}
+							emptyMsg="No impact records in this period"
+						/>
+					</div>
+				</div>
+			</div>
+
+			{/* Top 10 leaderboard */}
+			<div className="eemts-card p-4">
+				<div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+					<div>
+						<h5 className="eemts-card-title mb-1">{`${input.scopeLabel} Top Performers (Top 10)`}</h5>
+					</div>
+					<div className="d-flex flex-wrap align-items-center gap-2">
+						<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold" aria-expanded={showFormula} onClick={() => setShowFormula((v) => !v)}>
+							<Icon name="calculator" className="eemts-icon-xs me-1" /> Formula
+						</button>
+						<button
+							type="button"
+							className="btn btn-sm eemts-btn-primary fw-semibold"
+							disabled={!m.leaderboard.length}
+							onClick={() => downloadCsv(leaderboardCsv(m.leaderboard, sortKey), 'eemts-top10-leaderboard.csv')}
+						>
+							<Icon name="download" className="eemts-icon-xs me-1" /> Export Top 10
+						</button>
+						<CollapseButton collapsed={lbCollapsed} onToggle={toggleLb} label="Collapse or expand leaderboard" />
+					</div>
+				</div>
+				<div style={lbCollapsed ? { display: 'none' } : undefined} data-section="leaderboard">
+					{showFormula && (
+						<div className="eemts-formula-box mb-3 p-3 small">
+							<strong>Composite Score:</strong>{' '}
+							<code>(Churches Impl. × 100) + (Ongoing Taught × 10) + (Graduated × 5) + (Completed WS × 1) − (Overdue Graduations × 50)</code>
+						</div>
+					)}
+
+					<div className="row g-3 mb-4">
+						{podium.map((r, i) => {
+							const rank = i + 1;
+							return (
+								<div className="col-md-4" key={r.nation}>
+									<div className="eemts-podium-card h-100" {...nationProps(r.nation)}>
+										<div className="d-flex justify-content-between align-items-start mb-3">
+											<div className="d-flex align-items-center gap-2">
+												<span className={`eemts-medal-badge eemts-medal-${rank}`}>{`#${rank}`}</span>
+												<div>
+													<div>
+														<NationBadge nation={r.nation} className="is-podium" />
+													</div>
+													<div className="eemts-card-sub">{`Rank ${rank}`}</div>
+												</div>
+											</div>
+											<div className="text-end">
+												<div className="fs-5 fw-bold eemts-text-blue">{r.score.toLocaleString()}</div>
+												<div className="eemts-card-sub" style={{ fontSize: '0.68rem' }}>INDEX</div>
+											</div>
+										</div>
+										<div className="row g-1 text-center bg-white rounded-3 p-2 small border eemts-rx-podium-stats">
+											{[
+												[r.chImpl.toLocaleString(), 'Churches'],
+												[r.beingTaught.toLocaleString(), 'Ongoing'],
+												[r.graduated.toLocaleString(), 'Grad.'],
+												[r.ws.toLocaleString(), 'WS'],
+											].map(([v, l]) => (
+												<div className="col-3" key={l}>
+													<div className="fw-bold">{v}</div>
+													<div className="text-muted" style={{ fontSize: '0.66rem' }}>{l}</div>
+												</div>
+											))}
+										</div>
+										<div>
+											<OverdueBadge row={r} podium />
+										</div>
+									</div>
+								</div>
+							);
+						})}
+					</div>
+
+					<div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+						<div className="eemts-sort-group" role="group" aria-label="Sort Leaderboard">
+							{SORTS.map((s) => (
+								<button key={s.id} type="button" className={`eemts-lb-sort-btn${sortKey === s.id ? ' active' : ''}`} aria-pressed={sortKey === s.id} onClick={() => setSortKey(s.id)}>
+									{tr(s.label)}
+								</button>
+							))}
+						</div>
+					</div>
+
+					<div className="table-responsive">
+						<table className="table eemts-airy-table align-middle mb-0">
+							<thead>
+								<tr>
+									<th style={{ width: 68 }}>Rank</th>
+									<th>Nation &amp; Health</th>
+									<th className="text-center">
+										Churches Impl. <span className="eemts-th-w">×100</span>
+									</th>
+									<th className="text-center">
+										<span>{labels.ongoing_label}</span> <span className="eemts-th-w">×10</span>
+									</th>
+									<th className="text-center">
+										<span>{labels.graduated_label}</span> <span className="eemts-th-w">×5</span>
+									</th>
+									<th className="text-center">
+										Completed WS <span className="eemts-th-w">×1</span>
+									</th>
+									<th style={{ minWidth: 180 }} className="text-end">Performance Index</th>
+								</tr>
+							</thead>
+							<tbody>
+								{sorted.length === 0 ? (
+									<tr>
+										<td colSpan={7} className="text-center text-muted py-4">
+											No nations with at least 1 completed workshop in the selected scope &amp; period.
+										</td>
+									</tr>
+								) : (
+									sorted.map((r, idx) => {
+										const rank = idx + 1;
+										return (
+											<tr className="eemts-lb-row" key={r.nation} {...nationProps(r.nation)}>
+												<td>{rank <= 3 ? <span className={`eemts-medal-badge eemts-medal-${rank}`}>{`#${rank}`}</span> : <span className="fw-semibold text-muted ps-2">{`#${rank}`}</span>}</td>
+												<td>
+													<div className="eemts-lb-nation-cell">
+														<NationBadge nation={r.nation} />
+														<OverdueBadge row={r} />
+													</div>
+												</td>
+												<td className="text-center fw-semibold">{r.chImpl.toLocaleString()}</td>
+												<td className="text-center">{r.beingTaught.toLocaleString()}</td>
+												<td className="text-center">{r.graduated.toLocaleString()}</td>
+												<td className="text-center">{r.ws.toLocaleString()}</td>
+												<td className="text-end">
+													<div className="fw-bold eemts-text-blue">{`${r.score.toLocaleString()} pts`}</div>
+													<div className="eemts-score-bar-track">
+														<div className="eemts-score-bar-fill" style={{ width: `${scoreBarPct(r, sorted)}%` }} />
+													</div>
+												</td>
+											</tr>
+										);
+									})
+								)}
+							</tbody>
+						</table>
+					</div>
+				</div>
+			</div>
+		</div>
+	);
+}

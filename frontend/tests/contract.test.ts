@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { CALENDAR_JUMP_EVENT, LEGACY_EVENTS } from '../src/legacy';
 import { SCREEN_IDS } from '../src/screens';
 
 const pluginDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../eemts-ministry-tracker');
@@ -40,8 +41,43 @@ describe('React ↔ PHP ↔ legacy contract', () => {
 		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
 			const js = plugin(file);
 			expect(js, file).toContain('window.EEMTS_Legacy');
-			expect(js, file).toContain('eemts:context-ready');
-			expect(js, file).toContain('eemts:data-updated');
+			for (const name of [LEGACY_EVENTS.contextReady, LEGACY_EVENTS.dataUpdated, LEGACY_EVENTS.pinsChanged, CALENDAR_JUMP_EVENT]) {
+				expect(js, `${file} never emits ${name}`).toMatch(new RegExp(`emitLegacyEvent\\(['"]${name}['"]`));
+			}
+		}
+	});
+
+	it('governance-hub.js exposes the read-only hub bridge and emits eemts:governance-updated', () => {
+		const types = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../src/governance.ts'), 'utf8');
+		const block = types.match(/export interface GovernanceHub \{([\s\S]*?)\n\}/);
+		expect(block).not.toBeNull();
+		const methods = [...block![1]!.matchAll(/^\t([a-zA-Z]+)\(/gm)].map((m) => m[1]!);
+		expect(methods).toContain('getCurrent');
+		for (const file of ['assets/js/governance-hub.js', 'assets/js/governance-hub.min.js']) {
+			const js = plugin(file);
+			const at = js.search(/window\.EEMTS_GovernanceHub\s*=\s*\{/);
+			expect(at, file).toBeGreaterThan(-1);
+			for (const name of methods) {
+				expect(js.slice(at), `${file} hub is missing ${name}`).toMatch(new RegExp(`\\b${name}\\s*:`));
+			}
+			expect(js, file).toMatch(new RegExp(`CustomEvent\\(['"]${LEGACY_EVENTS.governanceUpdated}['"]`));
+		}
+	});
+
+	it('state.js implements every bridge helper and row action the screens call', () => {
+		const types = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../src/legacy.ts'), 'utf8');
+		const block = types.match(/export interface LegacyActions \{([\s\S]*?)\n\}/);
+		expect(block).not.toBeNull();
+		const actionNames = [...block![1]!.matchAll(/^\t([a-zA-Z]+)\(/gm)].map((m) => m[1]!);
+		expect(actionNames.length).toBeGreaterThanOrEqual(11);
+		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
+			const js = plugin(file);
+			const at = js.search(/window\.EEMTS_Legacy\s*=\s*\{/);
+			expect(at, file).toBeGreaterThan(-1);
+			const bridge = js.slice(at);
+			for (const name of ['getState', 'apiFetch', 'refreshWorkspace', 'renderCurrentViews', 'filterByTimeframe', 'isHfkRecord', 'getCategoryLabels', 'getAnalyticsInput', 'actions', ...actionNames]) {
+				expect(bridge, `${file} bridge is missing ${name}`).toMatch(new RegExp(`\\b${name}\\s*:`));
+			}
 		}
 	});
 });

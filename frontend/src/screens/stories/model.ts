@@ -1,0 +1,123 @@
+/**
+ * Stories wall rules, ported 1:1 from renderStoriesWall() in assets/js/governance-hub.js
+ * (filters, search, sort, facets, badges, paging).
+ */
+import type { GovernanceScope, GovernanceStory, StoryKind } from '../../governance';
+
+export type MediaFilter = 'all' | 'photo' | 'video' | 'quote';
+export type ConsentFilter = 'all' | 'yes' | 'conditional' | 'no';
+export type StorySort = 'newest' | 'featured' | 'nation' | 'program';
+
+export interface StoryFilters {
+	kind: StoryKind;
+	/** Nation name or 'ALL'. */
+	nation: string;
+	/** Program id or 0 for all. */
+	programId: number;
+	media: MediaFilter;
+	consent: ConsentFilter;
+	sort: StorySort;
+	search: string;
+}
+
+export const DEFAULT_FILTERS: StoryFilters = { kind: 'all', nation: 'ALL', programId: 0, media: 'all', consent: 'all', sort: 'newest', search: '' };
+
+/** Stories shown per page; "Show More" adds another page. */
+export const PAGE_SIZE = 24;
+
+const str = (v: unknown): string => (v == null ? '' : String(v));
+
+export function isVideoCover(st: GovernanceStory): boolean {
+	return str(st.coverMime).indexOf('video/') === 0 || /\.(mp4|mov|webm)(\?|$)/i.test(str(st.coverUrl));
+}
+
+export function filterStories(stories: GovernanceStory[], f: StoryFilters): GovernanceStory[] {
+	const sq = f.search.trim().toLowerCase();
+	const progFilter = Number(f.programId || 0);
+	let out = stories
+		.filter((s) => {
+			if (f.kind === 'workshop') return s.recordType === 'workshop';
+			if (f.kind === 'implementation') return s.recordType === 'implementation';
+			if (f.kind === 'featured') return Boolean(s.isFeatured);
+			return true;
+		})
+		.filter((s) => {
+			if (f.nation !== 'ALL' && str(s.nationName) !== f.nation) return false;
+			if (progFilter > 0 && Number(s.programId || 0) !== progFilter) return false;
+			if (f.consent !== 'all' && s.consentStatus !== f.consent) return false;
+			const isVid = isVideoCover(s);
+			if (f.media === 'photo') return Boolean(s.coverUrl) && !isVid;
+			if (f.media === 'video') return Boolean(s.coverUrl) && isVid;
+			if (f.media === 'quote') return Boolean(str(s.directQuote).trim());
+			return true;
+		})
+		.filter((s) => {
+			if (!sq) return true;
+			const hay = [s.storyTitle, s.nationName, s.programName, s.hostChurch, s.recordCode, s.directQuote, s.captionText].map(str).join(' ').toLowerCase();
+			return hay.includes(sq);
+		});
+
+	if (f.sort === 'nation') {
+		out = [...out].sort((a, b) => str(a.nationName).localeCompare(str(b.nationName)));
+	} else if (f.sort === 'program') {
+		out = [...out].sort((a, b) => str(a.programName).localeCompare(str(b.programName)));
+	} else if (f.sort === 'featured') {
+		out = [...out].sort((a, b) => {
+			if (Boolean(a.isFeatured) !== Boolean(b.isFeatured)) return a.isFeatured ? -1 : 1;
+			return str(b.createdAt).localeCompare(str(a.createdAt));
+		});
+	}
+	return out;
+}
+
+/** Nation and program choices, from all stories of the scope (not just the filtered ones). */
+export function storyFacets(stories: GovernanceStory[]): { nations: string[]; programs: Array<{ id: number; name: string }> } {
+	const nations = new Set<string>();
+	const programs: Record<number, string> = {};
+	stories.forEach((s) => {
+		if (s.nationName) nations.add(str(s.nationName));
+		const pid = Number(s.programId || 0);
+		if (pid > 0 && s.programName) programs[pid] = str(s.programName);
+	});
+	return {
+		nations: [...nations].sort(),
+		// Integer keys enumerate in ascending order, as in the legacy Object.keys() loop.
+		programs: Object.keys(programs).map((id) => ({ id: Number(id), name: programs[Number(id)]! })),
+	};
+}
+
+export function hasActiveFilters(f: StoryFilters): boolean {
+	return Boolean(f.search.trim()) || f.nation !== 'ALL' || f.programId > 0 || f.media !== 'all' || f.consent !== 'all' || f.kind !== 'all';
+}
+
+export function typeBadge(st: GovernanceStory): { cls: string; label: string } {
+	return st.recordType === 'workshop' ? { cls: 'eemts-badge-blue', label: 'Workshop Story' } : { cls: 'eemts-badge-green-soft', label: 'Implementation Story' };
+}
+
+export function consentBadge(st: GovernanceStory): { cls: string; label: string } {
+	if (st.consentStatus === 'no') return { cls: 'eemts-badge-red', label: 'Internal Only' };
+	if (st.consentStatus === 'conditional') return { cls: 'eemts-badge-gold', label: 'Conditional' };
+	return { cls: 'eemts-badge-green-soft', label: 'Consent Granted' };
+}
+
+/** "Mar 4, 2026" for a YYYY-MM-DD story date (local calendar date), else the raw value. */
+export function fmtStoryDate(dateStr: unknown): string {
+	const raw = str(dateStr);
+	if (!raw) return '';
+	const parts = raw.slice(0, 10).split('-');
+	if (parts.length !== 3) return raw;
+	const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+	return Number.isNaN(dt.getTime()) ? raw : dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+export function excerpt(text: unknown, max = 210): string {
+	const t = str(text);
+	return t.length > max ? `${t.slice(0, max)}...` : t;
+}
+
+/** The wall title: the nation filter, else the scope name, else 'Global'. */
+export function wallTitle(scope: Pick<GovernanceScope, 'displayName'>, nationFilter: string): string {
+	if (nationFilter !== 'ALL' && nationFilter) return nationFilter;
+	const name = str(scope.displayName).trim();
+	return name || 'Global';
+}

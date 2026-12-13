@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEGACY_EVENTS, apiFetch, apiPost, getLegacy, type LegacyBridge, type LegacyState } from '../src/legacy';
 import { __resetLegacyStoreForTests, useLegacyState } from '../src/useLegacyState';
+import { makeLegacy } from './fakeLegacy';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -10,24 +11,7 @@ let legacyState: LegacyState;
 let bridge: LegacyBridge;
 
 beforeEach(() => {
-	legacyState = {
-		context: null,
-		workshops: [],
-		implementations: [],
-		restocks: [],
-		programs: [],
-		activeContinent: 'ALL_GLOBAL',
-		activeRegion: 'ALL_CONTINENT',
-		activeNation: 'ALL_REGION',
-		activeYear: 'ALL',
-		activeProgramId: null,
-	};
-	bridge = {
-		getState: () => legacyState,
-		apiFetch: vi.fn(async () => ({ ok: true })) as LegacyBridge['apiFetch'],
-		refreshWorkspace: vi.fn(async () => {}),
-		renderCurrentViews: vi.fn(),
-	};
+	({ state: legacyState, bridge } = makeLegacy());
 	window.EEMTS_Legacy = bridge;
 });
 

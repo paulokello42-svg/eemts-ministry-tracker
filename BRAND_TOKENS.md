@@ -1,0 +1,206 @@
+# EEMTS Brand Tokens
+
+The brand identity in use in the EEMTS portal today, taken from the shipped code:
+
+- `eemts-ministry-tracker/assets/css/eemts-portal.css` (the `:root` tokens, the Bootstrap overrides, badges, buttons and the dark theme);
+- `eemts-ministry-tracker/assets/css/eemts-admin.css` (WP Admin);
+- `eemts-ministry-tracker/templates/portal-shell.php` (fonts, logo and header).
+
+`tailwind.config.js` exposes these values as `eemts-*` utilities. React components use only these tokens (see the rule in `eemts-ministry-tracker/CLAUDE.md` §9 and `GEMINI.md`).
+
+If a value here and the CSS ever disagree, the CSS is what ships. Update this file and `tailwind.config.js` in the same change as the CSS.
+
+## 1. Colours
+
+### Brand palette (light theme, `:root` in `eemts-portal.css`)
+
+| Tailwind token | CSS variable | Hex | Use |
+|---|---|---|---|
+| `eemts-primary` | `--ee-blue` | `#003595` | EEI Blue (Pantone 661 C). Primary buttons, links, headings accents, active states, chart highlight. |
+| `eemts-primary-hover` | `--ee-blue-hover` | `#002770` | Primary hover and link hover. |
+| `eemts-primary-pressed` | none | `#00246b` | Primary button border. |
+| `eemts-primary-tint` | `--ee-blue-tint` | `#d6e2f5` | Bar and track tint, secondary chart bars. |
+| `eemts-primary-soft` | `--ee-blue-soft` | `#ebf0f9` | Soft blue surfaces and delta pills, outline-button hover. |
+| `eemts-secondary` | `--ee-light-blue` | `#4f87a9` | EE Light Blue (Pantone 7697 C). Light-blue buttons, info, secondary chart series. |
+| `eemts-accent` | `--ee-gold` | `#d3b337` | EEI Gold (Pantone 7752 C). Milestones, pinned and featured highlights, warnings. |
+| `eemts-accent-soft` | `--ee-gold-soft` | `#fbf6e2` | Gold badge background. |
+| `eemts-accent-border` | none | `#ebd98e` | Gold badge border. |
+| `eemts-green` | `--ee-muted-green-deep` / `--ee-classic-green` | `#34635c` | Classic green: success, graduated, green buttons. |
+| `eemts-green-muted` | `--ee-muted-green` | `#81a7a1` | EEI muted green, chart series. |
+| `eemts-green-soft` | `--ee-muted-green-soft` | `#eef5f4` | Soft green badge background. |
+| `eemts-green-border` | none | `#b7d2ce` | Soft green badge border. |
+| `eemts-tan` | `--ee-tan` | `#d2cba4` | EEI Tan: Story Coaching editorial card. |
+| `eemts-tan-soft` | `--ee-tan-soft` | `#f8f6ee` | Soft tan surface. |
+| `eemts-gray` | `--ee-gray` | `#7b858b` | EEI Gray (Pantone 430 C). Bootstrap `secondary`. |
+| `eemts-danger` | `--ee-danger` | `#c22026` | Errors, destructive actions, halted and cancelled records. |
+| `eemts-danger-soft` | none | `#fdf0f0` | Red badge background. |
+| `eemts-danger-border` | none | `#f2c2c4` | Red badge border. |
+
+### Neutrals and surfaces
+
+| Tailwind token | CSS variable | Light | Dark (`html[data-eemts-theme="dark"]`) |
+|---|---|---|---|
+| `eemts-bg` | `--ee-bg` | `#f3f5f7` | `#0b1120` |
+| `eemts-surface` | `--ee-surface` | `#ffffff` | `#131c31` |
+| `eemts-surface-hover` | none | `#f3f5f7` | `#18233c` |
+| `eemts-input` | none | `#ffffff` | `#0f172a` |
+| `eemts-border` | `--ee-border` | `#e4e8ec` | `#253452` |
+| `eemts-border-strong` | none | `#c7c8ca` | `#253452` (button and pill-input border) |
+| `eemts-text` | `--ee-text` | `#231f20` | `#f1f5f9` |
+| `eemts-muted` | `--ee-muted` | `#7b858b` | `#94a3b8` (also placeholders in dark mode) |
+
+### Dark theme brand values
+
+These are set on `html[data-eemts-theme="dark"]`, which also declares `color-scheme: dark`.
+
+| Variable | Dark value |
+|---|---|
+| `--ee-blue` | `#5896ff` |
+| `--ee-blue-hover` | `#7aabff` |
+| `--ee-blue-tint` | `rgba(88, 150, 255, 0.24)` |
+| `--ee-blue-soft` | `rgba(88, 150, 255, 0.16)` |
+| `--ee-light-blue` | `#6bb0d9` |
+| `--ee-muted-green` | `#88b8b1` |
+| `--ee-muted-green-deep` | `#8ad8cc` |
+| `--ee-muted-green-soft` | `rgba(136, 184, 177, 0.16)` |
+| `--ee-gray` | `#94a3b8` |
+| `--ee-gold` | `#e6c64c` |
+| `--ee-gold-soft` | `rgba(211, 179, 55, 0.16)` |
+| `--ee-tan` | `#3a4663` |
+| `--ee-tan-soft` | `#172036` |
+
+The Tailwind colours that have a CSS variable resolve through it (`var(--ee-blue, #003595)`), so they switch to the dark values automatically. The ones without a variable are literal hex and need an explicit `dark` counterpart in the component's CSS (CLAUDE.md §3B.5).
+
+### Bootstrap 5.3 overrides (`:root`)
+
+| Bootstrap variable | Value |
+|---|---|
+| `--bs-primary` / `--bs-blue` / `--bs-link-color` | `#003595` |
+| `--bs-link-hover-color` | `#002770` |
+| `--bs-secondary` / `--bs-secondary-color` | `#7b858b` |
+| `--bs-success` | `#34635c` |
+| `--bs-danger` | `#c22026` |
+| `--bs-warning` | `#d3b337` |
+| `--bs-info` | `#4f87a9` |
+| `--bs-dark` / `--bs-body-color` | `#231f20` |
+| `--bs-light` / `--bs-body-bg` | `#f3f5f7` |
+| `--bs-border-color` | `#e4e8ec` |
+| `--bs-focus-ring-color` | `rgba(100, 116, 139, 0.16)` (neutral, never blue) |
+| `--bs-font-sans` / `--bs-body-font-family` | `'Open Sans'` |
+
+### WP Admin (`eemts-admin.css`, scoped to `.eemts-adm-wrap`)
+
+`--ee-blue #003595`, `--ee-blue-hover #002770`, `--ee-blue-soft #ebf0f9`, `--ee-border #e4e8ec`, `--ee-text #231f20`, `--ee-muted #7b858b`, `--ee-green #34635c` on `--ee-green-bg #eef5f4`, `--ee-amber #231f20` on `--ee-amber-bg #fbf6e2`, `--ee-red #c22026` on `--ee-red-bg #fdf0f0`.
+
+### Chart series (`analytics.js` / `AnalyticsScreen`)
+
+Lifecycle doughnut, in order Scheduled, Ongoing, Graduated, Halted: `#d2cba4`, `#4f87a9`, `#81a7a1`, `#c22026`.
+
+Contributor bars: `#003595`, `#4f87a9`, `#81a7a1`, `#7b858b`, `#d3b337`, `#d2cba4`.
+
+Gauge: lit `#003595`, unlit `#e6edf5`.
+
+Tooltip border: `#e4e8ec` light, `#263352` dark.
+
+## 2. Status badges
+
+All badges: `inline-flex`, `0.72rem`, line height `1.2`, padding `4px 10px`, radius `12px`, tabular numerals.
+
+| Class | Background | Border | Text | Weight |
+|---|---|---|---|---|
+| `eemts-badge-blue` | `#003595` | none | `#ffffff` | 700 |
+| `eemts-badge-green` | `#34635c` | none | `#ffffff` | 700 |
+| `eemts-badge-green-soft` | `#eef5f4` | `#b7d2ce` | `#34635c` | 600 |
+| `eemts-badge-gold` | `#fbf6e2` | `#ebd98e` | `#7b858b` | 700 |
+| `eemts-badge-gray` | `#eef1f4` | `#e4e8ec` | `#7b858b` | 700 |
+| `eemts-badge-red` | `#fdf0f0` | `#f2c2c4` | `#c22026` | 700 |
+| `eemts-soft-badge` | `#f3f5f7` | `#e4e8ec` | `#231f20` | 600 (`0.74rem`) |
+
+Record statuses use these classes:
+
+| Record | Status | Badge |
+|---|---|---|
+| Workshop | Scheduled, Currently Ongoing | `eemts-badge-blue` |
+| Workshop | Completed | `eemts-badge-green-soft` |
+| Workshop | Cancelled | `eemts-badge-red` |
+| Implementation | Scheduled | `eemts-soft-badge` |
+| Implementation | Currently Ongoing | `eemts-badge-blue` |
+| Implementation | Graduated | `eemts-badge-green-soft` |
+| Implementation | Halted | `eemts-badge-red` |
+| Story consent | Granted / Conditional / Internal only | `eemts-badge-green-soft` / `eemts-badge-gold` / `eemts-badge-red` |
+| Leaderboard health | Healthy or On Schedule / Overdue | `eemts-badge-green-soft` / `eemts-badge-red` |
+
+Delta pills: `eemts-delta-blue` (`#ebf0f9` on `#003595`) and `eemts-delta-green` (`#eef5f4` on `#34635c`).
+
+Dark-mode tints for the React-only tinted badges (`frontend/src/styles.css`: the delete-request badge and the admin log-level badges), so their light tints never sit on a dark card:
+
+| Tone | Light background / text | Dark background | Dark text | Dark border |
+|---|---|---|---|---|
+| Danger | `#fdf0f0` / `#c22026` | `#2a1518` | `#f5a3a7` | `#5c2328` |
+| Caution | `#fbf6e2` / `#231f20` | `#2b2614` | `#f0dc8a` | none |
+| Blue | `#ebf0f9` / `#003595` | `#16223d` | `#9db8ec` | none |
+| Green | `#eef5f4` / `#34635c` | `#14272a` | `#9fd0c7` | none |
+
+## 3. Typography
+
+- **Family:** Open Sans, loaded from Google Fonts with weights 400, 500, 600, 700 and 800 (`--ee-font-sans`, `--bs-body-font-family`).
+- **700:** hero greeting, KPI numbers, auth headings, badges.
+- **600:** card and section titles, active tabs, buttons, pill labels.
+- **500:** secondary labels, table headers.
+- **400:** body copy and stories.
+- **800:** the `EEMTS` wordmark only (`.eemts-brand-name`, `1.05rem`, `letter-spacing -0.02em`, EEI Blue).
+- **Card title:** `1rem`, 600, `letter-spacing -0.015em`.
+- **Numbers** use tabular figures (`font-variant-numeric: tabular-nums`).
+
+## 4. Shape, elevation and motion
+
+| Token | Value | Use |
+|---|---|---|
+| `rounded-eemts-card` | `16px` (`--ee-card-radius`) | Cards (`.eemts-card`). Modals use `20px`. |
+| `rounded-eemts-pill` | `12px` (`--ee-pill-radius`) | Badges, pills, chips, inputs, buttons, search boxes. |
+| `rounded-eemts-group` | `14px` | Segmented groups (`.eemts-seg-pills`, `.eemts-sort-group`, `.eemts-gauge-tabs`). |
+| `rounded-eemts-seg` | `8px` | Buttons inside a segmented group. |
+| `rounded-eemts-circle` | `50%` | Circular icon buttons and indicator dots only. |
+| `h-eemts-control` | `38px` | Inputs, selects, search wrappers. |
+| `shadow-eemts-card` | `0 6px 20px rgba(16, 24, 40, 0.035)` | Card at rest. |
+| `shadow-eemts-card-hover` | `0 10px 26px rgba(0, 53, 149, 0.06)` | Card hover (border becomes `#c5d6ee`). |
+| `shadow-eemts-soft` | `0 2px 12px rgba(16, 24, 40, 0.045)` | Borderless event cards and list rows. |
+| `ease-eemts-spring` | `cubic-bezier(0.22, 1, 0.36, 1)` | Press and hover transitions. |
+| `ease-eemts-standard` | `cubic-bezier(0.2, 0, 0, 1)` | Standard transitions. |
+
+Pressed buttons scale to `0.975`, with no motion under `prefers-reduced-motion`.
+
+**Never use** these values:
+
+- a `999px` radius (stadium pills);
+- `3px` accent stripes on cards or rows;
+- a blue focus border or outline. Focus keeps the neutral border (`#b4bec8`, `box-shadow: 0 2px 8px rgba(16, 24, 40, 0.06)`, `outline: none`).
+
+## 5. Buttons
+
+| Class | Background | Border | Text | Hover |
+|---|---|---|---|---|
+| `eemts-btn-primary` (and `.btn-primary`) | `#003595` | `1px #00246b` | `#ffffff` | `#002770` → `#002b7a` gradient, border `#001f5c` |
+| `eemts-btn-outline` (and `.btn-outline-secondary`, `.btn-light`) | `#ffffff` → `#f3f5f7` gradient | `1px #c7c8ca` | `#231f20` | `#ffffff` → `#ebf0f9`, border and text `#003595` |
+| `eemts-btn-light-blue` | `#4f87a9` | `1px #4f87a9` | `#ffffff` | deeper shadow |
+| `eemts-btn-green` (and `.btn-success`) | `#34635c` | `1px #34635c` | `#ffffff` | `#81a7a1` → `#34635c` gradient |
+| `.btn-danger` | `#c22026` | `1px #c22026` | `#ffffff` | deeper shadow |
+| `eemts-pill-action-btn` | `#ffffff` → `#f3f5f7` gradient | `1px #c7c8ca` | `#231f20`, `0.84rem` 600 | radius `10px`, padding `10px 16px` |
+
+Every button also has an inset top highlight, `inset 0 1px 0 rgba(255, 255, 255, 0.28)`, plus a small tinted drop shadow in its own colour.
+
+## 6. Logo and header
+
+- **Topbar** (`#eemts-top-navbar`, sticky): the logo sits on the left in `.eemts-brand-link`.
+  - If the `eemts_brand_logo_color` option is set, the logo is that image (`.eemts-topbar-custom-logo`, height `36px`, max width `165px`, `object-fit: contain`).
+  - Otherwise it is the inline **EEI World Fish** SVG mark, drawn in `#003595` with a white fish, at 32×32. It sits in `.eemts-brand-mark`: a 40×40 tile with a white background, a `1px #e4e8ec` border and a 12px radius; dark mode uses `#18233c` with a `#2a3b5e` border. From `xl` up, the `EEMTS` wordmark (`.eemts-brand-name`) follows it.
+- **Sign-in card:** the same option logo (`.eemts-auth-custom-logo`, max `52px` × `220px`), or the World Fish mark at 42×42 with the `EEMTS` wordmark (`.eemts-auth-logo-lockup`).
+- **White logo:** the `eemts_brand_logo_white` option holds a white version for dark surfaces.
+- **Favicon default:** an EEI Blue disc (`#003595`) with a white ring and fish.
+- **Text options:** the portal title defaults to "EE Ministry Tracking System" (`eemts_brand_portal_title`) and the organisation to "Evangelism Explosion International" (`eemts_brand_org_name`).
+- **Program brand colours:** each program's `data_collection_config` sets `brand_primary` (default `#003595`) and `brand_accent` (default `#d3b337`). The active program's primary becomes `--ee-active-accent`.
+- **Scope emblems** (governance hub hero, `governance-hub.js` / `RestocksScreen`): fixed illustrations, drawn the same in both themes.
+  - Continent: a `#ebf0f9` tile with a `#cfe0f5` border and `#d6e2f5` grid lines; the landmass is a `#003595` → `#34635c` gradient with a white outline.
+  - Region: a `#eef5f4` tile with a `#cde3df` border, a dashed `#81a7a1` route, `#003595` links and pins in `#003595`, `#34635c` and `#d3b337`.
+  - Global: an ocean gradient `#3b82f6` → `#003595` → `#001f5c`, land in `#52b788` and `#74c69d`, a `#93c5fd` rim and white gloss lines.
+  These colours belong to the emblems only; never use them for UI surfaces, text or controls.

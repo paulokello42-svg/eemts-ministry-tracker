@@ -12,7 +12,7 @@ running alongside and stays in charge of sign-in, filters and data until the las
 | Command | What it does |
 | --- | --- |
 | `npm ci` | Install exact dependency versions (once, or after `package-lock.json` changes). |
-| `npm run check` | Type check, run the tests, then make a production build. Run before every commit. |
+| `npm run check` | Type check, make a production build, then run the tests (including one that boots the fresh bundle). Run before every commit. |
 | `npm run build` | Production build into `eemts-ministry-tracker/assets/react/`. |
 | `npm run watch` | Unminified rebuild on every save while developing. **Never package this build**; `composer build:zip` rejects it. |
 | `npm test` / `npm run test:watch` | Vitest (jsdom). |
@@ -33,8 +33,11 @@ portal-shell.php
 ```
 
 * **Which screens are on** is decided in PHP by `EEMTS\Frontend\ReactScreens`:
-  * site-wide: `wp option update eemts_react_screens '["workshops"]' --format=json`, or the
-    `eemts_react_screens` filter;
+  * by default (no saved option) every screen is on;
+  * site-wide: WP Admin → EEMTS → System Health → **Portal Interface** (checkboxes, one per tab), which saves
+    the `eemts_react_screens` option; a saved list, even an empty one, replaces the default. Also
+    `wp option update eemts_react_screens '["workshops"]' --format=json`, `wp option delete eemts_react_screens`
+    (back to the default) or the `eemts_react_screens` filter;
   * one page view, for testing: `?eemts_react=workshops,stories`, `?eemts_react=all`, `?eemts_react=off`.
 * **Screen ids** are the legacy pane ids: `analytics`, `workshops`, `implementations`, `calendar`,
   `restocks`, `stories`, `admin`. They must match `ReactScreens::SCREENS`; a contract test checks this.
@@ -69,6 +72,54 @@ Rules:
    `--ee-*` tokens, dark-mode parity, inline validation, responsive tables. React escapes text for you;
    never pass server data to `dangerouslySetInnerHTML`.
 5. Extend the `LegacyState` type in `src/legacy.ts` as a screen needs more fields.
+6. Reuse legacy behaviour through `getLegacy().actions` (modals, record drawer, Story Studio, deletes,
+   CSV export). These are the same functions the legacy tables call, so both UIs behave identically. To
+   add one, move the legacy handler body into a named function in `state.js`, call it from the legacy
+   handler and from the bridge, add it to `LegacyActions`, and regenerate `state.min.js`. The contract
+   test fails if a declared action is missing from the bridge.
+   Record tables (Workshops, Implementations) are built from `src/records/`: `model.ts` holds the shared
+   rules (row permissions, pagination, saved columns) and `RecordTable.tsx` the shared toolbar, KPI strip,
+   alert pills, pagination and row cells, so each screen only describes its own columns and rules.
+7. Never render `<i data-lucide="...">`: legacy code calls `lucide.createIcons()` on the whole page and
+   would replace React's nodes. Use `src/components/Icon.tsx` (add glyphs there).
+8. The legacy i18n pass (`translateDomTree`) rewrites the text of leaf headings, `th`, labels and
+   `.eemts-mini-kpi-lbl` elements. Give such elements a single string child (`` {`${n} Completed`} ``, not
+   `{n} Completed`) so React updates them by `textContent`, and translate dynamic text with `tr()` from
+   `src/i18n.ts`.
+9. Don't drive Bootstrap's JS (`bootstrap.Modal`, `bootstrap.Dropdown`) on React markup: it mutates the DOM
+   React owns. Use `src/components/Modal.tsx` (a controlled, Bootstrap-styled modal) and `useDismiss` for
+   dropdowns. Legacy modals (record forms, Story Studio) are still opened through `getLegacy().actions`.
+10. The legacy renderer keeps drawing the hidden pane, which still updates shared chrome such as the tab
+   badges. Don't duplicate those, and don't reuse legacy DOM ids inside React markup.
+11. A section that another legacy module still drives (its own listeners, ids and innerHTML) can stay legacy
+   inside a React layout: `<LegacyIsland selector="#some-id" />` from `src/components/LegacyIsland.tsx`
+   moves that element into the React tree on mount and back to its original place on unmount (including
+   when the error boundary hands the pane back). It is moved, not copied, so its ids stay unique and its
+   listeners keep working. The Dashboard hosts the Story Coach, Strategic Plan and Identity Wall this way.
+12. Chart.js is the CDN global (`window.Chart`), not an npm dependency. Build chart configs as pure
+   functions and rebuild a chart only when its data or theme changes (see `AnalyticsScreen.tsx`
+   `ChartCanvas`); destroy it on unmount.
+13. The governance hub (`governance-hub.js`) keeps its own scope state, separate from the global filters. Read it
+   with `useLegacyState(() => getGovernanceHub()?.getCurrent())`: the hub dispatches `eemts:governance-updated`
+   (in `LEGACY_EVENTS`) after each change. Ask the hub to change its data (`setStoryFeatured`, `reload`); never
+   mutate the payload. Do not reuse the `data-*` attributes or `eemts-gov-*` ids its delegated listeners act on.
+14. Style with Bootstrap classes, the existing `eemts-*` classes, or Tailwind utilities built from the brand
+   tokens only (`BRAND_TOKENS.md`, `tailwind.config.js`): `tw-bg-eemts-primary`, `tw-rounded-eemts-card`,
+   `dark:tw-bg-eemts-dark-input`. Tailwind 3.4 runs in the Vite build with the `tw-` prefix, no preflight, and
+   every utility scoped under `.eemts-portal-body`; its palette holds only `eemts-*` colours, so `tw-bg-blue-500`
+   generates nothing. `tests/brand.test.ts` fails on generic colour utilities and on unscoped or preflight CSS.
+
+## Screen status
+
+| Screen | React | Notes |
+|---|---|---|
+| `workshops` | Built, on by default | Preview with `?eemts_react=workshops`. Search, status, alert pills, KPIs, pagination and columns are local to the screen; the column choice shares the legacy `eemts_ws_hidden_cols` key. |
+| `implementations` | Built, on by default | Preview with `?eemts_react=implementations` (or `?eemts_react=workshops,implementations`). Same structure as Workshops; columns use the legacy `eemts_impl_hidden_cols` key. |
+| `calendar` | Built, on by default | Preview with `?eemts_react=calendar`. Month / Week / Agenda, filters, pinning and the details modal. Follows the global Year / From filters through the `eemts:calendar-jump` event and pin changes through `eemts:pins-changed`. |
+| `admin` | Built, on by default | Preview with `?eemts_react=admin`. Users, roles, audit and system logs through `apiFetch` only (no bridge actions). Adds the inline validation and Saving... state the legacy form lacked. |
+| `analytics` | Built, on by default | Preview with `?eemts_react=analytics`. KPIs, trajectory, Story Tracker, health gauge and cards, three breakdown charts and the Top 10 leaderboard, from `getLegacy().getAnalyticsInput()` (the same input `analytics.js` gets). Drilldowns, nation drill, tab and stories jumps go through bridge actions. The Story Coach, Strategic Plan and Identity Wall stay legacy islands until their modules migrate. Collapse choices share the legacy `eemts_dash_collapse_*` keys. |
+| `stories` | Built, on by default | Preview with `?eemts_react=stories`. Reads the governance hub's scope payload through `getGovernanceHub()` (`src/governance.ts`); filters, search, sort and paging are local. Featured stars post `/governance/feature-story` then record the answer with `hub.setStoryFeatured()`; Drive sync reloads with `hub.reload()`; jumps from other tabs arrive as `hub.getStoryRequest()`. Adds the working search the legacy box lacked. |
+| `restocks` | Built, on by default | Preview with `?eemts_react=restocks`. The Nation / Region / Continent / Global hub: breadcrumbs, hero and KPIs, Upcoming Events (month bar, 7-day strip, carousel / list), Offered Training Programs, the directory and the annual targets, from `hub.getCurrent()`. The hub keeps the scope, history and program filter: drilling, breadcrumbs, program toggles and its modals go through hub calls (`openScope`, `goToCrumb`, `selectProgram`, `openUpcomingEvent`, `openProfileEditor`, ...); `hub.getLoadState()` drives the skeleton and error states. The National Stock card stays a legacy island driven by `state.js`. Adds the working directory search the legacy box lacked. |
 
 ## Migrating a screen: checklist
 
@@ -76,12 +127,14 @@ Rules:
    functions in `assets/js/state.js` (and other modules), the REST endpoints it calls, and its DOM ids.
 2. **Build** `src/screens/<Name>Screen.tsx` with the same features, and register it in `src/screens/index.ts`:
    `export const SCREENS = { workshops: WorkshopsScreen };`
-3. **Test** it in `frontend/tests/` (Vitest + Testing Library; stub `window.EEMTS_Legacy` as `legacy.test.tsx` does).
+3. **Test** it in `frontend/tests/` (Vitest + Testing Library; stub `window.EEMTS_Legacy` with `makeLegacy()` from
+   `tests/fakeLegacy.ts`, as `workshops.screen.test.tsx` does). Keep pure rules (filters, permissions) in a
+   `model.ts` next to the screen and port them 1:1 from `state.js`.
 4. **Build** with `npm run check` and commit `eemts-ministry-tracker/assets/react/`.
 5. **Preview** on staging with `?eemts_react=<id>`: check desktop and mobile, light and dark mode, and
    every role that can see the screen.
-6. **Enable** it site-wide through the `eemts_react_screens` option. Rolling back means removing it from the
-   option; no deploy is needed.
+6. **Enable** it site-wide (Portal Interface card, or the `eemts_react_screens` option). Rolling back means
+   unticking its tab; no deploy is needed.
 7. **Retire the legacy code** only after the React screen has run in production for a full release: delete the
    pane's legacy markup and its `state.js` render code in one change, regenerate `state.min.js`, and run
    `vendor/bin/phpunit` and `npm run check`.

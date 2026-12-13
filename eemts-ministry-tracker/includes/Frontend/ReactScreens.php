@@ -13,8 +13,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  * the bundle implements it; otherwise the legacy markup keeps working. With no screens enabled the
  * bundle is not loaded at all.
  *
- * Enable screens for everyone:   wp option update eemts_react_screens '["workshops"]' --format=json
- *                                (or the `eemts_react_screens` filter)
+ * Every screen is React by default (since 6.9.1). Admins pick screens in WP Admin → EEMTS → System
+ * Health → Portal Interface, which saves the option; a saved list, even an empty one, replaces the
+ * default. The legacy markup stays in the shell, so switching a screen back is immediate.
+ *
+ * Pick screens for everyone:     the admin card, or wp option update eemts_react_screens '["workshops"]' --format=json
+ *                                (or the `eemts_react_screens` filter); wp option delete eemts_react_screens restores the default
  * Preview for one page view:     ?eemts_react=workshops,stories   |   ?eemts_react=all   |   ?eemts_react=off
  */
 class ReactScreens {
@@ -24,18 +28,50 @@ class ReactScreens {
 	/** Must match SCREEN_IDS in frontend/src/screens/index.ts. */
 	public const SCREENS = [ 'analytics', 'workshops', 'implementations', 'calendar', 'restocks', 'stories', 'admin' ];
 
+	/** Admin labels, named after the portal tabs. */
+	public const LABELS = [
+		'analytics'       => 'Dashboard',
+		'workshops'       => 'Workshops',
+		'implementations' => 'Implementations',
+		'calendar'        => 'Calendar',
+		'restocks'        => 'Nation / Region / Continent / Global',
+		'stories'         => 'Stories',
+		'admin'           => 'Admin Console',
+	];
+
 	public const JS_FILE  = 'assets/react/eemts-react.min.js';
 	public const CSS_FILE = 'assets/react/eemts-react.min.css';
 
 	/**
-	 * Screens enabled site-wide (option + filter), validated and in canonical order.
+	 * Screens enabled site-wide (option + filter), validated and in canonical order. With no saved
+	 * option every screen is on; a corrupt option falls back to the legacy screens.
 	 *
 	 * @return list<string>
 	 */
 	public static function enabled_screens(): array {
-		$saved = get_option( self::OPTION, [] );
-		$list  = apply_filters( 'eemts_react_screens', is_array( $saved ) ? $saved : [] );
+		$saved = get_option( self::OPTION, null );
+		if ( null === $saved ) {
+			$saved = self::SCREENS;
+		}
+		$list = apply_filters( 'eemts_react_screens', is_array( $saved ) ? $saved : [] );
 		return self::sanitize_list( $list );
+	}
+
+	/** Whether an admin has saved a choice (otherwise the default, every screen, applies). */
+	public static function has_saved_choice(): bool {
+		return null !== get_option( self::OPTION, null );
+	}
+
+	/**
+	 * Saves the site-wide choice (unknown ids are dropped; an empty list means all legacy).
+	 *
+	 * @param mixed $list
+	 * @return list<string> What was saved.
+	 */
+	public static function save_screens( $list ): array {
+		$clean = self::sanitize_list( $list );
+		update_option( self::OPTION, $clean );
+		return $clean;
 	}
 
 	/**

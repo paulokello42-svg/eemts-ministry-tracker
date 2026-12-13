@@ -1,0 +1,9 @@
+# GEMINI.md — Permanent Project Rules
+
+Follow these permanent rules for all tasks in this repository:
+
+1. **Read `CLAUDE.md` first** — Always read `CLAUDE.md` before starting work so our architecture, folder paths, and REST API conventions stay 100% aligned.
+2. **Scope all CSS/Tailwind inside `.eemts-portal-body`** — The portal's `<body>` carries `class="eemts-portal-body"` (there is no `#eemts-app` element). Scope all custom CSS under it (and under each screen's own class, e.g. `.eemts-rx-stories`); WP Admin styles go under `.eemts-adm-wrap`. Tailwind is already scoped there by `tailwind.config.js` (`important: '.eemts-portal-body'`, `tw-` prefix, preflight off), so it never overrides WordPress core admin menus, buttons, or typography.
+3. **Complete, mobile-first React screens** — Every React screen must include loading skeletons, clear empty states, inline form validation errors, and mobile-first responsive layouts (usable on smartphones with low bandwidth).
+4. **Do not modify backend PHP security or database queries** — Never modify backend PHP security or database query files unless explicitly instructed; focus on `src/` React components, UI/UX polish, and browser verification.
+5. **Brand tokens only (strict)** — Every new React component must use ONLY the EEMTS brand tokens defined in `BRAND_TOKENS.md`: the `eemts-*` Tailwind tokens in `tailwind.config.js` (`eemts-primary`, `eemts-secondary`, `eemts-accent`, etc.), the `--ee-*` CSS variables, or the existing `eemts-*` / Bootstrap classes built on them. Never use generic Tailwind colours (`blue-*`, `sky-*`, `indigo-*`, `gray-*`, `slate-*`, `zinc-*`, `neutral-*`, etc.) or raw hex values that are not in `BRAND_TOKENS.md`. If a needed colour is missing, add it (with its dark-mode value) to `BRAND_TOKENS.md` and `tailwind.config.js` first.

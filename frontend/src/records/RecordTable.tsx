@@ -1,0 +1,424 @@
+/**
+ * Building blocks shared by the Workshops and Implementations screens: list state, the Columns menu,
+ * KPI strip, alert pills, pagination and the per-row verification / stories / action cells.
+ * Every write goes through the shared legacy actions (window.EEMTS_Legacy.actions).
+ */
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { Icon, type IconName } from '../components/Icon';
+import { useDismiss } from '../components/useDismiss';
+import { fmt, tr } from '../i18n';
+import { getLegacy, type RecordType } from '../legacy';
+import {
+	APPROVAL_OPTIONS,
+	readHiddenColumns,
+	writeHiddenColumns,
+	type RecordRow,
+	type RowPermissions,
+	type ToggleColumn,
+} from './model';
+
+const storage = (): Storage | undefined => {
+	try {
+		return window.localStorage;
+	} catch {
+		return undefined;
+	}
+};
+
+export function toastError(err: unknown, fallback: string): void {
+	const msg = err instanceof Error && err.message ? err.message : fallback;
+	window.EEMTS_UI?.toast(msg, 'danger');
+}
+
+/* ------------------------------------------------------------------ list state */
+
+export interface RecordListState<A extends string> {
+	query: string;
+	setQuery: (q: string) => void;
+	status: string;
+	setStatus: (s: string) => void;
+	alert: A | 'ALL';
+	toggleAlert: (a: A | 'ALL') => void;
+	page: number;
+	setPage: (p: number) => void;
+	hidden: string[];
+	toggleColumn: (col: string, visible: boolean) => void;
+	show: (col: string) => boolean;
+	clearFilters: () => void;
+}
+
+/**
+ * Local view state of a record table. `legacySearchId` is the hidden legacy search box: the command
+ * palette's "jump to record" writes into it, so the screen adopts whatever is typed there.
+ */
+export function useRecordList<A extends string>(legacySearchId: string, hiddenColsKey: string): RecordListState<A> {
+	const [query, setQueryState] = useState('');
+	const [status, setStatusState] = useState('ALL');
+	const [alert, setAlert] = useState<A | 'ALL'>('ALL');
+	const [page, setPage] = useState(1);
+	const [hidden, setHidden] = useState<string[]>(() => readHiddenColumns(storage(), hiddenColsKey));
+
+	useEffect(() => {
+		const el = document.getElementById(legacySearchId) as HTMLInputElement | null;
+		if (!el) return;
+		const sync = () => {
+			setQueryState(el.value);
+			setPage(1);
+		};
+		el.addEventListener('input', sync);
+		return () => el.removeEventListener('input', sync);
+	}, [legacySearchId]);
+
+	return {
+		query,
+		setQuery: (q) => {
+			setQueryState(q);
+			setPage(1);
+		},
+		status,
+		setStatus: (s) => {
+			setStatusState(s);
+			setPage(1);
+		},
+		alert,
+		toggleAlert: (a) => {
+			setAlert((cur) => (cur === a ? 'ALL' : a));
+			setPage(1);
+		},
+		page,
+		setPage,
+		hidden,
+		toggleColumn: (col, visible) =>
+			setHidden((cur) => {
+				const next = visible ? cur.filter((c) => c !== col) : [...new Set([...cur, col])];
+				writeHiddenColumns(storage(), hiddenColsKey, next);
+				return next;
+			}),
+		show: (col) => !hidden.includes(col),
+		clearFilters: () => {
+			setQueryState('');
+			setStatusState('ALL');
+			setAlert('ALL');
+			setPage(1);
+		},
+	};
+}
+
+/* ------------------------------------------------------------------ toolbar */
+
+export function ColumnsMenu({ columns, hidden, onToggle }: { columns: readonly ToggleColumn[]; hidden: string[]; onToggle: (col: string, visible: boolean) => void }) {
+	const [open, setOpen] = useState(false);
+	const ref = useRef<HTMLDivElement>(null);
+	const closeMenu = useCallback(() => setOpen(false), []);
+	useDismiss(ref, open, closeMenu);
+
+	return (
+		<div className="dropdown" ref={ref}>
+			<button className={`btn btn-sm eemts-btn-outline dropdown-toggle fw-semibold${open ? ' show' : ''}`} type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+				<Icon name="columns" className="eemts-icon-xs me-1" /> Columns
+			</button>
+			<div className={`dropdown-menu dropdown-menu-end p-2 small eemts-dropdown-menu${open ? ' show' : ''}`} style={{ minWidth: 195 }}>
+				{columns.map((c) => (
+					<label className="dropdown-item" key={c.id}>
+						<input type="checkbox" className="form-check-input me-2" checked={!hidden.includes(c.id)} onChange={(e) => onToggle(c.id, e.target.checked)} /> {c.label}
+					</label>
+				))}
+			</div>
+		</div>
+	);
+}
+
+export interface ToolbarProps {
+	title: string;
+	searchPlaceholder: string;
+	searchLabel: string;
+	statusOptions: readonly string[];
+	list: RecordListState<string>;
+	columns: readonly ToggleColumn[];
+	onExport: () => void;
+	add?: { label: string; className: string; onClick: () => void };
+}
+
+export function RecordToolbar({ title, searchPlaceholder, searchLabel, statusOptions, list, columns, onExport, add }: ToolbarProps) {
+	return (
+		<div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+			<div className="d-flex flex-wrap align-items-center gap-2">
+				<h5 className="eemts-card-title mb-0 me-2">{tr(title)}</h5>
+				<input
+					type="search"
+					className="form-control form-control-sm eemts-pill-input"
+					style={{ width: 220 }}
+					placeholder={searchPlaceholder}
+					aria-label={searchLabel}
+					value={list.query}
+					onChange={(e) => list.setQuery(e.target.value)}
+				/>
+				<select className="form-select form-select-sm eemts-pill-input w-auto" aria-label="Filter by status" value={list.status} onChange={(e) => list.setStatus(e.target.value)}>
+					{statusOptions.map((s) => (
+						<option key={s} value={s}>
+							{s === 'ALL' ? 'All Statuses' : s}
+						</option>
+					))}
+				</select>
+			</div>
+			<div className="d-flex flex-wrap gap-2">
+				<ColumnsMenu columns={columns} hidden={list.hidden} onToggle={list.toggleColumn} />
+				<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold" onClick={onExport}>
+					<Icon name="download" className="eemts-icon-xs me-1" /> Export CSV
+				</button>
+				{add && (
+					<button type="button" className={`btn btn-sm ${add.className} fw-semibold`} onClick={add.onClick}>
+						<Icon name="plus" className="eemts-icon-xs me-1" /> {add.label}
+					</button>
+				)}
+			</div>
+		</div>
+	);
+}
+
+/* ------------------------------------------------------------------ summary */
+
+/** Labels are single strings so the legacy i18n pass and React never fight over text nodes. */
+export function KpiStrip({ items }: { items: Array<{ key: string; value: number; label: string }> }) {
+	return (
+		<div className="row g-2 mb-3">
+			{items.map((k) => (
+				<div className="col-6 col-md-3" key={k.key}>
+					<div className="eemts-mini-kpi">
+						<div className="eemts-mini-kpi-val eemts-tabular">{fmt(k.value)}</div>
+						<div className="eemts-mini-kpi-lbl">{tr(k.label)}</div>
+					</div>
+				</div>
+			))}
+		</div>
+	);
+}
+
+export interface AlertPill<A extends string> {
+	id: A;
+	count: number;
+	label: string;
+	icon: IconName;
+	tone: 'red' | 'orange' | 'green' | 'purple';
+}
+
+export function AlertPills<A extends string>({ pills, active, onToggle, groupLabel }: { pills: AlertPill<A>[]; active: A | 'ALL'; onToggle: (a: A | 'ALL') => void; groupLabel: string }) {
+	return (
+		<div className="d-flex flex-wrap gap-2 mb-3" role="group" aria-label={groupLabel}>
+			{pills
+				.filter((p) => p.count > 0)
+				.map((p) => (
+					<button
+						key={p.id}
+						type="button"
+						className={`eemts-alert-pill eemts-alert-${p.tone}${active === p.id ? ' is-active' : ''}`}
+						aria-pressed={active === p.id}
+						onClick={() => onToggle(p.id)}
+					>
+						<Icon name={p.icon} className="eemts-icon-xs me-1" /> {`${p.count} ${p.label}`}
+					</button>
+				))}
+			{active !== 'ALL' && (
+				<button type="button" className="btn btn-sm btn-link text-decoration-none p-0 ms-1" onClick={() => onToggle('ALL')}>
+					Clear alert filter
+				</button>
+			)}
+		</div>
+	);
+}
+
+export function Pagination({ total, page, pageSize, onPage }: { total: number; page: number; pageSize: number; onPage: (p: number) => void }) {
+	return (
+		<div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 small">
+			{total <= pageSize ? (
+				<span className="text-muted">{`Showing ${total} record(s)`}</span>
+			) : (
+				<>
+					<span className="text-muted">
+						Showing <strong>{`${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`}</strong> of <strong>{total}</strong>
+					</span>
+					<div className="btn-group btn-group-sm">
+						<button type="button" className="btn btn-outline-secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+							« Prev
+						</button>
+						<button type="button" className="btn btn-light disabled">{`Page ${page} of ${Math.max(1, Math.ceil(total / pageSize))}`}</button>
+						<button type="button" className="btn btn-outline-secondary" disabled={page * pageSize >= total} onClick={() => onPage(page + 1)}>
+							Next »
+						</button>
+					</div>
+				</>
+			)}
+		</div>
+	);
+}
+
+export function EmptyRow({ colSpan, label, onClear }: { colSpan: number; label: string; onClear: () => void }) {
+	return (
+		<tr>
+			<td colSpan={colSpan} className="text-center text-muted py-4">
+				<div className="mb-2">{label}</div>
+				<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold" onClick={onClear}>
+					Clear Search &amp; Filters
+				</button>
+			</td>
+		</tr>
+	);
+}
+
+/* ------------------------------------------------------------------ rows */
+
+/** Props for a <tr> that opens the record drawer, except when a control inside it is clicked. */
+export function inspectableRow(type: RecordType, code: string, rowClass: string) {
+	return {
+		className: `${rowClass} eemts-inspectable-row`.trim(),
+		'data-inspect-type': type,
+		'data-inspect-code': code,
+		onClick: (e: MouseEvent<HTMLTableRowElement>) => {
+			if ((e.target as Element).closest('button, select, input, a, label')) return;
+			getLegacy().actions.inspectRecord(type, code);
+		},
+	};
+}
+
+export function StatusCell({ status, badgeClass, row }: { status: string; badgeClass: string; row: RecordRow }) {
+	return (
+		<td className="text-nowrap">
+			<span className={badgeClass}>{tr(status)}</span>
+			{row.deletionRequested ? (
+				<div className="mt-1">
+					<span className="badge eemts-rx-delreq-badge">Deletion Requested</span>
+				</div>
+			) : null}
+		</td>
+	);
+}
+
+export function VerificationCell({ type, row, canApprove }: { type: RecordType; row: RecordRow; canApprove: boolean }) {
+	const [value, setValue] = useState(row.approvalStatus || 'Pending Review');
+	useEffect(() => setValue(row.approvalStatus || 'Pending Review'), [row.approvalStatus]);
+
+	if (!canApprove) {
+		return (
+			<td className="col-verification">
+				<span className="eemts-soft-badge">{tr(row.approvalStatus || 'Pending Review')}</span>
+			</td>
+		);
+	}
+	const change = async (next: string) => {
+		const prev = value;
+		setValue(next);
+		try {
+			await getLegacy().actions.setApproval(type, row.code, next);
+		} catch (err) {
+			setValue(prev);
+			toastError(err, 'Unable to update verification.');
+		}
+	};
+	return (
+		<td className="col-verification">
+			<select className="form-select form-select-sm" style={{ minWidth: 132 }} aria-label={`Verification for ${row.code}`} value={value} onChange={(e) => void change(e.target.value)}>
+				{APPROVAL_OPTIONS.map((o) => (
+					<option key={o} value={o}>
+						{o}
+					</option>
+				))}
+			</select>
+		</td>
+	);
+}
+
+export function StoriesCell({ type, row, canArchive }: { type: RecordType; row: RecordRow; canArchive: boolean }) {
+	const [archived, setArchived] = useState(Boolean(row.commsArchived));
+	useEffect(() => setArchived(Boolean(row.commsArchived)), [row.commsArchived]);
+	const actions = getLegacy().actions;
+
+	const change = async (next: boolean) => {
+		setArchived(next);
+		try {
+			await actions.setArchived(type === 'workshop' ? 'ws' : 'impl', row.code, next);
+		} catch (err) {
+			setArchived(!next);
+			toastError(err, 'Unable to update Comms review.');
+		}
+	};
+	return (
+		<td className="col-stories text-nowrap">
+			<button type="button" className="btn btn-sm eemts-btn-outline" onClick={() => actions.openStories(type, row.code, row.programId)}>
+				{`Stories (${Number(row.storyCount) || 0})`}
+			</button>
+			{canArchive && (
+				<input
+					type="checkbox"
+					className="form-check-input ms-2"
+					checked={archived}
+					title="Mark story reviewed by Comms"
+					aria-label={`Mark ${row.code} story reviewed by Comms`}
+					onChange={(e) => void change(e.target.checked)}
+				/>
+			)}
+		</td>
+	);
+}
+
+export interface QuickStatus {
+	label: string;
+	nextStatus: string;
+	title: string;
+}
+
+export function ActionsCell({ type, row, perms, quick, onEdit }: { type: RecordType; row: RecordRow; perms: RowPermissions; quick?: QuickStatus; onEdit: () => void }) {
+	const actions = getLegacy().actions;
+	const [busy, setBusy] = useState(false);
+	const hasStory = (Number(row.storyCount) || 0) > 0;
+
+	const runQuick = async (q: QuickStatus) => {
+		setBusy(true);
+		try {
+			await actions.quickStatus(type, row.code, q.nextStatus);
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	let del: ReactNode = null;
+	if (perms.deleteMode === 'review') {
+		del = (
+			<>
+				<button type="button" className="btn btn-sm btn-danger me-1" title="Approve Deletion" aria-label={`Approve deletion of ${row.code}`} onClick={() => void actions.deleteRecord(type, row.code, hasStory)}>
+					<Icon name="check" />
+				</button>
+				<button type="button" className="btn btn-sm btn-outline-secondary" title="Decline Deletion" aria-label={`Decline deletion of ${row.code}`} onClick={() => void actions.rejectDelete(type, row.code)}>
+					<Icon name="x" />
+				</button>
+			</>
+		);
+	} else if (perms.deleteMode === 'delete') {
+		del = (
+			<button type="button" className="btn btn-sm btn-outline-danger" title="Delete row" aria-label={`Delete ${row.code}`} onClick={() => void actions.deleteRecord(type, row.code, hasStory)}>
+				<Icon name="trash" />
+			</button>
+		);
+	} else if (perms.deleteMode === 'request') {
+		del = (
+			<button type="button" className="btn btn-sm btn-outline-danger" title="Request Deletion Approval" aria-label={`Request deletion of ${row.code}`} onClick={() => void actions.requestDelete(type, row.code)}>
+				<Icon name="trash" />
+			</button>
+		);
+	}
+
+	return (
+		<td className="text-nowrap">
+			{quick && (
+				<button type="button" className="btn btn-sm eemts-btn-green me-1" title={quick.title} disabled={busy} onClick={() => void runQuick(quick)}>
+					{busy ? 'Saving...' : quick.label}
+				</button>
+			)}
+			{perms.canEdit && (
+				<button type="button" className="btn btn-sm btn-outline-secondary me-1" title="Edit" aria-label={`Edit ${row.code}`} onClick={onEdit}>
+					<Icon name="pencil" />
+				</button>
+			)}
+			{del}
+		</td>
+	);
+}

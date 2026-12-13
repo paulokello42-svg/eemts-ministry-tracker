@@ -1,7 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { GovernanceHub } from '../src/governance';
+import { makeGovernanceHub, makeLegacy } from './fakeLegacy';
 
 const bundlePath = resolve(dirname(fileURLToPath(import.meta.url)), '../../eemts-ministry-tracker/assets/react/eemts-react.min.js');
 
@@ -12,7 +15,7 @@ const bundlePath = resolve(dirname(fileURLToPath(import.meta.url)), '../../eemts
  */
 describe.skipIf(!existsSync(bundlePath))('built bundle (assets/react/eemts-react.min.js)', () => {
 	beforeEach(() => {
-		document.body.innerHTML = '<div id="pane-workshops"><div class="legacy">Legacy</div></div>';
+		document.body.innerHTML = '<div id="pane-restocks"><div class="legacy">Legacy</div></div><div id="pane-workshops"><div class="legacy">Legacy</div></div>';
 		delete window.EEMTS_React;
 	});
 
@@ -28,12 +31,58 @@ describe.skipIf(!existsSync(bundlePath))('built bundle (assets/react/eemts-react
 		expect(window.EEMTS_React?.version).toBe('6.9.1');
 	});
 
-	it('leaves legacy panes untouched when enabled screens are not implemented yet', () => {
-		window.EEMTS_CONFIG = { version: '6.9.1', restUrl: '/wp-json/eemts/v1', nonce: 'n', react: { screens: ['workshops', 'galaxy'], available: true } };
+	it('leaves legacy panes untouched when no known screen is enabled', () => {
+		window.EEMTS_CONFIG = { version: '6.9.1', restUrl: '/wp-json/eemts/v1', nonce: 'n', react: { screens: ['galaxy'], available: true } };
 		runBundle();
 		expect(window.EEMTS_React?.mounted()).toEqual([]);
-		const pane = document.getElementById('pane-workshops')!;
+		const pane = document.getElementById('pane-restocks')!;
 		expect(pane.className).toBe('');
 		expect(pane.innerHTML).toBe('<div class="legacy">Legacy</div>');
+	});
+
+	it('mounts every migrated screen over its hidden legacy pane', async () => {
+		document.body.insertAdjacentHTML('beforeend', '<div id="pane-implementations"><div class="legacy">Legacy</div></div><div id="pane-calendar"><div class="legacy">Legacy</div></div><div id="pane-admin"><div class="legacy">Legacy</div></div><div id="pane-analytics"><div class="legacy"><div id="eemts-strategic-plan-card">Plan</div></div></div><div id="pane-stories"><div class="legacy">Legacy</div></div>');
+		document.getElementById('pane-restocks')!.insertAdjacentHTML('beforeend', '<section id="eemts-nation-stock-anchor">Stock</section>');
+		window.EEMTS_Legacy = makeLegacy({
+			workshops: [{ code: 'KEN-WS-001', programId: 1, programName: 'EE', nation: 'Kenya', status: 'Completed', storyCount: 1 }],
+			implementations: [{ code: 'KEN-IM-001', programId: 2, programName: 'Hope for Kids', nation: 'Kenya', status: 'Graduated', storyCount: 1 }],
+		}).bridge;
+		delete window.Chart;
+		window.EEMTS_GovernanceHub = makeGovernanceHub({ scopeType: 'nation', scopeKey: 'Kenya', displayName: 'Kenya', stories: [{ id: 1, recordType: 'workshop', recordCode: 'KEN-WS-001', storyTitle: 'Revival' }], stats: { workshopsTotal: 1, workshopsCompleted: 1 } }) as unknown as GovernanceHub;
+		window.EEMTS_CONFIG = { version: '6.9.1', restUrl: '/wp-json/eemts/v1', nonce: 'n', react: { screens: ['workshops', 'implementations', 'calendar', 'admin', 'analytics', 'stories', 'restocks'], available: true } };
+		try {
+			runBundle();
+			expect(window.EEMTS_React?.mounted()).toEqual(['workshops', 'implementations', 'calendar', 'admin', 'analytics', 'stories', 'restocks']);
+			// The bundle has its own React copy, so this file's act() cannot flush it: wait for the DOM instead.
+			for (const [id, code] of [
+				['workshops', 'KEN-WS-001'],
+				['implementations', 'KEN-IM-001'],
+			] as const) {
+				const pane = document.getElementById(`pane-${id}`)!;
+				await waitFor(() => expect(pane.querySelector('[data-eemts-react-root] tbody')?.textContent ?? '').toContain(code));
+				expect(pane.classList.contains('eemts-react-owned')).toBe(true);
+				expect(pane.querySelector(':scope > .legacy')).not.toBeNull();
+			}
+			const cal = document.getElementById('pane-calendar')!;
+			await waitFor(() => expect(cal.querySelectorAll('[data-eemts-react-root] [data-cal-cell-iso]').length).toBeGreaterThanOrEqual(35));
+			expect(cal.classList.contains('eemts-react-owned')).toBe(true);
+			// No context yet: the admin screen renders its access notice without calling admin endpoints.
+			const adm = document.getElementById('pane-admin')!;
+			await waitFor(() => expect(adm.querySelector('[data-eemts-react-root]')?.textContent ?? '').toContain('available to administrators'));
+			// Analytics ranks Kenya and moves the legacy Strategic Plan card into its layout.
+			const ana = document.getElementById('pane-analytics')!;
+			await waitFor(() => expect(ana.querySelector('[data-eemts-react-root] tbody')?.textContent ?? '').toContain('Kenya'));
+			expect(ana.querySelector('[data-eemts-react-root] #eemts-strategic-plan-card')).not.toBeNull();
+			const sto = document.getElementById('pane-stories')!;
+			await waitFor(() => expect(sto.querySelector('[data-eemts-react-root] article')?.textContent ?? '').toContain('Revival'));
+			// The governance hub: Kenya's hero, with the legacy National Stock card moved in.
+			const gov = document.getElementById('pane-restocks')!;
+			await waitFor(() => expect(gov.querySelector('[data-eemts-react-root] h2')?.textContent ?? '').toBe('Kenya'));
+			expect(gov.querySelector('[data-eemts-react-root] #eemts-nation-stock-anchor')).not.toBeNull();
+			expect(gov.classList.contains('eemts-react-owned')).toBe(true);
+		} finally {
+			delete window.EEMTS_Legacy;
+			delete window.EEMTS_GovernanceHub;
+		}
 	});
 });
