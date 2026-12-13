@@ -6,6 +6,7 @@ import { mountForms } from '../src/forms/FormsHost';
 import { MAX_MEDIA_BYTES, countWords, emptyStory, encodeStoryMedia, storyBundle, validateStory, weaveBeats } from '../src/forms/story/model';
 import { initialWorkshopValues, materialLabels, saveConfirmations, validateWorkshop, workshopPayload, type FormProgram, type WorkshopValues } from '../src/forms/workshop/model';
 import type { CategoryLabels } from '../src/legacy';
+import { expectGridChildrenSpanned } from './layoutChecks';
 import { makeLegacy, makeUi } from './fakeLegacy';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -182,6 +183,7 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 	});
 
 	afterEach(() => {
+		expectGridChildrenSpanned();
 		act(() => root?.unmount());
 		root = null;
 		cleanup();

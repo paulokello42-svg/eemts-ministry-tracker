@@ -141,6 +141,11 @@ Dark-mode tints for the React-only tinted badges (`frontend/src/styles.css`: the
 | Blue | `#ebf0f9` / `#003595` | `#16223d` | `#9db8ec` | none |
 | Green | `#eef5f4` / `#34635c` | `#14272a` | `#9fd0c7` | none |
 
+React form fields and alerts (`frontend/src/ui/`, matching the portal's modal fields and `.alert-*` overrides):
+
+* Controls: `#ffffff` on `--ee-border`, `--ee-text` text; focus keeps the `--ee-border` border with no shadow (§3B.2). Dark: `#0f172a` on `#253452` with `#f1f5f9` text, focus border `#3b4d70`. Invalid border `rgba(194, 32, 38, 0.55)`; the select chevron and invalid icon are inline SVGs in `#343a40` / `#cbd5e1` (dark) and `#c22026`.
+* Success alert: `--ee-muted-green-soft` on `#b7d2ce` with `#34635c` text; dark `#14272a` on `#253452` with `#9fd0c7` text.
+
 ## 3. Typography
 
 - **Family:** Open Sans, loaded from Google Fonts with weights 400, 500, 600, 700 and 800 (`--ee-font-sans`, `--bs-body-font-family`).

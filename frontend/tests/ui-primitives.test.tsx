@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Alert, Button, buttonClass } from '../src/ui';
+import { Alert, Button, buttonClass, controlClass, FieldError, Label } from '../src/ui';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const styles = readFileSync(join(root, 'frontend/src/styles.css'), 'utf8');
@@ -51,6 +51,35 @@ describe('UI primitives (React moving off Bootstrap)', () => {
 			</Alert>,
 		);
 		expect(screen.getByRole('status').className).toBe('eemts-ui-alert eemts-ui-alert-danger tw-my-4');
+	});
+
+	it('builds field classes and renders an error only when there is one', () => {
+		expect(controlClass()).toBe('eemts-ui-control');
+		expect(controlClass('select')).toBe('eemts-ui-control eemts-ui-select');
+		expect(controlClass('input', true, 'tw-mt-1')).toBe('eemts-ui-control eemts-ui-control-sm tw-mt-1');
+		const { container, rerender } = render(
+			<>
+				<Label htmlFor="q">Quantity</Label>
+				<input id="q" aria-invalid="true" aria-describedby="q-err" className={controlClass()} />
+				<FieldError id="q-err">Enter a quantity.</FieldError>
+			</>,
+		);
+		expect(screen.getByLabelText('Quantity').getAttribute('aria-describedby')).toBe('q-err');
+		expect(container.querySelector('label')!.className).toBe('eemts-ui-label');
+		expect(document.getElementById('q-err')!.className).toBe('eemts-ui-field-error');
+		rerender(<FieldError id="q-err">{''}</FieldError>);
+		expect(document.getElementById('q-err')).toBeNull();
+	});
+
+	it('shows the invalid state from aria-invalid, with dark mode and RTL', () => {
+		expect(styles).toMatch(/\.eemts-portal-body \.eemts-ui-control\[aria-invalid="true"\] \{/);
+		expect(styles).toMatch(/html\[data-eemts-theme="dark"\] \.eemts-portal-body \.eemts-ui-control \{/);
+		expect(styles).toMatch(/html\[dir="rtl"\] \.eemts-portal-body \.eemts-ui-select \{/);
+		// Focus keeps a neutral border with no ring (CLAUDE.md §3B.2).
+		const focus = /\.eemts-portal-body \.eemts-ui-control:focus,\s*\.eemts-portal-body \.eemts-ui-control:focus-visible \{([^}]*)\}/.exec(styles)?.[1] ?? '';
+		expect(focus).toMatch(/border-color: var\(--ee-border/);
+		expect(focus).toMatch(/box-shadow: none/);
+		expect(focus).toMatch(/outline: none/);
 	});
 
 	it('styles the primitives in styles.css with dark mode, and emits tw- utilities last', () => {

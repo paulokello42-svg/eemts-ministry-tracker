@@ -35,7 +35,7 @@ function PhotoThumbs({ files }: { files: File[] }) {
 	}, [files]);
 	if (!urls.length) return null;
 	return (
-		<div className="d-flex flex-wrap gap-1 mt-1">
+		<div className="tw-flex tw-flex-wrap tw-gap-1 tw-mt-1">
 			{urls.map((u, i) => (
 				<img key={u} src={u} alt={`Photo ${i + 1}`} className="eemts-rx-story-thumb" />
 			))}
@@ -45,7 +45,7 @@ function PhotoThumbs({ files }: { files: File[] }) {
 
 function FieldError({ id, msg }: { id: string; msg?: string }) {
 	return msg ? (
-		<div id={id} className="invalid-feedback d-block">
+		<div id={id} className="eemts-ui-field-error">
 			{msg}
 		</div>
 	) : null;
@@ -94,8 +94,8 @@ export function StoryFields({
 
 	if (existingCount > 0) {
 		return (
-			<div className="alert alert-success py-2 px-3 small mb-0">
-				<Icon name="check" className="eemts-icon-xs me-1" />
+			<div className="eemts-ui-alert eemts-ui-alert-success tw-py-2 tw-px-4 tw-text-eemts-sm tw-mb-0">
+				<Icon name="check" className="eemts-icon-xs tw-me-1" />
 				Story already submitted ({existingCount} story/stories on file). Use the Stories button on the table to review or add Story 02+ in EE Story Studio.
 			</div>
 		);
@@ -128,17 +128,17 @@ export function StoryFields({
 
 	return (
 		<fieldset className="eemts-rx-story" disabled={disabled}>
-			<div className="eemts-studio-authentic-banner mb-2 py-2 px-3">
-				<span className="small">
+			<div className="eemts-studio-authentic-banner tw-mb-2 tw-py-2 tw-px-4">
+				<span className="tw-text-eemts-sm">
 					Write in <strong>your own voice</strong> — share honestly what happened in the field (min. {MIN_STORY_WORDS} words + at least 1 photo).
 				</span>
 			</div>
-			<div className="row g-2 mb-2">
-				<div className="col-md-7">
-					<label className="form-label small fw-bold mb-1" htmlFor={`${uid}-type`}>
-						Story Archetype <span className="text-danger">*</span>
+			<div className="tw-grid tw-grid-cols-12 tw-gap-2 tw-mb-2">
+				<div className="tw-col-span-12 md:tw-col-span-7">
+					<label className="eemts-ui-label tw-mb-1" htmlFor={`${uid}-type`}>
+						Story Archetype <span className="eemts-rx-danger-text">*</span>
 					</label>
-					<select id={`${uid}-type`} className="form-select eemts-studio-select" value={draft.type} onChange={(e) => set({ type: e.target.value, beats: {} })}>
+					<select id={`${uid}-type`} className="eemts-ui-control eemts-ui-select eemts-studio-select" value={draft.type} onChange={(e) => set({ type: e.target.value, beats: {} })}>
 						{archetypes.map((a) => (
 							<option key={a.key} value={a.key}>
 								{a.title}
@@ -146,11 +146,11 @@ export function StoryFields({
 						))}
 					</select>
 				</div>
-				<div className="col-md-5">
-					<label className="form-label small fw-bold mb-1" htmlFor={`${uid}-role`}>
+				<div className="tw-col-span-12 md:tw-col-span-5">
+					<label className="eemts-ui-label tw-mb-1" htmlFor={`${uid}-role`}>
 						Main Subject
 					</label>
-					<select id={`${uid}-role`} className="form-select eemts-studio-select" value={draft.role} onChange={(e) => set({ role: e.target.value })}>
+					<select id={`${uid}-role`} className="eemts-ui-control eemts-ui-select eemts-studio-select" value={draft.role} onChange={(e) => set({ role: e.target.value })}>
 						{roles.map((r) => (
 							<option key={r.key} value={r.key}>
 								{r.label}
@@ -159,37 +159,37 @@ export function StoryFields({
 					</select>
 				</div>
 			</div>
-			<div className="row g-2 mb-2">
-				<div className="col-md-6">
-					<label className="form-label small fw-bold mb-1" htmlFor={`${uid}-title`}>
-						Story Headline <span className="text-muted fw-normal">(Optional)</span>
+			<div className="tw-grid tw-grid-cols-12 tw-gap-2 tw-mb-2">
+				<div className="tw-col-span-12 md:tw-col-span-6">
+					<label className="eemts-ui-label tw-mb-1" htmlFor={`${uid}-title`}>
+						Story Headline <span className="tw-text-eemts-muted tw-font-normal">(Optional)</span>
 					</label>
-					<input id={`${uid}-title`} type="text" className="form-control eemts-studio-input" placeholder="Short memorable headline..." value={draft.title} onChange={(e) => set({ title: e.target.value })} />
+					<input id={`${uid}-title`} type="text" className="eemts-ui-control eemts-studio-input" placeholder="Short memorable headline..." value={draft.title} onChange={(e) => set({ title: e.target.value })} />
 				</div>
-				<div className="col-md-6">
-					<label className="form-label small fw-bold mb-1" htmlFor={`${uid}-quote`}>
-						Direct Pull-Quote <span className="text-muted fw-normal">(Optional)</span>
+				<div className="tw-col-span-12 md:tw-col-span-6">
+					<label className="eemts-ui-label tw-mb-1" htmlFor={`${uid}-quote`}>
+						Direct Pull-Quote <span className="tw-text-eemts-muted tw-font-normal">(Optional)</span>
 					</label>
-					<input id={`${uid}-quote`} type="text" className="form-control eemts-studio-input" placeholder="Exact memorable sentence spoken..." value={draft.quote} onChange={(e) => set({ quote: e.target.value })} />
+					<input id={`${uid}-quote`} type="text" className="eemts-ui-control eemts-studio-input" placeholder="Exact memorable sentence spoken..." value={draft.quote} onChange={(e) => set({ quote: e.target.value })} />
 				</div>
 			</div>
 			{arch.beats.length ? (
-				<div className="p-3 eemts-tan-callout mb-2">
-					<div className="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-2">
-						<span className="small fw-semibold eemts-text-blue">{arch.isMultiplication ? 'Step 1: 2 Timothy 2:2 Spiritual Multiplication Chain (Gen 1 → Gen 4)' : `Step 1: Guided Beats — ${arch.title}`}</span>
-						<div className="d-flex align-items-center gap-1">
-							<button type="button" className="btn btn-sm eemts-btn-outline py-0 px-2" aria-expanded={showExample} onClick={() => setShowExample((v) => !v)}>
+				<div className="tw-p-4 eemts-tan-callout tw-mb-2">
+					<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-1 tw-mb-2">
+						<span className="tw-text-eemts-sm tw-font-semibold eemts-text-blue">{arch.isMultiplication ? 'Step 1: 2 Timothy 2:2 Spiritual Multiplication Chain (Gen 1 → Gen 4)' : `Step 1: Guided Beats — ${arch.title}`}</span>
+						<div className="tw-flex tw-items-center tw-gap-1">
+							<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-py-0 tw-px-2" aria-expanded={showExample} onClick={() => setShowExample((v) => !v)}>
 								See Vivid Example
 							</button>
-							<button type="button" className="btn btn-sm eemts-btn-outline py-0 px-2" onClick={weave}>
+							<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-py-0 tw-px-2" onClick={weave}>
 								Weave into Story
 							</button>
 						</div>
 					</div>
 					{showExample ? (
-						<div className="eemts-example-drawer mb-2">
-							<div className="small fw-bold eemts-text-blue mb-2">How to bring a “{arch.title}” story to life:</div>
-							<div className="eemts-ex-dry mb-2">
+						<div className="eemts-example-drawer tw-mb-2">
+							<div className="tw-text-eemts-sm tw-font-bold eemts-text-blue tw-mb-2">How to bring a “{arch.title}” story to life:</div>
+							<div className="eemts-ex-dry tw-mb-2">
 								<span className="eemts-coach-badge-avoid">DRY REPORT</span> <span>{arch.dryExample}</span>
 							</div>
 							<div className="eemts-ex-vivid">
@@ -197,16 +197,16 @@ export function StoryFields({
 							</div>
 						</div>
 					) : null}
-					<div className="row g-2">
+					<div className="tw-grid tw-grid-cols-12 tw-gap-2">
 						{arch.beats.map((b) => (
-							<div key={b.key} className="col-12">
+							<div key={b.key} className="tw-col-span-12">
 								<div className={`eemts-beat-card${arch.isMultiplication ? ' is-mult-beat' : ''}`}>
-									<label className="form-label small fw-bold text-dark mb-1 d-block" htmlFor={`${uid}-beat-${b.key}`}>
+									<label className="eemts-ui-label tw-text-eemts-text tw-mb-1 tw-block" htmlFor={`${uid}-beat-${b.key}`}>
 										{b.label}
 									</label>
 									<textarea
 										id={`${uid}-beat-${b.key}`}
-										className="form-control eemts-beat-textarea"
+										className="eemts-ui-control eemts-beat-textarea"
 										rows={3}
 										placeholder={b.placeholder}
 										value={draft.beats[b.key] ?? ''}
@@ -218,12 +218,12 @@ export function StoryFields({
 					</div>
 				</div>
 			) : null}
-			<div className="mb-2">
-				<div className="d-flex justify-content-between align-items-center mb-1">
-					<label className="form-label small fw-bold mb-0" htmlFor={`${uid}-caption`}>
-						Authentic Written Story (min. {MIN_STORY_WORDS} words) <span className="text-danger">*</span>
+			<div className="tw-mb-2">
+				<div className="tw-flex tw-justify-between tw-items-center tw-mb-1">
+					<label className="eemts-ui-label tw-mb-0" htmlFor={`${uid}-caption`}>
+						Authentic Written Story (min. {MIN_STORY_WORDS} words) <span className="eemts-rx-danger-text">*</span>
 					</label>
-					<div className="d-flex align-items-center gap-2">
+					<div className="tw-flex tw-items-center tw-gap-2">
 						<span className={words >= MIN_STORY_WORDS ? 'eemts-badge-green' : 'eemts-badge-gold'}>
 							{words} / {MIN_STORY_WORDS} words
 						</span>
@@ -234,7 +234,7 @@ export function StoryFields({
 				</div>
 				<textarea
 					id={`${uid}-caption`}
-					className={`form-control${errors.caption ? ' is-invalid' : ''}`}
+					className="eemts-ui-control"
 					rows={3}
 					placeholder="Tell us in your own words what God did..."
 					value={draft.caption}
@@ -244,7 +244,7 @@ export function StoryFields({
 				/>
 				<FieldError id={`${uid}-caption-err`} msg={errors.caption} />
 				{chain.some(Boolean) ? (
-					<ol className="eemts-rx-chain mt-2" aria-label="Multiplication chain">
+					<ol className="eemts-rx-chain tw-mt-2" aria-label="Multiplication chain">
 						{chain.map((c, i) => (
 							<li key={i} className={c ? 'is-filled' : ''}>
 								<span className="eemts-soft-badge">Gen {i + 1}</span> <span>{c || '—'}</span>
@@ -253,7 +253,7 @@ export function StoryFields({
 					</ol>
 				) : null}
 				{vitality ? (
-					<div className="eemts-vitality-grid mt-2">
+					<div className="eemts-vitality-grid tw-mt-2">
 						<span className={`eemts-vpill${vitality.hasHuman ? ' is-lit' : ''}`}>Human Focus</span>
 						<span className={`eemts-vpill${vitality.hasArc ? ' is-lit' : ''}`}>Before → After</span>
 						<span className={`eemts-vpill${vitality.hasDetail ? ' is-lit' : ''}`}>Field Depth</span>
@@ -261,17 +261,17 @@ export function StoryFields({
 					</div>
 				) : null}
 			</div>
-			<div className="row g-2 mb-2">
-				<div className="col-md-6">
-					<label className="form-label small fw-bold" htmlFor={`${uid}-photos`}>
-						Step 2: Photos / Pictures <span className="text-danger">*</span>
+			<div className="tw-grid tw-grid-cols-12 tw-gap-2 tw-mb-2">
+				<div className="tw-col-span-12 md:tw-col-span-6">
+					<label className="eemts-ui-label" htmlFor={`${uid}-photos`}>
+						Step 2: Photos / Pictures <span className="eemts-rx-danger-text">*</span>
 					</label>
 					<input
 						id={`${uid}-photos`}
 						type="file"
 						multiple
 						accept="image/jpeg,image/png,image/webp,image/gif"
-						className={`form-control form-control-sm${errors.photos ? ' is-invalid' : ''}`}
+						className="eemts-ui-control eemts-ui-control-sm"
 						aria-invalid={Boolean(errors.photos)}
 						aria-describedby={errors.photos ? `${uid}-photos-err` : undefined}
 						onChange={(e) => set({ photos: Array.from(e.target.files ?? []) })}
@@ -279,8 +279,8 @@ export function StoryFields({
 					<FieldError id={`${uid}-photos-err`} msg={errors.photos} />
 					<PhotoThumbs files={draft.photos} />
 				</div>
-				<div className="col-md-6">
-					<label className="form-label small fw-bold" htmlFor={`${uid}-videos`}>
+				<div className="tw-col-span-12 md:tw-col-span-6">
+					<label className="eemts-ui-label" htmlFor={`${uid}-videos`}>
 						Step 3: Video Upload <span className="eemts-badge-gray">Optional</span>
 					</label>
 					<input
@@ -288,32 +288,32 @@ export function StoryFields({
 						type="file"
 						multiple
 						accept="video/mp4,video/quicktime,video/webm"
-						className={`form-control form-control-sm${errors.media ? ' is-invalid' : ''}`}
+						className="eemts-ui-control eemts-ui-control-sm"
 						aria-invalid={Boolean(errors.media)}
 						aria-describedby={errors.media ? `${uid}-media-err` : undefined}
 						onChange={(e) => set({ videos: Array.from(e.target.files ?? []) })}
 					/>
-					<div className="small text-muted mt-1">
+					<div className="tw-text-eemts-sm tw-text-eemts-muted tw-mt-1">
 						{draft.videos.length ? `${draft.videos.length} video(s) selected (${(draft.videos.reduce((s, f) => s + (f.size || 0), 0) / (1024 * 1024)).toFixed(2)} MB)` : 'Separate optional video field (max 40MB total)'}
 					</div>
 					<FieldError id={`${uid}-media-err`} msg={errors.media} />
 				</div>
 			</div>
 			<div
-				className="eemts-consent-box p-2 mt-2"
+				className="eemts-consent-box tw-p-2 tw-mt-2"
 				role="radiogroup"
 				aria-labelledby={`${uid}-consent-h`}
 				aria-describedby={errors.consent ? `${uid}-consent-err` : undefined}
 				aria-invalid={Boolean(errors.consent)}
 			>
-				<div id={`${uid}-consent-h`} className="fw-bold small text-dark mb-1">
-					Photo, Video &amp; Name Permission / Child Safeguarding <span className="text-danger">*</span>
+				<div id={`${uid}-consent-h`} className="tw-font-bold tw-text-eemts-sm tw-text-eemts-text tw-mb-1">
+					Photo, Video &amp; Name Permission / Child Safeguarding <span className="eemts-rx-danger-text">*</span>
 				</div>
-				<div className="small text-muted mb-2">Is there permission to share the photo/video and/or name of the person(s) featured (including parent/guardian consent if a child is pictured)?</div>
-				<div className="d-flex flex-wrap gap-2">
+				<div className="tw-text-eemts-sm tw-text-eemts-muted tw-mb-2">Is there permission to share the photo/video and/or name of the person(s) featured (including parent/guardian consent if a child is pictured)?</div>
+				<div className="tw-flex tw-flex-wrap tw-gap-2">
 					{CONSENTS.map((c) => (
 						<label key={c.value} className="eemts-inline-consent-pill">
-							<input type="radio" name={`${uid}-consent`} value={c.value} className="form-check-input mt-0" checked={draft.consent === c.value} aria-invalid={Boolean(errors.consent)} onChange={() => set({ consent: c.value })} />{' '}
+							<input type="radio" name={`${uid}-consent`} value={c.value} className="form-check-input tw-mt-0" checked={draft.consent === c.value} aria-invalid={Boolean(errors.consent)} onChange={() => set({ consent: c.value })} />{' '}
 							<span>
 								<strong>{c.strong}</strong>
 								{c.rest}
@@ -323,10 +323,10 @@ export function StoryFields({
 				</div>
 				<FieldError id={`${uid}-consent-err`} msg={errors.consent} />
 				{draft.consent === 'context' ? (
-					<div className="mt-2">
+					<div className="tw-mt-2">
 						<textarea
 							id={`${uid}-consent-notes`}
-							className={`form-control eemts-studio-input${errors.consentNotes ? ' is-invalid' : ''}`}
+							className="eemts-ui-control eemts-studio-input"
 							rows={2}
 							aria-label="Permission context"
 							aria-invalid={Boolean(errors.consentNotes)}

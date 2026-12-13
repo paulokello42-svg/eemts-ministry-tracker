@@ -178,6 +178,11 @@
   - The record forms (Workshop, Implementation, Restock, Add Books, HFK Guidance) and the calendar event details open in EEMTS's own dialog, which looks the same as before in light and dark mode, on phones and on wide screens.
   - The page behind an open dialog no longer scrolls, and the content does not jump sideways when the scrollbar hides.
   - Confirmations such as "Discard changes?" still open on top of these dialogs, closing the record drawer while one is open still leaves your place in the dialog, and switching language no longer risks rewriting a dialog's title behind React's back.
+- **39. Record form fields no longer use Bootstrap (step 3; `assets/react/`):**
+  - The Workshop, Implementation, Restock, Add Books and HFK Guidance forms and their story fields use EEMTS's own labels, inputs, dropdowns, error messages and buttons, styled like before in light and dark mode. Field layouts switch between one and several columns at the same screen widths as before.
+  - Invalid fields still show a red border, warning icon and message under the field. In Arabic, dropdown arrows and warning icons now sit on the left, where the text ends, instead of overlapping it.
+  - Radio buttons in the Implementation and story consent sections are unchanged for now.
+
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11

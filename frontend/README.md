@@ -114,7 +114,8 @@ Rules:
 React replaces Bootstrap in three phases, one commit per step. Bootstrap's CSS and JS stay loaded until the end,
 because the legacy screens, modals and shell still use them.
 
-1. **React screens and forms** stop using Bootstrap classes: primitives in `src/ui/` (`Button`, `Alert`, `Modal`;
+1. **React screens and forms** stop using Bootstrap classes: primitives in `src/ui/` (`Button`, `Alert`, `Modal`, `Label`,
+   `FieldError`, `controlClass()`;
    more as each step needs them) and `tw-` utilities. An open `ui/Modal` carries `data-eemts-react-modal`
    (`REACT_MODAL_ATTR`) instead of Bootstrap's `.modal.show`, and legacy code looks for both: `ui.js` stacks its
    confirm dialog above it, `state.js` leaves focus alone when the record drawer closes under it, and `i18n.js`
@@ -139,8 +140,19 @@ Converting classes:
   `tw-justify-between`, `w-100` → `tw-w-full`, `text-nowrap` → `tw-whitespace-nowrap`, `text-truncate` → `tw-truncate`.
 * `small` → `tw-text-eemts-sm` (0.875em, like Bootstrap), `fw-semibold` → `tw-font-semibold`, `text-muted` →
   `tw-text-eemts-muted`, `text-danger` → `tw-text-eemts-danger`.
-* `row` + `col-*` → a grid: `tw-grid tw-grid-cols-2 md:tw-grid-cols-4 tw-gap-2 md:tw-gap-4`.
-* `btn btn-sm eemts-btn-primary` → `<Button variant="primary" size="sm">`; `alert alert-danger` → `<Alert tone="danger">`.
+* `row` + `col-*` → a 12-column grid: `row g-2` → `tw-grid tw-grid-cols-12 tw-gap-2`, `col-6` → `tw-col-span-6`,
+  `col-md-4` → `tw-col-span-12 md:tw-col-span-4` (a row without `g-*` → `tw-gap-x-6`). Every direct child needs a span:
+  Bootstrap made a child without `col-*` full width, a grid gives it one column (`tests/layoutChecks.ts` checks the
+  open forms). For equal tiles, `tw-grid-cols-2 md:tw-grid-cols-4` is simpler.
+* `form-label small fw-bold` → `<Label>` (or `eemts-ui-label`); `form-control` → `controlClass()` (`eemts-ui-control`),
+  `form-select` → `controlClass('select')`, `form-control-sm` → `controlClass(kind, true)`; `invalid-feedback d-block` →
+  `<FieldError id>`. Drop `is-invalid`: controls show the invalid state from `aria-invalid="true"`, which must be set
+  anyway. Radios and checkboxes (`form-check`) are not converted yet.
+* `text-danger` → `eemts-rx-danger-text` (it has the dark-mode colour); `border` → `tw-border tw-border-solid
+  tw-border-eemts-border` (no preflight, so the style must be set); `rounded-3` → `tw-rounded-eemts-seg`.
+* `btn btn-sm eemts-btn-primary` → `<Button variant="primary" size="sm">` (or `eemts-ui-btn eemts-ui-btn-sm
+  eemts-btn-primary`); `alert alert-danger` → `<Alert tone="danger">` (or `eemts-ui-alert eemts-ui-alert-danger`; tones:
+  danger, success).
 
 Watch the specificity: Bootstrap's utilities are `!important`, `tw-` utilities are not. A utility beats a component
 rule of the same specificity (`@tailwind utilities` is emitted last in `styles.css`) but loses to a more specific one

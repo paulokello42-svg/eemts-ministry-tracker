@@ -54,7 +54,7 @@ describe('Bootstrap ratchet (React moving off Bootstrap)', () => {
 	});
 
 	it('keeps the UI primitives and the converted components free of Bootstrap classes', () => {
-		for (const f of ['ui/Button.tsx', 'ui/Alert.tsx', 'ui/cx.ts', 'ui/index.ts', 'ui/Modal.tsx', 'components/LoadErrorAlert.tsx', 'components/NationBadge.tsx', 'forms/stock/StockDeltaCard.tsx']) {
+		for (const f of ['ui/Button.tsx', 'ui/Alert.tsx', 'ui/cx.ts', 'ui/index.ts', 'ui/Modal.tsx', 'ui/Field.tsx', 'components/LoadErrorAlert.tsx', 'components/NationBadge.tsx', 'forms/stock/StockDeltaCard.tsx']) {
 			expect(counts[f] ?? 0, f).toBe(0);
 		}
 	});

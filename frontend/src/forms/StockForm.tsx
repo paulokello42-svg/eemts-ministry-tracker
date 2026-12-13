@@ -8,7 +8,7 @@
  * so a double submit or a retry never files the request twice. Endpoints are the same.
  */
 import { useCallback, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { Modal } from '../ui';
+import { FieldError, Modal } from '../ui';
 import { getLegacy } from '../legacy';
 import { LanguageOptions, afterSave, confirmAsk as confirm, focusFirstInvalid } from './common';
 import { StockDeltaCard, useNationStock } from './stock/StockDeltaCard';
@@ -145,14 +145,10 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 
 	const id = (f: string) => `${uid}-${f}`;
 	const err = (f: StockField) =>
-		errors[f] ? (
-			<div id={id(`${f}-err`)} className="invalid-feedback d-block">
-				{errors[f]}
-			</div>
-		) : null;
-	const ctl = (f: StockField, base = 'form-control') => ({
+		<FieldError id={id(`${f}-err`)}>{errors[f]}</FieldError>;
+	const ctl = (f: StockField, base = 'eemts-ui-control') => ({
 		id: id(f),
-		className: `${base}${errors[f] ? ' is-invalid' : ''}`,
+		className: base,
 		'aria-invalid': Boolean(errors[f]),
 		'aria-describedby': errors[f] ? id(`${f}-err`) : undefined,
 		value: values[f],
@@ -175,10 +171,10 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 			title={t.title}
 			actions={
 				<>
-					<button type="button" className="btn eemts-btn-outline" onClick={() => void requestClose()} disabled={busy}>
+					<button type="button" className="eemts-ui-btn eemts-btn-outline" onClick={() => void requestClose()} disabled={busy}>
 						Cancel
 					</button>
-					<button type="button" className="btn eemts-btn-primary fw-semibold" onClick={() => void submit()} disabled={busy} aria-busy={busy}>
+					<button type="button" className="eemts-ui-btn eemts-btn-primary" onClick={() => void submit()} disabled={busy} aria-busy={busy}>
 						{busy ? t.busy : submitLabel}
 					</button>
 				</>
@@ -192,7 +188,7 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 					void submit();
 				}}
 			>
-				<div className="eemts-tan-callout p-2 px-3 small mb-3">
+				<div className="eemts-tan-callout tw-p-2 tw-px-4 tw-text-eemts-sm tw-mb-4">
 					{kind === 'restock' ? (
 						<>
 							<strong>Policy:</strong> Only <strong>Hope for Kids</strong> is restocked outside the national level. If requested by an IFW, your <strong>National Director</strong> must approve it first before it reaches the{' '}
@@ -209,16 +205,16 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 					)}
 				</div>
 				{formError ? (
-					<div className="alert alert-danger py-2 px-3 small" role="alert" tabIndex={-1}>
+					<div className="eemts-ui-alert eemts-ui-alert-danger tw-py-2 tw-px-4 tw-text-eemts-sm" role="alert" tabIndex={-1}>
 						{formError}
 					</div>
 				) : null}
 				<fieldset disabled={busy}>
-					<div className="mb-2">
-						<label className="form-label small fw-bold" htmlFor={id('nation')}>
+					<div className="tw-mb-2">
+						<label className="eemts-ui-label" htmlFor={id('nation')}>
 							Nation *
 						</label>
-						<select {...ctl('nation', 'form-select')}>
+						<select {...ctl('nation', 'eemts-ui-control eemts-ui-select')}>
 							{nations.map((n) => (
 								<option key={n} value={n}>
 									{n}
@@ -227,11 +223,11 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 						</select>
 						{err('nation')}
 					</div>
-					<div className="mb-2">
-						<label className="form-label small fw-bold" htmlFor={id('programId')}>
+					<div className="tw-mb-2">
+						<label className="eemts-ui-label" htmlFor={id('programId')}>
 							{t.programLabel}
 						</label>
-						<select {...ctl('programId', 'form-select')}>
+						<select {...ctl('programId', 'eemts-ui-control eemts-ui-select')}>
 							{programs.map((p) => (
 								<option key={String(p.id)} value={String(p.id)}>
 									{p.name}
@@ -240,11 +236,11 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 						</select>
 						{err('programId')}
 					</div>
-					<div className="mb-2">
-						<label className="form-label small fw-bold" htmlFor={id('materialType')}>
+					<div className="tw-mb-2">
+						<label className="eemts-ui-label" htmlFor={id('materialType')}>
 							{t.materialLabel}
 						</label>
-						<select {...ctl('materialType', 'form-select')}>
+						<select {...ctl('materialType', 'eemts-ui-control eemts-ui-select')}>
 							{materials.map((m) => (
 								<option key={m.value} value={m.value}>
 									{m.label}
@@ -253,18 +249,18 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 						</select>
 						{err('materialType')}
 					</div>
-					<div className="row g-2 mb-2">
-						<div className="col-6">
-							<label className="form-label small fw-bold" htmlFor={id('language')}>
+					<div className="tw-grid tw-grid-cols-12 tw-gap-2 tw-mb-2">
+						<div className="tw-col-span-6">
+							<label className="eemts-ui-label" htmlFor={id('language')}>
 								Language *
 							</label>
-							<select {...ctl('language', 'form-select')}>
+							<select {...ctl('language', 'eemts-ui-control eemts-ui-select')}>
 								<LanguageOptions selected={values.language} />
 							</select>
 							{err('language')}
 						</div>
-						<div className="col-6">
-							<label className="form-label small fw-bold" htmlFor={id('quantity')}>
+						<div className="tw-col-span-6">
+							<label className="eemts-ui-label" htmlFor={id('quantity')}>
 								{t.quantityLabel}
 							</label>
 							<input type="number" inputMode="numeric" min={1} max={MAX_STOCK_QUANTITY} step={1} {...ctl('quantity')} />
@@ -279,8 +275,8 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 						projectedLabel={kind === 'addBooks' && direct ? 'After saving' : 'After approval'}
 						note={cardNote}
 					/>
-					<div className="mb-2">
-						<label className="form-label small fw-bold" htmlFor={id('notes')}>
+					<div className="tw-mb-2">
+						<label className="eemts-ui-label" htmlFor={id('notes')}>
 							{t.notesLabel}
 						</label>
 						<textarea rows={2} placeholder={t.notesPlaceholder} {...ctl('notes')} />

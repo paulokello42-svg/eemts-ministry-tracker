@@ -7,7 +7,7 @@
  * multiplication chain drawn as text. Saving, offline queueing and the after-save step are the same.
  */
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { Modal } from '../ui';
+import { FieldError, Modal } from '../ui';
 import { getLegacy } from '../legacy';
 import { LanguageOptions, afterSave, confirmAsk as confirm, editableNations, focusFirstInvalid } from './common';
 import { defaultStoryPicks, storyArchetype, StoryFields } from './story/StoryFields';
@@ -156,22 +156,18 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 
 	const id = (f: string) => `${uid}-${f}`;
 	const err = (f: WorkshopField) =>
-		errors[f] ? (
-			<div id={id(`${f}-err`)} className="invalid-feedback d-block">
-				{errors[f]}
-			</div>
-		) : null;
-	const ctl = (f: WorkshopField, base = 'form-control') => ({
+		<FieldError id={id(`${f}-err`)}>{errors[f]}</FieldError>;
+	const ctl = (f: WorkshopField, base = 'eemts-ui-control') => ({
 		id: id(f),
-		className: `${base}${errors[f] ? ' is-invalid' : ''}`,
+		className: base,
 		'aria-invalid': Boolean(errors[f]),
 		'aria-describedby': errors[f] ? id(`${f}-err`) : undefined,
 		value: values[f],
 		onChange: (e: { target: { value: string } }) => set(f, e.target.value),
 	});
-	const numberCol = (f: WorkshopField, label: string, cls = 'col-md-4') => (
+	const numberCol = (f: WorkshopField, label: string, cls = 'tw-col-span-12 md:tw-col-span-4') => (
 		<div className={cls}>
-			<label className="form-label small fw-bold" htmlFor={id(f)}>
+			<label className="eemts-ui-label" htmlFor={id(f)}>
 				{label}
 			</label>
 			<input type="number" min={0} {...ctl(f)} />
@@ -188,10 +184,10 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 			title={request.row ? `Edit Workshop — ${values.code}` : 'Add Workshop'}
 			actions={
 				<>
-					<button type="button" className="btn eemts-btn-outline" onClick={() => void requestClose()} disabled={Boolean(busy)}>
+					<button type="button" className="eemts-ui-btn eemts-btn-outline" onClick={() => void requestClose()} disabled={Boolean(busy)}>
 						Cancel
 					</button>
-					<button type="button" className="btn eemts-btn-primary fw-semibold px-4" onClick={() => void submit()} disabled={Boolean(busy)} aria-busy={Boolean(busy)}>
+					<button type="button" className="eemts-ui-btn eemts-btn-primary tw-px-6" onClick={() => void submit()} disabled={Boolean(busy)} aria-busy={Boolean(busy)}>
 						{busy ?? 'Save Workshop'}
 					</button>
 				</>
@@ -206,17 +202,17 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 				}}
 			>
 				{formError ? (
-					<div className="alert alert-danger py-2 px-3 small" role="alert" tabIndex={-1}>
+					<div className="eemts-ui-alert eemts-ui-alert-danger tw-py-2 tw-px-4 tw-text-eemts-sm" role="alert" tabIndex={-1}>
 						{formError}
 					</div>
 				) : null}
 				<fieldset disabled={Boolean(busy)}>
-					<div className="row g-3">
-						<div className="col-md-6">
-							<label className="form-label small fw-bold" htmlFor={id('programId')}>
+					<div className="tw-grid tw-grid-cols-12 tw-gap-4">
+						<div className="tw-col-span-12 md:tw-col-span-6">
+							<label className="eemts-ui-label" htmlFor={id('programId')}>
 								Training Program *
 							</label>
-							<select {...ctl('programId', 'form-select')}>
+							<select {...ctl('programId', 'eemts-ui-control eemts-ui-select')}>
 								{programs.map((p) => (
 									<option key={String(p.id)} value={String(p.id)}>
 										{p.name} ({p.category})
@@ -225,11 +221,11 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 							</select>
 							{err('programId')}
 						</div>
-						<div className="col-md-6">
-							<label className="form-label small fw-bold" htmlFor={id('nation')}>
+						<div className="tw-col-span-12 md:tw-col-span-6">
+							<label className="eemts-ui-label" htmlFor={id('nation')}>
 								Nation *
 							</label>
-							<select {...ctl('nation', 'form-select')}>
+							<select {...ctl('nation', 'eemts-ui-control eemts-ui-select')}>
 								{nations.map((n) => (
 									<option key={n} value={n}>
 										{n}
@@ -238,29 +234,29 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 							</select>
 							{err('nation')}
 						</div>
-						<div className="col-md-6">
-							<label className="form-label small fw-bold" htmlFor={id('startDate')}>
+						<div className="tw-col-span-12 md:tw-col-span-6">
+							<label className="eemts-ui-label" htmlFor={id('startDate')}>
 								Start Date *
 							</label>
 							<input type="date" {...ctl('startDate')} />
 							{err('startDate')}
 						</div>
-						<div className="col-md-6">
-							<label className="form-label small fw-bold" htmlFor={id('endDate')}>
+						<div className="tw-col-span-12 md:tw-col-span-6">
+							<label className="eemts-ui-label" htmlFor={id('endDate')}>
 								End Date *
 							</label>
 							<input type="date" {...ctl('endDate')} />
 							{err('endDate')}
 						</div>
-						<div className="col-md-6">
-							<label className="form-label small fw-bold" htmlFor={id('host')}>
+						<div className="tw-col-span-12 md:tw-col-span-6">
+							<label className="eemts-ui-label" htmlFor={id('host')}>
 								Host Church / Organization *
 							</label>
 							<input type="text" {...ctl('host')} />
 							{err('host')}
 						</div>
-						<div className="col-md-6">
-							<label className="form-label small fw-bold" htmlFor={id('location')}>
+						<div className="tw-col-span-12 md:tw-col-span-6">
+							<label className="eemts-ui-label" htmlFor={id('location')}>
 								Location / City *
 							</label>
 							<input type="text" {...ctl('location')} />
@@ -268,20 +264,20 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 						</div>
 						{numberCol('churches', 'Churches Represented *')}
 						{numberCol('participants', `${labels.participants} *`)}
-						<div className="col-md-4">
-							<label className="form-label small fw-bold" htmlFor={id('language')}>
+						<div className="tw-col-span-12 md:tw-col-span-4">
+							<label className="eemts-ui-label" htmlFor={id('language')}>
 								Material Language *
 							</label>
-							<select {...ctl('language', 'form-select')}>
+							<select {...ctl('language', 'eemts-ui-control eemts-ui-select')}>
 								<LanguageOptions selected={values.language} />
 							</select>
 							{err('language')}
 						</div>
-						<div className="col-md-6">
-							<label className="form-label small fw-bold" htmlFor={id('status')}>
+						<div className="tw-col-span-12 md:tw-col-span-6">
+							<label className="eemts-ui-label" htmlFor={id('status')}>
 								Workshop Status *
 							</label>
-							<select {...ctl('status', 'form-select fw-bold')}>
+							<select {...ctl('status', 'eemts-ui-control eemts-ui-select tw-font-bold')}>
 								{WORKSHOP_STATUSES.map((s) => (
 									<option key={s} value={s}>
 										{s}
@@ -292,10 +288,10 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 					</div>
 
 					{completed ? (
-						<div className="eemts-card p-3 mt-3">
-							<h6 className="fw-bold eemts-text-blue mb-1">{labels.heading}</h6>
-							<div className="small text-muted mb-2">{labels.sub}</div>
-							<div className="row g-2">
+						<div className="eemts-card tw-p-4 tw-mt-4">
+							<h6 className="tw-font-bold eemts-text-blue tw-mb-1">{labels.heading}</h6>
+							<div className="tw-text-eemts-sm tw-text-eemts-muted tw-mb-2">{labels.sub}</div>
+							<div className="tw-grid tw-grid-cols-12 tw-gap-2">
 								{numberCol('tbUsed', labels.primary)}
 								{labels.showSecondary ? numberCol('abUsed', labels.secondary) : null}
 								{labels.showAbImpl ? numberCol('abImpl', 'AB Implementation') : null}
@@ -305,17 +301,17 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 					) : null}
 
 					{completed ? (
-						<section className="eemts-card p-3 mt-3" aria-labelledby={id('story-h')}>
-							<h6 id={id('story-h')} className="fw-bold eemts-text-blue mb-2">
-								EE Story Studio — Required Story Before Completion <span className="text-danger">*</span>
+						<section className="eemts-card tw-p-4 tw-mt-4" aria-labelledby={id('story-h')}>
+							<h6 id={id('story-h')} className="tw-font-bold eemts-text-blue tw-mb-2">
+								EE Story Studio — Required Story Before Completion <span className="eemts-rx-danger-text">*</span>
 							</h6>
 							<StoryFields recordType="workshop" category={category} existingCount={existingStories} draft={story} onChange={changeStory} errors={storyErrors} />
 						</section>
 					) : null}
 
 					{values.status === 'Cancelled' ? (
-						<div className="mt-3">
-							<label className="form-label small fw-bold text-danger" htmlFor={id('cancelReason')}>
+						<div className="tw-mt-4">
+							<label className="eemts-ui-label eemts-rx-danger-text" htmlFor={id('cancelReason')}>
 								Cancellation Reason *
 							</label>
 							<textarea rows={2} {...ctl('cancelReason')} />

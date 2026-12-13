@@ -138,7 +138,6 @@ class FormsBoundary extends Component<{ children: ReactNode }, { failed: boolean
 
 	override componentDidCatch(error: Error, info: ErrorInfo): void {
 		console.error('[EEMTS React] record form failed; using the legacy form instead.', error, info.componentStack);
-		document.body.classList.remove('modal-open');
 		fallBackToLegacy();
 	}
 

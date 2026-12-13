@@ -16,6 +16,7 @@ import {
 	withProgram,
 } from '../src/forms/stock/model';
 import type { FormProgram } from '../src/forms/workshop/model';
+import { expectGridChildrenSpanned } from './layoutChecks';
 import { makeLegacy, makeUi } from './fakeLegacy';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -115,6 +116,7 @@ describe('stock forms (React, served through EEMTS_ReactForms)', () => {
 	};
 
 	afterEach(() => {
+		expectGridChildrenSpanned();
 		act(() => root?.unmount());
 		root = null;
 		cleanup();

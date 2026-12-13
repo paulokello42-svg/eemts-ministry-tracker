@@ -8,7 +8,7 @@
  * confirmation before Confirm Delivered (which credits stock) or Decline. Endpoint is the same.
  */
 import { useCallback, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { Modal } from '../ui';
+import { FieldError, Modal } from '../ui';
 import { getLegacy } from '../legacy';
 import { afterSave, confirmAsk as confirm, focusFirstInvalid } from './common';
 import { StockDeltaCard, useNationStock } from './stock/StockDeltaCard';
@@ -126,14 +126,10 @@ export function HfkGuidanceForm({ request, onClose }: { request: GuidanceRequest
 
 	const id = (f: string) => `${uid}-${f}`;
 	const err = (f: GuidanceField) =>
-		errors[f] ? (
-			<div id={id(`${f}-err`)} className="invalid-feedback d-block">
-				{errors[f]}
-			</div>
-		) : null;
-	const ctl = (f: GuidanceField, base = 'form-control') => ({
+		<FieldError id={id(`${f}-err`)}>{errors[f]}</FieldError>;
+	const ctl = (f: GuidanceField, base = 'eemts-ui-control') => ({
 		id: id(f),
-		className: `${base}${errors[f] ? ' is-invalid' : ''}`,
+		className: base,
 		'aria-invalid': Boolean(errors[f]),
 		'aria-describedby': errors[f] ? id(`${f}-err`) : undefined,
 		value: values[f],
@@ -157,10 +153,10 @@ export function HfkGuidanceForm({ request, onClose }: { request: GuidanceRequest
 			title="Continental Hope for Kids — Approval & Next-Steps Guidance Tool"
 			actions={
 				<>
-					<button type="button" className="btn eemts-btn-outline" onClick={() => void requestClose()} disabled={busy}>
+					<button type="button" className="eemts-ui-btn eemts-btn-outline" onClick={() => void requestClose()} disabled={busy}>
 						Cancel
 					</button>
-					<button type="button" className="btn eemts-btn-primary fw-semibold" onClick={() => void submit()} disabled={busy} aria-busy={busy}>
+					<button type="button" className="eemts-ui-btn eemts-btn-primary" onClick={() => void submit()} disabled={busy} aria-busy={busy}>
 						{busy ? 'Sending Guidance...' : 'Save Decision & Send Next Steps'}
 					</button>
 				</>
@@ -174,14 +170,14 @@ export function HfkGuidanceForm({ request, onClose }: { request: GuidanceRequest
 					void submit();
 				}}
 			>
-				<div className="eemts-rx-guidance-summary border rounded-3 p-3 mb-3 small">
-					<div className="d-flex justify-content-between flex-wrap gap-2 mb-1">
+				<div className="eemts-rx-guidance-summary tw-border tw-border-solid tw-border-eemts-border tw-rounded-eemts-seg tw-p-4 tw-mb-4 tw-text-eemts-sm">
+					<div className="tw-flex tw-justify-between tw-flex-wrap tw-gap-2 tw-mb-1">
 						<strong>
 							{reqCode} • {nation}
 						</strong>
 						<span className="badge bg-secondary">{str(row.status)}</span>
 					</div>
-					<div className="text-muted">
+					<div className="tw-text-eemts-muted">
 						Requested{' '}
 						<strong>
 							{quantity.toLocaleString()} {str(row.material_type)} ({str(row.language)})
@@ -189,24 +185,24 @@ export function HfkGuidanceForm({ request, onClose }: { request: GuidanceRequest
 						by {str(row.requester_name)}
 					</div>
 					{str(row.notes) ? (
-						<div className="mt-1">
+						<div className="tw-mt-1">
 							<em>Note: {str(row.notes)}</em>
 						</div>
 					) : null}
 				</div>
 				<StockDeltaCard stock={stock} delta={delta} nation={nation} projectedLabel={projectedLabel} note={cardNote} />
 				{formError ? (
-					<div className="alert alert-danger py-2 px-3 small" role="alert" tabIndex={-1}>
+					<div className="eemts-ui-alert eemts-ui-alert-danger tw-py-2 tw-px-4 tw-text-eemts-sm" role="alert" tabIndex={-1}>
 						{formError}
 					</div>
 				) : null}
 				<fieldset disabled={busy}>
-					<div className="row g-3 mb-3">
-						<div className="col-md-6">
-							<label className="form-label small fw-bold" htmlFor={id('action')}>
+					<div className="tw-grid tw-grid-cols-12 tw-gap-4 tw-mb-4">
+						<div className="tw-col-span-12 md:tw-col-span-6">
+							<label className="eemts-ui-label" htmlFor={id('action')}>
 								Approval Decision / Stage *
 							</label>
-							<select {...ctl('action', 'form-select')} onChange={(e) => set('action', e.target.value as GuidanceAction)}>
+							<select {...ctl('action', 'eemts-ui-control eemts-ui-select')} onChange={(e) => set('action', e.target.value as GuidanceAction)}>
 								{GUIDANCE_ACTIONS.map((a) => (
 									<option key={a.value} value={a.value}>
 										{a.label}
@@ -214,11 +210,11 @@ export function HfkGuidanceForm({ request, onClose }: { request: GuidanceRequest
 								))}
 							</select>
 						</div>
-						<div className="col-md-6">
-							<label className="form-label small fw-bold" htmlFor={id('pathway')}>
+						<div className="tw-col-span-12 md:tw-col-span-6">
+							<label className="eemts-ui-label" htmlFor={id('pathway')}>
 								Fulfillment Pathway Template
 							</label>
-							<select {...ctl('pathway', 'form-select')}>
+							<select {...ctl('pathway', 'eemts-ui-control eemts-ui-select')}>
 								{GUIDANCE_PATHWAY_NAMES.map((p, i) => (
 									<option key={p} value={p}>
 										{i + 1}. {p}
@@ -227,26 +223,26 @@ export function HfkGuidanceForm({ request, onClose }: { request: GuidanceRequest
 							</select>
 						</div>
 					</div>
-					<div className="row g-3 mb-3">
-						<div className="col-md-6">
-							<label className="form-label small fw-bold" htmlFor={id('deliveryWindow')}>
+					<div className="tw-grid tw-grid-cols-12 tw-gap-4 tw-mb-4">
+						<div className="tw-col-span-12 md:tw-col-span-6">
+							<label className="eemts-ui-label" htmlFor={id('deliveryWindow')}>
 								Expected Delivery / Fulfillment Window
 							</label>
 							<input type="text" placeholder="e.g., 2–3 weeks (By 20 Dec 2026)" {...ctl('deliveryWindow')} />
 						</div>
-						<div className="col-md-6">
-							<label className="form-label small fw-bold" htmlFor={id('trackingInfo')}>
+						<div className="tw-col-span-12 md:tw-col-span-6">
+							<label className="eemts-ui-label" htmlFor={id('trackingInfo')}>
 								Waybill / Print Batch / Reference Code
 							</label>
 							<input type="text" placeholder="e.g., DHL-88412 or HFK-PRINT-UG04" {...ctl('trackingInfo')} />
 						</div>
 					</div>
-					<div className="mb-2">
-						<div className="d-flex justify-content-between align-items-center mb-1 gap-2">
-							<label className="form-label small fw-bold mb-0" htmlFor={id('nextSteps')}>
+					<div className="tw-mb-2">
+						<div className="tw-flex tw-justify-between tw-items-center tw-mb-1 tw-gap-2">
+							<label className="eemts-ui-label tw-mb-0" htmlFor={id('nextSteps')}>
 								Next-Steps Guidance for the Nation *
 							</label>
-							<button type="button" className="btn btn-sm eemts-btn-outline py-0 px-2" onClick={insertTemplate}>
+							<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-py-0 tw-px-2" onClick={insertTemplate}>
 								Insert Pathway Template
 							</button>
 						</div>
