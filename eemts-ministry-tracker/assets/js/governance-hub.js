@@ -2335,9 +2335,7 @@
 			gState.storyPageLimit = 24;
 			const tabBtn = document.getElementById('tab-btn-stories');
 			if (tabBtn && window.bootstrap) bootstrap.Tab.getOrCreateInstance(tabBtn).show();
-			document.querySelectorAll('.eemts-mbn-item').forEach(function (b) {
-				b.classList.toggle('active', b.getAttribute('data-tab-target') === 'tab-btn-stories');
-			});
+			// The mobile bottom bar follows the tab change itself (state.js syncMobileNav on shown.bs.tab).
 			if (scopeType && scopeKey) {
 				gState.history = [];
 				await loadScope(scopeType, scopeKey, false, false);

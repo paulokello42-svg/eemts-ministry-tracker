@@ -160,6 +160,12 @@
   - When the server refuses something you saved offline (for example a date it does not accept, or a record you no longer have permission to change), it is no longer deleted. It stays on the device, and the sync bar says how many items need review.
   - Review opens a window listing each refused item in plain words (for example "Workshop · KEN-WS-001 · Kenya"), when it was saved and refused, and the server's reason. For each item you can download a copy of everything you entered, try again once the problem is fixed, or discard it after a confirmation.
   - Refused items are not sent again on their own. Signing out still clears them from the device, as before, and the review window says so.
+- **35. Phone navigation and sticky bars (P1-11; `templates/portal-shell.php`, `assets/js/state.js` + `.min.js`, `assets/js/governance-hub.js` + `.min.js`, `assets/css/eemts-portal.css` + `.min.css`):**
+  - The bottom bar on phones now has five buttons that fit every screen from 320 px: Dashboard, Workshops, a round **+**, Implementations and **More**. It used to try to fit seven and cut off the last ones on 360–375 px phones.
+  - **More** opens a sheet with Calendar, the Nation (or Region / Continent) page, Stories and, for administrators, Admin. While one of those is open, More is highlighted. It shows the number of pending restock requests, as the Nation tab does on larger screens.
+  - **+** opens a sheet with the create actions your role has: Add Workshop, Add Implementation, Request HFK Restock and Add Books. It is hidden for roles that cannot create anything. Closing a sheet returns the cursor to the button that opened it.
+  - The scope bar and the filter bar no longer both stick at the top of the screen on phones. When the filter bar sticks, it takes the scope bar's place.
+  - On phones with a home indicator, the page and footer now leave room for it, so the last row is not hidden behind the bottom bar.
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11

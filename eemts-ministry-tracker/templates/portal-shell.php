@@ -2535,22 +2535,66 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 		<button type="button" class="eemts-mbn-item" data-tab-target="tab-btn-workshops">
 			<i data-lucide="presentation" class="eemts-icon-sm"></i><span>Workshops</span>
 		</button>
+		<button type="button" class="eemts-mbn-item eemts-mbn-quick" id="mbn-btn-quick" data-bs-toggle="offcanvas" data-bs-target="#eemtsMobileQuickSheet" aria-controls="eemtsMobileQuickSheet" aria-haspopup="dialog" aria-label="New record or request" style="display:none;">
+			<span class="eemts-mbn-quick-disc" aria-hidden="true"><i data-lucide="plus" class="eemts-icon-sm"></i></span><span data-i18n="New">New</span>
+		</button>
 		<button type="button" class="eemts-mbn-item" data-tab-target="tab-btn-implementations">
 			<i data-lucide="building-2" class="eemts-icon-sm"></i><span>Impl.</span>
 		</button>
-		<button type="button" class="eemts-mbn-item" data-tab-target="tab-btn-calendar">
-			<i data-lucide="calendar" class="eemts-icon-sm"></i><span data-i18n="Calendar">Calendar</span>
-		</button>
-		<button type="button" class="eemts-mbn-item" data-tab-target="tab-btn-restocks">
-			<i data-lucide="compass" class="eemts-icon-sm"></i><span id="eemts-mbn-governance-label">Nation</span>
-		</button>
-		<button type="button" class="eemts-mbn-item" data-tab-target="tab-btn-stories">
-			<i data-lucide="book-open" class="eemts-icon-sm"></i><span data-i18n="Stories">Stories</span>
-		</button>
-		<button type="button" class="eemts-mbn-item" id="mbn-btn-admin" data-tab-target="tab-btn-admin" style="display:none;">
-			<i data-lucide="shield-check" class="eemts-icon-sm"></i><span data-i18n="Admin">Admin</span>
+		<button type="button" class="eemts-mbn-item eemts-mbn-more" id="mbn-btn-more" data-bs-toggle="offcanvas" data-bs-target="#eemtsMobileMoreSheet" aria-controls="eemtsMobileMoreSheet" aria-haspopup="dialog">
+			<i data-lucide="layout-grid" class="eemts-icon-sm"></i><span data-i18n="More">More</span>
+			<span class="eemts-mbn-badge eemts-tabular" id="mbn-more-badge" style="display:none;"></span>
 		</button>
 	</nav>
+
+	<!-- Mobile "More" sheet: the tabs that do not fit in the bottom bar (state.js syncMobileNav) -->
+	<div class="offcanvas offcanvas-bottom eemts-mbn-sheet d-md-none" tabindex="-1" id="eemtsMobileMoreSheet" aria-labelledby="eemtsMobileMoreSheet-title">
+		<div class="offcanvas-header">
+			<h5 class="offcanvas-title eemts-card-title mb-0" id="eemtsMobileMoreSheet-title">More</h5>
+			<button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+		</div>
+		<div class="offcanvas-body pt-0">
+			<div class="eemts-mbn-sheet-list">
+				<button type="button" class="eemts-mbn-sheet-item" data-tab-target="tab-btn-calendar">
+					<i data-lucide="calendar" class="eemts-icon-sm"></i><span data-i18n="Calendar">Calendar</span>
+				</button>
+				<button type="button" class="eemts-mbn-sheet-item" data-tab-target="tab-btn-restocks">
+					<i data-lucide="compass" class="eemts-icon-sm"></i><span id="eemts-mbn-governance-label">Nation</span>
+					<span class="eemts-mbn-badge eemts-tabular ms-auto" id="mbn-badge-restocks" style="display:none;"></span>
+				</button>
+				<button type="button" class="eemts-mbn-sheet-item" data-tab-target="tab-btn-stories">
+					<i data-lucide="book-open" class="eemts-icon-sm"></i><span data-i18n="Stories">Stories</span>
+				</button>
+				<button type="button" class="eemts-mbn-sheet-item" id="mbn-btn-admin" data-tab-target="tab-btn-admin" style="display:none;">
+					<i data-lucide="shield-check" class="eemts-icon-sm"></i><span data-i18n="Admin">Admin</span>
+				</button>
+			</div>
+		</div>
+	</div>
+
+	<!-- Mobile "+" sheet: the same create actions as the hero New Record menu and the Nation tab, for roles that have them -->
+	<div class="offcanvas offcanvas-bottom eemts-mbn-sheet d-md-none" tabindex="-1" id="eemtsMobileQuickSheet" aria-labelledby="eemtsMobileQuickSheet-title">
+		<div class="offcanvas-header">
+			<h5 class="offcanvas-title eemts-card-title mb-0" id="eemtsMobileQuickSheet-title">Create</h5>
+			<button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+		</div>
+		<div class="offcanvas-body pt-0">
+			<div class="eemts-mbn-sheet-list">
+				<button type="button" class="eemts-mbn-sheet-item" data-proxy-click="btn-hero-add-ws">
+					<i data-lucide="calendar-plus" class="eemts-icon-sm"></i><span data-i18n="Add Workshop">Add Workshop</span>
+				</button>
+				<button type="button" class="eemts-mbn-sheet-item" data-proxy-click="btn-hero-add-impl">
+					<i data-lucide="church" class="eemts-icon-sm"></i><span data-i18n="Add Implementation">Add Implementation</span>
+				</button>
+				<button type="button" class="eemts-mbn-sheet-item" data-proxy-click="btn-open-restock-tab">
+					<i data-lucide="package-plus" class="eemts-icon-sm"></i><span>Request HFK Restock</span>
+				</button>
+				<button type="button" class="eemts-mbn-sheet-item" data-proxy-click="btn-tab-add-books">
+					<i data-lucide="book-plus" class="eemts-icon-sm"></i><span>Add Books to Inventory</span>
+				</button>
+			</div>
+		</div>
+	</div>
 
 	<!-- Subtle Executive Workspace Footer -->
 	<footer id="eemts-portal-footer" class="eemts-footer"<?php echo $server_authed ? '' : ' style="display:none;"'; ?>>
