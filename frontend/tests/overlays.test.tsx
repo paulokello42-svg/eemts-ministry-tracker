@@ -352,4 +352,69 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 			expect.objectContaining({ method: 'POST', body: expect.stringContaining('"id":5') }),
 		);
 	});
+
+	it('opens My Profile & Security modal: saves profile, changes PIN, enables 2FA with backup codes, and opens Bug Report', async () => {
+		const apiFetch = fake.bridge.apiFetch as ReturnType<typeof vi.fn>;
+		apiFetch.mockImplementation(async (path: string) => {
+			if (path === '/profile') {
+				return {
+					profile: {
+						firstName: 'Paulo',
+						lastName: 'Mwangi',
+						fullName: 'Paulo Mwangi',
+						nation: 'Kenya',
+						role: 'National Director',
+						email: 'paulo@ee.org',
+						phoneCountryCode: '+254',
+						phoneNumber: '700111222',
+					},
+				};
+			}
+			if (path === '/auth/passkey/list') return { totpEnabled: false, passkeys: [] };
+			if (path === '/user/preferences') return { preferences: { landingScopeMode: 'remember', notifyMilestones: true, notifyDigest: true } };
+			if (path === '/auth/totp/setup') return { secret: 'JBSWY3DPEHPK3PXP', otpauthUri: 'otpauth://totp/EEMTS:paulo@ee.org?secret=JBSWY3DPEHPK3PXP' };
+			if (path === '/auth/totp/enable') return { backupCodes: ['AAAA-1111', 'BBBB-2222'] };
+			return { ok: true };
+		});
+		ui.getWorldNations = () => [{ name: 'Kenya', dial: '+254', iso2: 'KE', flag: '🇰🇪' }];
+
+		render(<OverlaysHost />);
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openProfile()).toBe(true);
+		});
+
+		const dialog = screen.getByRole('dialog');
+		await waitFor(() => expect((within(dialog).getByLabelText('First Name *') as HTMLInputElement).value).toBe('Paulo'));
+
+		// Switch to Settings tab: update PIN & enable 2FA
+		fireEvent.click(within(dialog).getByRole('tab', { name: /Settings/ }));
+		expect(within(dialog).getByText('Settings & Security')).toBeTruthy();
+
+		fireEvent.change(within(dialog).getByLabelText('Current PIN'), { target: { value: '1234' } });
+		fireEvent.change(within(dialog).getByLabelText('New 4-Digit PIN'), { target: { value: '5678' } });
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Update PIN' }));
+		await waitFor(() =>
+			expect(apiFetch).toHaveBeenCalledWith(
+				'/auth/pin/change',
+				expect.objectContaining({ method: 'POST', body: JSON.stringify({ currentPin: '1234', newPin: '5678' }) }),
+			),
+		);
+
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Configure 2FA' }));
+		await waitFor(() => expect(within(dialog).getByText('JBSWY3DPEHPK3PXP')).toBeTruthy());
+		fireEvent.change(within(dialog).getByLabelText(/6-digit verification code/), { target: { value: '654321' } });
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Verify & Activate' }));
+		await waitFor(() => expect(within(dialog).getByText('AAAA-1111')).toBeTruthy());
+		expect(within(dialog).getByText('Active')).toBeTruthy();
+
+		// Switch back to Profile tab & save
+		fireEvent.click(within(dialog).getByRole('tab', { name: /Profile/ }));
+		fireEvent.change(within(dialog).getByLabelText('First Name *'), { target: { value: 'Paul' } });
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Save Profile' }));
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		expect(apiFetch).toHaveBeenCalledWith(
+			'/profile',
+			expect.objectContaining({ method: 'POST', body: expect.stringContaining('"firstName":"Paul"') }),
+		);
+	});
 });

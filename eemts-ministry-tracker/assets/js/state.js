@@ -2550,6 +2550,9 @@
 	}
 
 	async function openProfileModal() {
+		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openProfile === 'function') {
+			if (window.EEMTS_ReactOverlays.openProfile()) return;
+		}
 		const esc = window.EEMTS_UI.escapeHtml;
 		const modalEl = document.getElementById('eemtsProfileModal');
 		if (!modalEl) return;

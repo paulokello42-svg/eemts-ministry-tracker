@@ -16,6 +16,7 @@ import { GovMemberDetailModal, GovTeamFormModal, type TeamFormRequest } from './
 import { HealthGlossaryModal } from './HealthGlossaryModal';
 import { ManageProgramsModal } from './ManageProgramsModal';
 import { OfflineReviewModal } from './OfflineReviewModal';
+import { ProfileModal } from './ProfileModal';
 import { RecordDetailDrawer, type DrawerView } from './RecordDetailDrawer';
 import { StrategicPlanModal } from './StrategicPlanModal';
 
@@ -33,6 +34,7 @@ export function OverlaysHost() {
 	const [spOpen, setSpOpen] = useState(false);
 	const [mpOpen, setMpOpen] = useState(false);
 	const [bugOpen, setBugOpen] = useState(false);
+	const [profileOpen, setProfileOpen] = useState(false);
 	const [churchProfileId, setChurchProfileId] = useState<number | null>(null);
 	const [govProfileScope, setGovProfileScope] = useState<GovernanceScope | null>(null);
 	const [govNdScope, setGovNdScope] = useState<GovernanceScope | null>(null);
@@ -117,6 +119,10 @@ export function OverlaysHost() {
 				setGovEvent(event);
 				return true;
 			},
+			openProfile: () => {
+				setProfileOpen(true);
+				return true;
+			},
 		};
 		window.EEMTS_ReactOverlays = api;
 		return () => {
@@ -134,6 +140,7 @@ export function OverlaysHost() {
 			<StrategicPlanModal open={spOpen} onClose={() => setSpOpen(false)} />
 			<ManageProgramsModal open={mpOpen} onClose={() => setMpOpen(false)} />
 			<BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
+			<ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} onOpenBugReport={() => setBugOpen(true)} />
 			<ChurchProfileModal churchId={churchProfileId} onClose={() => setChurchProfileId(null)} />
 			<GovProfileModal scope={govProfileScope} onClose={() => setGovProfileScope(null)} />
 			<GovNdModal scope={govNdScope} onClose={() => setGovNdScope(null)} />

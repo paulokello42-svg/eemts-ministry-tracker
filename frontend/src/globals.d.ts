@@ -31,6 +31,9 @@ declare global {
 		compressImageFile?(file: File, maxDim?: number, quality?: number): Promise<EemtsEncodedFile>;
 		/** The material-language groups ({ group: [languages] }). */
 		getLanguageCatalog?(): Record<string, string[]>;
+		getWorldNations?(): Array<{ name: string; dial: string; iso2: string; flag?: string }>;
+		flagEmojiPrefix?(flag?: string): string;
+		renderQrCodeSvg?(uri: string, size?: number): string;
 		[key: string]: unknown;
 	}
 
@@ -132,6 +135,10 @@ declare global {
 		retryRefused(id: number): Promise<{ synced?: number; refused?: number; failed?: number; offline?: boolean } | null>;
 		discardRefused(id: number): Promise<void>;
 		describeItem(item: EemtsOfflineItem): { label: string; details: string };
+		flushQueue?(
+			postFn?: (endpoint: string, payload: unknown) => Promise<unknown>,
+			onSynced?: () => void,
+		): Promise<{ synced?: number; refused?: number; failed?: number; pausedForAuth?: boolean; offline?: boolean }>;
 		openReview?(): Promise<void>;
 		renderStatus?(): Promise<void>;
 		[key: string]: unknown;
@@ -152,6 +159,7 @@ declare global {
 		openGovTeamForm(scope: GovernanceScope, member: TeamMemberRecord | null, defaultGroup: 'board' | 'staff'): boolean;
 		openGovTeamDetail(scope: GovernanceScope, member: TeamMemberRecord): boolean;
 		openGovEventDetail(event: UpcomingEvent): boolean;
+		openProfile(): boolean;
 	}
 
 	interface Window {
