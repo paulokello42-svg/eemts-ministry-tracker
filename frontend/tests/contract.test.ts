@@ -179,3 +179,36 @@ describe('UI audit P1 regression guards (auth and Story Studio)', () => {
 		}
 	});
 });
+
+describe('UI audit P1 regression guards (admin console and service worker)', () => {
+	it('AdminMenu never prints a stored secret back into the page and shows err / drive_err / authors_mapped notices', () => {
+		const php = plugin('includes/Admin/AdminMenu.php');
+		for (const field of ['webhook_secret', 'bi_api_key', 'translate_api_key']) {
+			expect(php, field).not.toMatch(new RegExp(`name="${field}"[^>]*value="<\\?php echo esc_attr\\( Crypto::get_secret_option`));
+			expect(php, field).toContain(`self::save_secret_field( `);
+			expect(php, field).toContain(`name="${field}_clear"`);
+		}
+		expect(php).not.toMatch(/esc_textarea\( Crypto::get_secret_option\( DriveBackupWorker::OPTION_SERVICE_JSON/);
+		expect(php).toMatch(/\$_GET\['err'\]/);
+		expect(php).toMatch(/\$_GET\['drive_err'\]/);
+		expect(php).toMatch(/\$_GET\['authors_mapped'\]/);
+		expect(php).not.toContain('class="eemts-icon-xs"');
+		expect(php).toMatch(/activeLangList\.map\(escLang\)/);
+	});
+
+	it('importer wizard bar has one column per step (3)', () => {
+		for (const file of ['assets/css/eemts-admin.css', 'assets/css/eemts-admin.min.css']) {
+			expect(plugin(file), file).toMatch(/\.eemts-adm-wizard-bar\s*\{[^}]*grid-template-columns:\s*repeat\(3,/);
+		}
+	});
+
+	it('service worker: CDN precache lands in the CDN cache, React CSS versions the shell, sign-out clears the cached portal page', () => {
+		const php = plugin('includes/Pwa/PwaHandler.php');
+		expect(php).toMatch(/caches\.open\(EEMTS_CDN_CACHE\)\]\)/);
+		expect(php).toContain('ReactScreens::CSS_FILE');
+		expect(php).toMatch(/CLEAR_API_CACHE[\s\S]{0,300}cache\.delete\(PORTAL_URL\)/);
+		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
+			expect(plugin(file), file).toMatch(/controller\.postMessage\(\{\s*type:\s*["']CLEAR_API_CACHE["']\s*\}\)/);
+		}
+	});
+});

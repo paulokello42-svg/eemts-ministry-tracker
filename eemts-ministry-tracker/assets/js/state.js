@@ -4088,6 +4088,12 @@
 				await Promise.all(cKeys.filter((k) => k.indexOf('eemts-api') === 0 || k.indexOf('eemts-portal') === 0).map((k) => caches.delete(k)));
 			}
 		} catch (e) {}
+		// The worker also holds the signed-in portal page in its shell cache: ask it to drop that too.
+		try {
+			if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+				navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_API_CACHE' });
+			}
+		} catch (e) {}
 		try {
 			if (window.EEMTS_Offline && typeof window.EEMTS_Offline.clearAllUserData === 'function') {
 				await window.EEMTS_Offline.clearAllUserData();

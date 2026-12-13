@@ -166,8 +166,11 @@ class PwaHandler {
 		// React migration bundle, when any screen is enabled site-wide (see Frontend\ReactScreens).
 		$react_urls = \EEMTS\Frontend\ReactScreens::precache_urls();
 		$shell_urls = array_merge( $shell_urls, $react_urls );
+		// The React bundle keeps fixed file names, so its build times (JS and CSS) version the shell cache.
 		$react_js   = EEMTS_PLUGIN_DIR . \EEMTS\Frontend\ReactScreens::JS_FILE;
-		$cache_ver  = $ver . ( is_readable( $react_js ) ? '-' . substr( md5( (string) @filemtime( $react_js ) ), 0, 8 ) : '' );
+		$react_css  = EEMTS_PLUGIN_DIR . \EEMTS\Frontend\ReactScreens::CSS_FILE;
+		$react_mt   = ( is_readable( $react_js ) ? (string) @filemtime( $react_js ) : '' ) . '|' . ( is_readable( $react_css ) ? (string) @filemtime( $react_css ) : '' );
+		$cache_ver  = $ver . ( '|' !== $react_mt ? '-' . substr( md5( $react_mt ), 0, 8 ) : '' );
 
 		header( 'Content-Type: application/javascript; charset=UTF-8' );
 		header( 'Service-Worker-Allowed: /' );
@@ -182,9 +185,10 @@ class PwaHandler {
 self.addEventListener('install', (event) => {
 	self.skipWaiting();
 	event.waitUntil(
-		caches.open(EEMTS_CACHE).then(async (cache) => {
+		Promise.all([caches.open(EEMTS_CACHE), caches.open(EEMTS_CDN_CACHE)]).then(async ([shell, cdn]) => {
+			// Third-party files go to the CDN cache, which is the only cache the CDN fetch handler reads.
 			await Promise.allSettled(
-				SHELL_URLS.map((u) => cache.add(u).catch(() => {}))
+				SHELL_URLS.map((u) => (new URL(u, self.location.href).origin === self.location.origin ? shell : cdn).add(u).catch(() => {}))
 			);
 		})
 	);
@@ -195,7 +199,12 @@ self.addEventListener('message', (event) => {
 		self.skipWaiting();
 	}
 	if (event.data && event.data.type === 'CLEAR_API_CACHE') {
-		caches.delete(EEMTS_API_CACHE).catch(() => {});
+		// Sign-out: drop cached ministry data and the signed-in copy of the portal page.
+		const done = Promise.all([
+			caches.delete(EEMTS_API_CACHE),
+			caches.open(EEMTS_CACHE).then((cache) => cache.delete(PORTAL_URL)),
+		]).catch(() => {});
+		if (event.waitUntil) event.waitUntil(done);
 	}
 });
 

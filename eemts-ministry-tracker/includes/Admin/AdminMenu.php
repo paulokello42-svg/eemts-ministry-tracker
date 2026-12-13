@@ -354,6 +354,26 @@ class AdminMenu {
 						</div>
 					<?php endif; ?>
 
+					<?php if ( isset( $_GET['err'] ) && '' !== $_GET['err'] ) : ?>
+						<div class="eemts-adm-alert eemts-adm-alert-error">
+							<strong>Not completed:</strong> <?php echo esc_html( sanitize_text_field( wp_unslash( $_GET['err'] ) ) ); ?>
+						</div>
+					<?php endif; ?>
+
+					<?php if ( ! empty( $_GET['drive_err'] ) ) :
+						$de_msg = isset( $_GET['drive_msg'] ) ? sanitize_text_field( wp_unslash( $_GET['drive_msg'] ) ) : '';
+					?>
+						<div class="eemts-adm-alert eemts-adm-alert-error">
+							<strong>Google Drive connection failed:</strong> <?php echo esc_html( '' !== $de_msg ? $de_msg : 'The service account could not sign in to Google Drive. Check the Service Account JSON key and that the Drive API is enabled.' ); ?>
+						</div>
+					<?php endif; ?>
+
+					<?php if ( isset( $_GET['authors_mapped'] ) ) : ?>
+						<div class="eemts-adm-alert eemts-adm-alert-success">
+							<strong>Story authors:</strong> <?php echo esc_html( sprintf( '%d story author name(s) updated from the Drive story files.', (int) $_GET['authors_mapped'] ) ); ?>
+						</div>
+					<?php endif; ?>
+
 					<?php if ( isset( $_GET['welcome_mail'] ) ) :
 						$wm_ok  = 'ok' === sanitize_key( wp_unslash( $_GET['welcome_mail'] ) );
 						$wm_msg = isset( $_GET['welcome_msg'] ) ? sanitize_text_field( wp_unslash( $_GET['welcome_msg'] ) ) : '';
@@ -836,7 +856,8 @@ class AdminMenu {
 									</div>
 									<div>
 										<label class="eemts-adm-label">Webhook HMAC-SHA256 Signing Secret</label>
-										<input type="password" name="webhook_secret" class="eemts-adm-input" value="<?php echo esc_attr( Crypto::get_secret_option( 'eemts_outbound_webhook_secret', 'EEMTS_WEBHOOK_SECRET' ) ); ?>" placeholder="Encrypted at rest">
+										<input type="password" name="webhook_secret" class="eemts-adm-input" value="" autocomplete="new-password" placeholder="<?php echo esc_attr( self::secret_placeholder( Crypto::get_secret_option( 'eemts_outbound_webhook_secret', 'EEMTS_WEBHOOK_SECRET' ), 'Enter a signing secret (encrypted at rest)' ) ); ?>">
+										<label style="display:block;margin-top:6px;font-size:12.5px;"><input type="checkbox" name="webhook_secret_clear" value="1"> Clear saved value</label>
 									</div>
 								</div>
 								<div class="eemts-adm-grid-2" style="gap:14px;margin-bottom:14px;">
@@ -846,7 +867,10 @@ class AdminMenu {
 									</div>
 									<div>
 										<label class="eemts-adm-label">BI Connector API Key (<code>X-EEMTS-BI-Key</code> Header)</label>
-										<input type="text" name="bi_api_key" class="eemts-adm-input" value="<?php echo esc_attr( Crypto::get_secret_option( 'eemts_bi_connector_key', 'EEMTS_BI_API_KEY' ) ?: wp_generate_password( 32, false ) ); ?>">
+										<?php $bi_key_saved = Crypto::get_secret_option( 'eemts_bi_connector_key', 'EEMTS_BI_API_KEY' ); ?>
+										<input type="text" name="bi_api_key" class="eemts-adm-input" autocomplete="off" value="<?php echo '' === $bi_key_saved ? esc_attr( wp_generate_password( 32, false ) ) : ''; ?>" placeholder="<?php echo esc_attr( self::secret_placeholder( $bi_key_saved, 'Enter or generate a key' ) ); ?>">
+										<?php if ( '' !== $bi_key_saved ) : ?><div class="eemts-adm-help" style="font-size:12px;margin-top:4px;">The saved key is not shown again. To replace it, enter a new key and update your BI tool.</div><?php endif; ?>
+										<label style="display:block;margin-top:6px;font-size:12.5px;"><input type="checkbox" name="bi_api_key_clear" value="1"> Clear saved value</label>
 									</div>
 								</div>
 								<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm">Save BI &amp; Webhook Settings</button>
@@ -1874,7 +1898,7 @@ class AdminMenu {
 									<div style="display:flex;justify-content:flex-end;">
 										<button type="button" class="eemts-adm-btn eemts-adm-btn-primary" data-wiz-next="2">
 											<span>Next: Map Columns</span>
-											<i data-lucide="chevron-right" class="eemts-icon-xs"></i>
+											<i data-lucide="chevron-right" class="eemts-adm-icon-xs"></i>
 										</button>
 									</div>
 								</div>
@@ -1904,12 +1928,12 @@ class AdminMenu {
 
 									<div style="display:flex;justify-content:space-between;gap:10px;">
 										<button type="button" class="eemts-adm-btn eemts-adm-btn-outline" data-wiz-prev="1">
-											<i data-lucide="chevron-left" class="eemts-icon-xs"></i>
+											<i data-lucide="chevron-left" class="eemts-adm-icon-xs"></i>
 											<span>Back</span>
 										</button>
 										<button type="button" class="eemts-adm-btn eemts-adm-btn-primary" id="imp-preview-btn" data-wiz-next="3">
 											<span>Next: Validate &amp; Preview Rows</span>
-											<i data-lucide="chevron-right" class="eemts-icon-xs"></i>
+											<i data-lucide="chevron-right" class="eemts-adm-icon-xs"></i>
 										</button>
 									</div>
 								</div>
@@ -1920,11 +1944,11 @@ class AdminMenu {
 
 									<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
 										<button type="button" class="eemts-adm-btn eemts-adm-btn-outline" data-wiz-prev="2">
-											<i data-lucide="chevron-left" class="eemts-icon-xs"></i>
+											<i data-lucide="chevron-left" class="eemts-adm-icon-xs"></i>
 											<span>Back to Column Mapping</span>
 										</button>
 										<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary" id="imp-confirm-btn">
-											<i data-lucide="database-zap" class="eemts-icon-xs"></i>
+											<i data-lucide="database-zap" class="eemts-adm-icon-xs"></i>
 											<span>Confirm &amp; Execute Transactional Import</span>
 										</button>
 									</div>
@@ -2593,7 +2617,8 @@ class AdminMenu {
 									</div>
 									<div>
 										<label class="eemts-adm-label">API Key (Gemini or Google Cloud)</label>
-										<input type="password" name="translate_api_key" class="eemts-adm-input" value="<?php echo esc_attr( Crypto::get_secret_option( Translator::OPTION_API_KEY, 'EEMTS_TRANSLATE_API_KEY' ) ); ?>" placeholder="AIza... (Encrypted at rest)">
+										<input type="password" name="translate_api_key" class="eemts-adm-input" value="" autocomplete="new-password" placeholder="<?php echo esc_attr( self::secret_placeholder( Crypto::get_secret_option( Translator::OPTION_API_KEY, 'EEMTS_TRANSLATE_API_KEY' ), 'AIza... (encrypted at rest)' ) ); ?>">
+										<label style="display:block;margin-top:6px;font-size:12.5px;"><input type="checkbox" name="translate_api_key_clear" value="1"> Clear saved value</label>
 									</div>
 								</div>
 
@@ -2793,7 +2818,9 @@ class AdminMenu {
 
 								<div class="eemts-adm-field">
 									<label class="eemts-adm-label">Google Service Account JSON</label>
-									<textarea name="service_json" rows="6" class="eemts-adm-textarea is-code" placeholder='{"type":"service_account",...}'><?php echo esc_textarea( Crypto::get_secret_option( DriveBackupWorker::OPTION_SERVICE_JSON, 'EEMTS_DRIVE_SERVICE_JSON' ) ); ?></textarea>
+									<?php $sa_json_saved = Crypto::get_secret_option( DriveBackupWorker::OPTION_SERVICE_JSON, 'EEMTS_DRIVE_SERVICE_JSON' ); ?>
+									<textarea name="service_json" rows="6" class="eemts-adm-textarea is-code" placeholder="<?php echo esc_attr( self::service_json_placeholder( $sa_json_saved ) ); ?>"></textarea>
+										<label style="display:block;margin-top:6px;font-size:12.5px;"><input type="checkbox" name="service_json_clear" value="1"> Clear saved value</label>
 									<p class="eemts-adm-help">Encrypted at rest (AES-256-CBC). Optionally set <code>EEMTS_DRIVE_SERVICE_JSON</code> in <code>wp-config.php</code>.</p>
 								</div>
 
@@ -4005,8 +4032,12 @@ class AdminMenu {
 							}
 							var activeLangList = Object.keys(activeLangSet);
 							newCnt++;
+							// Labels come from the CSV's column headers: escape before building HTML.
+							var escLang = function (v) {
+								return String(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+							};
 							var badgeLbl = activeLangList.length
-								? ('Import Initial: ' + activeLangList.join(', '))
+								? ('Import Initial: ' + activeLangList.map(escLang).join(', '))
 								: 'Skip (0 Stock — Add at Setup)';
 							return { cells: r, statusBadge: '<span class="eemts-adm-pill ' + (activeLangList.length ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-neutral') + '">' + badgeLbl + '</span>' };
 						}
@@ -4618,7 +4649,7 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		}
 		update_option( DriveBackupWorker::OPTION_ENABLED, ! empty( $_POST['drive_enabled'] ) ? 1 : 0 );
 		update_option( DriveBackupWorker::OPTION_MASTER_FOLDER_ID, sanitize_text_field( wp_unslash( $_POST['master_folder_id'] ?? '' ) ) );
-		update_option( DriveBackupWorker::OPTION_SERVICE_JSON, Crypto::encrypt( (string) wp_unslash( $_POST['service_json'] ?? '' ) ) );
+		self::save_secret_field( DriveBackupWorker::OPTION_SERVICE_JSON, 'service_json', false );
 		DriveBackupWorker::discover_and_connect_existing_drive();
 		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=backup&updated=1' ) );
 		exit;
@@ -4654,7 +4685,7 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 			$provider = 'gemini';
 		}
 		update_option( Translator::OPTION_PROVIDER, $provider );
-		update_option( Translator::OPTION_API_KEY, Crypto::encrypt( sanitize_text_field( wp_unslash( $_POST['translate_api_key'] ?? '' ) ) ) );
+		self::save_secret_field( Translator::OPTION_API_KEY, 'translate_api_key', true );
 		update_option( Translator::OPTION_GEMINI_MODEL, sanitize_text_field( wp_unslash( $_POST['gemini_model'] ?? Translator::DEFAULT_GEMINI_MODEL ) ) );
 		update_option( Translator::OPTION_OLLAMA_URL, esc_url_raw( wp_unslash( $_POST['ollama_url'] ?? '' ) ) );
 		update_option( Translator::OPTION_OLLAMA_MODEL, sanitize_text_field( wp_unslash( $_POST['ollama_model'] ?? 'qwen3:14b' ) ) );
@@ -6415,14 +6446,53 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 	}
 
 
+	/**
+	 * Saves a secret posted from a replace-only field: blank keeps the stored value, the
+	 * "<field>_clear" checkbox removes it, anything else is encrypted and stored. Stored
+	 * secrets are never written back into the page.
+	 */
+	private static function save_secret_field( string $option, string $field, bool $sanitize_text ): void {
+		if ( ! empty( $_POST[ $field . '_clear' ] ) ) {
+			update_option( $option, '' );
+			return;
+		}
+		$raw = (string) wp_unslash( $_POST[ $field ] ?? '' );
+		if ( $sanitize_text ) {
+			$raw = sanitize_text_field( $raw );
+		}
+		if ( '' === trim( $raw ) ) {
+			return;
+		}
+		update_option( $option, Crypto::encrypt( $raw ) );
+	}
+
+	/** Placeholder for a replace-only secret field: whether one is saved, and its last 4 characters. */
+	private static function secret_placeholder( string $saved, string $empty_hint ): string {
+		if ( '' === $saved ) {
+			return $empty_hint;
+		}
+		$tail = strlen( $saved ) >= 12 ? ' (ends …' . substr( $saved, -4 ) . ')' : '';
+		return '•••••••• Stored encrypted' . $tail . ' — leave blank to keep';
+	}
+
+	/** Placeholder for the Drive service-account JSON: names the (public) service account, never the key. */
+	private static function service_json_placeholder( string $saved ): string {
+		if ( '' === $saved ) {
+			return '{"type":"service_account",...}';
+		}
+		$data  = json_decode( $saved, true );
+		$email = is_array( $data ) && ! empty( $data['client_email'] ) ? ' for ' . sanitize_email( (string) $data['client_email'] ) : '';
+		return 'Service account key stored encrypted' . $email . ' — leave blank to keep, or paste a new JSON key to replace it.';
+	}
+
 	public static function post_save_bi_webhooks(): void {
 		check_admin_referer( 'eemts_save_bi_webhooks_nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( 'Unauthorized' );
 		}
 		update_option( 'eemts_outbound_webhook_url', esc_url_raw( wp_unslash( $_POST['webhook_url'] ?? '' ) ) );
-		update_option( 'eemts_outbound_webhook_secret', Crypto::encrypt( (string) wp_unslash( $_POST['webhook_secret'] ?? '' ) ) );
-		update_option( 'eemts_bi_connector_key', Crypto::encrypt( sanitize_text_field( wp_unslash( $_POST['bi_api_key'] ?? '' ) ) ) );
+		self::save_secret_field( 'eemts_outbound_webhook_secret', 'webhook_secret', false );
+		self::save_secret_field( 'eemts_bi_connector_key', 'bi_api_key', true );
 		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=analytics&updated=1' ) );
 		exit;
 	}
@@ -6434,7 +6504,9 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 			wp_die( 'Unauthorized' );
 		}
 		$tok = DriveBackupWorker::get_access_token();
-		$status_q = ( ! is_wp_error( $tok ) && '' !== $tok ) ? 'updated=1' : 'drive_err=1';
+		$status_q = ( ! is_wp_error( $tok ) && '' !== $tok )
+			? 'updated=1'
+			: 'drive_err=1' . ( is_wp_error( $tok ) ? '&drive_msg=' . rawurlencode( $tok->get_error_message() ) : '' );
 		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=backup&' . $status_q ) );
 		exit;
 	}
