@@ -2,6 +2,70 @@
 
 **Author:** Paul Okello
 
+## [6.9.1] - 2026-12-11
+### Security & Database Hardening (from AUDIT_REPORT.md: Critical, High, Medium & Low fixes)
+- **1. Portal boot script restored (`assets/js/state.js` & `.min.js`):**
+  - Removed a duplicated, older dashboard block (`bindCollapsibleSection`, filter drawer, sticky sentinel) that redeclared `const` names and stopped `state.js` / `state.min.js` from parsing.
+- **2. Verified WebAuthn passkeys (`includes/Auth/SessionManager.php`, `UserManager.php`, `includes/Api/RestRoutes.php`, `assets/js/state.js`):**
+  - Registration now verifies clientDataJSON type, one-time challenge, origin, RP ID hash, UP/UV/AT flags and the attested credential ID, and stores the public key, algorithm and sign counter.
+  - The stored public key is decoded on the server from the COSE key inside authenticatorData (ES256 / P-256 and RS256 ≥ 2048-bit); the browser-supplied key is no longer trusted.
+  - Sign-in verifies the assertion signature against the stored key and rejects non-increasing sign counters. A credential can never be re-bound to another account.
+  - **Breaking:** passkeys enrolled before 6.9.1 had no stored key and are removed on upgrade. Users must re-enroll Fingerprint / Face ID after signing in with their PIN.
+- **3. Session & CSRF hardening (`SessionManager.php`, `RestRoutes.php`, `ui.js`, `state.js`, `governance-hub.js`, `stories.js`, `templates/portal-shell.php`):**
+  - Sessions moved from one autoloaded option to the new `wp_eemts_sessions` table (indexed, purged daily). Suspending or deleting a user revokes their sessions.
+  - Cookie-authenticated REST writes now require a per-session `X-EEMTS-CSRF` token.
+  - The session token is held in memory only (`window.EEMTS_Auth`) and is no longer written to `localStorage`. The pre-paint guard uses only the non-secret expiry hint.
+  - Sign-out revokes the session server-side first, then purges `eemts-api` and IndexedDB read caches.
+- **4. Account enumeration & brute force (`SessionManager.php`):**
+  - `/auth/login/initiate` returns the same response for unknown and PIN-enabled emails and no longer exposes names, passkey IDs or 2FA state.
+  - Progressive PIN lockout: 5 failures lock for 15 minutes, the next 5 in the same day for 60 minutes, and 15 failures in 24h lock until the emailed "Forgot PIN?" reset. Every lock can be cleared at once by that reset, and passkey sign-in is unaffected.
+  - `/auth/pin/forgot` returns the same message for registered and unregistered emails, never exposes SMTP errors (they go to System Logs), is limited to 10 requests per 15 minutes per IP, and throttles both the reset and first-time-setup emails per account.
+  - Rate limiting uses `REMOTE_ADDR` unless `EEMTS_TRUSTED_PROXY_HEADER` is defined.
+- **5. RBAC (`includes/Auth/RbacGuard.php`, `UserManager.php`, `RestRoutes.php`, `includes/Admin/AdminMenu.php`):**
+  - Admin status now comes only from the `can_configure_system` capability or WP `manage_options`, never from role-name substrings.
+  - Continental HFK and comms flags require a continent-tier role.
+  - Non-admin user managers can only grant roles at or below their own tier, cannot edit themselves, and cannot grant comms rights. Roles that confer user management or system configuration (including by the continental comms/admin naming rule) are assignable only by System Administrators.
+  - Grantable scopes are limited to the manager's own authorised nations, regions (region tier and up) and continents (continent tier and up). Previously a nation-level manager could grant the parent continent.
+  - Built-in (`is_system`) roles can no longer be overwritten from the portal REST API; they remain editable in WP Admin → EEMTS → Roles & Users.
+  - Unknown role names are rejected.
+  - Self-service auth endpoints require an authenticated session. Role creation and Google Sheet fetch are admin-only.
+  - Drive sync and story archive actions check nation scope. The BI key is accepted only from a header.
+- **6. Private story media (`includes/Storage/LocalMediaStore.php`, `RestRoutes.php`):**
+  - The story upload folder gets a deny-all `.htaccess`.
+  - Media is streamed through the authenticated `GET /media/{id}` route (Range-capable). Consent `no` media is limited to admins and nation editors.
+  - Upload filenames use random names.
+- **7. Secrets & 2FA (`includes/Security/Crypto.php`, `UserManager.php`, `includes/Database/Installer.php`):**
+  - TOTP secrets are encrypted at rest; existing plaintext secrets are migrated.
+  - Fixed admin "Reset 2FA" writing to a non-existent column.
+  - Crypto logs a caution if OpenSSL is unavailable.
+- **8. Database & performance (`Installer.php`, `RestRoutes.php`, `UserManager.php`, `RbacGuard.php`, `PrivacyCompliance.php`, `EmailTemplate.php`):**
+  - New `wp_eemts_sessions` table (28 tables total).
+  - Passkey `public_key_alg` / `sign_count` columns, `totp_secret` widened to 255, `church_id` indexes on workshops and implementations.
+  - Emails are normalised to lowercase so lookups use the index instead of `LOWER(email)`.
+  - Role and RBAC context caches.
+  - `/governance` responses are cached for 120 s, keyed by user and invalidated on any write.
+  - Inventory and story counts use grouped queries instead of per-row loops.
+- **9. Output escaping & supply chain (`state.js`, `analytics.js`, `portal-shell.php`, `AdminMenu.php`, `includes/Pwa/PwaHandler.php`):**
+  - Escaped year, continent, region, program and role `<option>` templates. The `analytics.js` escape fallback now actually escapes.
+  - Added Subresource Integrity to the Bootstrap, Chart.js and Lucide CDN tags (portal and wp-admin).
+  - The service-worker API cache is partitioned by an opaque per-user scope and skipped when none is present.
+  - Added an SMTP probe admin action (nonce + `manage_options`).
+- **10. Import & 2FA correctness (`includes/Admin/AdminMenu.php`, `includes/Auth/UserManager.php`), found by the new unit test suite:**
+  - Bulk import no longer rolls invalid dates forward: a US date such as `02/13/2025` imported as 2026-01-02 (month 13 overflowed under `d/m/Y`) and `31/02/2025` as 2025-03-03. Overflowed parses are now rejected so the next format (`m/d/Y`) is tried.
+  - TOTP secrets entered in lowercase or with spaces now decode correctly; the base32 decoder stripped lowercase letters before upper-casing.
+  - Nation code prefixes (`includes/Database/CodeGenerator.php`): accented names now match the ISO map ("Côte d’Ivoire" → `CIV`, previously `CDI`) because upper-casing is multibyte-aware. This affects only nations without a stored ISO code; existing record codes are unchanged, and other accented names keep the same fallback prefix.
+- **12. Refresh sign-out, story media and flags (`assets/js/ui.js`, `assets/js/state.js` & `.min.js`, `includes/Auth/SessionManager.php`, `includes/Storage/LocalMediaStore.php`, `includes/Api/RestRoutes.php`):**
+  - Refreshing the portal no longer signs users out on hosts or CDNs that strip the session cookie on `/wp-json/`. The session token is kept in `sessionStorage` for the current tab (cleared on sign-out and when the tab closes; never `localStorage`) and sent as `X-EEMTS-Session`. `/bootstrap` reports `authVia` (`cookie` or `header`) to help diagnose the host.
+  - Story photo and video URLs are signed for the viewer's live session (media id + expiry + session), so `<img>`/`<video>` tags load without the cookie. `GET /media/{id}` still applies the viewer's consent and jurisdiction checks, and the URLs stop working when the session ends.
+  - After signing in on the page, nation hierarchy, world nations (flags), programs and pinned events are loaded straight away instead of only after a refresh.
+  - Nation dropdowns no longer show letter pairs (e.g. "KE") on Windows, which cannot draw flag emoji; image flags are unchanged.
+- **13. Screen-by-screen React migration groundwork (`includes/Frontend/ReactScreens.php`, `templates/portal-shell.php`, `includes/Pwa/PwaHandler.php`, `assets/js/state.js` & `.min.js`, new `assets/react/`):**
+  - A React 19 layer (built with Vite from `frontend/` at the repository root) can take over individual portal tabs. No screen is enabled yet, so the portal behaves exactly as before and the React bundle is not loaded.
+  - Screens are switched on site-wide with the `eemts_react_screens` option or filter, or previewed per page view with `?eemts_react=<ids>|all|off`. A failing React screen hands its tab back to the legacy screen.
+  - `state.js` exposes a read-only bridge (`window.EEMTS_Legacy`) and `eemts:context-ready` / `eemts:data-updated` events.
+  - The release ZIP now holds 68 files (adds `ReactScreens.php` and the two built React files).
+- **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
+
 ## [6.9.0] - 2026-12-11
 ### 13 Modern Product & Field-Resilience Additions + CLAUDE.md / UI_UX_REVIEW.md Bundle
 - **1. Bottom-Anchored Ergonomics & Mobile Table Sticky Columns (`assets/css/eemts-portal.css` & `.min.css`):**

@@ -65,7 +65,7 @@ class PrivacyCompliance {
 		}
 
 		// 1. Authorized User Profile
-		$u_row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}eemts_users WHERE LOWER(email) = %s LIMIT 1", $clean ) );
+		$u_row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}eemts_users WHERE email = %s LIMIT 1", $clean ) );
 		if ( $u_row ) {
 			$export_items[] = [
 				'group_id'    => 'eemts-profile',
@@ -86,7 +86,7 @@ class PrivacyCompliance {
 
 		// 2. Audit Log Entries (latest 200)
 		$audits = $wpdb->get_results(
-			$wpdb->prepare( "SELECT id, logged_at, action_type, details FROM {$wpdb->prefix}eemts_audit_logs WHERE LOWER(user_email) = %s ORDER BY id DESC LIMIT 200", $clean )
+			$wpdb->prepare( "SELECT id, logged_at, action_type, details FROM {$wpdb->prefix}eemts_audit_logs WHERE user_email = %s ORDER BY id DESC LIMIT 200", $clean )
 		);
 		foreach ( (array) $audits as $a ) {
 			$export_items[] = [
@@ -133,7 +133,7 @@ class PrivacyCompliance {
 
 		// Deactivate & anonymize personal fields in wp_eemts_users
 		$u_table = $wpdb->prefix . 'eemts_users';
-		$u_row   = $wpdb->get_row( $wpdb->prepare( "SELECT id FROM {$u_table} WHERE LOWER(email) = %s LIMIT 1", $clean ) );
+		$u_row   = $wpdb->get_row( $wpdb->prepare( "SELECT id FROM {$u_table} WHERE email = %s LIMIT 1", $clean ) );
 		if ( $u_row ) {
 			$anon_email = 'erased-' . (int) $u_row->id . '@redacted.invalid';
 			$wpdb->update(
@@ -155,15 +155,15 @@ class PrivacyCompliance {
 
 		// Scrub user_email from transient system logs
 		$sys_table = $wpdb->prefix . 'eemts_system_logs';
-		$scrubbed  = $wpdb->query( $wpdb->prepare( "UPDATE {$sys_table} SET user_email = '' WHERE LOWER(user_email) = %s", $clean ) );
+		$scrubbed  = $wpdb->query( $wpdb->prepare( "UPDATE {$sys_table} SET user_email = '' WHERE user_email = %s", $clean ) );
 		if ( $scrubbed > 0 ) {
 			$items_removed = true;
 		}
 
 		// Retain anonymized aggregate ministry records (workshops, implementations, audit security logs)
-		$audit_cnt = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$wpdb->prefix}eemts_audit_logs WHERE LOWER(user_email) = %s", $clean ) );
+		$audit_cnt = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$wpdb->prefix}eemts_audit_logs WHERE user_email = %s", $clean ) );
 		if ( $audit_cnt > 0 ) {
-			$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}eemts_audit_logs SET user_email = 'redacted@invalid', user_name = 'Redacted Leader' WHERE LOWER(user_email) = %s", $clean ) );
+			$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}eemts_audit_logs SET user_email = 'redacted@invalid', user_name = 'Redacted Leader' WHERE user_email = %s", $clean ) );
 			$items_retained = true;
 			$messages[]     = 'EEMTS security audit entries were anonymized while preserving aggregate ministry reporting integrity.';
 		}

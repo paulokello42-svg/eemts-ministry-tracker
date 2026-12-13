@@ -302,11 +302,10 @@ window.EEMTS_Stories = (() => {
 
 	async function defaultStoryApiFetch(path, options = {}) {
 		const cfg = window.EEMTS_CONFIG || {};
-		let tok = '';
-		try { tok = localStorage.getItem('eemts_session_token') || ''; } catch (e) {}
+		const authHeaders = (window.EEMTS_Auth && typeof window.EEMTS_Auth.headers === 'function') ? window.EEMTS_Auth.headers(options.method || 'GET') : {};
 		const headers = {
 			'X-WP-Nonce': cfg.nonce || cfg.restNonce || '',
-			...(tok ? { 'X-EEMTS-Session': tok } : {}),
+			...authHeaders,
 			...(options.headers || {}),
 		};
 		if (options.body && typeof options.body === 'string') {

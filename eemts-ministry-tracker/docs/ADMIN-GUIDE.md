@@ -72,6 +72,15 @@ Primary story files are always stored immediately on your WordPress server (`wp-
   define( 'EEMTS_TRANSLATE_API_KEY', 'your-gemini-api-key' );
   define( 'EEMTS_DRIVE_SERVICE_JSON', '{"type":"service_account",...}' );
   ```
+- **Reverse Proxy / CDN Client IP (6.9.1+):** PIN and login rate limits use `REMOTE_ADDR` by default. If WordPress sits behind Cloudflare or a load balancer, tell EEMTS which header carries the real client IP (only set this when the proxy always overwrites that header):
+  ```php
+  define( 'EEMTS_TRUSTED_PROXY_HEADER', 'HTTP_CF_CONNECTING_IP' ); // or 'HTTP_X_FORWARDED_FOR'
+  ```
+- **Private Story Media (6.9.1+):** Story photos and videos in `wp-content/uploads/eemts-stories/` are served only through the authenticated `/wp-json/eemts/v1/media/{id}` route. Apache honours the deny-all `.htaccess` EEMTS writes there automatically. **On nginx, add this rule** to your server block:
+  ```nginx
+  location ^~ /wp-content/uploads/eemts-stories/ { deny all; return 403; }
+  ```
+- **Passkeys After Upgrading to 6.9.1:** Fingerprint / Face ID passkeys enrolled before 6.9.1 cannot be cryptographically verified and are removed during the upgrade. Users sign in with their 4-digit PIN and re-enroll from **My Profile → Enable on This Device**.
 - **WordPress Privacy Tools:** EEMTS registers automatically with **WP Admin → Settings → Privacy → Policy Guide** and **Tools → Export/Erase Personal Data**.
 - **Safe Uninstall Protection:** Under **Monitoring → System Health → Data Governance**, *"Delete all EEMTS database tables and settings if plugin is uninstalled"* is **unchecked by default** to prevent accidental loss of global ministry records during updates.
 - **Database Backups:** Schedule automated daily MySQL backups of all `wp_eemts_*` tables and `wp-content/uploads/eemts-stories/` through your hosting control panel.

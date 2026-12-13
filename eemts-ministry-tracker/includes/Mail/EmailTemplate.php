@@ -30,7 +30,7 @@ class EmailTemplate {
 
 		if ( '' === $nation && '' !== $email && isset( $wpdb ) ) {
 			$u_table = $wpdb->prefix . 'eemts_users';
-			$found   = (string) $wpdb->get_var( $wpdb->prepare( "SELECT nation FROM {$u_table} WHERE LOWER(email) = %s LIMIT 1", $email ) );
+			$found   = (string) $wpdb->get_var( $wpdb->prepare( "SELECT nation FROM {$u_table} WHERE email = %s LIMIT 1", $email ) );
 			if ( '' !== trim( $found ) ) {
 				$nation = trim( $found );
 			}

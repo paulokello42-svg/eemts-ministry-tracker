@@ -2,7 +2,7 @@
 /**
  * Safe Uninstall Routine for EE Ministry Tracking System (EEMTS).
  *
- * By default, deleting the plugin preserves all 17 database tables and uploaded ministry stories.
+ * By default, deleting the plugin preserves all 28 database tables and uploaded ministry stories.
  * Permanent removal only executes if an Administrator explicitly enabled the
  * "Delete all EEMTS data on uninstall" safeguard toggle under WP Admin -> EEMTS Portal -> System Health.
  *
@@ -21,6 +21,7 @@ if ( ! get_option( 'eemts_delete_data_on_uninstall', false ) ) {
 global $wpdb;
 
 $tables = [
+	'eemts_sessions',
 	'eemts_user_passkeys',
 	'eemts_mail_logs',
 	'eemts_multiplication_nodes',

@@ -29,6 +29,7 @@ class Crypto {
 			return $clean;
 		}
 		if ( ! function_exists( 'openssl_encrypt' ) ) {
+			self::warn_unavailable();
 			return $clean;
 		}
 
@@ -86,6 +87,29 @@ class Crypto {
 	/**
 	 * Reads a secret from a wp-config.php constant first, otherwise decrypts from wp_options.
 	 */
+	/**
+	 * True when secrets can be encrypted at rest (OpenSSL available).
+	 */
+	public static function is_available(): bool {
+		return function_exists( 'openssl_encrypt' ) && function_exists( 'openssl_decrypt' );
+	}
+
+	/**
+	 * Records (once per request) that a secret had to be stored without encryption.
+	 * Note: encryption keys derive from the WordPress AUTH salt; rotating salts makes
+	 * previously stored secrets unreadable, so re-enter API keys / SMTP passwords after rotation.
+	 */
+	private static function warn_unavailable(): void {
+		static $warned = false;
+		if ( $warned ) {
+			return;
+		}
+		$warned = true;
+		if ( class_exists( '\EEMTS\Logging\SystemLogger' ) ) {
+			\EEMTS\Logging\SystemLogger::caution( 'security', 'PHP OpenSSL extension unavailable: an EEMTS secret was stored WITHOUT encryption. Enable OpenSSL and re-save credentials.' );
+		}
+	}
+
 	public static function get_secret_option( string $option_name, string $constant_name = '' ): string {
 		if ( $constant_name !== '' && defined( $constant_name ) ) {
 			return trim( (string) constant( $constant_name ) );

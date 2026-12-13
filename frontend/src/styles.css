@@ -1,0 +1,11 @@
+/*
+ * EEMTS React layer styles (built to assets/react/eemts-react.min.css; loaded only when a screen is
+ * enabled). Bootstrap 5.3 and eemts-portal.css stay global, so React screens reuse their classes and
+ * the --ee-* design tokens. Follow CLAUDE.md §3 (UI constitution) for every new screen.
+ */
+
+/* A pane owned by React shows only the React root; the legacy markup stays in the DOM, hidden, so the
+   error boundary can hand the pane back if the React screen fails. */
+.eemts-react-owned > :not([data-eemts-react-root]) {
+	display: none !important;
+}

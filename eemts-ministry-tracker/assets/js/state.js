@@ -1,6 +1,6 @@
 (() => {
 	const cfg = window.EEMTS_CONFIG || {};
-	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.9.0');
+	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.9.1');
 	let deferredPwaPrompt = null;
 	window.addEventListener('beforeinstallprompt', (e) => {
 		e.preventDefault();
@@ -185,16 +185,21 @@
 		} catch (e) {}
 	}
 
+	const AUTH = window.EEMTS_Auth || { absorb() {}, getToken() { return ''; }, clear() {}, headers() { return {}; } };
+
 	function getStoredSessionToken() {
-		try { return localStorage.getItem('eemts_session_token') || ''; } catch (e) { return ''; }
+		return AUTH.getToken();
 	}
 
-	function setStoredSessionToken(tok) {
+	/* Session credentials live in memory only (EEMTS_Auth); localStorage keeps just the
+	   non-secret expiry hint used by the pre-paint guard. */
+	function setStoredSessionToken(tok, res) {
 		try {
 			if (tok) {
-				localStorage.setItem('eemts_session_token', String(tok));
+				AUTH.absorb(Object.assign({}, res || {}, { sessionToken: tok }));
 				bumpClientSessionExpiry();
 			} else {
+				AUTH.clear();
 				localStorage.removeItem('eemts_session_token');
 				localStorage.removeItem('eemts_session_expires_at');
 				document.documentElement.classList.remove('eemts-session-active');
@@ -202,13 +207,32 @@
 		} catch (e) {}
 	}
 
+	/* WebAuthn registration payload: the server verifies the challenge, origin, RP ID hash, flags and
+	   attested credential ID, and stores the SPKI public key used to verify every later sign-in. */
+	function passkeyRegistrationPayload(cred, label) {
+		const toB64Url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+		const resp = cred && cred.response;
+		if (!resp || typeof resp.getPublicKey !== 'function' || typeof resp.getAuthenticatorData !== 'function') {
+			throw new Error('This browser cannot export a passkey public key. Please update your browser to enable Fingerprint / Face ID.');
+		}
+		const spki = resp.getPublicKey();
+		if (!spki) throw new Error('This authenticator uses an unsupported key type.');
+		return {
+			credentialId: btoa(String.fromCharCode(...new Uint8Array(cred.rawId))),
+			deviceLabel: label,
+			clientDataJSON: toB64Url(resp.clientDataJSON),
+			authenticatorData: toB64Url(resp.getAuthenticatorData()),
+			publicKey: toB64Url(spki),
+			publicKeyAlgorithm: typeof resp.getPublicKeyAlgorithm === 'function' ? resp.getPublicKeyAlgorithm() : -7,
+		};
+	}
+
 	async function apiFetch(path, options = {}, _retried = false) {
 		const url = `${cfg.restUrl}${path}`;
-		const sessTok = getStoredSessionToken();
 		const isPreAuthRoute = path.indexOf('/auth/') === 0 && path !== '/auth/logout';
 		const headers = {
 			...(!isPreAuthRoute && cfg.nonce ? { 'X-WP-Nonce': cfg.nonce } : {}),
-			...(sessTok ? { 'X-EEMTS-Session': sessTok } : {}),
+			...AUTH.headers(options.method || 'GET'),
 			...(options.headers || {}),
 		};
 		if (options.body && typeof options.body === 'string') {
@@ -223,10 +247,11 @@
 		const resp = await fetch(url, { ...options, headers, credentials: 'same-origin' });
 		if ((resp.status === 403 || resp.status === 401) && !_retried && path !== '/bootstrap') {
 			try {
-				const bResp = await fetch(`${cfg.restUrl}/bootstrap`, { credentials: 'same-origin', cache: 'no-store', headers: sessTok ? { 'X-EEMTS-Session': sessTok } : {} });
+				const bResp = await fetch(`${cfg.restUrl}/bootstrap`, { credentials: 'same-origin', cache: 'no-store', headers: AUTH.headers('GET') });
 				const bData = await bResp.json();
 				if (bData && bData.restNonce) {
 					cfg.nonce = bData.restNonce;
+					AUTH.absorb(bData);
 					return apiFetch(path, options, true);
 				}
 			} catch (e) {}
@@ -238,6 +263,9 @@
 			data = rawText ? JSON.parse(rawText) : {};
 		} catch (parseErr) {
 			throw new Error(`Unexpected server response (HTTP ${resp.status}). Please refresh and try again.`);
+		}
+		if (data && typeof data === 'object' && (data.csrfToken || data.cacheScope)) {
+			AUTH.absorb({ csrfToken: data.csrfToken, cacheScope: data.cacheScope });
 		}
 		if (!resp.ok) {
 			const err = new Error(data.error || data.message || `Request failed (${resp.status})`);
@@ -412,7 +440,7 @@
 		const prev = state.activeYear;
 		const sorted = Array.from(years).sort().reverse();
 		ySel.innerHTML = `<option value="ALL">${window.EEMTS_I18N.t('All Years')}</option>`
-			+ sorted.map((y) => `<option value="${y}">${y}</option>`).join('');
+			+ sorted.map((y) => `<option value="${window.EEMTS_UI.escapeHtml(y)}">${window.EEMTS_UI.escapeHtml(y)}</option>`).join('');
 		ySel.value = sorted.includes(prev) ? prev : 'ALL';
 	}
 
@@ -423,7 +451,7 @@
 
 		const filterCont = document.getElementById('filter-continent');
 		const contHtml = (isGlobal ? '<option value="ALL_GLOBAL">Global (All Continents)</option>' : '')
-			+ contNames.map((c) => `<option value="${c}">${c}</option>`).join('');
+			+ contNames.map((c) => `<option value="${window.EEMTS_UI.escapeHtml(c)}">${window.EEMTS_UI.escapeHtml(c)}</option>`).join('');
 
 		if (filterCont) filterCont.innerHTML = contHtml;
 
@@ -439,7 +467,7 @@
 			});
 			const multiRegion = regNames.length > 1 || contVal === 'ALL_GLOBAL';
 			regSel.innerHTML = (multiRegion ? '<option value="ALL_CONTINENT">All Regions</option>' : '')
-				+ regNames.sort().map((r) => `<option value="${r}">${r}</option>`).join('');
+				+ regNames.sort().map((r) => `<option value="${window.EEMTS_UI.escapeHtml(r)}">${window.EEMTS_UI.escapeHtml(r)}</option>`).join('');
 			syncNations(contVal, regSel.value, natSel);
 		};
 
@@ -509,7 +537,7 @@
 
 		const filterProg = document.getElementById('filter-program');
 		const progOpts = '<option value="0">All EE Training Programs</option>'
-			+ state.programs.map((p) => `<option value="${p.id}">${p.name} (${p.category})</option>`).join('');
+			+ state.programs.map((p) => `<option value="${Number(p.id)}">${window.EEMTS_UI.escapeHtml(p.name)} (${window.EEMTS_UI.escapeHtml(p.category)})</option>`).join('');
 
 		if (filterProg) {
 			filterProg.innerHTML = progOpts;
@@ -1261,6 +1289,7 @@
 		renderInventory();
 		renderTables(wsTimed, implTimed);
 		renderRestocks();
+		emitLegacyEvent('eemts:data-updated', {});
 
 		const scopeLabel = state.activeNation !== 'ALL_REGION'
 			? state.activeNation
@@ -1772,7 +1801,7 @@
 
 		const roleSel = document.getElementById('adm-u-role');
 		if (roleSel) {
-			roleSel.innerHTML = (rRes.roles || []).map((r) => `<option value="${r.name}">${r.name}</option>`).join('');
+			roleSel.innerHTML = (rRes.roles || []).map((r) => `<option value="${window.EEMTS_UI.escapeHtml(r.name)}">${window.EEMTS_UI.escapeHtml(r.name)}</option>`).join('');
 		}
 
 		const uBody = document.getElementById('eemts-admin-users-tbody');
@@ -2501,11 +2530,11 @@
 		const natSel = document.getElementById('prof-nation');
 		const dialSel = document.getElementById('prof-phone-code');
 		if (natSel) {
-			natSel.innerHTML = '<option value="">— Select Nation —</option>' + nations.map((n) => `<option value="${esc(n.name)}">${esc(n.flag + ' ' + n.name)}</option>`).join('');
+			natSel.innerHTML = '<option value="">— Select Nation —</option>' + nations.map((n) => `<option value="${esc(n.name)}">${esc(window.EEMTS_UI.flagEmojiPrefix(n.flag) + n.name)}</option>`).join('');
 			natSel.value = prof.nation || '';
 		}
 		if (dialSel) {
-			dialSel.innerHTML = nations.map((n) => `<option value="${esc(n.dial)}">${esc(n.flag + ' ' + n.dial + ' (' + n.iso2 + ')')}</option>`).join('');
+			dialSel.innerHTML = nations.map((n) => `<option value="${esc(n.dial)}">${esc(window.EEMTS_UI.flagEmojiPrefix(n.flag) + n.dial + ' (' + n.iso2 + ')')}</option>`).join('');
 			dialSel.value = prof.phoneCountryCode || '+256';
 		}
 
@@ -2647,8 +2676,9 @@
 						},
 					});
 					if (cred && cred.rawId) {
-						const b64Id = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
-						await apiFetch('/auth/passkey/register', { method: 'POST', body: JSON.stringify({ credentialId: b64Id, deviceLabel: navigator.platform || 'Biometric Device' }) });
+						const regPayload = passkeyRegistrationPayload(cred, navigator.platform || 'Biometric Device');
+						const b64Id = regPayload.credentialId;
+						await apiFetch('/auth/passkey/register', { method: 'POST', body: JSON.stringify(regPayload) });
 						localStorage.setItem('eemts_passkey_cred_id', b64Id);
 						window.EEMTS_UI.toast('Fingerprint / Face ID enabled for this device!', 'success');
 						openProfileModal();
@@ -3925,7 +3955,7 @@
 			if (filterReg) {
 				const multiR = regNames.length > 1 || saved.continent === 'ALL_GLOBAL';
 				filterReg.innerHTML = (multiR ? '<option value="ALL_CONTINENT">All Regions</option>' : '')
-					+ regNames.sort().map((r) => `<option value="${r}">${r}</option>`).join('');
+					+ regNames.sort().map((r) => `<option value="${window.EEMTS_UI.escapeHtml(r)}">${window.EEMTS_UI.escapeHtml(r)}</option>`).join('');
 				if (saved.region && Array.from(filterReg.options).some((o) => o.value === saved.region)) {
 					filterReg.value = saved.region;
 				}
@@ -3973,10 +4003,23 @@
 		sessionStorage.removeItem('eemts_wall_advanced');
 		sessionStorage.removeItem('eemts_story_coach_advanced');
 		localStorage.removeItem('eemts_last_user_name');
-		setStoredSessionToken('');
-		resetOtpLoginFields({ clearEmail: true, clearCode: true, showEmailStep: true });
+		// Revoke server-side first (while credentials are still attached), then wipe local state.
 		try {
 			await apiFetch('/auth/logout', { method: 'POST' });
+		} catch (e) {}
+		setStoredSessionToken('');
+		resetOtpLoginFields({ clearEmail: true, clearCode: true, showEmailStep: true });
+		// Purge cached API responses so the next user on a shared device cannot read them offline.
+		try {
+			if (window.caches && caches.keys) {
+				const cKeys = await caches.keys();
+				await Promise.all(cKeys.filter((k) => k.indexOf('eemts-api') === 0).map((k) => caches.delete(k)));
+			}
+		} catch (e) {}
+		try {
+			if (window.EEMTS_Offline && typeof window.EEMTS_Offline.clearReadCache === 'function') {
+				await window.EEMTS_Offline.clearReadCache();
+			}
 		} catch (e) {}
 		if (reasonMsg) {
 			try { sessionStorage.setItem('eemts_signout_notice', reasonMsg); } catch (e) {}
@@ -4106,6 +4149,7 @@
 
 	function enterPortal(ctx, { advanceWallSlide = false } = {}) {
 		state.context = ctx;
+		emitLegacyEvent('eemts:context-ready', { context: ctx });
 		bumpClientSessionExpiry();
 		state.profile = ctx.profile || null;
 		applyAvatarToNavbar(state.profile);
@@ -4728,81 +4772,6 @@
 			syncMobileDirectionalSticky();
 		}
 
-		const bindCollapsibleSection = (btnId, bodyId, storageKey, showText = 'Show', hideText = 'Hide') => {
-			const btn = document.getElementById(btnId);
-			const body = document.getElementById(bodyId);
-			if (!btn || !body) return;
-			const applyCollapsed = (isCollapsed) => {
-				body.style.display = isCollapsed ? 'none' : '';
-				btn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
-				const lbl = btn.querySelector('span');
-				if (lbl) lbl.textContent = isCollapsed ? showText : hideText;
-				const ico = btn.querySelector('i, svg');
-				if (ico) {
-					const freshI = document.createElement('i');
-					freshI.setAttribute('data-lucide', isCollapsed ? 'chevron-down' : 'chevron-up');
-					freshI.className = 'eemts-icon-xs me-1';
-					ico.replaceWith(freshI);
-				}
-				if (window.lucide && window.lucide.createIcons) window.lucide.createIcons({ root: btn });
-			};
-			const saved = localStorage.getItem(storageKey) === '1';
-			applyCollapsed(saved);
-			btn.addEventListener('click', () => {
-				const next = body.style.display !== 'none';
-				localStorage.setItem(storageKey, next ? '1' : '0');
-				applyCollapsed(next);
-			});
-		};
-		bindCollapsibleSection('btn-toggle-hero-analytics', 'eemts-hero-analytics-body', 'eemts_dash_collapse_hero', 'Show Overview', 'Hide Overview');
-		bindCollapsibleSection('btn-toggle-strategic-plan', 'eemts-sp-collapsible-body', 'eemts_dash_collapse_sp', 'Expand', 'Collapse');
-		bindCollapsibleSection('btn-toggle-health-section', 'eemts-health-collapsible-body', 'eemts_dash_collapse_health', 'Show Health', 'Hide Health');
-		bindCollapsibleSection('btn-toggle-secondary-charts', 'eemts-secondary-charts-row', 'eemts_dash_collapse_charts', 'Show Charts', 'Hide Charts');
-		bindCollapsibleSection('btn-toggle-leaderboard', 'eemts-leaderboard-collapsible-body', 'eemts_dash_collapse_lb', 'Expand', 'Collapse');
-
-		const genFilterBtn = document.getElementById('btn-toggle-general-filters');
-		const genFilterDrawer = document.getElementById('eemts-filter-drawer');
-		const genFilterWrap = document.getElementById('eemts-main-filter-bar-wrap');
-		const setGeneralFilterOpen = (openState) => {
-			if (!genFilterBtn || !genFilterDrawer) return;
-			const nextOpen = Boolean(openState);
-			genFilterBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
-			genFilterBtn.classList.toggle('is-open', nextOpen);
-			genFilterDrawer.classList.toggle('is-open', nextOpen);
-			genFilterDrawer.setAttribute('aria-hidden', nextOpen ? 'false' : 'true');
-		};
-		genFilterBtn?.addEventListener('click', (ev) => {
-			ev.stopPropagation();
-			const isCurOpen = genFilterDrawer?.classList.contains('is-open');
-			setGeneralFilterOpen(!isCurOpen);
-			if (window.EEMTS_UI && window.EEMTS_UI.haptic) window.EEMTS_UI.haptic('tap');
-		});
-		document.addEventListener('click', (ev) => {
-			if (genFilterDrawer?.classList.contains('is-open') && genFilterWrap && !genFilterWrap.contains(ev.target)) {
-				setGeneralFilterOpen(false);
-			}
-		});
-		document.addEventListener('keydown', (ev) => {
-			if (ev.key === 'Escape' && genFilterDrawer?.classList.contains('is-open')) {
-				setGeneralFilterOpen(false);
-			}
-		});
-
-		const stickySentinel = document.getElementById('eemts-filter-sticky-sentinel');
-		if (stickySentinel && genFilterWrap && !window.__eemtsFilterStickyBound) {
-			window.__eemtsFilterStickyBound = true;
-			const syncFilterStuckState = () => {
-				const topbarH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eemts-topbar-h')) || 66;
-				const sRect = stickySentinel.getBoundingClientRect();
-				const isStuck = sRect.top <= (topbarH + 2);
-				genFilterWrap.classList.toggle('is-stuck', isStuck);
-			};
-			window.addEventListener('scroll', syncFilterStuckState, { passive: true });
-			window.addEventListener('resize', syncFilterStuckState, { passive: true });
-			syncFilterStuckState();
-		}
-
-
 		// Sync Mobile Bottom Navigation Bar with Bootstrap Tabs
 		document.querySelectorAll('.eemts-mbn-item[data-tab-target]').forEach((btn) => {
 			btn.addEventListener('click', () => {
@@ -5158,6 +5127,28 @@
 		document.getElementById('eemts-ifw-signout-btn').onclick = () => performSignOut('');
 	}
 
+	/* Reference data (nation hierarchy, world nations used for flags, programs, pinned events) is only
+	   returned by /bootstrap to signed-in visitors. After an in-page sign-in it is reloaded before the
+	   workspace opens, so flags, filters and program lists work without a page refresh. */
+	function applyBootReferenceData(boot) {
+		if (!boot || typeof boot !== 'object') return;
+		state.hierarchy = boot.hierarchy || { continents: [] };
+		window.EEMTS_UI.setWorldNations(boot.worldNations || []);
+		state.programs = boot.programs || [];
+		state.allPrograms = boot.allPrograms || boot.programs || [];
+		state.pinnedRecordCodes = Array.isArray(boot.pinnedRecordCodes) ? boot.pinnedRecordCodes : [];
+	}
+
+	async function reloadBootReferenceData() {
+		try {
+			const fresh = await apiFetch('/bootstrap', { cache: 'no-store' });
+			if (fresh && fresh.authenticated) {
+				if (fresh.restNonce) cfg.nonce = fresh.restNonce;
+				applyBootReferenceData(fresh);
+			}
+		} catch (e) {}
+	}
+
 	function routeContextEntry(ctx, { advanceWallSlide = false } = {}) {
 		state.context = ctx;
 		if (ctx.requiresNdSetup) {
@@ -5178,6 +5169,20 @@
 		}
 		enterPortal(ctx, { advanceWallSlide });
 	}
+
+	/* React migration bridge. React screens (frontend/, built to assets/react/) read legacy state and
+	   use the legacy apiFetch; lifecycle events tell them when to re-render. Legacy stays the owner of
+	   session, filters and data until the last screen is migrated. See frontend/README.md. */
+	function emitLegacyEvent(name, detail) {
+		try { window.dispatchEvent(new CustomEvent(name, { detail })); } catch (e) {}
+	}
+
+	window.EEMTS_Legacy = {
+		getState: () => state,
+		apiFetch: (path, options) => apiFetch(path, options || {}),
+		refreshWorkspace: () => refreshWorkspace(),
+		renderCurrentViews: () => renderCurrentViews(),
+	};
 
 	async function init() {
 		if (navigator.onLine && window.EEMTS_Offline && typeof window.EEMTS_Offline.clearReadCache === 'function') {
@@ -5207,7 +5212,8 @@
 		// Instant 0ms session awareness: if already logged in within safe window, stay in workspace without flashing login screen
 		let expTs = 0;
 		try { expTs = Number(localStorage.getItem('eemts_session_expires_at') || '0'); } catch (e) {}
-		const hasValidClientToken = Boolean(getStoredSessionToken()) && (expTs === 0 || Date.now() < expTs);
+		// The session token itself is no longer persisted; the expiry hint alone drives the pre-paint state.
+		const hasValidClientToken = Boolean(getStoredSessionToken()) || (expTs > 0 && Date.now() < expTs);
 		const hasActiveSessionHint = document.documentElement.classList.contains('eemts-session-active') || hasValidClientToken;
 		try {
 			const preParams = new URLSearchParams(window.location.search);
@@ -5260,11 +5266,7 @@
 			}
 		}
 		if (boot && boot.restNonce) cfg.nonce = boot.restNonce;
-		state.hierarchy = boot.hierarchy || { continents: [] };
-		window.EEMTS_UI.setWorldNations(boot.worldNations || []);
-		state.programs = boot.programs || [];
-		state.allPrograms = boot.allPrograms || boot.programs || [];
-		state.pinnedRecordCodes = Array.isArray(boot.pinnedRecordCodes) ? boot.pinnedRecordCodes : [];
+		applyBootReferenceData(boot);
 
 	window.EEMTS_isRecordPinned = function (code) {
 		const up = String(code || '').trim().toUpperCase();
@@ -5621,14 +5623,19 @@
 		const runBiometricLogin = async () => {
 			showAuthError('');
 			const localCred = localStorage.getItem('eemts_passkey_cred_id') || '';
-			const candidateIds = Array.from(new Set([localCred, ...serverPasskeyCredIds].filter(Boolean)));
 			const email = (emailInput?.value || '').trim();
-			if (!candidateIds.length || !navigator.credentials) {
-				showAuthError('No Fingerprint / Face ID passkey is registered on this device yet. Sign in with your 4-digit PIN first.');
+			if (!navigator.credentials) {
+				showAuthError('Fingerprint / Face ID is not available on this browser. Sign in with your 4-digit PIN.');
 				return;
 			}
 			try {
 				const chRes = await apiFetch('/auth/passkey/challenge', { method: 'POST', body: JSON.stringify({ email }) });
+				serverPasskeyCredIds = Array.isArray(chRes.allowCredentialIds) ? chRes.allowCredentialIds : [];
+				const candidateIds = Array.from(new Set([localCred, ...serverPasskeyCredIds].filter(Boolean)));
+				if (!candidateIds.length) {
+					showAuthError('No Fingerprint / Face ID passkey is registered on this device yet. Sign in with your 4-digit PIN first.');
+					return;
+				}
 				const allowCreds = candidateIds.map((cid) => ({
 					id: Uint8Array.from(atob(cid), (c) => c.charCodeAt(0)),
 					type: 'public-key',
@@ -5644,7 +5651,16 @@
 				const matchedCredB64 = btoa(String.fromCharCode(...new Uint8Array(assertion.rawId)));
 				localStorage.setItem('eemts_passkey_cred_id', matchedCredB64);
 				const clientDataB64 = bytesToB64Url(assertion.response.clientDataJSON);
-				const res = await apiFetch('/auth/passkey/verify', { method: 'POST', body: JSON.stringify({ credentialId: matchedCredB64, clientDataJSON: clientDataB64, email }) });
+				const res = await apiFetch('/auth/passkey/verify', {
+					method: 'POST',
+					body: JSON.stringify({
+						credentialId: matchedCredB64,
+						clientDataJSON: clientDataB64,
+						authenticatorData: bytesToB64Url(assertion.response.authenticatorData),
+						signature: bytesToB64Url(assertion.response.signature),
+						email,
+					}),
+				});
 				if (res && res.requiresTotp) {
 					pendingTotpToken = res.totpToken || '';
 					if (res.discrepancyNote) showAuthError(res.discrepancyNote);
@@ -5652,7 +5668,10 @@
 					if (totpInput) { totpInput.value = ''; totpInput.focus(); }
 					return;
 				}
-				if (res && res.sessionToken) setStoredSessionToken(res.sessionToken);
+				if (res && res.sessionToken) {
+					setStoredSessionToken(res.sessionToken, res);
+					await reloadBootReferenceData();
+				}
 				if (window.EEMTS_UI?.haptic) window.EEMTS_UI.haptic('success');
 				state.context = res.context;
 				rememberConfiguredAccount(res.context, { hasPasskey: true });
@@ -5681,8 +5700,9 @@
 				},
 			});
 			if (cred && cred.rawId) {
-				const b64Id = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
-				await apiFetch('/auth/passkey/register', { method: 'POST', body: JSON.stringify({ credentialId: b64Id, deviceLabel: navigator.platform || 'Fingerprint / Face ID' }) });
+				const regPayload = passkeyRegistrationPayload(cred, navigator.platform || 'Fingerprint / Face ID');
+				const b64Id = regPayload.credentialId;
+				await apiFetch('/auth/passkey/register', { method: 'POST', body: JSON.stringify(regPayload) });
 				localStorage.setItem('eemts_passkey_cred_id', b64Id);
 				return true;
 			}
@@ -5744,10 +5764,6 @@
 					firstName: initRes.firstName || '',
 				});
 				if (initRes.authStep === 'pin') {
-					serverPasskeyCredIds = Array.isArray(initRes.passkeyCredentialIds) ? initRes.passkeyCredentialIds : [];
-					if (serverPasskeyCredIds.length > 0 && !localStorage.getItem('eemts_passkey_cred_id')) {
-						localStorage.setItem('eemts_passkey_cred_id', serverPasskeyCredIds[0]);
-					}
 					showLoginStep('pin');
 					if (pinInput) { pinInput.value = ''; pinInput.focus(); }
 				} else {
@@ -5838,7 +5854,10 @@
 					if (totpInput) { totpInput.value = ''; totpInput.focus(); }
 					return;
 				}
-				if (res && res.sessionToken) setStoredSessionToken(res.sessionToken);
+				if (res && res.sessionToken) {
+					setStoredSessionToken(res.sessionToken, res);
+					await reloadBootReferenceData();
+				}
 				if (window.EEMTS_UI?.haptic) window.EEMTS_UI.haptic('success');
 				state.context = res.context;
 				rememberConfiguredAccount(res.context);
@@ -5866,7 +5885,10 @@
 			try {
 				const res = await apiFetch('/auth/totp/verify', { method: 'POST', body: JSON.stringify({ totpToken: pendingTotpToken, code }) });
 				pendingTotpToken = '';
-				if (res && res.sessionToken) setStoredSessionToken(res.sessionToken);
+				if (res && res.sessionToken) {
+					setStoredSessionToken(res.sessionToken, res);
+					await reloadBootReferenceData();
+				}
 				if (window.EEMTS_UI?.haptic) window.EEMTS_UI.haptic('success');
 				state.context = res.context;
 				rememberConfiguredAccount(res.context);
@@ -5900,7 +5922,10 @@
 					res = await apiFetch('/auth/pin/setup', { method: 'POST', body: JSON.stringify({ pin: p1, pinSetupToken: pendingPinSetupToken }) });
 					pendingPinSetupToken = '';
 				}
-				if (res && res.sessionToken) setStoredSessionToken(res.sessionToken);
+				if (res && res.sessionToken) {
+					setStoredSessionToken(res.sessionToken, res);
+					await reloadBootReferenceData();
+				}
 				const ctxObj = (res && res.context) || (pendingAuthResult && pendingAuthResult.context) || state.context;
 				if (ctxObj) {
 					state.context = ctxObj;

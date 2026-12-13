@@ -82,9 +82,44 @@ window.EEMTS_UI = (() => {
 		return `<img src="https://flagcdn.com/${cEsc}.svg" alt="${alt}" class="${escapeHtml(cls)}" loading="eager" decoding="async" onerror="if(!this.dataset.step){this.dataset.step='1';this.src='https://flagcdn.com/w80/${cEsc}.png';}else if(this.dataset.step==='1'){this.dataset.step='2';this.src='https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/flags/4x3/${cEsc}.svg';}else{this.style.display='none';}">`;
 	}
 
+	/* Windows (and some Linux builds) cannot draw flag emoji and show the two regional letters
+	   instead (e.g. "KE"). Detect once by drawing a flag on a canvas and checking for colour. */
+	let flagEmojiOk = null;
+	function supportsFlagEmoji() {
+		if (flagEmojiOk !== null) return flagEmojiOk;
+		flagEmojiOk = true;
+		try {
+			const c = document.createElement('canvas');
+			c.width = 20;
+			c.height = 20;
+			const ctx = c.getContext('2d', { willReadFrequently: true });
+			if (ctx) {
+				ctx.textBaseline = 'top';
+				ctx.font = '16px sans-serif';
+				ctx.fillText('\u{1F1FA}\u{1F1F8}', 0, 0);
+				const px = ctx.getImageData(0, 0, 20, 20).data;
+				let coloured = false;
+				for (let i = 0; i < px.length; i += 4) {
+					if (px[i + 3] > 0 && (Math.abs(px[i] - px[i + 1]) > 24 || Math.abs(px[i + 1] - px[i + 2]) > 24)) {
+						coloured = true;
+						break;
+					}
+				}
+				flagEmojiOk = coloured;
+			}
+		} catch (e) {}
+		return flagEmojiOk;
+	}
+
+	/* Prefix for plain-text places (dropdown options) where an <img> flag cannot be used. */
+	function flagEmojiPrefix(emoji) {
+		const e = String(emoji || '').trim();
+		return e && supportsFlagEmoji() ? e + ' ' : '';
+	}
+
 	function getFlag(nationName) {
 		const key = String(nationName || '').trim().toLowerCase();
-		return flagMap[key] || '';
+		return supportsFlagEmoji() ? (flagMap[key] || '') : '';
 	}
 
 	function nationWithFlag(nationName) {
@@ -627,6 +662,47 @@ window.EEMTS_UI = (() => {
 	}
 
 
+	/*
+	 * Shared session credentials (6.9.1). The HttpOnly cookie is the primary transport. The token is
+	 * also kept in sessionStorage (this tab only; cleared when the tab closes and on sign-out, never
+	 * in localStorage) and sent as X-EEMTS-Session, so a refresh stays signed in on hosts or CDNs that
+	 * strip the cookie on /wp-json/. The CSRF token and cache scope come from login, /bootstrap and
+	 * /auth/heartbeat responses.
+	 */
+	(function initEemtsAuth() {
+		if (window.EEMTS_Auth) return;
+		try { localStorage.removeItem('eemts_session_token'); } catch (e) {}
+		const TAB_KEY = 'eemts_tab_session';
+		const mem = { token: '', csrf: '', scope: '' };
+		try { mem.token = String(sessionStorage.getItem(TAB_KEY) || ''); } catch (e) {}
+		window.EEMTS_Auth = {
+			absorb(res) {
+				if (!res || typeof res !== 'object') return;
+				if (res.sessionToken) {
+					mem.token = String(res.sessionToken);
+					try { sessionStorage.setItem(TAB_KEY, mem.token); } catch (e) {}
+				}
+				if (res.csrfToken) mem.csrf = String(res.csrfToken);
+				if (res.cacheScope) mem.scope = String(res.cacheScope);
+			},
+			getToken() { return mem.token; },
+			getCsrf() { return mem.csrf; },
+			getCacheScope() { return mem.scope; },
+			clear() {
+				mem.token = ''; mem.csrf = ''; mem.scope = '';
+				try { sessionStorage.removeItem(TAB_KEY); } catch (e) {}
+			},
+			headers(method) {
+				const h = {};
+				if (mem.token) h['X-EEMTS-Session'] = mem.token;
+				if (mem.scope) h['X-EEMTS-Cache-Scope'] = mem.scope;
+				const m = String(method || 'GET').toUpperCase();
+				if (mem.csrf && m !== 'GET' && m !== 'HEAD') h['X-EEMTS-CSRF'] = mem.csrf;
+				return h;
+			},
+		};
+	})();
+
 	window.__EEMTS_MOD_VERSIONS = window.__EEMTS_MOD_VERSIONS || {};
 	window.EEMTS_registerModuleVersion = function (modName, modVer) {
 		try {
@@ -727,7 +803,7 @@ window.EEMTS_UI = (() => {
 		}
 	}
 
-	window.EEMTS_registerModuleVersion('ui', '6.9.0');
+	window.EEMTS_registerModuleVersion('ui', '6.9.1');
 
 	return {
 		escapeHtml,
@@ -737,6 +813,8 @@ window.EEMTS_UI = (() => {
 		getWorldNations,
 		getFlag,
 		renderFlagImg,
+		flagEmojiPrefix,
+		supportsFlagEmoji,
 		runSpatialAudit,
 		isLowDataMode,
 		setLowDataMode,

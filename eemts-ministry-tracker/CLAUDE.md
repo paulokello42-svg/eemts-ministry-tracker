@@ -1,16 +1,57 @@
-# CLAUDE.md — EEMTS Engineering & Design Constitution (Antigravity & Anthropic)
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## EEMTS Engineering & Design Constitution (Antigravity & Anthropic)
 
 This file is the authoritative instruction set for **Anthropic (Claude Code / Claude Agents)** and **Antigravity (Google Antigravity Agentic IDE)** working on **EEMTS (Evangelism Explosion Ministry Tracking System)** (`eemts-ministry-tracker`). Read and follow every rule below before planning, editing, refactoring, or packaging any file.
+
+---
+
+## 0. Repository Layout, Commands & Request Flow
+
+### Layout & tooling
+* The git root is the parent folder; the plugin itself lives in `eemts-ministry-tracker/`, which is also the ZIP root. The legacy portal has no build step and the plugin has no Composer runtime dependencies: edit `assets/js/*.js` and PHP directly. Development tooling lives at the git root, **outside** the plugin folder, so it never ships: `composer.json` (dev-only: PHPUnit 10 + Brain Monkey), `phpunit.xml.dist`, `tests/`, `vendor/`, `bin/build-plugin-zip.php`, and the React migration toolchain (`package.json`, `vite.config.ts`, `tsconfig.json`, `frontend/`, `node_modules/`). Only the built React bundle in `assets/react/` ships (see §9).
+* **Tests** (run from the git root; PHP 8.1+ with openssl, mbstring, fileinfo and zip enabled):
+  ```bash
+  export PATH="$(cygpath -u "$LOCALAPPDATA")/Microsoft/WinGet/Packages/PHP.PHP.8.3_Microsoft.Winget.Source_8wekyb3d8bbwe:$PATH"  # Git Bash, if php is not on PATH
+  composer install                                   # once
+  vendor/bin/phpunit                                 # whole suite (random order)
+  vendor/bin/phpunit --filter RestSecurityTest       # one class; or tests/Unit/Api/RestSecurityTest.php
+  vendor/bin/phpunit --filter 'test_parse_import_date'
+  ```
+  Tests are pure unit tests: Brain Monkey leaves every WordPress function undefined unless the test stubs it, so an unexpected WP call fails loudly. Extend `tests/TestCase.php` and use its helpers (`stubWordPressBasics()`, `stubTransients()`, `stubOptions()`, `stubWpDie()`, `failNonceChecks()`, `callPrivate()`, `assertNoDatabaseWrites()`). `$wpdb` is `tests/Doubles/FakeWpdb.php`: register canned results with `$this->wpdb->on(method, regex, result)`, and note that its `prepare()` throws on a placeholder/argument mismatch. Internal PHP functions (e.g. `headers_sent`, `random_int`) cannot be stubbed. `AdminFormSecurityTest` discovers every `admin_post_*` handler from `AdminMenu.php`, so a new handler is covered automatically and must start with `check_admin_referer()` then `current_user_can( 'manage_options' )`.
+* **Release ZIP:** `composer build:zip` (or `php bin/build-plugin-zip.php [--out=<dir>]`) writes `dist/eemts-ministry-tracker-vX.Y.Z.zip` from `eemts-ministry-tracker/` only. It fails unless exactly 68 non-empty files are packaged and `assets/react/eemts-react.min.js` is a production build; update `EEMTS_ZIP_EXPECTED_FILES` together with §2.5 when a file is added or removed on purpose. Run `npm run build` first.
+* **React layer** (run from the git root; Node 20+): `npm ci` once, then `npm run check` (type check + Vitest + production build). `npm run build` writes `assets/react/eemts-react.min.{js,css}`; `npm run watch` rebuilds unminified on save (never package a watch build: `build:zip` rejects it). `npx vitest run frontend/tests/mount.test.tsx` runs one file. The built bundle is committed and shipped, so rebuild and commit it with every `frontend/` change.
+* PHP 8.3 is installed via WinGet but may not be on the shell PATH. A `php.ini` next to `php.exe` enables openssl, mbstring, fileinfo, sodium, curl and zip (a WinGet upgrade may remove it; without it OpenSSL is off). Lint every PHP file with:
+  ```bash
+  PHP="$LOCALAPPDATA/Microsoft/WinGet/Packages/PHP.PHP.8.3_Microsoft.Winget.Source_8wekyb3d8bbwe/php.exe"
+  for f in $(find . -name "*.php"); do "$PHP" -d error_reporting=-1 -l "$f" | grep -v "^No syntax errors"; done
+  ```
+  For scripts that need OpenSSL, add `-d extension_dir=<that folder>/ext -d extension=openssl` and set `OPENSSL_CONF` to `<that folder>/extras/ssl/openssl.cnf`. Node is available, so check JS syntax with:
+  ```bash
+  for f in assets/js/*.js; do node --check "$f" || echo "FAIL $f"; done
+  ```
+  (`node --check` parses each file as a classic script, which is how these files load in the browser.)
+* No minifier script is committed. The `.min.js` and `.min.css` files are whitespace-collapsed single-line copies of their sources (identifiers are not mangled) with no trailing newline. Regenerate them the same way, then run `node --check` on the `.min.js` files as well.
+
+### Request flow (spans several files)
+1. **Bootstrap** (`eemts-ministry-tracker.php`): an `spl_autoload_register` autoloader maps `EEMTS\Foo\Bar` to `includes/Foo/Bar.php`, so a new class needs no `require`. On `plugins_loaded`, `Installer::maybe_upgrade()` runs first, then each subsystem's static `::init()` (`SystemLogger`, `SmtpMailer`, `PwaHandler`, `PrivacyCompliance`, `DriveBackupWorker`, `RestRoutes`, plus `AdminMenu` in admin only).
+2. **Schema upgrades:** `maybe_upgrade()` reruns `create_tables()` (`dbDelta`) and `seed_defaults()` whenever the stored `eemts_db_version` option differs from `Installer::DB_VERSION`. Bumping `DB_VERSION` is therefore how schema changes reach existing sites.
+3. **Portal page:** a `template_include` filter swaps in `templates/portal-shell.php` for any page with post meta `_eemts_full_portal = '1'`, bypassing the active theme. The shell inlines `window.EEMTS_CONFIG`, loads Bootstrap, Chart.js, and Lucide from CDNs, then loads the `.min.js` modules with `?ver=EEMTS_VERSION` cache busting.
+4. **JS modules** are classic IIFE scripts, not ES modules: there are no `import`/`export` statements. They communicate only through `window.EEMTS_*` globals, so **load order in `portal-shell.php` matters**: `ui` comes first and `state` (the boot orchestrator) comes last. A new module needs a `<script>` tag in the shell **and** an entry in the `PwaHandler.php` precache list.
+5. **REST** (`RestRoutes.php`): every route passes through `safe_dispatch()`. Access is controlled by `permission_callback`: `require_authenticated`, `require_user_manager`, `require_admin_or_user_manager`, or `__return_true` for public auth and bootstrap endpoints. Scope-level (jurisdiction) checks happen inside handlers via `RbacGuard`.
+6. **PWA:** the manifest, service worker, and icon are served from the `?eemts_pwa=manifest|sw|icon` query var on the home URL, not from static files.
 
 ---
 
 ## 1. System Identity & Technical Architecture
 
 * **Product:** Evangelism Explosion Ministry Tracking System (`eemts-ministry-tracker`) — a multi-tier global ministry operations, analytics, calendar, inventory, governance, and storytelling platform for Evangelism Explosion International (EEI).
-* **Current Baseline Version:** `6.8.2` (WordPress Plugin, PSR-4 namespace `EEMTS\*`, zero external PHP Composer runtime dependencies, zero Node/Webpack build-chain requirement).
+* **Current Version:** read it from `EEMTS_VERSION` in `eemts-ministry-tracker.php`, which was `6.9.1` when this was written. This is a WordPress plugin (requires WP 6.2+ and PHP 8.1+) with the PSR-4 namespace `EEMTS\*`, no Composer runtime dependencies. The legacy portal JS has no build chain; the React migration layer (§9) is built with Vite from `frontend/` into `assets/react/`.
 * **Backend Stack:**
   * **Entrypoint:** `eemts-ministry-tracker.php` (`EEMTS_VERSION`, `EEMTS_PLUGIN_DIR`, `EEMTS_PLUGIN_URL`).
-  * **Database:** `includes/Database/Installer.php` — **27 standalone `dbDelta()` tables** (`wp_eemts_*`), mirrored in `uninstall.php`. Every table must use `PRIMARY KEY  (id)` (two spaces) and standalone `CREATE TABLE` statements.
+  * **Database:** `includes/Database/Installer.php` — **28 standalone `dbDelta()` tables** (`wp_eemts_*`), mirrored in `uninstall.php`. Every table must use `PRIMARY KEY  (id)` (two spaces) and standalone `CREATE TABLE` statements.
   * **REST API:** `includes/Api/RestRoutes.php` — **68 JSON endpoints** under `/wp-json/eemts/v1/*`, wrapped in `safe_dispatch()` `\Throwable` guards.
   * **Auth & RBAC:** `includes/Auth/SessionManager.php`, `RbacGuard.php`, `UserManager.php` — passwordless authentication (4-digit PIN, WebAuthn Fingerprint/Face ID passkeys, Google Workspace SSO, RFC 6238 TOTP 2FA) and hierarchical RBAC (`Global → Continent → Region → Nation → Zone → Church`).
   * **Storage & Cloud Sync:** `includes/Storage/LocalMediaStore.php` & `DriveBackupWorker.php` — client-compressed media storage + bidirectional Google Drive mirroring.
@@ -19,7 +60,8 @@ This file is the authoritative instruction set for **Anthropic (Claude Code / Cl
   * **Shell:** `templates/portal-shell.php` (full-canvas portal UI; never inject an `ob_start()` regex that strips `//` inside inline `<script>` tags).
   * **Admin:** `includes/Admin/AdminMenu.php` + `assets/css/eemts-admin.css` (`.min.css`).
   * **Libraries:** Bootstrap `5.3.2`, Chart.js `4.4.1`, Lucide Icons `0.469.0`, Open Sans (`400`, `500`, `600`, `700`).
-  * **Vanilla ES2022 Modules (11 source + 11 single-line `.min.js`):**
+  * **React migration layer (§9):** `assets/react/eemts-react.min.js` + `.min.css` (built from `frontend/`; React 19 bundled), loaded after `state.min.js` only when a screen is enabled.
+  * **Vanilla ES2022 IIFE scripts (11 source + 11 single-line `.min.js`), listed in `portal-shell.php` load order:**
     1. `assets/js/ui.js` (`window.EEMTS_UI` — escaping, toasts, modals, real national flags, QR SVG, `runSpatialAudit()`, `EEMTS_registerModuleVersion()`)
     2. `assets/js/i18n.js` (`window.EEMTS_I18N` — 9-language glossary-locked translation engine)
     3. `assets/js/identity-wall.js` (`window.EEMTS_IdentityWall` — EEI Vision, Mission, Core Values, Beliefs)
@@ -52,7 +94,7 @@ Both **Anthropic (Claude)** and **Antigravity** must adhere to these operational
      4. `CHANGELOG.md` (new top release section)
    * Also update `window.EEMTS_registerModuleVersion('<module>', 'X.Y.Z')` in `ui.js`, `governance-hub.js`, `calendar-hub.js`, and `state.js`.
 5. **Exact Archive Structure:**
-   * Distributable ZIPs (`eemts-ministry-tracker-vX.Y.Z.zip`) must contain **63 files** rooted under `eemts-ministry-tracker/` (45 base PHP/JS/CSS/doc/root files + 13 single-line `.min.js`/`.min.css` files + 5 EE logo/icon PNGs).
+   * Distributable ZIPs (`eemts-ministry-tracker-vX.Y.Z.zip`) must contain **68 files** rooted under `eemts-ministry-tracker/`: 46 base PHP/JS/CSS/doc/root files, 13 single-line `.min.js`/`.min.css` files, 7 PNGs in `assets/icons/`, and the 2 built React files in `assets/react/`. The 46 base files include `CLAUDE.md` and `UI_UX_REVIEW.md` (shipped since 6.9.0) and `includes/Frontend/ReactScreens.php`. If you add or remove a file, update this count, Gate 1 and `EEMTS_ZIP_EXPECTED_FILES` in `bin/build-plugin-zip.php`. React screens add no files: they are bundled into `eemts-react.min.js`.
 
 ---
 
@@ -109,8 +151,9 @@ EEMTS follows a calm, high-trust, executive light-first aesthetic grounded in Ev
 1. **0ms Decoupled Login Controls (`wireAuthControls()`):**
    * All login screen listeners (`Continue`, `Verify PIN`, `Verify 2FA`, `Save PIN`, `Fingerprint / Face ID`, `Google SSO`, `Forgot PIN`) must be bound synchronously on `DOMContentLoaded` **before** awaiting `/bootstrap`. Never gate login button bindings behind network responses.
 2. **Pre-Paint Session Guard (`html.eemts-session-active`):**
-   * `<head>` checks `$server_authed` and `localStorage.eemts_session_expires_at` (`45m` sliding window) before `<body>` paints so refreshes within the safe window never flash `#eemts-auth-screen`.
-   * Transient `/bootstrap` network timeouts must **not** wipe a valid `eemts_session_token` unless the server explicitly returns `authenticated: false` (`200 OK`) or `401`/`403`.
+   * `<head>` checks `$server_authed` and `localStorage.eemts_session_expires_at` (`45m` sliding window, a non-secret hint) before `<body>` paints so refreshes within the safe window never flash `#eemts-auth-screen`.
+   * The session token is **never** persisted to `localStorage` (since 6.9.1). It lives in memory in `window.EEMTS_Auth` (`ui.js`), and the HttpOnly cookie is the primary transport. Every REST call must send `EEMTS_Auth.headers(method)`, which adds `X-EEMTS-CSRF` on writes (required for cookie-authenticated non-GET requests outside `RestRoutes::CSRF_EXEMPT_ROUTES`) and `X-EEMTS-Cache-Scope` (the service worker caches API reads only when this is present).
+   * Transient `/bootstrap` network timeouts must **not** clear the client session state unless the server explicitly returns `authenticated: false` (`200 OK`) or `401`/`403`.
 3. **Service Worker Rules (`includes/Pwa/PwaHandler.php`):**
    * Call `self.skipWaiting()` on `install` and `self.clients.claim()` on `activate`.
    * Use **Network-First (`cache: 'no-store'`)** for HTML navigation (`req.mode === 'navigate'`) so refreshes never serve stale logged-out HTML or outdated script version tags; fall back to `PORTAL_URL` cache only when offline.
@@ -137,7 +180,10 @@ EEMTS follows a calm, high-trust, executive light-first aesthetic grounded in Ev
 
 ## 6. Security & Database Hygiene
 
-* **SQL:** Every dynamic query in PHP must use `$wpdb->prepare()` with explicit `%d`, `%s`, or `%f` placeholders.
+* **SQL:** Every dynamic query in PHP must use `$wpdb->prepare()` with explicit `%d`, `%s`, or `%f` placeholders. Emails are stored lowercase, so compare with `email = %s` on a lowercased value; never use `LOWER(email)`, which defeats the index.
+* **RBAC:** Admin status comes only from the `can_configure_system` capability or WP `manage_options`, never from role-name text. Non-admin user managers are bounded by `RbacGuard::scope_rank()` ceilings in `RestRoutes`.
+* **Passkeys:** Every assertion is signature-verified against the stored SPKI key (`UserManager::get_passkey_key`). Do not reintroduce credential-ID-only checks.
+* **Story media:** Never expose `wp-content/uploads/eemts-stories/` URLs to clients; use `LocalMediaStore::client_url()`, which routes through the authenticated `GET /media/{id}`.
 * **Secrets at Rest:** Encrypt all API keys, SMTP passwords, Service Account JSON, and webhook secrets via `EEMTS\Security\Crypto::encrypt()` / `get_secret_option()`.
 * **XSS & Output Escaping:** Escape all HTML attributes and text in PHP (`esc_html`, `esc_attr`, `esc_url`) and in JS (`window.EEMTS_UI.escapeHtml`).
 * **Input Validation:** Validate uploaded media binary headers with `finfo` (`LocalMediaStore::detect_safe_mime()`) and enforce consent safeguarding (`yes`, `no`, `context`).
@@ -148,11 +194,11 @@ EEMTS follows a calm, high-trust, executive light-first aesthetic grounded in Ev
 
 Before delivering any updated plugin ZIP, agents must run an automated verification script confirming **all 7 gates pass with 0 errors**:
 
-1. **Archive Completeness:** Exactly `63` non-empty files under `eemts-ministry-tracker/`.
+1. **Archive Completeness:** Exactly `68` non-empty files under `eemts-ministry-tracker/`, including a production React bundle (`composer build:zip` enforces both).
 2. **Version Parity:** `eemts-ministry-tracker.php`, `Installer.php`, `README.txt`, `CHANGELOG.md`, and module version registrations match identically.
-3. **SQL & Uninstall Parity:** All `27` `dbDelta()` tables in `Installer.php` match `uninstall.php` with valid `PRIMARY KEY  (id)` syntax.
+3. **SQL & Uninstall Parity:** All `28` `dbDelta()` tables in `Installer.php` match `uninstall.php` with valid `PRIMARY KEY  (id)` syntax.
 4. **PHP Syntax & Method Resolution:** Zero unclosed quotes/delimiters, no UTF-8 BOM, and all `\EEMTS\*::method()` / `self::method()` calls resolve to existing methods.
-5. **JS Syntax, Function Inventory & Minification Parity:** Balanced brackets/templates/regexes across all `11` source `.js` files, all `11` single-line `.min.js` files, and inline `<script>` blocks, with 100% function-name parity between source and `.min.js`.
+5. **JS Syntax, Function Inventory & Minification Parity:** Balanced brackets/templates/regexes across all `11` source `.js` files, all `11` single-line `.min.js` files, and inline `<script>` blocks, with 100% function-name parity between source and `.min.js`. For the React layer: `npm run check` passes (TypeScript, Vitest, production build).
 6. **DOM ID & HTML Balance:** Zero `document.getElementById('...')` references to undefined DOM IDs, zero duplicate static IDs in `portal-shell.php`, and balanced HTML tags.
 7. **CSS Validity:** Balanced `{}` braces across all `.css` and single-line `.min.css` files, with `0` regressions against the UI Prohibitions in Section 3B.
 ## 8. UI & UX Standards (Forms, Tables, WordPress Isolation & Adopted Product Patterns)
@@ -193,3 +239,21 @@ These 13 transferable patterns align directly with EEMTS's global field ministry
 * **Tinder-Style Swipe-to-Approve Card Stacks:** Excluded—creates accidental-tap risk on high-stakes governance approvals and record deletions.
 * **Hidden Slash-Command (`/`) Editors:** Excluded—fieldworkers on mobile need explicit, guided Story Studio archetypes rather than hidden markdown shortcuts.
 * **Header Live/Sandbox Environment Switchers:** Excluded—EEMTS manages live operational ministry records with RBAC audit logs; a dual-mode toggle risks accidental sandbox entries.
+
+---
+
+## 9. Screen-by-Screen React Migration
+
+The portal moves to React one tab pane at a time. Until a screen is migrated **and** enabled, its legacy markup and `state.js` rendering keep working unchanged; with no screen enabled the React bundle is not even loaded. Full playbook: `frontend/README.md` (repository root).
+
+* **Pieces:**
+  * `frontend/src/` (React 19 + TypeScript, built by Vite) → `assets/react/eemts-react.min.js` + `.min.css`, fixed names, one file each, no code splitting.
+  * `includes/Frontend/ReactScreens.php`: which screens are on. Site-wide via the `eemts_react_screens` option (array of ids) or the `eemts_react_screens` filter; per page view via `?eemts_react=workshops,stories`, `?eemts_react=all` or `?eemts_react=off` (preview only changes the viewer's UI; REST permissions are unchanged). It prints the bundle tags in `portal-shell.php`, passes `EEMTS_CONFIG.react`, and adds the bundle to the service-worker precache when screens are enabled site-wide.
+  * Screen ids = pane ids: `analytics`, `workshops`, `implementations`, `calendar`, `restocks`, `stories`, `admin` → `#pane-<id>`. Keep `ReactScreens::SCREENS` and `frontend/src/screens/index.ts` `SCREEN_IDS` identical (a Vitest contract test enforces it).
+  * **Bridge in `state.js`:** `window.EEMTS_Legacy` (`getState`, `apiFetch`, `refreshWorkspace`, `renderCurrentViews`) plus `window` events `eemts:context-ready`, `eemts:data-updated` (end of `renderCurrentViews()`) and the existing `eemts:scope-changed`. Do not rename or remove these while any screen is legacy.
+* **Rules for React screens:**
+  1. Legacy owns session, filters and data until the last screen moves. Read with `useLegacyState(selector)`; call the API through `apiFetch`/`apiPost` from `frontend/src/legacy.ts` (shared auth header, CSRF, offline queue, 401 retry). Never `fetch()` the REST API directly and never mutate legacy state; after a write call `getLegacy().refreshWorkspace()`.
+  2. A mounted screen renders into `[data-eemts-react-root]` inside its pane; the pane gets `.eemts-react-owned`, which hides the legacy children. If the screen throws, the error boundary hands the pane back to the legacy markup, so keep that markup in `portal-shell.php` until the screen has been enabled in production for a full release.
+  3. Sections 3, 4, 6 and 8 apply unchanged: Bootstrap 5.3 classes and `--ee-*` tokens, no accent stripes, no blue focus outlines, 12px/16px radii, dark-mode parity, inline validation, `.table-responsive`, escaping (React escapes text; never use `dangerouslySetInnerHTML` with server data). Scope any new CSS under the screen's own class.
+  4. Retiring a legacy screen happens only after its React screen is enabled site-wide and stable: delete its `state.js` render code and pane markup in the same change, regenerate `state.min.js`, and keep §2.3 (min twins) and Gate 6 (DOM IDs) green.
+  5. Every screen change: `npm run check`, `vendor/bin/phpunit`, commit the rebuilt `assets/react/` files, then `composer build:zip`.

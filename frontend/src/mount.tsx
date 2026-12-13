@@ -1,0 +1,84 @@
+import { Component, StrictMode, type ComponentType, type ErrorInfo, type ReactNode } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { SCREEN_IDS, type ScreenId } from './screens';
+
+/** Class added to a tab pane that React owns; CSS hides the pane's legacy children. */
+export const OWNED_CLASS = 'eemts-react-owned';
+export const ROOT_ATTR = 'data-eemts-react-root';
+
+export interface MountedScreen {
+	id: ScreenId;
+	pane: HTMLElement;
+	root: Root;
+}
+
+function isScreenId(id: string): id is ScreenId {
+	return (SCREEN_IDS as readonly string[]).includes(id);
+}
+
+/**
+ * If a React screen throws, give the pane back to the legacy markup (still present, only hidden),
+ * so a bug in a migrated screen never leaves users with an empty tab.
+ */
+class ScreenBoundary extends Component<{ id: ScreenId; pane: HTMLElement; children: ReactNode }, { failed: boolean }> {
+	override state = { failed: false };
+
+	static getDerivedStateFromError(): { failed: boolean } {
+		return { failed: true };
+	}
+
+	override componentDidCatch(error: Error, info: ErrorInfo): void {
+		this.props.pane.classList.remove(OWNED_CLASS);
+		console.error(`[EEMTS React] "${this.props.id}" screen failed; showing the legacy screen instead.`, error, info.componentStack);
+	}
+
+	override render(): ReactNode {
+		return this.state.failed ? null : this.props.children;
+	}
+}
+
+/**
+ * Mounts every enabled screen that has a React implementation into its legacy pane.
+ * Unknown ids and screens without an implementation are skipped, leaving the legacy UI in place.
+ */
+export function mountScreens(
+	enabled: readonly string[],
+	registry: Partial<Record<ScreenId, ComponentType>>,
+	doc: Document = document,
+): MountedScreen[] {
+	const mounted: MountedScreen[] = [];
+	for (const id of new Set(enabled)) {
+		if (!isScreenId(id)) continue;
+		const Screen = registry[id];
+		const pane = doc.getElementById(`pane-${id}`);
+		if (!Screen || !pane) continue;
+
+		let host = pane.querySelector<HTMLElement>(`:scope > [${ROOT_ATTR}]`);
+		if (!host) {
+			host = doc.createElement('div');
+			host.setAttribute(ROOT_ATTR, id);
+			pane.prepend(host);
+		}
+		pane.classList.add(OWNED_CLASS);
+
+		const root = createRoot(host);
+		root.render(
+			<StrictMode>
+				<ScreenBoundary id={id} pane={pane}>
+					<Screen />
+				</ScreenBoundary>
+			</StrictMode>,
+		);
+		mounted.push({ id, pane, root });
+	}
+	return mounted;
+}
+
+/** Unmounts screens and hands their panes back to the legacy markup. */
+export function unmountScreens(mounted: MountedScreen[]): void {
+	for (const m of mounted) {
+		m.root.unmount();
+		m.pane.classList.remove(OWNED_CLASS);
+		m.pane.querySelector(`:scope > [${ROOT_ATTR}]`)?.remove();
+	}
+}

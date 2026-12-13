@@ -22,9 +22,73 @@ class RbacGuard {
 	 *
 	 * @return array<string, mixed>
 	 */
+	/** @var array<string, array<string, mixed>> Per-request memo: the context is needed by permission callbacks AND handlers. */
+	private static array $context_cache = [];
+
+	/**
+	 * Clears memoized contexts after user, role, or scope changes within the same request.
+	 */
+	public static function flush_context_cache(): void {
+		self::$context_cache = [];
+	}
+
+	/**
+	 * Builds (once per request per email) the full RBAC context.
+	 */
 	public static function build_context_for_email( string $email ): array {
-		global $wpdb;
 		$clean = strtolower( trim( $email ) );
+		if ( isset( self::$context_cache[ $clean ] ) ) {
+			return self::$context_cache[ $clean ];
+		}
+		$ctx = self::compute_context_for_email( $clean );
+		if ( count( self::$context_cache ) > 50 ) {
+			self::$context_cache = [];
+		}
+		self::$context_cache[ $clean ] = $ctx;
+		return $ctx;
+	}
+
+	/**
+	 * Numeric rank of a role scope tier.
+	 */
+	/**
+	 * True when holding this role makes a user a user manager or administrator, either through
+	 * stored capabilities or through the legacy continental comms/admin naming rule applied in
+	 * compute_context_for_email(). Used by RestRoutes so only System Administrators can grant it.
+	 *
+	 * @param array<string, mixed>|null $r_def Role definition from UserManager::get_role_by_name().
+	 */
+	public static function role_grants_user_management( ?array $r_def ): bool {
+		if ( ! $r_def ) {
+			return false;
+		}
+		$caps = (array) ( $r_def['capabilities'] ?? [] );
+		if ( ! empty( $caps['can_manage_users'] ) || ! empty( $caps['can_configure_system'] ) ) {
+			return true;
+		}
+		return self::is_continental_comms_or_admin_role( $r_def );
+	}
+
+	/**
+	 * Legacy naming rule: a DEFINED continent-or-higher tier role whose name contains "continental"
+	 * and "comm" or "admin" receives record editing/approval and user-management powers.
+	 *
+	 * @param array<string, mixed> $r_def
+	 */
+	private static function is_continental_comms_or_admin_role( array $r_def ): bool {
+		$low = strtolower( (string) ( $r_def['name'] ?? '' ) );
+		return self::scope_rank( (string) ( $r_def['scope_level'] ?? 'nation' ) ) >= 3
+			&& false !== strpos( $low, 'continental' )
+			&& ( false !== strpos( $low, 'comm' ) || false !== strpos( $low, 'admin' ) );
+	}
+
+	public static function scope_rank( string $scope_level ): int {
+		$ranks = [ 'church' => 0, 'zone' => 0, 'nation' => 1, 'region' => 2, 'continent' => 3, 'global' => 4 ];
+		return $ranks[ strtolower( $scope_level ) ] ?? 1;
+	}
+
+	private static function compute_context_for_email( string $clean ): array {
+		global $wpdb;
 		if ( $clean === '' || ! is_email( $clean ) ) {
 			return [ 'error' => 'Valid email is required.' ];
 		}
@@ -130,7 +194,7 @@ class RbacGuard {
 		}
 
 		$user_rows = $wpdb->get_results(
-			$wpdb->prepare( "SELECT * FROM {$u_table} WHERE LOWER(email) = %s AND is_active = 1", $clean )
+			$wpdb->prepare( "SELECT * FROM {$u_table} WHERE email = %s AND is_active = 1", $clean )
 		);
 
 		$collected_roles = [];
@@ -213,15 +277,16 @@ class RbacGuard {
 					$is_comms                           = true;
 					$merged_caps['can_archive_stories'] = true;
 				}
-				if ( strpos( $r_low, 'global admin' ) !== false || strpos( $r_low, 'system admin' ) !== false || 'administrator' === $r_low ) {
-					$is_admin = true;
-				}
-				if ( strpos( $r_low, 'continental' ) !== false && strpos( $r_low, 'hope for kids' ) !== false ) {
+				// SECURITY (6.9.1): System Administrator status comes ONLY from a defined role carrying
+				// `can_configure_system` (merged above) or WordPress `manage_options` — never from
+				// substrings of a role name. Continental powers require a DEFINED role at continent+ tier.
+				$r_is_continent_tier = $r_def && self::scope_rank( (string) ( $r_def['scope_level'] ?? 'nation' ) ) >= 3;
+				if ( $r_is_continent_tier && strpos( $r_low, 'continental' ) !== false && strpos( $r_low, 'hope for kids' ) !== false ) {
 					$is_continental_hfk_manager           = true;
 					$merged_caps['can_approve_logistics'] = true;
 					$merged_caps['can_view_reports']      = true;
 				}
-				if ( strpos( $r_low, 'continental' ) !== false && ( strpos( $r_low, 'comm' ) !== false || strpos( $r_low, 'admin' ) !== false ) ) {
+				if ( $r_def && self::is_continental_comms_or_admin_role( $r_def ) ) {
 					$is_continental_comms_or_admin    = true;
 					$merged_caps['can_edit_records']    = true;
 					$merged_caps['can_approve_records'] = true;
@@ -287,11 +352,11 @@ class RbacGuard {
 				}
 			}
 
+			// Global visibility comes from a defined global-tier role (Global Leader, President,
+			// Chief Communications Officer, System Administrator) or an explicit All/Global scope
+			// assigned by an administrator — not from words appearing in a role name.
 			$is_all_scope = $scope_level === 'global'
-				|| strpos( $role_low, 'global' ) !== false
-				|| ( strpos( $role_low, 'president' ) !== false && strpos( $role_low, 'vice' ) === false )
-				|| strpos( $role_low, 'chief comm' ) !== false
-				|| strpos( $role_low, 'admin' ) !== false
+				|| ! empty( $merged_caps['can_configure_system'] )
 				|| in_array( $scope_low, [ 'all', 'global', 'all continents', 'all global' ], true );
 
 			if ( $is_all_scope ) {

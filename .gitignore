@@ -1,0 +1,12 @@
+# Development dependencies and tooling output (never shipped in the plugin ZIP)
+/vendor/
+/.phpunit.cache/
+/.phpunit.result.cache
+/phpunit.xml
+/dist/
+*.zip
+.DS_Store
+Thumbs.db
+
+# React migration toolchain (the built bundle in eemts-ministry-tracker/assets/react/ IS committed)
+/node_modules/

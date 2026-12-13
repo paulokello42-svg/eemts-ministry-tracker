@@ -707,7 +707,7 @@
 		}
 	}
 
-	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('calendar-hub', '6.9.0');
+	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('calendar-hub', '6.9.1');
 	window.EEMTS_CalendarHub = {
 		init: function (providers) {
 			cState.dataProviders = providers || cState.dataProviders;

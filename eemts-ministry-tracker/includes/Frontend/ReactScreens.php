@@ -1,0 +1,141 @@
+<?php
+namespace EEMTS\Frontend;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Screen-by-screen React migration switchboard.
+ *
+ * Each portal tab pane (#pane-<id> in templates/portal-shell.php) can be handed to a React screen
+ * built from frontend/ into assets/react/. A screen is React-rendered when it is enabled here AND
+ * the bundle implements it; otherwise the legacy markup keeps working. With no screens enabled the
+ * bundle is not loaded at all.
+ *
+ * Enable screens for everyone:   wp option update eemts_react_screens '["workshops"]' --format=json
+ *                                (or the `eemts_react_screens` filter)
+ * Preview for one page view:     ?eemts_react=workshops,stories   |   ?eemts_react=all   |   ?eemts_react=off
+ */
+class ReactScreens {
+
+	public const OPTION = 'eemts_react_screens';
+
+	/** Must match SCREEN_IDS in frontend/src/screens/index.ts. */
+	public const SCREENS = [ 'analytics', 'workshops', 'implementations', 'calendar', 'restocks', 'stories', 'admin' ];
+
+	public const JS_FILE  = 'assets/react/eemts-react.min.js';
+	public const CSS_FILE = 'assets/react/eemts-react.min.css';
+
+	/**
+	 * Screens enabled site-wide (option + filter), validated and in canonical order.
+	 *
+	 * @return list<string>
+	 */
+	public static function enabled_screens(): array {
+		$saved = get_option( self::OPTION, [] );
+		$list  = apply_filters( 'eemts_react_screens', is_array( $saved ) ? $saved : [] );
+		return self::sanitize_list( $list );
+	}
+
+	/**
+	 * Screens for the current page view: the site setting, unless the viewer previews with
+	 * ?eemts_react=. The preview only changes which UI renders for that viewer; every REST endpoint
+	 * still enforces its own permissions.
+	 *
+	 * @return list<string>
+	 */
+	public static function screens_for_request(): array {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only UI preview switch.
+		if ( ! isset( $_GET['eemts_react'] ) || ! is_string( $_GET['eemts_react'] ) ) {
+			return self::enabled_screens();
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$raw = strtolower( trim( sanitize_text_field( wp_unslash( $_GET['eemts_react'] ) ) ) );
+		if ( 'off' === $raw || '0' === $raw ) {
+			return [];
+		}
+		if ( 'all' === $raw ) {
+			return self::SCREENS;
+		}
+		return self::sanitize_list( explode( ',', $raw ) );
+	}
+
+	/**
+	 * @param mixed $list
+	 * @return list<string>
+	 */
+	public static function sanitize_list( $list ): array {
+		if ( ! is_array( $list ) ) {
+			return [];
+		}
+		$wanted = [];
+		foreach ( $list as $item ) {
+			if ( is_string( $item ) ) {
+				$wanted[ sanitize_key( $item ) ] = true;
+			}
+		}
+		return array_values( array_filter( self::SCREENS, static fn ( string $id ): bool => isset( $wanted[ $id ] ) ) );
+	}
+
+	public static function bundle_available(): bool {
+		return is_readable( EEMTS_PLUGIN_DIR . self::JS_FILE ) && is_readable( EEMTS_PLUGIN_DIR . self::CSS_FILE );
+	}
+
+	/**
+	 * Screens React will render on this page view ([] when the bundle is missing).
+	 *
+	 * @return list<string>
+	 */
+	public static function active_screens(): array {
+		return self::bundle_available() ? self::screens_for_request() : [];
+	}
+
+	/**
+	 * Versioned asset URL; the file time busts browser and service-worker caches on every rebuild.
+	 */
+	public static function asset_url( string $rel ): string {
+		$mtime = @filemtime( EEMTS_PLUGIN_DIR . $rel );
+		return EEMTS_PLUGIN_URL . $rel . '?ver=' . rawurlencode( EEMTS_VERSION . ( $mtime ? '.' . $mtime : '' ) );
+	}
+
+	/**
+	 * Value for window.EEMTS_CONFIG.react.
+	 *
+	 * @return array{screens: list<string>, available: bool}
+	 */
+	public static function client_config(): array {
+		return [
+			'screens'   => self::active_screens(),
+			'available' => self::bundle_available(),
+		];
+	}
+
+	/** <link> for the React stylesheet, or '' when no screen is active. */
+	public static function style_tag(): string {
+		if ( ! self::active_screens() ) {
+			return '';
+		}
+		return '<link href="' . esc_url( self::asset_url( self::CSS_FILE ) ) . '" rel="stylesheet">' . "\n";
+	}
+
+	/** <script> for the React bundle (must follow state.min.js), or '' when no screen is active. */
+	public static function script_tag(): string {
+		if ( ! self::active_screens() ) {
+			return '';
+		}
+		return '<script src="' . esc_url( self::asset_url( self::JS_FILE ) ) . '"></script>' . "\n";
+	}
+
+	/**
+	 * Bundle URLs for the service-worker precache when screens are enabled site-wide.
+	 *
+	 * @return list<string>
+	 */
+	public static function precache_urls(): array {
+		if ( ! self::bundle_available() || ! self::enabled_screens() ) {
+			return [];
+		}
+		return [ self::asset_url( self::JS_FILE ), self::asset_url( self::CSS_FILE ) ];
+	}
+}

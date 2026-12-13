@@ -11,13 +11,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Installer {
 
 	private const DB_VERSION_OPTION = 'eemts_db_version';
-	private const DB_VERSION        = '6.9.0';
+	private const DB_VERSION        = '6.9.1';
 
 	public static function activate(): void {
 		self::create_tables();
 		self::seed_defaults();
 		self::write_security_shields();
 		self::ensure_cron_scheduled();
+		if ( class_exists( '\EEMTS\Storage\LocalMediaStore' ) ) {
+			\EEMTS\Storage\LocalMediaStore::ensure_story_root_guards();
+		}
 		if ( did_action( 'init' ) ) {
 			self::ensure_portal_page();
 		} else {
@@ -37,6 +40,7 @@ class Installer {
 			} else {
 				add_action( 'init', [ __CLASS__, 'ensure_portal_page' ], 20 );
 			}
+			self::migrate_security_6_9_1();
 			if ( class_exists( '\EEMTS\Storage\DriveBackupWorker' ) ) {
 				\EEMTS\Storage\DriveBackupWorker::deduplicate_story_media();
 			}
@@ -47,6 +51,87 @@ class Installer {
 				}
 			}
 			update_option( self::DB_VERSION_OPTION, self::DB_VERSION );
+		}
+	}
+
+	/**
+	 * One-time 6.9.1 security migration (idempotent; safe to re-run).
+	 *  - Normalises stored emails to lowercase so equality lookups use the email index.
+	 *  - Moves legacy option-stored sessions into the eemts_sessions table.
+	 *  - Encrypts legacy plaintext TOTP secrets at rest.
+	 *  - Removes passkey rows that have no stored public key (they can no longer authenticate).
+	 *  - Logs users whose role strings no longer resolve, since admin status is now capability-based.
+	 *  - Writes the deny-all guard into the story media folder.
+	 */
+	private static function migrate_security_6_9_1(): void {
+		global $wpdb;
+		$p = $wpdb->prefix;
+
+		$wpdb->query( "UPDATE {$p}eemts_users SET email = LOWER(TRIM(email)) WHERE email <> LOWER(TRIM(email))" );
+		$wpdb->query( "UPDATE {$p}eemts_user_passkeys SET user_email = LOWER(TRIM(user_email)) WHERE user_email <> LOWER(TRIM(user_email))" );
+
+		// Legacy sessions (option store) -> table.
+		$legacy = get_option( 'eemts_active_sessions', null );
+		if ( is_array( $legacy ) ) {
+			$now = time();
+			foreach ( $legacy as $hash => $entry ) {
+				if ( ! is_array( $entry ) || empty( $entry['email'] ) || ! preg_match( '/^[a-f0-9]{64}$/', (string) $hash ) ) {
+					continue;
+				}
+				$exp = (int) ( $entry['expires_at'] ?? 0 );
+				if ( $exp <= $now ) {
+					continue;
+				}
+				$wpdb->query(
+					$wpdb->prepare(
+						"INSERT IGNORE INTO {$p}eemts_sessions (token_hash, email, issued_at, last_active, expires_at) VALUES (%s, %s, %d, %d, %d)",
+						(string) $hash,
+						strtolower( trim( (string) $entry['email'] ) ),
+						(int) ( $entry['issued_at'] ?? $now ),
+						(int) ( $entry['last_active'] ?? $now ),
+						$exp
+					)
+				);
+			}
+		}
+		if ( null !== $legacy ) {
+			delete_option( 'eemts_active_sessions' );
+		}
+
+		// Encrypt plaintext TOTP secrets.
+		if ( class_exists( '\EEMTS\Security\Crypto' ) && \EEMTS\Security\Crypto::is_available() ) {
+			$rows = $wpdb->get_results( "SELECT id, totp_secret FROM {$p}eemts_users WHERE totp_secret <> '' AND totp_secret NOT LIKE 'enc:v1:%'" );
+			foreach ( (array) $rows as $r ) {
+				$enc = \EEMTS\Security\Crypto::encrypt( (string) $r->totp_secret );
+				if ( '' !== $enc && 0 === strpos( $enc, 'enc:v1:' ) ) {
+					$wpdb->update( "{$p}eemts_users", [ 'totp_secret' => $enc ], [ 'id' => (int) $r->id ], [ '%s' ], [ '%d' ] );
+				}
+			}
+		}
+
+		// Passkeys registered before signature verification have no public key and must be re-enrolled.
+		$removed = (int) $wpdb->query( "DELETE FROM {$p}eemts_user_passkeys WHERE public_key IS NULL OR public_key = ''" );
+		if ( $removed > 0 && class_exists( '\EEMTS\Logging\SystemLogger' ) ) {
+			\EEMTS\Logging\SystemLogger::caution( 'SECURITY_MIGRATION', sprintf( '%d legacy passkey(s) without a public key were removed; affected users must re-enroll Fingerprint / Face ID.', $removed ) );
+		}
+
+		// Flag users whose roles do not resolve to a defined role.
+		$role_names = array_map( 'strtolower', array_merge( (array) $wpdb->get_col( "SELECT role_name FROM {$p}eemts_roles" ), (array) $wpdb->get_col( "SELECT role_slug FROM {$p}eemts_roles" ) ) );
+		$users      = $wpdb->get_results( "SELECT email, role FROM {$p}eemts_users WHERE is_active = 1" );
+		$unresolved = [];
+		foreach ( (array) $users as $u ) {
+			foreach ( array_filter( array_map( 'trim', explode( ',', (string) $u->role ) ) ) as $rn ) {
+				if ( ! in_array( strtolower( $rn ), $role_names, true ) ) {
+					$unresolved[] = $u->email . ' (' . $rn . ')';
+				}
+			}
+		}
+		if ( $unresolved && class_exists( '\EEMTS\Logging\SystemLogger' ) ) {
+			\EEMTS\Logging\SystemLogger::caution( 'SECURITY_MIGRATION', 'Users with undefined role names (no longer treated as admin by name): ' . implode( ', ', array_slice( $unresolved, 0, 50 ) ) );
+		}
+
+		if ( class_exists( '\EEMTS\Storage\LocalMediaStore' ) ) {
+			\EEMTS\Storage\LocalMediaStore::ensure_story_root_guards();
 		}
 	}
 
@@ -110,6 +195,9 @@ class Installer {
 		$daily_flag = 'eemts_maint_ran_' . $today;
 		if ( ! get_transient( $daily_flag ) ) {
 			set_transient( $daily_flag, 1, 86400 );
+			if ( class_exists( '\EEMTS\Auth\SessionManager' ) ) {
+				\EEMTS\Auth\SessionManager::purge_expired_sessions();
+			}
 			$overdue_cnt = (int) $wpdb->get_var(
 				$wpdb->prepare(
 					"SELECT COUNT(id) FROM {$p}eemts_implementations WHERE status = 'Currently Ongoing' AND grad_date IS NOT NULL AND grad_date <> '' AND grad_date < %s",
@@ -302,7 +390,7 @@ class Installer {
 			pin_hash VARCHAR(255) NOT NULL DEFAULT '',
 			pin_updated_at DATETIME NULL,
 			email_verified_at DATETIME NULL,
-			totp_secret VARCHAR(64) NOT NULL DEFAULT '',
+			totp_secret VARCHAR(255) NOT NULL DEFAULT '',
 			totp_enabled TINYINT(1) NOT NULL DEFAULT 0,
 			totp_backup_codes LONGTEXT NULL,
 			login_count INT UNSIGNED NOT NULL DEFAULT 0,
@@ -351,6 +439,7 @@ class Installer {
 			KEY nation_id (nation_id),
 			KEY status (status),
 			KEY status_retry (status, next_retry_at),
+			KEY church_id (church_id),
 			KEY idx_nat_prog_status (nation_id, program_id, status),
 			KEY idx_nat_start (nation_id, start_date)
 		) {$charset};";
@@ -393,6 +482,7 @@ class Installer {
 			KEY program_id (program_id),
 			KEY nation_id (nation_id),
 			KEY status (status),
+			KEY church_id (church_id),
 			KEY idx_nat_prog_status (nation_id, program_id, status),
 			KEY idx_nat_start (nation_id, start_date)
 		) {$charset};";
@@ -729,6 +819,8 @@ class Installer {
 			user_email VARCHAR(190) NOT NULL,
 			credential_id VARCHAR(255) NOT NULL,
 			public_key LONGTEXT NULL,
+			public_key_alg INT NOT NULL DEFAULT 0,
+			sign_count BIGINT UNSIGNED NOT NULL DEFAULT 0,
 			device_label VARCHAR(120) NOT NULL DEFAULT 'Biometric Device',
 			last_ip VARCHAR(64) NOT NULL DEFAULT '',
 			last_ua_hash VARCHAR(64) NOT NULL DEFAULT '',
@@ -737,6 +829,19 @@ class Installer {
 			PRIMARY KEY  (id),
 			KEY user_email (user_email),
 			KEY credential_id (credential_id)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_sessions (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			token_hash VARCHAR(64) NOT NULL,
+			email VARCHAR(190) NOT NULL,
+			issued_at BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			last_active BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			expires_at BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			PRIMARY KEY  (id),
+			UNIQUE KEY token_hash (token_hash),
+			KEY email (email),
+			KEY expires_at (expires_at)
 		) {$charset};";
 
 		foreach ( $sql as $query ) {

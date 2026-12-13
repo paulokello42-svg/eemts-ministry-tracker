@@ -192,7 +192,7 @@ window.EEMTS_Analytics = (() => {
 
 	function render({ workshops, implementations, inventory, categoryLabels, scopeLabel, periodLabel, activeProgramId }) {
 		const tr = (s) => (window.EEMTS_I18N ? window.EEMTS_I18N.d(s) : s);
-		const esc = (s) => (window.EEMTS_UI ? window.EEMTS_UI.escapeHtml(s) : String(s ?? ''));
+		const esc = (s) => (window.EEMTS_UI ? window.EEMTS_UI.escapeHtml(s) : String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]));
 
 		const periodPill = document.getElementById('eemts-analytics-period-pill');
 		if (periodPill) periodPill.innerHTML = `<i data-lucide="calendar" class="eemts-icon-xs me-1"></i> ${esc(periodLabel || 'All Time')}`;

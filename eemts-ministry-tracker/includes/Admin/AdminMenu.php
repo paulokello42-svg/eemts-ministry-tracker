@@ -26,6 +26,7 @@ class AdminMenu {
 		add_action( 'admin_menu', [ __CLASS__, 'register_menus' ] );
 		add_action( 'admin_head', [ __CLASS__, 'render_admin_menu_icon_css' ] );
 		add_action( 'admin_enqueue_scripts', [ __CLASS__, 'enqueue_admin_assets' ] );
+		add_filter( 'script_loader_tag', [ __CLASS__, 'add_cdn_sri_attributes' ], 10, 2 );
 		add_action( 'admin_post_eemts_save_program', [ __CLASS__, 'post_save_program' ] );
 		add_action( 'admin_post_eemts_save_continent', [ __CLASS__, 'post_save_continent' ] );
 		add_action( 'admin_post_eemts_save_region', [ __CLASS__, 'post_save_region' ] );
@@ -68,6 +69,15 @@ class AdminMenu {
 		add_action( 'admin_post_eemts_export_analytics_csv', [ __CLASS__, 'post_export_analytics_csv' ] );
 		add_action( 'admin_post_eemts_run_data_import', [ __CLASS__, 'post_run_data_import' ] );
 		add_action( 'admin_post_eemts_cleanup_zero_inventory', [ __CLASS__, 'post_cleanup_zero_inventory' ] );
+		// Any EEMTS admin-post write invalidates short-lived portal read caches (e.g. /governance).
+		add_action( 'admin_init', [ __CLASS__, 'maybe_bump_data_version' ], 1 );
+	}
+
+	public static function maybe_bump_data_version(): void {
+		$action = isset( $_POST['action'] ) ? sanitize_key( wp_unslash( (string) $_POST['action'] ) ) : '';
+		if ( '' !== $action && 0 === strpos( $action, 'eemts_' ) && current_user_can( 'manage_options' ) && class_exists( '\EEMTS\Api\RestRoutes' ) ) {
+			\EEMTS\Api\RestRoutes::bump_data_version();
+		}
 	}
 
 	public static function enqueue_admin_assets( string $hook ): void {
@@ -77,8 +87,24 @@ class AdminMenu {
 		wp_enqueue_media();
 		wp_enqueue_style( 'eemts-admin-inter', 'https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&display=swap', [], EEMTS_VERSION );
 		wp_enqueue_style( 'eemts-admin-css', EEMTS_PLUGIN_URL . 'assets/css/eemts-admin.min.css', [ 'eemts-admin-inter' ], EEMTS_VERSION );
-		wp_enqueue_script( 'eemts-lucide', 'https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js', [], '0.469.0', true );
-		wp_enqueue_script( 'eemts-admin-chartjs', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', [], '4.6.2', true );
+		// Version is pinned in the URL; null keeps WordPress from appending ?ver= so the SRI hash always matches.
+		wp_enqueue_script( 'eemts-lucide', 'https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js', [], null, true );
+		wp_enqueue_script( 'eemts-admin-chartjs', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', [], null, true );
+	}
+
+	/**
+	 * Adds Subresource Integrity to the version-pinned CDN scripts so a compromised CDN cannot
+	 * inject code into wp-admin.
+	 */
+	public static function add_cdn_sri_attributes( string $tag, string $handle ): string {
+		$sri = [
+			'eemts-lucide'         => 'sha384-hJnF5AwidE18GSWTAGHv3ByzzvfNZ1Tcx5y1UUV3WkauuMCEzBJBMSwSt/PUPXnM',
+			'eemts-admin-chartjs'  => 'sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4',
+		];
+		if ( ! isset( $sri[ $handle ] ) || false !== strpos( $tag, 'integrity=' ) ) {
+			return $tag;
+		}
+		return str_replace( ' src=', ' integrity="' . esc_attr( $sri[ $handle ] ) . '" crossorigin="anonymous" src=', $tag );
 	}
 
 	public static function register_menus(): void {
@@ -4410,7 +4436,8 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 					'can_manage_users'          => ! empty( $_POST['can_manage_users'] ),
 				],
 			],
-			self::actor_meta()
+			self::actor_meta(),
+			true
 		);
 		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=users&updated=1' ) );
 		exit;
@@ -4443,6 +4470,14 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		);
 
 		$redirect_args = [ 'page' => 'eemts-dashboard', 'tab' => 'users', 'updated' => '1' ];
+		if ( isset( $res['error'] ) ) {
+			$redirect_args = [
+				'page'         => 'eemts-dashboard',
+				'tab'          => 'users',
+				'welcome_mail' => 'fail',
+				'welcome_msg'  => 'User was not saved: ' . (string) $res['error'],
+			];
+		}
 		if ( $send_welcome && ! isset( $res['error'] ) ) {
 			if ( ! empty( $res['welcome_email_sent'] ) ) {
 				$redirect_args['welcome_mail'] = 'ok';
@@ -4672,6 +4707,30 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 			$msg = sprintf( 'FAILED via %s: %s', $res['transport'], $res['error'] ?: 'wp_mail() returned false.' );
 			wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=' . $ret_tab . '&tpl=' . rawurlencode( $tpl_key ) . '&mail_test=fail&mail_msg=' . rawurlencode( $msg ) ) );
 		}
+		exit;
+	}
+
+	/**
+	 * Runs the non-sending SMTP socket / TLS / EHLO pre-flight probe against the saved SMTP settings.
+	 */
+	public static function post_probe_smtp(): void {
+		check_admin_referer( 'eemts_probe_smtp_nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Unauthorized' );
+		}
+		$cfg = SmtpMailer::get_settings();
+		$res = SmtpMailer::probe_smtp_endpoint(
+			(string) ( $cfg['host'] ?? '' ),
+			(int) ( $cfg['port'] ?? 0 ),
+			(string) ( $cfg['encryption'] ?? 'tls' )
+		);
+		$msg = sprintf(
+			'SMTP probe %s: %s (%dms)',
+			! empty( $res['ok'] ) ? 'passed' : 'FAILED',
+			(string) ( $res['message'] ?? '' ),
+			(int) ( $res['latency_ms'] ?? 0 )
+		);
+		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=mail&mail_test=' . ( ! empty( $res['ok'] ) ? 'ok' : 'fail' ) . '&mail_msg=' . rawurlencode( $msg ) ) );
 		exit;
 	}
 
@@ -5058,6 +5117,12 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		}
 		foreach ( [ 'd-M-Y', 'j-M-Y', 'd/m/Y', 'm/d/Y', 'd-m-Y', 'm-d-Y', 'M d, Y', 'F d, Y', 'Y/m/d', 'd.m.Y' ] as $fmt ) {
 			$dt = \DateTimeImmutable::createFromFormat( '!' . $fmt, $val );
+			// Reject overflowed dates (e.g. "02/13/2025" as d/m/Y rolling into 2026-01-02, or 31 Feb)
+			// so the next format gets a chance instead of silently importing the wrong date.
+			$errs = \DateTimeImmutable::getLastErrors();
+			if ( is_array( $errs ) && ( $errs['warning_count'] > 0 || $errs['error_count'] > 0 ) ) {
+				continue;
+			}
 			if ( $dt instanceof \DateTimeImmutable ) {
 				return $dt->format( 'Y-m-d' );
 			}
@@ -5980,7 +6045,7 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 					$u_scope = sanitize_text_field( (string) ( $mapped['jurisdiction_scope'] ?? $u_nat ) );
 					$is_c    = in_array( strtolower( trim( (string) ( $mapped['is_comms'] ?? '' ) ) ), [ '1', 'yes', 'true' ], true ) || stripos( $u_role, 'communications' ) !== false ? 1 : 0;
 
-					$ex_u = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t_users} WHERE LOWER(email) = %s LIMIT 1", $u_email ) );
+					$ex_u = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t_users} WHERE email = %s LIMIT 1", $u_email ) );
 					$u_data = [
 						'full_name'          => $u_name,
 						'first_name'         => $u_first,

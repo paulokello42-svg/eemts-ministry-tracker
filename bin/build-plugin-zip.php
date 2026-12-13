@@ -1,0 +1,158 @@
+<?php
+/**
+ * Builds the distributable plugin ZIP: dist/eemts-ministry-tracker-vX.Y.Z.zip
+ *
+ * Usage:  php bin/build-plugin-zip.php [--out=<dir>]      (or: composer build:zip)
+ *
+ * Only files under eemts-ministry-tracker/ are packaged, rooted at "eemts-ministry-tracker/".
+ * Development files (tests/, vendor/, Composer and PHPUnit config, caches, VCS metadata, previous
+ * ZIPs) are excluded even if someone copies them into the plugin folder. The build fails unless the
+ * archive holds exactly EEMTS_ZIP_EXPECTED_FILES non-empty files (CLAUDE.md §2.5 / Gate 1) and the
+ * React bundle (assets/react/) is a production build.
+ */
+
+declare( strict_types=1 );
+
+const EEMTS_ZIP_PLUGIN_SLUG     = 'eemts-ministry-tracker';
+const EEMTS_ZIP_EXPECTED_FILES  = 68;
+const EEMTS_ZIP_REACT_BUNDLE    = 'assets/react/eemts-react.min.js';
+
+/**
+ * True when a path (relative to the plugin folder, forward slashes) must never ship.
+ */
+function eemts_zip_should_exclude( string $rel_path ): bool {
+	$rel_path = ltrim( str_replace( '\\', '/', $rel_path ), '/' );
+	$segments = explode( '/', $rel_path );
+	$basename = strtolower( (string) end( $segments ) );
+
+	$excluded_dirs = [ 'tests', 'test', 'vendor', 'node_modules', '.git', '.github', '.idea', '.vscode', '.phpunit.cache', 'dist', 'bin', '.claude' ];
+	// React sources live at the repository root; only a top-level frontend/ is dev-only (includes/Frontend/ ships).
+	if ( count( $segments ) > 1 && 'frontend' === $segments[0] ) {
+		return true;
+	}
+	foreach ( array_slice( $segments, 0, -1 ) as $dir ) {
+		if ( in_array( strtolower( $dir ), $excluded_dirs, true ) ) {
+			return true;
+		}
+	}
+
+	$excluded_files = [
+		'composer.json', 'composer.lock', 'phpunit.xml', 'phpunit.xml.dist', '.phpunit.result.cache',
+		'.gitignore', '.gitattributes', '.editorconfig', '.ds_store', 'thumbs.db', 'package.json',
+		'package-lock.json', 'audit_report.md', 'patchwork.json', 'vite.config.ts', 'tsconfig.json',
+	];
+	if ( in_array( $basename, $excluded_files, true ) ) {
+		return true;
+	}
+
+	return (bool) preg_match( '/\.(zip|log|bak|tmp|swp)$|~$/', $basename );
+}
+
+/**
+ * Lists the files to package as [ zip entry name => absolute path ], sorted.
+ *
+ * @return array<string, string>
+ */
+function eemts_zip_collect_files( string $plugin_dir ): array {
+	$plugin_dir = rtrim( str_replace( '\\', '/', $plugin_dir ), '/' );
+	$files      = [];
+	$iterator   = new RecursiveIteratorIterator(
+		new RecursiveDirectoryIterator( $plugin_dir, FilesystemIterator::SKIP_DOTS ),
+		RecursiveIteratorIterator::LEAVES_ONLY
+	);
+	foreach ( $iterator as $file ) {
+		/** @var SplFileInfo $file */
+		if ( ! $file->isFile() || $file->isLink() ) {
+			continue;
+		}
+		$abs = str_replace( '\\', '/', $file->getPathname() );
+		$rel = substr( $abs, strlen( $plugin_dir ) + 1 );
+		if ( eemts_zip_should_exclude( $rel ) ) {
+			continue;
+		}
+		$files[ EEMTS_ZIP_PLUGIN_SLUG . '/' . $rel ] = $abs;
+	}
+	ksort( $files, SORT_STRING );
+	return $files;
+}
+
+/**
+ * The React bundle must exist and be a production build (`npm run build`, not `npm run watch`).
+ */
+function eemts_zip_assert_react_bundle( string $plugin_dir ): void {
+	$bundle = rtrim( str_replace( '\\', '/', $plugin_dir ), '/' ) . '/' . EEMTS_ZIP_REACT_BUNDLE;
+	if ( ! is_file( $bundle ) ) {
+		throw new RuntimeException( 'React bundle missing: run `npm ci && npm run build` at the repository root.' );
+	}
+	if ( ! preg_match( '/build:\s*[`"\x27]production[`"\x27]/', (string) file_get_contents( $bundle ) ) ) {
+		throw new RuntimeException( 'React bundle is a development build: run `npm run build` before packaging.' );
+	}
+}
+
+function eemts_zip_read_version( string $plugin_dir ): string {
+	$main = (string) file_get_contents( $plugin_dir . '/' . EEMTS_ZIP_PLUGIN_SLUG . '.php' );
+	if ( ! preg_match( "/define\(\s*'EEMTS_VERSION',\s*'(\d+\.\d+\.\d+)'\s*\)/", $main, $m ) ) {
+		throw new RuntimeException( 'Could not read EEMTS_VERSION from the main plugin file.' );
+	}
+	return $m[1];
+}
+
+/**
+ * Builds the ZIP and returns its path. Throws on any problem (nothing is left half-written).
+ */
+function eemts_zip_build( string $plugin_dir, string $out_dir, int $expected = EEMTS_ZIP_EXPECTED_FILES ): string {
+	if ( ! class_exists( ZipArchive::class ) ) {
+		throw new RuntimeException( 'The PHP zip extension is required.' );
+	}
+	$files = eemts_zip_collect_files( $plugin_dir );
+
+	$empty = array_keys( array_filter( $files, static fn ( string $abs ): bool => 0 === filesize( $abs ) ) );
+	if ( $empty ) {
+		throw new RuntimeException( 'Empty files would ship: ' . implode( ', ', $empty ) );
+	}
+	eemts_zip_assert_react_bundle( $plugin_dir );
+	if ( $expected > 0 && count( $files ) !== $expected ) {
+		throw new RuntimeException( sprintf( 'Expected %d files but found %d. Update the count (CLAUDE.md §2.5) if a file was added or removed on purpose.', $expected, count( $files ) ) );
+	}
+
+	if ( ! is_dir( $out_dir ) && ! mkdir( $out_dir, 0775, true ) && ! is_dir( $out_dir ) ) {
+		throw new RuntimeException( "Cannot create output directory {$out_dir}" );
+	}
+	$zip_path = rtrim( $out_dir, '/\\' ) . '/' . EEMTS_ZIP_PLUGIN_SLUG . '-v' . eemts_zip_read_version( $plugin_dir ) . '.zip';
+	$tmp_path = $zip_path . '.tmp';
+	@unlink( $tmp_path );
+
+	$zip = new ZipArchive();
+	if ( true !== $zip->open( $tmp_path, ZipArchive::CREATE | ZipArchive::OVERWRITE ) ) {
+		throw new RuntimeException( "Cannot write {$tmp_path}" );
+	}
+	foreach ( $files as $entry => $abs ) {
+		$zip->addFile( $abs, $entry );
+	}
+	$zip->close();
+
+	if ( ! rename( $tmp_path, $zip_path ) ) {
+		@unlink( $tmp_path );
+		throw new RuntimeException( "Cannot move archive into place at {$zip_path}" );
+	}
+	return $zip_path;
+}
+
+// Run only when executed directly (the test suite includes this file to test the functions).
+if ( PHP_SAPI === 'cli' && isset( $argv[0] ) && realpath( $argv[0] ) === __FILE__ ) {
+	$root    = dirname( __DIR__ );
+	$out_dir = $root . '/dist';
+	foreach ( array_slice( $argv, 1 ) as $arg ) {
+		if ( 0 === strpos( $arg, '--out=' ) ) {
+			$out_dir = substr( $arg, 6 );
+		}
+	}
+	try {
+		$path = eemts_zip_build( $root . '/' . EEMTS_ZIP_PLUGIN_SLUG, $out_dir );
+		fwrite( STDOUT, "Built {$path} (" . EEMTS_ZIP_EXPECTED_FILES . " files)\n" );
+		exit( 0 );
+	} catch ( Throwable $e ) {
+		fwrite( STDERR, 'Build failed: ' . $e->getMessage() . "\n" );
+		exit( 1 );
+	}
+}

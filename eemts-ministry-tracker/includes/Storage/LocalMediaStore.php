@@ -1,6 +1,7 @@
 <?php
 namespace EEMTS\Storage;
 
+use EEMTS\Auth\SessionManager;
 use EEMTS\Logging\SystemLogger;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -11,6 +12,8 @@ class LocalMediaStore {
 
 	private const BASE_SUBDIR = 'eemts-stories';
 	private const MAX_BYTES   = 41943040; // 40 MB
+	private const SIG_WINDOW  = 3600;     // Signed media URLs change at most hourly (browser-cacheable).
+	private const SIG_WINDOWS = 7;        // ...and stay valid for 6-7 hours (always capped by the session).
 
 	private const ALLOWED_MIME_EXT = [
 		'image/jpeg'      => 'jpg',
@@ -22,8 +25,174 @@ class LocalMediaStore {
 		'video/webm'      => 'webm',
 	];
 
+	/**
+	 * Absolute path of the field-story media root (wp-content/uploads/eemts-stories).
+	 */
+	public static function media_root(): string {
+		$upload_dir = wp_upload_dir();
+		return trailingslashit( $upload_dir['basedir'] ) . self::BASE_SUBDIR;
+	}
+
+	/**
+	 * Field-story media (which may depict children under the Child Safeguarding policy) is
+	 * never served directly: the folder denies all web access on Apache/LiteSpeed and files
+	 * are streamed only through the authenticated GET /eemts/v1/media/{id} endpoint.
+	 * nginx ignores .htaccess — see docs/ADMIN-GUIDE.md for the equivalent location rule.
+	 */
+	public static function ensure_story_root_guards(): void {
+		$root = self::media_root();
+		if ( ! wp_mkdir_p( $root ) ) {
+			return;
+		}
+		$index_file = trailingslashit( $root ) . 'index.php';
+		if ( ! file_exists( $index_file ) ) {
+			@file_put_contents( $index_file, "<?php\n// Silence is golden.\n" );
+		}
+		$ht_file  = trailingslashit( $root ) . '.htaccess';
+		$existing = file_exists( $ht_file ) ? (string) @file_get_contents( $ht_file ) : '';
+		if ( false === strpos( $existing, 'EEMTS-DENY-ALL' ) ) {
+			$rules = "# EEMTS-DENY-ALL: field-story media is streamed only via the authenticated REST endpoint.\n"
+				. "Options -Indexes\n"
+				. "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n"
+				. "<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n";
+			@file_put_contents( $ht_file, $rules );
+		}
+	}
+
+	/**
+	 * URL the portal should use for a media row: the authenticated streaming endpoint for
+	 * files stored under the protected media root, otherwise the stored (external) URL.
+	 *
+	 * @param array<string, mixed>|object $row Media row with id, local_path, local_url.
+	 */
+	public static function client_url( $row ): string {
+		$r     = (array) $row;
+		$id    = (int) ( $r['id'] ?? 0 );
+		$path  = (string) ( $r['local_path'] ?? '' );
+		$url   = (string) ( $r['local_url'] ?? '' );
+		$root  = wp_normalize_path( self::media_root() );
+		if ( $id > 0 && '' !== $path && 0 === strpos( wp_normalize_path( $path ), trailingslashit( $root ) ) ) {
+			$endpoint = rest_url( 'eemts/v1/media/' . $id );
+			$signed   = self::signed_media_query( $id );
+			return $signed ? add_query_arg( $signed, $endpoint ) : $endpoint;
+		}
+		return $url;
+	}
+
+	/**
+	 * <img> and <video> tags cannot send the X-EEMTS-Session header, so on hosts that strip the
+	 * session cookie a plain /media/{id} request arrives signed out. The signature binds the media id,
+	 * an expiry and the viewer's live session; GET /media/{id} still applies that viewer's consent and
+	 * jurisdiction checks, and the URL stops working as soon as the session ends.
+	 *
+	 * @return array{exp?: int, sh?: string, sig?: string}
+	 */
+	public static function signed_media_query( int $id ): array {
+		$token_hash = SessionManager::current_token_hash();
+		if ( $id <= 0 || '' === $token_hash ) {
+			return [];
+		}
+		$exp = ( intdiv( time(), self::SIG_WINDOW ) + self::SIG_WINDOWS ) * self::SIG_WINDOW;
+		return [
+			'exp' => $exp,
+			'sh'  => $token_hash,
+			'sig' => self::media_signature( $id, $exp, $token_hash ),
+		];
+	}
+
+	/**
+	 * Email of the viewer a signed media URL was issued to, or '' when the signature is invalid, expired,
+	 * issued for another media item, or the session has ended.
+	 *
+	 * @param mixed $exp
+	 * @param mixed $token_hash
+	 * @param mixed $sig
+	 */
+	public static function verify_signed_media( int $id, $exp, $token_hash, $sig ): string {
+		$exp        = is_numeric( $exp ) ? (int) $exp : 0;
+		$token_hash = is_string( $token_hash ) ? $token_hash : '';
+		$sig        = is_string( $sig ) ? $sig : '';
+		$now        = time();
+		if ( $id <= 0 || $exp < $now || $exp > $now + ( self::SIG_WINDOWS + 1 ) * self::SIG_WINDOW ) {
+			return '';
+		}
+		if ( ! preg_match( '/^[a-f0-9]{64}$/', $token_hash ) || ! preg_match( '/^[a-f0-9]{64}$/', $sig ) ) {
+			return '';
+		}
+		if ( ! hash_equals( self::media_signature( $id, $exp, $token_hash ), $sig ) ) {
+			return '';
+		}
+		return SessionManager::email_for_token_hash( $token_hash );
+	}
+
+	private static function media_signature( int $id, int $exp, string $token_hash ): string {
+		return hash_hmac( 'sha256', 'media|' . $id . '|' . $exp . '|' . $token_hash, wp_salt( 'auth' ) );
+	}
+
+	/**
+	 * Streams a protected media file (with HTTP Range support for video) and exits.
+	 * Authorization is enforced by the caller.
+	 */
+	public static function stream_file( string $path, string $mime ): void {
+		$root = trailingslashit( wp_normalize_path( (string) realpath( self::media_root() ) ) );
+		$real = wp_normalize_path( (string) realpath( $path ) );
+		if ( '' === $real || 0 !== strpos( $real, $root ) || ! is_file( $real ) || ! is_readable( $real ) ) {
+			status_header( 404 );
+			exit;
+		}
+		$size  = (int) filesize( $real );
+		$start = 0;
+		$end   = $size - 1;
+		$range = isset( $_SERVER['HTTP_RANGE'] ) ? (string) $_SERVER['HTTP_RANGE'] : '';
+		if ( '' !== $range && preg_match( '/bytes=(\d*)-(\d*)/', $range, $m ) ) {
+			if ( '' !== $m[1] ) {
+				$start = (int) $m[1];
+				$end   = '' !== $m[2] ? min( (int) $m[2], $size - 1 ) : $size - 1;
+			} elseif ( '' !== $m[2] ) {
+				$start = max( 0, $size - (int) $m[2] );
+			}
+			if ( $start > $end || $start >= $size ) {
+				status_header( 416 );
+				header( 'Content-Range: bytes */' . $size );
+				exit;
+			}
+			status_header( 206 );
+			header( 'Content-Range: bytes ' . $start . '-' . $end . '/' . $size );
+		} else {
+			status_header( 200 );
+		}
+		$length = $end - $start + 1;
+		nocache_headers();
+		header( 'Cache-Control: private, max-age=300' );
+		header( 'Content-Type: ' . ( in_array( $mime, array_keys( self::ALLOWED_MIME_EXT ), true ) ? $mime : 'application/octet-stream' ) );
+		header( 'Content-Length: ' . $length );
+		header( 'Accept-Ranges: bytes' );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Content-Disposition: inline' );
+		$fh = fopen( $real, 'rb' );
+		if ( false === $fh ) {
+			exit;
+		}
+		fseek( $fh, $start );
+		$left = $length;
+		while ( $left > 0 && ! feof( $fh ) ) {
+			$chunk = fread( $fh, (int) min( 8192, $left ) );
+			if ( false === $chunk ) {
+				break;
+			}
+			echo $chunk; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- binary media stream.
+			$left -= strlen( $chunk );
+		}
+		fclose( $fh );
+		exit;
+	}
+
 	private static function ensure_upload_guards( string $root_dir ): void {
 		if ( ! wp_mkdir_p( $root_dir ) ) {
+			return;
+		}
+		if ( wp_normalize_path( $root_dir ) === wp_normalize_path( self::media_root() ) ) {
+			self::ensure_story_root_guards();
 			return;
 		}
 		$index_file = trailingslashit( $root_dir ) . 'index.php';
@@ -216,7 +385,8 @@ class LocalMediaStore {
 
 			$safe_ext  = self::ALLOWED_MIME_EXT[ $real_mime ];
 			$base_stem = pathinfo( $orig_name, PATHINFO_FILENAME ) ?: ( 'media_' . ( $idx + 1 ) );
-			$dest_name = sanitize_file_name( $record_code . '_' . time() . '_' . $idx . '_' . $base_stem . '.' . $safe_ext );
+			// Unguessable component (128-bit) so files cannot be enumerated even where .htaccess is ignored.
+			$dest_name = sanitize_file_name( $record_code . '_' . bin2hex( random_bytes( 16 ) ) . '_' . $idx . '_' . $base_stem . '.' . $safe_ext );
 			$dest_path = trailingslashit( $abs_dir ) . $dest_name;
 			$dest_url  = trailingslashit( $base_url ) . $dest_name;
 

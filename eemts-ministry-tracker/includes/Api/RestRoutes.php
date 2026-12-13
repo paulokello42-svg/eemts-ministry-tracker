@@ -22,9 +22,107 @@ class RestRoutes {
 
 	public const NAMESPACE = 'eemts/v1';
 
+	/**
+	 * Routes exempt from the CSRF header check: pre-authentication endpoints (they never act on
+	 * an existing session) and fire-and-forget telemetry/log beacons (navigator.sendBeacon cannot
+	 * set headers; these only append diagnostics).
+	 */
+	private const CSRF_EXEMPT_ROUTES = [
+		'/eemts/v1/auth/login/initiate',
+		'/eemts/v1/auth/pin/verify',
+		'/eemts/v1/auth/pin/forgot',
+		'/eemts/v1/auth/pin/reset-complete',
+		'/eemts/v1/auth/passkey/challenge',
+		'/eemts/v1/auth/passkey/verify',
+		'/eemts/v1/auth/totp/verify',
+		'/eemts/v1/auth/first-setup/verify',
+		'/eemts/v1/auth/google',
+		'/eemts/v1/auth/otp/request',
+		'/eemts/v1/auth/otp/verify',
+		'/eemts/v1/telemetry/track',
+		'/eemts/v1/telemetry/batch',
+		'/eemts/v1/logs/client',
+	];
+
 	public static function init(): void {
 		add_filter( 'rest_authentication_errors', [ __CLASS__, 'allow_otp_session_rest_auth' ], 120 );
+		add_filter( 'rest_pre_dispatch', [ __CLASS__, 'enforce_csrf' ], 5, 3 );
+		add_filter( 'rest_post_dispatch', [ __CLASS__, 'bump_data_version_after_write' ], 20, 3 );
 		add_action( 'rest_api_init', [ __CLASS__, 'register_routes' ] );
+	}
+
+	/**
+	 * Rejects cookie-authenticated state-changing EEMTS requests that lack the per-session
+	 * X-EEMTS-CSRF token (SameSite=Lax alone does not stop same-site sibling-subdomain CSRF).
+	 *
+	 * @param mixed            $result
+	 * @param \WP_REST_Server  $server
+	 * @param \WP_REST_Request $request
+	 * @return mixed
+	 */
+	public static function enforce_csrf( $result, $server, $request ) {
+		if ( null !== $result || ! ( $request instanceof \WP_REST_Request ) ) {
+			return $result;
+		}
+		$route = (string) $request->get_route();
+		if ( strpos( $route, '/eemts/v1/' ) !== 0 || in_array( $route, self::CSRF_EXEMPT_ROUTES, true ) ) {
+			return $result;
+		}
+		if ( SessionManager::request_passes_csrf( $request ) ) {
+			return $result;
+		}
+		return new \WP_Error(
+			'eemts_csrf_invalid',
+			'Your session security token is missing or expired. Please refresh the page and try again.',
+			[ 'status' => 403 ]
+		);
+	}
+
+	/**
+	 * Bumps a global data version after any successful EEMTS write so short-lived read caches
+	 * (e.g. /governance) are invalidated immediately.
+	 *
+	 * @param \WP_REST_Response|\WP_HTTP_Response|\WP_Error|mixed $response
+	 * @param \WP_REST_Server  $server
+	 * @param \WP_REST_Request $request
+	 * @return mixed
+	 */
+	public static function bump_data_version_after_write( $response, $server, $request ) {
+		if ( ! ( $request instanceof \WP_REST_Request ) ) {
+			return $response;
+		}
+		$route  = (string) $request->get_route();
+		$method = strtoupper( (string) $request->get_method() );
+		if ( strpos( $route, '/eemts/v1/' ) !== 0 || in_array( $method, [ 'GET', 'HEAD', 'OPTIONS' ], true ) ) {
+			return $response;
+		}
+		if ( 0 === strpos( $route, '/eemts/v1/auth/' ) || 0 === strpos( $route, '/eemts/v1/telemetry/' ) || '/eemts/v1/logs/client' === $route || '/eemts/v1/translate' === $route ) {
+			return $response;
+		}
+		$status = ( $response instanceof \WP_HTTP_Response ) ? (int) $response->get_status() : 0;
+		if ( $status >= 200 && $status < 300 ) {
+			self::bump_data_version();
+		}
+		return $response;
+	}
+
+	public static function bump_data_version(): void {
+		update_option( 'eemts_data_version', (string) microtime( true ), false );
+	}
+
+	private static function data_version(): string {
+		return (string) get_option( 'eemts_data_version', '0' );
+	}
+
+	/**
+	 * Strict portal-administrator gate (System Administrator role or WordPress manage_options).
+	 */
+	public static function require_portal_admin( \WP_REST_Request $request ): bool {
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+		$ctx = self::current_context();
+		return ! isset( $ctx['error'] ) && ! empty( $ctx['isAdmin'] );
 	}
 
 	public static function allow_otp_session_rest_auth( $errors ) {
@@ -114,7 +212,7 @@ class RestRoutes {
 		register_rest_route( $ns, '/auth/passkey/register', [
 			'methods'             => 'POST',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_passkey_register' ], $req ); },
-			'permission_callback' => '__return_true',
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/auth/passkey/verify', [
@@ -126,19 +224,19 @@ class RestRoutes {
 		register_rest_route( $ns, '/auth/totp/setup', [
 			'methods'             => 'POST',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_totp_setup' ], $req ); },
-			'permission_callback' => '__return_true',
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/auth/totp/enable', [
 			'methods'             => 'POST',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_totp_enable' ], $req ); },
-			'permission_callback' => '__return_true',
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/auth/totp/disable', [
 			'methods'             => 'POST',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_totp_disable' ], $req ); },
-			'permission_callback' => '__return_true',
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/auth/totp/verify', [
@@ -156,31 +254,31 @@ class RestRoutes {
 		register_rest_route( $ns, '/auth/pin/change', [
 			'methods'             => 'POST',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_pin_change' ], $req ); },
-			'permission_callback' => '__return_true',
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/auth/passkey/list', [
 			'methods'             => 'GET',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_passkey_list' ], $req ); },
-			'permission_callback' => '__return_true',
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/auth/passkey/revoke', [
 			'methods'             => 'POST',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_passkey_revoke' ], $req ); },
-			'permission_callback' => '__return_true',
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/user/preferences', [
 			[
 				'methods'             => 'GET',
 				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_get_user_prefs' ], $req ); },
-				'permission_callback' => '__return_true',
+				'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 			],
 			[
 				'methods'             => 'POST',
 				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_save_user_prefs' ], $req ); },
-				'permission_callback' => '__return_true',
+				'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 			],
 		] );
 
@@ -416,6 +514,12 @@ class RestRoutes {
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
+		register_rest_route( $ns, '/media/(?P<id>\d+)', [
+			'methods'             => 'GET',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_stream_media' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_media_access' ],
+		] );
+
 		register_rest_route( $ns, '/stories/archive', [
 			'methods'             => 'POST',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_toggle_story_archive' ], $req ); },
@@ -450,7 +554,7 @@ class RestRoutes {
 			[
 				'methods'             => 'POST',
 				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_create_role' ], $req ); },
-				'permission_callback' => [ __CLASS__, 'require_user_manager' ],
+				'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
 			],
 		] );
 
@@ -493,7 +597,7 @@ class RestRoutes {
 		register_rest_route( $ns, '/admin/fetch-gsheet', [
 			'methods'             => 'POST',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_fetch_gsheet' ], $req ); },
-			'permission_callback' => [ __CLASS__, 'require_admin_or_user_manager' ],
+			'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
 		] );
 
 		register_rest_route( $ns, '/bi/summary', [
@@ -549,6 +653,27 @@ class RestRoutes {
 
 	public static function require_authenticated( \WP_REST_Request $request ): bool {
 		return SessionManager::get_current_email() !== '';
+	}
+
+	/**
+	 * GET /media/{id}: a signed-in session, or a signed URL issued to a live session (for <img>/<video>
+	 * tags on hosts that strip the session cookie). The handler applies the viewer's own checks.
+	 */
+	public static function require_media_access( \WP_REST_Request $request ): bool {
+		return self::media_viewer_email( $request ) !== '';
+	}
+
+	private static function media_viewer_email( \WP_REST_Request $request ): string {
+		$email = SessionManager::get_current_email();
+		if ( '' !== $email ) {
+			return $email;
+		}
+		return LocalMediaStore::verify_signed_media(
+			(int) $request->get_param( 'id' ),
+			$request->get_param( 'exp' ),
+			$request->get_param( 'sh' ),
+			$request->get_param( 'sig' )
+		);
 	}
 
 	public static function require_admin_or_user_manager( \WP_REST_Request $request ): bool {
@@ -698,6 +823,9 @@ class RestRoutes {
 			if ( ! isset( $ctx['error'] ) ) {
 				$payload['authenticated']         = true;
 				$payload['requireCustomAuth']     = false;
+				$payload['csrfToken']             = SessionManager::get_csrf_token();
+				$payload['cacheScope']            = SessionManager::get_cache_scope( $email );
+				$payload['authVia']               = SessionManager::current_token_source();
 				$payload['context']               = $ctx;
 				$payload['hierarchy']             = JurisdictionManager::get_four_tier_tree();
 				$payload['worldNations']          = WorldNations::all();
@@ -803,7 +931,7 @@ class RestRoutes {
 
 	public static function handle_pin_forgot( \WP_REST_Request $request ): \WP_REST_Response {
 		$email = (string) $request->get_param( 'email' );
-		$res   = SessionManager::send_pin_reset_link( $email, false );
+		$res   = SessionManager::request_pin_reset_public( $email );
 		return new \WP_REST_Response( $res, isset( $res['error'] ) ? 400 : 200 );
 	}
 
@@ -825,20 +953,35 @@ class RestRoutes {
 			return new \WP_REST_Response( $ctx, 401 );
 		}
 		$cred_id = sanitize_text_field( (string) $request->get_param( 'credentialId' ) );
-		$pub_key = sanitize_textarea_field( (string) $request->get_param( 'publicKey' ) );
 		$label   = sanitize_text_field( (string) ( $request->get_param( 'deviceLabel' ) ?: 'Fingerprint / Touch ID' ) );
 		if ( '' === $cred_id ) {
 			return new \WP_REST_Response( [ 'error' => 'Missing credential ID.' ], 400 );
 		}
-		$ok = UserManager::save_user_passkey( (string) $ctx['email'], $cred_id, $pub_key, $label );
-		return new \WP_REST_Response( [ 'success' => $ok ], $ok ? 200 : 500 );
+		$reg = SessionManager::verify_webauthn_registration(
+			(string) $ctx['email'],
+			$cred_id,
+			(string) $request->get_param( 'clientDataJSON' ),
+			(string) $request->get_param( 'authenticatorData' ),
+			(string) $request->get_param( 'publicKey' ),
+			(int) $request->get_param( 'publicKeyAlgorithm' )
+		);
+		if ( isset( $reg['error'] ) ) {
+			return new \WP_REST_Response( $reg, 400 );
+		}
+		$ok = UserManager::save_user_passkey( (string) $ctx['email'], $cred_id, (string) $reg['publicKeyPem'], (int) $reg['alg'], (int) $reg['signCount'], $label );
+		if ( $ok ) {
+			RbacGuard::log_audit( (string) $ctx['email'], (string) $ctx['name'], (string) $ctx['role'], 'PASSKEY_REGISTERED', 'Enrolled a verified Fingerprint / Face ID passkey (' . $label . ').' );
+		}
+		return new \WP_REST_Response( $ok ? [ 'success' => true ] : [ 'error' => 'Unable to save this biometric credential.' ], $ok ? 200 : 400 );
 	}
 
 	public static function handle_passkey_verify( \WP_REST_Request $request ): \WP_REST_Response {
 		$cred_id   = sanitize_text_field( (string) $request->get_param( 'credentialId' ) );
 		$client_b  = (string) $request->get_param( 'clientDataJSON' );
+		$auth_b    = (string) $request->get_param( 'authenticatorData' );
+		$sig_b     = (string) $request->get_param( 'signature' );
 		$exp_email = (string) $request->get_param( 'email' );
-		$res       = SessionManager::verify_webauthn_assertion( $cred_id, $client_b, $exp_email );
+		$res       = SessionManager::verify_webauthn_assertion( $cred_id, $client_b, $exp_email, $auth_b, $sig_b );
 		return new \WP_REST_Response( $res, isset( $res['error'] ) ? 401 : 200 );
 	}
 
@@ -971,6 +1114,7 @@ class RestRoutes {
 		$res = SessionManager::refresh_session();
 		if ( ! isset( $res['error'] ) ) {
 			$res['restNonce'] = wp_create_nonce( 'wp_rest' );
+			$res['csrfToken'] = SessionManager::get_csrf_token();
 		}
 		return new \WP_REST_Response( $res, isset( $res['error'] ) ? 401 : 200 );
 	}
@@ -1354,8 +1498,26 @@ class RestRoutes {
 
 		$impls = $wpdb->get_results( $wpdb->prepare( $i_sql, ...$i_params ) );
 
+		// Count stories only for records inside the caller's nations (was a full-table GROUP BY on every load).
 		$story_counts = [];
-		$s_rows       = $wpdb->get_results( "SELECT record_type, record_code, COUNT(id) AS cnt FROM {$s_table} GROUP BY record_type, record_code" );
+		$s_rows       = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT s.record_type, s.record_code, COUNT(s.id) AS cnt
+				 FROM {$s_table} s
+				 INNER JOIN {$w_table} w ON s.record_type = 'workshop' AND s.record_code = w.code
+				 INNER JOIN {$n_table} n ON w.nation_id = n.id
+				 WHERE n.name IN ({$placeholders})
+				 GROUP BY s.record_type, s.record_code
+				 UNION ALL
+				 SELECT s.record_type, s.record_code, COUNT(s.id) AS cnt
+				 FROM {$s_table} s
+				 INNER JOIN {$i_table} i ON s.record_type = 'implementation' AND s.record_code = i.code
+				 INNER JOIN {$n_table} n ON i.nation_id = n.id
+				 WHERE n.name IN ({$placeholders})
+				 GROUP BY s.record_type, s.record_code",
+				...array_merge( $allowed_nations, $allowed_nations )
+			)
+		);
 		foreach ( (array) $s_rows as $sr ) {
 			$story_counts[ $sr->record_type . ':' . $sr->record_code ] = (int) $sr->cnt;
 		}
@@ -1548,23 +1710,28 @@ class RestRoutes {
 		$by_program = [];
 		$totals     = [ 'initPrimary' => 0, 'initSecondary' => 0, 'currPrimary' => 0, 'currSecondary' => 0 ];
 
+		// Aggregate once per table, grouped by program (was 4 queries per program).
+		$inv_sums = [];
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT program_id, material_type, COALESCE(SUM(init_qty), 0) AS qty FROM {$inv_table} WHERE material_type IN ('TB', 'AB') AND nation_id IN ({$id_ph}) GROUP BY program_id, material_type", ...$nation_ids ) ) as $agg ) {
+			$inv_sums[ (int) $agg->program_id ][ (string) $agg->material_type ] = (int) $agg->qty;
+		}
+		$ws_sums = [];
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT program_id, COALESCE(SUM(tb_used), 0) AS p_used, COALESCE(SUM(ab_used + ab_impl), 0) AS s_used FROM {$w_table} WHERE status = 'Completed' AND nation_id IN ({$id_ph}) GROUP BY program_id", ...$nation_ids ) ) as $agg ) {
+			$ws_sums[ (int) $agg->program_id ] = $agg;
+		}
+		$impl_sums = [];
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT program_id, COALESCE(SUM(materials_issued), 0) AS issued FROM {$i_table} WHERE status != 'Halted' AND nation_id IN ({$id_ph}) GROUP BY program_id", ...$nation_ids ) ) as $agg ) {
+			$impl_sums[ (int) $agg->program_id ] = (int) $agg->issued;
+		}
+
 		foreach ( (array) $programs as $prog ) {
 			$pid = (int) $prog->id;
 			$cfg = json_decode( (string) $prog->data_collection_config, true ) ?: [];
 
-			$init_primary = (int) $wpdb->get_var(
-				$wpdb->prepare( "SELECT COALESCE(SUM(init_qty), 0) FROM {$inv_table} WHERE program_id = %d AND material_type = 'TB' AND nation_id IN ({$id_ph})", $pid, ...$nation_ids )
-			);
-			$init_secondary = (int) $wpdb->get_var(
-				$wpdb->prepare( "SELECT COALESCE(SUM(init_qty), 0) FROM {$inv_table} WHERE program_id = %d AND material_type = 'AB' AND nation_id IN ({$id_ph})", $pid, ...$nation_ids )
-			);
-
-			$ws_consumed = $wpdb->get_row(
-				$wpdb->prepare( "SELECT COALESCE(SUM(tb_used), 0) AS p_used, COALESCE(SUM(ab_used + ab_impl), 0) AS s_used FROM {$w_table} WHERE program_id = %d AND status = 'Completed' AND nation_id IN ({$id_ph})", $pid, ...$nation_ids )
-			);
-			$impl_consumed = (int) $wpdb->get_var(
-				$wpdb->prepare( "SELECT COALESCE(SUM(materials_issued), 0) FROM {$i_table} WHERE program_id = %d AND status != 'Halted' AND nation_id IN ({$id_ph})", $pid, ...$nation_ids )
-			);
+			$init_primary   = (int) ( $inv_sums[ $pid ]['TB'] ?? 0 );
+			$init_secondary = (int) ( $inv_sums[ $pid ]['AB'] ?? 0 );
+			$ws_consumed    = $ws_sums[ $pid ] ?? (object) [ 'p_used' => 0, 's_used' => 0 ];
+			$impl_consumed  = (int) ( $impl_sums[ $pid ] ?? 0 );
 
 			$is_single_book = ! empty( $cfg['single_book_only'] )
 				|| ( isset( $cfg['secondary_per_trainee'] ) && (float) $cfg['secondary_per_trainee'] <= 0.0 )
@@ -2872,6 +3039,16 @@ class RestRoutes {
 		if ( isset( $ctx['error'] ) ) {
 			return new \WP_REST_Response( $ctx, 401 );
 		}
+		if ( empty( $ctx['isAdmin'] ) && empty( $ctx['isGlobal'] ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Only Global leaders and System Administrators can run a full Google Drive story sync.' ], 403 );
+		}
+		$rl_key = 'eemts_sync_all_rl_' . md5( (string) $ctx['email'] );
+		if ( (int) $request->get_param( 'offset' ) === 0 && get_transient( $rl_key ) ) {
+			return new \WP_REST_Response( [ 'error' => 'A full Drive sync was started recently. Please wait a few minutes.' ], 429 );
+		}
+		if ( (int) $request->get_param( 'offset' ) === 0 ) {
+			set_transient( $rl_key, 1, 300 );
+		}
 		if ( ! class_exists( '\EEMTS\Storage\DriveBackupWorker' ) ) {
 			return new \WP_REST_Response( [ 'error' => 'Google Drive worker unavailable.' ], 500 );
 		}
@@ -2885,10 +3062,20 @@ class RestRoutes {
 			"SELECT id, caption_text, drive_folder_url, drive_folder_id FROM {$s_table} WHERE (drive_folder_url IS NOT NULL AND drive_folder_url != '') OR (drive_folder_id IS NOT NULL AND drive_folder_id != '') ORDER BY id DESC LIMIT 600"
 		) ?: [];
 
+		// One grouped count instead of a COUNT(*) per story (up to 600 queries).
+		$media_counts = [];
+		$story_ids    = array_map( static fn( $r ): int => (int) $r->id, (array) $rows );
+		if ( ! empty( $story_ids ) ) {
+			$sid_ph = implode( ',', array_fill( 0, count( $story_ids ), '%d' ) );
+			foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT story_id, COUNT(*) AS cnt FROM {$m_table} WHERE story_id IN ({$sid_ph}) GROUP BY story_id", ...$story_ids ) ) as $mc ) {
+				$media_counts[ (int) $mc->story_id ] = (int) $mc->cnt;
+			}
+		}
+
 		$candidates = [];
 		foreach ( $rows as $st ) {
 			$sid     = (int) $st->id;
-			$m_cnt   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$m_table} WHERE story_id = %d", $sid ) );
+			$m_cnt   = $media_counts[ $sid ] ?? 0;
 			$cap_raw = trim( (string) ( $st->caption_text ?? '' ) );
 			$is_stub = '' === $cap_raw
 				|| strpos( $cap_raw, 'Imported field story from Google Drive archive' ) === 0
@@ -2941,6 +3128,9 @@ class RestRoutes {
 		}
 		$type = (string) $request->get_param( 'type' );
 		$code = sanitize_text_field( (string) $request->get_param( 'code' ) );
+		if ( ! self::ctx_covers_nation( $ctx, self::record_nation_name( $type, $code ) ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Access denied for this nation.' ], 403 );
+		}
 
 		$s_table = $wpdb->prefix . 'eemts_stories';
 		$stories = (array) $wpdb->get_results(
@@ -3061,7 +3251,7 @@ class RestRoutes {
 				\EEMTS\Storage\DriveBackupWorker::deduplicate_story_media( (int) $st->id );
 			}
 			$raw_files   = $wpdb->get_results(
-				$wpdb->prepare( "SELECT id, file_name, local_url, mime_type, photo_caption, is_cover, drive_file_id, file_size, backup_status FROM {$m_table} WHERE story_id = %d ORDER BY is_cover DESC, id ASC", (int) $st->id )
+				$wpdb->prepare( "SELECT id, file_name, local_path, local_url, mime_type, photo_caption, is_cover, drive_file_id, file_size, backup_status FROM {$m_table} WHERE story_id = %d ORDER BY is_cover DESC, id ASC", (int) $st->id )
 			);
 			$files       = [];
 			$seen_m_keys = [];
@@ -3090,7 +3280,7 @@ class RestRoutes {
 			$em_pref_gs  = ( '' !== $sub_em_gs && false !== strpos( $sub_em_gs, '@' ) ) ? trim( explode( '@', $sub_em_gs )[0] ) : '';
 			$sub_name_gs = ( '' !== $doc_auth_gs && ! in_array( strtolower( $doc_auth_gs ), $generic_gs, true ) )
 				? $doc_auth_gs
-				: ( '' !== $sub_em_gs ? (string) $wpdb->get_var( $wpdb->prepare( "SELECT full_name FROM {$wpdb->prefix}eemts_users WHERE LOWER(email) = %s LIMIT 1", $sub_em_gs ) ) : '' );
+				: ( '' !== $sub_em_gs ? (string) $wpdb->get_var( $wpdb->prepare( "SELECT full_name FROM {$wpdb->prefix}eemts_users WHERE email = %s LIMIT 1", $sub_em_gs ) ) : '' );
 			if ( '' === trim( $sub_name_gs ) || in_array( strtolower( trim( $sub_name_gs ) ), $generic_gs, true ) ) {
 				$sub_name_gs = ( '' !== $em_pref_gs && ! in_array( $em_pref_gs, $generic_gs, true ) )
 					? ucwords( str_replace( [ '.', '_', '-' ], ' ', $em_pref_gs ) )
@@ -3117,7 +3307,7 @@ class RestRoutes {
 					return [
 						'id'            => (int) $f->id,
 						'name'          => (string) $f->file_name,
-						'url'           => (string) $f->local_url,
+						'url'           => LocalMediaStore::client_url( $f ),
 						'mime_type'     => (string) $f->mime_type,
 						'photo_caption' => (string) ( $f->photo_caption ?? '' ),
 						'is_cover'      => ! empty( $f->is_cover ),
@@ -3294,6 +3484,40 @@ class RestRoutes {
 		return new \WP_REST_Response( [ 'success' => true ], 200 );
 	}
 
+	/**
+	 * Streams protected field-story media to signed-in portal users. Stories recorded with
+	 * consent = 'no' are only viewable by administrators and editors of that nation.
+	 */
+	public static function handle_stream_media( \WP_REST_Request $request ): \WP_REST_Response {
+		global $wpdb;
+		$viewer = self::media_viewer_email( $request );
+		$ctx    = '' !== $viewer ? RbacGuard::build_context_for_email( $viewer ) : [ 'error' => 'Not authenticated.' ];
+		if ( isset( $ctx['error'] ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Not authenticated.' ], 401 );
+		}
+		$mid = (int) $request->get_param( 'id' );
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT m.local_path, m.mime_type, s.record_type, s.record_code, s.consent_status
+				 FROM {$wpdb->prefix}eemts_story_media m
+				 INNER JOIN {$wpdb->prefix}eemts_stories s ON m.story_id = s.id
+				 WHERE m.id = %d LIMIT 1",
+				$mid
+			)
+		);
+		if ( ! $row || '' === (string) $row->local_path ) {
+			return new \WP_REST_Response( [ 'error' => 'Media not found.' ], 404 );
+		}
+		if ( 'no' === strtolower( (string) $row->consent_status ) && empty( $ctx['isAdmin'] ) ) {
+			$nation = self::record_nation_name( (string) $row->record_type, (string) $row->record_code );
+			if ( ! RbacGuard::can_edit_nation( $ctx, $nation ) ) {
+				return new \WP_REST_Response( [ 'error' => 'This media is restricted under the Child Safeguarding consent policy.' ], 403 );
+			}
+		}
+		LocalMediaStore::stream_file( (string) $row->local_path, (string) $row->mime_type );
+		return new \WP_REST_Response( [ 'error' => 'Media unavailable.' ], 404 );
+	}
+
 	public static function handle_toggle_story_archive( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
 		$ctx = self::current_context();
@@ -3305,6 +3529,10 @@ class RestRoutes {
 		$code        = sanitize_text_field( (string) $request->get_param( 'code' ) );
 		$is_archived = (int) (bool) $request->get_param( 'isArchived' );
 		$table       = $wpdb->prefix . ( 'ws' === $type || 'workshop' === $type ? 'eemts_workshops' : 'eemts_implementations' );
+		$rec_type    = ( 'ws' === $type || 'workshop' === $type ) ? 'workshop' : 'implementation';
+		if ( ! self::ctx_covers_nation( $ctx, self::record_nation_name( $rec_type, $code ) ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Access denied for this nation.' ], 403 );
+		}
 
 		$updated = $wpdb->update( $table, [ 'comms_archived' => $is_archived ], [ 'code' => $code ], [ '%d' ], [ '%s' ] );
 		if ( false === $updated ) {
@@ -3315,18 +3543,141 @@ class RestRoutes {
 		return new \WP_REST_Response( [ 'success' => true, 'commsArchived' => (bool) $is_archived ], 200 );
 	}
 
+	/**
+	 * Highest tier the acting (non-admin) user manager holds: 4 global, 3 continent, 2 region, 1 nation.
+	 */
+	private static function actor_scope_rank( array $ctx ): int {
+		if ( ! empty( $ctx['isAdmin'] ) || ! empty( $ctx['isGlobal'] ) ) {
+			return 4;
+		}
+		if ( ! empty( $ctx['authContinents'] ) || ! empty( $ctx['isContinentalCommsOrAdmin'] ) ) {
+			return 3;
+		}
+		if ( ! empty( $ctx['authRegions'] ) ) {
+			return 2;
+		}
+		return 1;
+	}
+
+	/**
+	 * Lower-cased nations + continents a non-admin user manager may grant or manage.
+	 *
+	 * @return array<int, string>
+	 */
+	/**
+	 * Scope names (lowercase) a non-admin user manager may grant. continentMap also contains the
+	 * parent region and continent of every authorised nation, so those keys must never be offered
+	 * wholesale: a nation-level manager would otherwise be able to grant a continent-wide scope.
+	 * Regions and continents are only grantable at or below the actor's own authorised tier.
+	 */
+	private static function manageable_scope_names( array $ctx ): array {
+		$rank  = self::actor_scope_rank( $ctx );
+		$cmap  = is_array( $ctx['continentMap'] ?? null ) ? $ctx['continentMap'] : [];
+		$names = self::collect_allowed_nations( $ctx );
+		if ( $rank >= 4 ) {
+			foreach ( $cmap as $c_name => $regions ) {
+				$names[] = (string) $c_name;
+				$names   = array_merge( $names, array_map( 'strval', array_keys( is_array( $regions ) ? $regions : [] ) ) );
+			}
+		} else {
+			if ( $rank >= 3 ) {
+				foreach ( (array) ( $ctx['authContinents'] ?? [] ) as $c_name ) {
+					$names[] = (string) $c_name;
+					$regions = $cmap[ $c_name ] ?? [];
+					$names   = array_merge( $names, array_map( 'strval', array_keys( is_array( $regions ) ? $regions : [] ) ) );
+				}
+			}
+			if ( $rank >= 2 ) {
+				$names = array_merge( $names, array_map( 'strval', (array) ( $ctx['authRegions'] ?? [] ) ) );
+			}
+		}
+		$names = array_filter( array_map( 'trim', $names ), static fn( $n ) => '' !== $n );
+		return array_values( array_unique( array_map( 'strtolower', $names ) ) );
+	}
+
+	/**
+	 * Checks that a role list (array or comma string) is grantable by a non-admin actor:
+	 * every role must exist, sit strictly below the actor's tier, and carry neither
+	 * user-management nor system-configuration powers.
+	 */
+	private static function roles_within_ceiling( $roles, array $ctx ): ?string {
+		$list = is_array( $roles )
+			? array_values( array_filter( array_map( 'trim', array_map( 'strval', $roles ) ) ) )
+			: array_values( array_filter( array_map( 'trim', explode( ',', (string) $roles ) ) ) );
+		if ( empty( $list ) ) {
+			return 'At least one role is required.';
+		}
+		$actor_rank = self::actor_scope_rank( $ctx );
+		foreach ( $list as $r_name ) {
+			$r_def = UserManager::get_role_by_name( $r_name );
+			if ( ! $r_def ) {
+				return "Unknown role '{$r_name}'.";
+			}
+			if ( RbacGuard::role_grants_user_management( $r_def ) ) {
+				return "Only a System Administrator can assign the '{$r_def['name']}' role.";
+			}
+			// No granting above yourself. Same-tier roles are lateral (e.g. a Continental VP appointed by a
+			// continental leader) and stay confined by scopes_within_ceiling() to the actor's own jurisdiction.
+			if ( RbacGuard::scope_rank( (string) ( $r_def['scope_level'] ?? 'nation' ) ) > $actor_rank ) {
+				return "You cannot assign the '{$r_def['name']}' role above your own leadership tier.";
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Checks that every scope entry is inside the actor's jurisdiction (never All / Global).
+	 */
+	private static function scopes_within_ceiling( $scopes, array $ctx ): ?string {
+		$list = is_array( $scopes )
+			? array_values( array_filter( array_map( 'trim', array_map( 'strval', $scopes ) ) ) )
+			: array_values( array_filter( array_map( 'trim', explode( ',', (string) $scopes ) ) ) );
+		if ( empty( $list ) ) {
+			return 'Please specify a nation or continent within your jurisdiction.';
+		}
+		$allowed = self::manageable_scope_names( $ctx );
+		foreach ( $list as $sc ) {
+			$sc_l = strtolower( $sc );
+			if ( in_array( $sc_l, [ 'all', 'global', 'all continents', 'all global' ], true ) || ! in_array( $sc_l, $allowed, true ) ) {
+				return "Scope '{$sc}' is outside your jurisdiction.";
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * A non-admin manager may only touch an EXISTING user whose current roles and scopes
+	 * are themselves within the manager's ceiling (prevents overwriting higher leaders).
+	 */
+	private static function existing_user_within_ceiling( ?object $target, array $ctx ): ?string {
+		if ( ! $target ) {
+			return null;
+		}
+		if ( strtolower( (string) $target->email ) === strtolower( (string) ( $ctx['email'] ?? '' ) ) ) {
+			return 'You cannot change your own access level. Ask a System Administrator.';
+		}
+		$role_err = self::roles_within_ceiling( (string) $target->role, $ctx );
+		if ( null !== $role_err ) {
+			return 'This user holds a role outside your management authority.';
+		}
+		$scope_err = self::scopes_within_ceiling( (string) $target->jurisdiction_scope, $ctx );
+		if ( null !== $scope_err ) {
+			return 'This user is outside your jurisdiction.';
+		}
+		return null;
+	}
+
 	public static function handle_list_users( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
 		$ctx  = self::current_context();
 		$rows = $wpdb->get_results( "SELECT id, full_name, email, role, jurisdiction_scope, program_ids, is_comms, is_active FROM {$wpdb->prefix}eemts_users WHERE is_active = 1 ORDER BY id DESC" );
 
-		if ( empty( $ctx['isAdmin'] ) && ! empty( $ctx['isContinentalCommsOrAdmin'] ) ) {
-			$allowed_nations = array_map( 'strtolower', self::collect_allowed_nations( $ctx ) );
-			$allowed_conts   = array_map( 'strtolower', array_keys( $ctx['continentMap'] ?? [] ) );
-			$rows            = array_values( array_filter( (array) $rows, static function ( $u ) use ( $allowed_nations, $allowed_conts ): bool {
+		if ( empty( $ctx['isAdmin'] ) ) {
+			$allowed = self::manageable_scope_names( $ctx );
+			$rows    = array_values( array_filter( (array) $rows, static function ( $u ) use ( $allowed ): bool {
 				$scopes = array_filter( array_map( 'trim', explode( ',', strtolower( (string) $u->jurisdiction_scope ) ) ) );
 				foreach ( $scopes as $sc ) {
-					if ( in_array( $sc, $allowed_nations, true ) || in_array( $sc, $allowed_conts, true ) ) {
+					if ( in_array( $sc, $allowed, true ) ) {
 						return true;
 					}
 				}
@@ -3338,28 +3689,30 @@ class RestRoutes {
 	}
 
 	public static function handle_save_user( \WP_REST_Request $request ): \WP_REST_Response {
+		global $wpdb;
 		$ctx    = self::current_context();
 		$params = $request->get_json_params() ?: $request->get_params();
+		if ( ! is_array( $params ) ) {
+			$params = [];
+		}
 
-		if ( empty( $ctx['isAdmin'] ) && ! empty( $ctx['isContinentalCommsOrAdmin'] ) ) {
-			$role_str = strtolower( is_array( $params['roles'] ?? null ) ? implode( ',', $params['roles'] ) : (string) ( $params['role'] ?? '' ) );
-			if ( strpos( $role_str, 'global' ) !== false || strpos( $role_str, 'system admin' ) !== false || strpos( $role_str, 'president' ) !== false ) {
-				return new \WP_REST_Response( [ 'error' => 'Continental administrators cannot assign Global or System Administrator roles.' ], 403 );
+		if ( empty( $ctx['isAdmin'] ) ) {
+			$roles_in = $params['roles'] ?? ( $params['role'] ?? '' );
+			$err      = self::roles_within_ceiling( $roles_in, $ctx )
+				?? self::scopes_within_ceiling( $params['jurisdiction_scope'] ?? '', $ctx );
+			if ( null === $err ) {
+				$target_email = strtolower( sanitize_email( (string) ( $params['email'] ?? '' ) ) );
+				$target       = '' !== $target_email
+					? $wpdb->get_row( $wpdb->prepare( "SELECT email, role, jurisdiction_scope FROM {$wpdb->prefix}eemts_users WHERE email = %s LIMIT 1", $target_email ) )
+					: null;
+				$err = self::existing_user_within_ceiling( $target ?: null, $ctx );
 			}
-			$allowed_nations = array_map( 'strtolower', self::collect_allowed_nations( $ctx ) );
-			$allowed_conts   = array_map( 'strtolower', array_keys( $ctx['continentMap'] ?? [] ) );
-			$raw_scopes      = is_array( $params['jurisdiction_scope'] ?? null )
-				? $params['jurisdiction_scope']
-				: array_filter( array_map( 'trim', explode( ',', (string) ( $params['jurisdiction_scope'] ?? '' ) ) ) );
-			if ( empty( $raw_scopes ) ) {
-				return new \WP_REST_Response( [ 'error' => 'Please specify a nation or continent within your assigned continent.' ], 400 );
+			if ( null !== $err ) {
+				RbacGuard::log_audit( (string) $ctx['email'], (string) $ctx['name'], (string) $ctx['role'], 'USER_GRANT_DENIED', $err );
+				return new \WP_REST_Response( [ 'error' => $err ], 403 );
 			}
-			foreach ( $raw_scopes as $sc ) {
-				$sc_l = strtolower( trim( (string) $sc ) );
-				if ( ! in_array( $sc_l, $allowed_nations, true ) && ! in_array( $sc_l, $allowed_conts, true ) ) {
-					return new \WP_REST_Response( [ 'error' => "Scope '{$sc}' is outside your assigned continent." ], 403 );
-				}
-			}
+			// Comms flag is derived from the granted role for non-admin managers.
+			unset( $params['is_comms'] );
 		}
 
 		$res = UserManager::upsert_user( $params, $ctx );
@@ -3378,24 +3731,17 @@ class RestRoutes {
 		$ctx = self::current_context();
 		$id  = (int) $request->get_param( 'id' );
 
-		if ( empty( $ctx['isAdmin'] ) && ! empty( $ctx['isContinentalCommsOrAdmin'] ) ) {
-			$target_u = $wpdb->get_row( $wpdb->prepare( "SELECT jurisdiction_scope FROM {$wpdb->prefix}eemts_users WHERE id = %d", $id ) );
-			if ( ! $target_u ) {
-				return new \WP_REST_Response( [ 'error' => 'User not found.' ], 404 );
+		$target_u = $wpdb->get_row( $wpdb->prepare( "SELECT email, role, jurisdiction_scope FROM {$wpdb->prefix}eemts_users WHERE id = %d", $id ) );
+		if ( ! $target_u ) {
+			return new \WP_REST_Response( [ 'error' => 'User not found.' ], 404 );
+		}
+		if ( empty( $ctx['isAdmin'] ) ) {
+			$err = self::existing_user_within_ceiling( $target_u, $ctx );
+			if ( null !== $err ) {
+				return new \WP_REST_Response( [ 'error' => $err ], 403 );
 			}
-			$allowed_nations = array_map( 'strtolower', self::collect_allowed_nations( $ctx ) );
-			$allowed_conts   = array_map( 'strtolower', array_keys( $ctx['continentMap'] ?? [] ) );
-			$scopes          = array_filter( array_map( 'trim', explode( ',', strtolower( (string) $target_u->jurisdiction_scope ) ) ) );
-			$in_cont         = false;
-			foreach ( $scopes as $sc ) {
-				if ( in_array( $sc, $allowed_nations, true ) || in_array( $sc, $allowed_conts, true ) ) {
-					$in_cont = true;
-					break;
-				}
-			}
-			if ( ! $in_cont ) {
-				return new \WP_REST_Response( [ 'error' => 'Cannot revoke users outside your assigned continent.' ], 403 );
-			}
+		} elseif ( strtolower( (string) $target_u->email ) === strtolower( (string) ( $ctx['email'] ?? '' ) ) ) {
+			return new \WP_REST_Response( [ 'error' => 'You cannot revoke your own administrator access.' ], 400 );
 		}
 
 		UserManager::deactivate_user( $id, $ctx );
@@ -4604,7 +4950,34 @@ class RestRoutes {
 		return $map;
 	}
 
+	/**
+	 * /governance is the heaviest read (~55 queries). Responses are cached per user + scope
+	 * parameters for 2 minutes and invalidated instantly by the global data version, which
+	 * every successful EEMTS write (REST or WP Admin) bumps.
+	 */
 	public static function handle_get_governance( \WP_REST_Request $request ): \WP_REST_Response {
+		$email = SessionManager::get_current_email();
+		if ( '' === $email ) {
+			return new \WP_REST_Response( [ 'error' => 'Not authenticated.' ], 403 );
+		}
+		$cache_key = 'eemts_gov_' . md5(
+			$email . '|' . self::data_version() . '|' . current_time( 'Y-m-d' ) . '|'
+			. sanitize_key( (string) $request->get_param( 'scope_type' ) ) . '|'
+			. sanitize_text_field( (string) $request->get_param( 'scope_key' ) ) . '|'
+			. (int) $request->get_param( 'program_id' )
+		);
+		$cached = get_transient( $cache_key );
+		if ( is_array( $cached ) ) {
+			return new \WP_REST_Response( $cached, 200 );
+		}
+		$resp = self::build_governance_response( $request );
+		if ( 200 === $resp->get_status() && is_array( $resp->get_data() ) ) {
+			set_transient( $cache_key, $resp->get_data(), 120 );
+		}
+		return $resp;
+	}
+
+	private static function build_governance_response( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
 		$email = SessionManager::get_current_email();
 		$ctx   = RbacGuard::build_context_for_email( $email );
@@ -5150,7 +5523,7 @@ class RestRoutes {
 					'multiplicationDepth' => (int) ( $sr['multiplication_depth'] ?? 0 ),
 					'consentStatus'       => (string) ( $sr['consent_status'] ?? 'yes' ),
 					'consentNotes'        => (string) ( $sr['consent_notes'] ?? '' ),
-					'coverUrl'            => $cov ? (string) ( $cov['local_url'] ?? '' ) : '',
+					'coverUrl'            => $cov && ( 'no' !== strtolower( (string) ( $sr['consent_status'] ?? '' ) ) || RbacGuard::can_edit_nation( $ctx, (string) $n_nm ) ) ? LocalMediaStore::client_url( $cov ) : '',
 					'coverMime'           => $cov ? (string) ( $cov['mime_type'] ?? '' ) : '',
 					'driveFolderUrl'      => (string) ( $sr['drive_folder_url'] ?? '' ),
 					'isFeatured'          => in_array( $sid, $featured_ids, true ),
@@ -5281,7 +5654,7 @@ class RestRoutes {
 		if ( 'nation' === $req_type && null === $national_director && ! empty( $scoped_nations[0]['nd_name'] ) ) {
 			$nd_em = (string) ( $scoped_nations[0]['nd_email'] ?? '' );
 			$nd_u  = '' !== $nd_em
-				? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t_users} WHERE LOWER(email) = %s LIMIT 1", strtolower( trim( $nd_em ) ) ), ARRAY_A )
+				? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t_users} WHERE email = %s LIMIT 1", strtolower( trim( $nd_em ) ) ), ARRAY_A )
 				: null;
 			$national_director = [
 				'fullName'  => (string) $scoped_nations[0]['nd_name'],
@@ -5705,6 +6078,30 @@ class RestRoutes {
 		return new \WP_REST_Response( [ 'featured' => $feat, 'storyId' => $sid ], 200 );
 	}
 
+	/**
+	 * Resolves the nation name of a workshop / implementation record ('' when not found).
+	 */
+	private static function record_nation_name( string $type, string $code ): string {
+		global $wpdb;
+		$table = ( 'implementation' === $type || 'impl' === $type ) ? $wpdb->prefix . 'eemts_implementations' : $wpdb->prefix . 'eemts_workshops';
+		return (string) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT n.name FROM {$table} r INNER JOIN {$wpdb->prefix}eemts_nations n ON r.nation_id = n.id WHERE r.code = %s LIMIT 1",
+				$code
+			)
+		);
+	}
+
+	/**
+	 * True when the context may act on records of the given nation.
+	 */
+	private static function ctx_covers_nation( array $ctx, string $nation ): bool {
+		if ( ! empty( $ctx['isAdmin'] ) ) {
+			return true;
+		}
+		return '' !== $nation && in_array( $nation, self::collect_allowed_nations( $ctx ), true );
+	}
+
 	private static function collect_allowed_nations( array $ctx ): array {
 		$out  = [];
 		$cmap = $ctx['continentMap'] ?? [];
@@ -5766,10 +6163,8 @@ class RestRoutes {
 		$stored_key = class_exists( '\EEMTS\Security\Crypto' )
 			? \EEMTS\Security\Crypto::get_secret_option( 'eemts_bi_connector_key', 'EEMTS_BI_API_KEY' )
 			: (string) get_option( 'eemts_bi_connector_key', '' );
+		// Header only: query-string keys leak into access logs, proxies, and browser history.
 		$provided_key = trim( (string) $request->get_header( 'X-EEMTS-BI-Key' ) );
-		if ( '' === $provided_key ) {
-			$provided_key = trim( (string) $request->get_param( 'bi_key' ) );
-		}
 
 		$authorized = false;
 		if ( '' !== $stored_key && '' !== $provided_key && hash_equals( $stored_key, $provided_key ) ) {

@@ -12,14 +12,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 class SessionManager {
 
 	private const COOKIE_NAME         = 'eemts_auth_token';
-	private const SESSIONS_OPTION     = 'eemts_active_sessions';
+	public const SESSIONS_OPTION      = 'eemts_active_sessions'; // Legacy (pre-6.9.1) store, migrated by Installer.
 	private const IDLE_SECONDS        = 1800; // 30 minutes of inactivity before prompt
 	private const TTL_SECONDS         = 2700; // 45 minutes server session buffer (30m idle + 15m grace)
 	private const COOKIE_TTL_SECONDS  = 3600; // 60 minutes sliding browser cookie TTL
 	private const MAX_ATTEMPTS        = 5;
+	private const DAILY_PIN_FAIL_CAP  = 15;   // Per-account failed PIN attempts per rolling 24h before a 24h lock
 
 	public const OPTION_FROM_NAME  = 'eemts_mail_from_name';
 	public const OPTION_FROM_EMAIL = 'eemts_mail_from_email';
+
+	/** @var string 'cookie' | 'header' | '' — where the current request's session token came from. */
+	private static string $token_source = '';
+
+	/** @var array<string, string> Per-request memo of token_hash => email. */
+	private static array $email_memo = [];
 
 	/**
 	 * Reads the active session token from the HTTP-only cookie first, falling back to
@@ -27,73 +34,101 @@ class SessionManager {
 	 */
 	private static function extract_request_token(): string {
 		if ( ! empty( $_COOKIE[ self::COOKIE_NAME ] ) ) {
+			self::$token_source = 'cookie';
 			return sanitize_text_field( wp_unslash( (string) $_COOKIE[ self::COOKIE_NAME ] ) );
 		}
 		if ( ! empty( $_SERVER['HTTP_X_EEMTS_SESSION'] ) ) {
+			self::$token_source = 'header';
 			return sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_X_EEMTS_SESSION'] ) );
 		}
+		self::$token_source = '';
 		return '';
 	}
 
+	private static function sessions_table(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'eemts_sessions';
+	}
+
 	/**
-	 * Persists a hashed session payload in both WordPress transients and a durable
-	 * autoload-disabled option so object-cache flushes never evict active sessions.
+	 * Persists a hashed session in the indexed `eemts_sessions` table (one row per session),
+	 * replacing the pre-6.9.1 single-option store that was rewritten on every heartbeat.
 	 */
 	private static function store_session_payload( string $token_hash, array $payload ): void {
-		$now                  = time();
-		$payload['expires_at'] = $now + self::TTL_SECONDS;
-		set_transient( 'eemts_sess_' . $token_hash, $payload, self::TTL_SECONDS );
-
-		$store = get_option( self::SESSIONS_OPTION, [] );
-		if ( ! is_array( $store ) ) {
-			$store = [];
+		global $wpdb;
+		$now   = time();
+		$table = self::sessions_table();
+		$wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$table} (token_hash, email, issued_at, last_active, expires_at)
+				 VALUES (%s, %s, %d, %d, %d)
+				 ON DUPLICATE KEY UPDATE last_active = VALUES(last_active), expires_at = VALUES(expires_at)",
+				$token_hash,
+				strtolower( trim( (string) ( $payload['email'] ?? '' ) ) ),
+				(int) ( $payload['issued_at'] ?? $now ),
+				(int) ( $payload['last_active'] ?? $now ),
+				$now + self::TTL_SECONDS
+			)
+		);
+		// Opportunistic cleanup (~2% of writes) so expired rows never accumulate between daily cron runs.
+		if ( wp_rand( 1, 50 ) === 1 ) {
+			self::purge_expired_sessions();
 		}
-		foreach ( $store as $k => $entry ) {
-			if ( ! is_array( $entry ) || (int) ( $entry['expires_at'] ?? 0 ) <= $now ) {
-				unset( $store[ $k ] );
-			}
-		}
-		if ( count( $store ) > 500 ) {
-			$store = array_slice( $store, -500, null, true );
-		}
-		$store[ $token_hash ] = $payload;
-		update_option( self::SESSIONS_OPTION, $store, false );
 	}
 
 	private static function load_session_payload( string $token_hash ): ?array {
-		$now     = time();
-		$payload = get_transient( 'eemts_sess_' . $token_hash );
-		if ( is_array( $payload ) && ! empty( $payload['email'] ) ) {
-			if ( empty( $payload['expires_at'] ) || (int) $payload['expires_at'] > $now ) {
-				return $payload;
-			}
+		global $wpdb;
+		$table = self::sessions_table();
+		$row   = $wpdb->get_row(
+			$wpdb->prepare( "SELECT email, issued_at, last_active, expires_at FROM {$table} WHERE token_hash = %s LIMIT 1", $token_hash ),
+			ARRAY_A
+		);
+		if ( ! is_array( $row ) || empty( $row['email'] ) ) {
+			return null;
 		}
-
-		$store = get_option( self::SESSIONS_OPTION, [] );
-		if ( is_array( $store ) && isset( $store[ $token_hash ] ) && is_array( $store[ $token_hash ] ) ) {
-			$entry = $store[ $token_hash ];
-			if ( ! empty( $entry['email'] ) && (int) ( $entry['expires_at'] ?? 0 ) > $now ) {
-				set_transient( 'eemts_sess_' . $token_hash, $entry, self::TTL_SECONDS );
-				return $entry;
-			}
-			unset( $store[ $token_hash ] );
-			update_option( self::SESSIONS_OPTION, $store, false );
+		if ( (int) $row['expires_at'] <= time() ) {
+			self::delete_session_payload( $token_hash );
+			return null;
 		}
-
-		return null;
+		return [
+			'email'       => (string) $row['email'],
+			'issued_at'   => (int) $row['issued_at'],
+			'last_active' => (int) $row['last_active'],
+			'expires_at'  => (int) $row['expires_at'],
+		];
 	}
 
 	private static function delete_session_payload( string $token_hash ): void {
-		delete_transient( 'eemts_sess_' . $token_hash );
-		$store = get_option( self::SESSIONS_OPTION, [] );
-		if ( is_array( $store ) && isset( $store[ $token_hash ] ) ) {
-			unset( $store[ $token_hash ] );
-			update_option( self::SESSIONS_OPTION, $store, false );
-		}
+		global $wpdb;
+		$wpdb->delete( self::sessions_table(), [ 'token_hash' => $token_hash ], [ '%s' ] );
+		unset( self::$email_memo[ $token_hash ] );
 	}
 
 	/**
-	 * Strictly requires a verified 6-digit OTP session token.
+	 * Deletes expired sessions. Called from daily maintenance and opportunistically on writes.
+	 */
+	public static function purge_expired_sessions(): void {
+		global $wpdb;
+		$table = self::sessions_table();
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE expires_at <= %d", time() ) );
+	}
+
+	/**
+	 * Revokes every active session for an email (used when access is suspended or revoked).
+	 */
+	public static function revoke_sessions_for_email( string $email ): void {
+		global $wpdb;
+		$clean = strtolower( trim( $email ) );
+		if ( '' === $clean ) {
+			return;
+		}
+		$wpdb->delete( self::sessions_table(), [ 'email' => $clean ], [ '%s' ] );
+		self::$email_memo = [];
+	}
+
+	/**
+	 * Resolves the signed-in portal user from a session token issued by
+	 * PIN, PIN + TOTP, passkey, or PIN-reset sign-in.
 	 * No public signup and no WordPress auto-login bypass on the frontend portal.
 	 */
 	public static function get_current_email(): string {
@@ -103,13 +138,16 @@ class SessionManager {
 		}
 
 		$token_hash = hash( 'sha256', $token );
-		$payload    = self::load_session_payload( $token_hash );
+		if ( isset( self::$email_memo[ $token_hash ] ) ) {
+			return self::$email_memo[ $token_hash ];
+		}
+		$payload = self::load_session_payload( $token_hash );
 		if ( ! is_array( $payload ) || empty( $payload['email'] ) ) {
 			return '';
 		}
 
 		$now = time();
-		// Slide server-side inactivity TTL (throttle option writes to once per 60s)
+		// Slide server-side inactivity TTL (throttle writes to once per 60s)
 		if ( ( $now - (int) ( $payload['last_active'] ?? 0 ) ) >= 60 ) {
 			$payload['last_active'] = $now;
 			self::store_session_payload( $token_hash, $payload );
@@ -118,7 +156,106 @@ class SessionManager {
 			}
 		}
 
-		return strtolower( trim( (string) $payload['email'] ) );
+		$email                           = strtolower( trim( (string) $payload['email'] ) );
+		self::$email_memo[ $token_hash ] = $email;
+		return $email;
+	}
+
+	/**
+	 * Per-session CSRF token: HMAC of the session hash with the site nonce salt.
+	 * Cross-site pages can never read or derive it, so requiring it as the
+	 * X-EEMTS-CSRF header on cookie-authenticated writes blocks CSRF.
+	 */
+	private static function csrf_for_hash( string $token_hash ): string {
+		return hash_hmac( 'sha256', 'csrf|' . $token_hash, wp_salt( 'nonce' ) );
+	}
+
+	/**
+	 * Returns the CSRF token for the current request's session ('' when not signed in).
+	 */
+	public static function get_csrf_token(): string {
+		$token = self::extract_request_token();
+		if ( '' === $token || '' === self::get_current_email() ) {
+			return '';
+		}
+		return self::csrf_for_hash( hash( 'sha256', $token ) );
+	}
+
+	/**
+	 * SHA-256 hash of the current request's session token ('' when there is none). Signed media URLs
+	 * are bound to it, so signing out or revoking the session also revokes those URLs.
+	 */
+	public static function current_token_hash(): string {
+		$token = self::extract_request_token();
+		return '' === $token ? '' : hash( 'sha256', $token );
+	}
+
+	/**
+	 * Where the current request's session token came from: 'cookie', 'header' or ''. Reported by
+	 * /bootstrap so a host that strips the session cookie can be diagnosed from the browser.
+	 */
+	public static function current_token_source(): string {
+		self::extract_request_token();
+		return self::$token_source;
+	}
+
+	/**
+	 * Email of the live (unexpired) session with this token hash, or '' when there is none.
+	 */
+	public static function email_for_token_hash( string $token_hash ): string {
+		if ( ! preg_match( '/^[a-f0-9]{64}$/', $token_hash ) ) {
+			return '';
+		}
+		$payload = self::load_session_payload( $token_hash );
+		return is_array( $payload ) ? strtolower( trim( (string) $payload['email'] ) ) : '';
+	}
+
+	/**
+	 * Non-secret, per-user cache partition key used by the service worker so cached API
+	 * responses are never shared between different people on the same device.
+	 */
+	public static function get_cache_scope( string $email ): string {
+		return substr( hash_hmac( 'sha256', 'scope|' . strtolower( trim( $email ) ), wp_salt( 'nonce' ) ), 0, 16 );
+	}
+
+	/**
+	 * CSRF gate for state-changing requests. Requests authenticated purely by the
+	 * X-EEMTS-Session header are inherently CSRF-safe (a cross-site page cannot know the
+	 * token). Cookie-authenticated writes must echo the session's CSRF token.
+	 */
+	public static function request_passes_csrf( \WP_REST_Request $request ): bool {
+		$method = strtoupper( (string) $request->get_method() );
+		if ( in_array( $method, [ 'GET', 'HEAD', 'OPTIONS' ], true ) ) {
+			return true;
+		}
+		$token = self::extract_request_token();
+		if ( '' === $token || 'cookie' !== self::$token_source ) {
+			return true;
+		}
+		if ( '' === self::get_current_email() ) {
+			return true; // Not signed in: nothing to forge; handlers enforce their own auth.
+		}
+		$provided = trim( (string) $request->get_header( 'X-EEMTS-CSRF' ) );
+		return '' !== $provided && hash_equals( self::csrf_for_hash( hash( 'sha256', $token ) ), $provided );
+	}
+
+	/**
+	 * Client IP for rate limiting and device signatures. Behind a reverse proxy / CDN, define
+	 * EEMTS_TRUSTED_PROXY_HEADER in wp-config.php (e.g. 'HTTP_CF_CONNECTING_IP' or
+	 * 'HTTP_X_FORWARDED_FOR'); otherwise REMOTE_ADDR is used. Never trusts headers by default.
+	 */
+	public static function client_ip(): string {
+		if ( defined( 'EEMTS_TRUSTED_PROXY_HEADER' ) ) {
+			$hdr = (string) EEMTS_TRUSTED_PROXY_HEADER;
+			if ( '' !== $hdr && ! empty( $_SERVER[ $hdr ] ) ) {
+				$first = trim( explode( ',', sanitize_text_field( wp_unslash( (string) $_SERVER[ $hdr ] ) ) )[0] );
+				if ( filter_var( $first, FILTER_VALIDATE_IP ) ) {
+					return $first;
+				}
+			}
+		}
+		$ip = sanitize_text_field( wp_unslash( (string) ( $_SERVER['REMOTE_ADDR'] ?? '' ) ) );
+		return filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : 'unknown';
 	}
 
 	/**
@@ -204,7 +341,7 @@ class SessionManager {
 	}
 
 	private static function check_client_ip_rate_limit( string $bucket, int $max_per_15m = 25 ): bool {
-		$ip  = sanitize_text_field( wp_unslash( (string) ( $_SERVER['REMOTE_ADDR'] ?? 'unknown' ) ) );
+		$ip  = self::client_ip();
 		$key = 'eemts_iprl_' . $bucket . '_' . md5( $ip );
 		$cnt = (int) get_transient( $key );
 		if ( $cnt >= $max_per_15m ) {
@@ -223,14 +360,20 @@ class SessionManager {
 			return [ 'error' => 'Please enter a valid registered email address.' ];
 		}
 
+		// Uniform response for unregistered and PIN-configured accounts so this public endpoint
+		// cannot be used to enumerate registered leaders or harvest names / 2FA / passkey status.
+		$uniform_pin_step = [
+			'success'       => true,
+			'authStep'      => 'pin',
+			'isFirstAccess' => false,
+			'hasPin'        => true,
+		];
+
 		$ctx = RbacGuard::build_context_for_email( $clean );
 		if ( isset( $ctx['error'] ) ) {
 			RbacGuard::log_audit( $clean, 'Unauthorized Visitor', 'None', 'UNAUTHORIZED_LOGIN_ATTEMPT', "Blocked login attempt for unregistered email: {$clean}." );
 			SystemLogger::caution( 'auth', "Unauthorized login attempt blocked for {$clean}", [ 'email' => $clean ], 0, $clean );
-			return [
-				'error'         => 'Security Notification: This email address is not registered in the EEMTS database. Access is restricted to authorized Evangelism Explosion leaders only.',
-				'securityAlert' => true,
-			];
+			return $uniform_pin_step;
 		}
 
 		$auth_prof  = UserManager::get_auth_profile( $clean );
@@ -238,17 +381,7 @@ class SessionManager {
 		$first_name = $name_parts[0] ?? (string) $ctx['name'];
 
 		if ( ! empty( $auth_prof['hasPin'] ) ) {
-			$cred_ids = ! empty( $auth_prof['hasPasskey'] ) ? UserManager::list_passkey_credential_ids( $clean ) : [];
-			return [
-				'success'              => true,
-				'authStep'             => 'pin',
-				'isFirstAccess'        => false,
-				'hasPin'               => true,
-				'hasPasskey'           => ! empty( $auth_prof['hasPasskey'] ),
-				'passkeyCredentialIds' => $cred_ids,
-				'totpEnabled'          => ! empty( $auth_prof['totpEnabled'] ),
-				'firstName'            => $first_name,
-			];
+			return $uniform_pin_step;
 		}
 
 		// First-time user without a 4-digit PIN -> send Welcome First-Time Setup Link email
@@ -287,17 +420,37 @@ class SessionManager {
 		$hash     = hash( 'sha256', $clean );
 		$lock_key = 'eemts_pin_lock_' . $hash;
 		$fail_key = 'eemts_pin_fail_' . $hash;
+		$day_key  = 'eemts_pin_day_' . $hash;
 		if ( get_transient( $lock_key ) ) {
-			return [ 'error' => 'Too many incorrect PIN attempts. Please wait 15 minutes or click "Forgot PIN?" to reset via email.' ];
+			return [ 'error' => 'Too many incorrect PIN attempts. Please wait or click "Forgot PIN?" to reset via email.' ];
 		}
 
 		if ( ! UserManager::verify_user_pin( $clean, $clean_pin ) ) {
+			// Rolling 24h cap: a 4-digit PIN space cannot be walked by repeated 15-minute windows.
+			$day      = get_transient( $day_key );
+			$day      = is_array( $day ) ? $day : [ 'count' => 0, 'since' => time(), 'locks' => 0 ];
+			$day['count'] = (int) $day['count'] + 1;
+			$day_ttl  = max( 60, 86400 - ( time() - (int) $day['since'] ) );
+			set_transient( $day_key, $day, $day_ttl );
+			if ( $day['count'] >= self::DAILY_PIN_FAIL_CAP ) {
+				set_transient( $lock_key, 1, 86400 );
+				delete_transient( $fail_key );
+				RbacGuard::log_audit( $clean, $clean, 'Auth', 'PIN_DAILY_LOCKOUT', '4-digit PIN locked for 24 hours after ' . self::DAILY_PIN_FAIL_CAP . ' failed attempts in 24 hours.' );
+				return [ 'error' => 'Too many incorrect PIN attempts today. Sign-in is locked for 24 hours—click "Forgot PIN?" to reset via email and unlock.' ];
+			}
+
 			$attempts = (int) get_transient( $fail_key ) + 1;
 			if ( $attempts >= self::MAX_ATTEMPTS ) {
-				set_transient( $lock_key, 1, 900 );
+				// Progressive backoff within the rolling day: 15 min, then 60 min; the daily cap above
+				// then holds the lock until the emailed "Forgot PIN?" reset (complete_pin_reset clears it).
+				$day['locks'] = (int) ( $day['locks'] ?? 0 ) + 1;
+				set_transient( $day_key, $day, $day_ttl );
+				$lock_secs    = $day['locks'] > 1 ? 3600 : 900;
+				$lock_minutes = (int) ( $lock_secs / 60 );
+				set_transient( $lock_key, 1, $lock_secs );
 				delete_transient( $fail_key );
-				RbacGuard::log_audit( $clean, $clean, 'Auth', 'PIN_LOCKOUT', '4-digit PIN locked for 15 minutes after 5 failed attempts.' );
-				return [ 'error' => 'Too many incorrect PIN attempts (5/5). Locked for 15 minutes—click "Forgot PIN?" to reset.' ];
+				RbacGuard::log_audit( $clean, $clean, 'Auth', 'PIN_LOCKOUT', "4-digit PIN locked for {$lock_minutes} minutes after " . self::MAX_ATTEMPTS . ' failed attempts (lock #' . (int) $day['locks'] . ' today).' );
+				return [ 'error' => "Too many incorrect PIN attempts. Locked for {$lock_minutes} minutes—click \"Forgot PIN?\" to reset by email and unlock now." ];
 			}
 			set_transient( $fail_key, $attempts, 900 );
 			$left = self::MAX_ATTEMPTS - $attempts;
@@ -305,6 +458,7 @@ class SessionManager {
 		}
 
 		delete_transient( $fail_key );
+		delete_transient( $day_key );
 		$auth_prof = UserManager::get_auth_profile( $clean );
 		if ( ! empty( $auth_prof['totpEnabled'] ) ) {
 			$totp_token = self::issue_ephemeral_auth_token( 'totp_verify', $clean, 900 );
@@ -387,6 +541,29 @@ class SessionManager {
 		return [ 'success' => true ];
 	}
 
+	/**
+	 * Public "Forgot PIN?" entry point. Always returns the same response for registered and
+	 * unregistered emails (no account enumeration) and never exposes SMTP errors; failures are
+	 * logged for administrators instead. Admin-initiated resets call send_pin_reset_link() directly.
+	 */
+	public static function request_pin_reset_public( string $email ): array {
+		if ( ! self::check_client_ip_rate_limit( 'pin_forgot', 10 ) ) {
+			return [ 'error' => 'Too many reset requests from this network. Please wait 15 minutes.' ];
+		}
+		$clean = strtolower( sanitize_email( $email ) );
+		if ( ! is_email( $clean ) ) {
+			return [ 'error' => 'Please enter a valid email address.' ];
+		}
+		$res = self::send_pin_reset_link( $clean, false );
+		if ( isset( $res['error'] ) && class_exists( '\EEMTS\Logging\SystemLogger' ) ) {
+			\EEMTS\Logging\SystemLogger::caution( 'AUTH', 'Forgot-PIN request not delivered: ' . (string) $res['error'], [ 'email_hash' => substr( hash( 'sha256', $clean ), 0, 16 ) ] );
+		}
+		return [
+			'success' => true,
+			'message' => 'If this email is registered in EEMTS, a sign-in link is on its way. Please check your inbox (and spam folder).',
+		];
+	}
+
 	public static function send_pin_reset_link( string $email, bool $by_admin = false ): array {
 		$clean = strtolower( sanitize_email( $email ) );
 		if ( ! is_email( $clean ) ) {
@@ -397,8 +574,18 @@ class SessionManager {
 			return [ 'error' => 'This email address is not registered in EEMTS.' ];
 		}
 
+		// Per-account throttle covers both branches so neither can be used to flood an inbox.
+		$hash     = hash( 'sha256', $clean );
+		$rate_key = 'eemts_pin_rst_rl_' . $hash;
+		if ( ! $by_admin && get_transient( $rate_key ) ) {
+			return [ 'error' => 'A PIN reset link was recently sent. Please check your inbox or wait 60 seconds.' ];
+		}
+
 		$auth_prof = UserManager::get_auth_profile( $clean );
 		if ( empty( $auth_prof['isEmailVerified'] ) || empty( $auth_prof['hasPin'] ) ) {
+			if ( ! $by_admin ) {
+				set_transient( $rate_key, 1, 60 );
+			}
 			$setup_url = self::issue_first_time_setup_link( $clean );
 			$scope_lbl = ! empty( $ctx['userNation'] )
 				? (string) $ctx['userNation']
@@ -415,12 +602,6 @@ class SessionManager {
 				'sentWelcomeSetup' => true,
 				'message'          => "A First-Time Setup Link has been sent to {$clean}. Open it in your inbox to create your 4-digit Login PIN.",
 			];
-		}
-
-		$hash     = hash( 'sha256', $clean );
-		$rate_key = 'eemts_pin_rst_rl_' . $hash;
-		if ( ! $by_admin && get_transient( $rate_key ) ) {
-			return [ 'error' => 'A PIN reset link was recently sent. Please check your inbox or wait 60 seconds.' ];
 		}
 
 		$raw_token = bin2hex( random_bytes( 24 ) );
@@ -469,8 +650,10 @@ class SessionManager {
 		global $wpdb;
 		$u_tbl = $wpdb->prefix . 'eemts_users';
 		$now_v = current_time( 'mysql' );
-		$wpdb->query( $wpdb->prepare( "UPDATE {$u_tbl} SET email_verified_at = COALESCE(email_verified_at, %s) WHERE LOWER(email) = %s", $now_v, $email ) );
+		$wpdb->query( $wpdb->prepare( "UPDATE {$u_tbl} SET email_verified_at = COALESCE(email_verified_at, %s) WHERE email = %s", $now_v, $email ) );
 		delete_transient( 'eemts_pin_lock_' . hash( 'sha256', $email ) );
+		delete_transient( 'eemts_pin_day_' . hash( 'sha256', $email ) );
+		delete_transient( 'eemts_pin_fail_' . hash( 'sha256', $email ) );
 		return self::issue_session_for_email( $email, 'PIN_RESET_LOGIN', 'Reset 4-digit Login PIN and signed in.' );
 	}
 
@@ -480,37 +663,358 @@ class SessionManager {
 	public static function issue_webauthn_challenge( string $email = '' ): array {
 		$clean = strtolower( sanitize_email( $email ) );
 		$nonce = rtrim( strtr( base64_encode( random_bytes( 32 ) ), '+/', '-_' ), '=' );
-		set_transient( 'eemts_webauthn_ch_' . hash( 'sha256', $nonce ), $clean, 180 );
-		return [ 'challenge' => $nonce ];
+		set_transient( 'eemts_webauthn_ch_' . hash( 'sha256', $nonce ), '' !== $clean ? $clean : '*', 180 );
+		// Credential IDs are public identifiers in WebAuthn: possession of one is useless
+		// without the device's private key, which every assertion is now verified against.
+		$allow = is_email( $clean ) ? UserManager::list_passkey_credential_ids( $clean ) : [];
+		return [
+			'challenge'          => $nonce,
+			'allowCredentialIds' => $allow,
+		];
+	}
+
+	private static function b64url_decode( string $in ): string {
+		$in  = trim( $in );
+		$pad = strlen( $in ) % 4;
+		if ( $pad ) {
+			$in .= str_repeat( '=', 4 - $pad );
+		}
+		$out = base64_decode( strtr( $in, '-_', '+/' ), true );
+		return is_string( $out ) ? $out : '';
 	}
 
 	/**
-	 * Verifies a WebAuthn assertion's server-issued challenge, origin, and credential binding.
+	 * Allowed WebAuthn origins (scheme://host[:port]) for the portal and home URLs.
+	 *
+	 * @return array<int, string>
 	 */
-	public static function verify_webauthn_assertion( string $credential_id, string $client_data_b64, string $expected_email = '' ): array {
-		if ( '' === trim( $credential_id ) || '' === trim( $client_data_b64 ) ) {
-			return [ 'error' => 'Missing biometric verification payload.' ];
+	private static function webauthn_allowed_origins(): array {
+		$urls = [ home_url( '/' ), site_url( '/' ) ];
+		if ( class_exists( '\EEMTS\Pwa\PwaHandler' ) ) {
+			$urls[] = \EEMTS\Pwa\PwaHandler::get_portal_url();
 		}
-		$raw_json = base64_decode( strtr( $client_data_b64, '-_', '+/' ), true );
-		$cdata    = is_string( $raw_json ) ? json_decode( $raw_json, true ) : null;
-		if ( ! is_array( $cdata ) || ( $cdata['type'] ?? '' ) !== 'webauthn.get' ) {
-			return [ 'error' => 'Invalid biometric assertion type.' ];
+		$out = [];
+		foreach ( $urls as $u ) {
+			$p = wp_parse_url( (string) $u );
+			if ( empty( $p['host'] ) ) {
+				continue;
+			}
+			$scheme = ! empty( $p['scheme'] ) ? strtolower( (string) $p['scheme'] ) : ( is_ssl() ? 'https' : 'http' );
+			$origin = $scheme . '://' . strtolower( (string) $p['host'] ) . ( ! empty( $p['port'] ) ? ':' . (int) $p['port'] : '' );
+			$out[]  = $origin;
+			if ( 'http' === $scheme ) {
+				$out[] = 'https://' . strtolower( (string) $p['host'] ) . ( ! empty( $p['port'] ) ? ':' . (int) $p['port'] : '' );
+			}
 		}
+		return array_values( array_unique( $out ) );
+	}
+
+	/**
+	 * Allowed relying-party IDs (hostnames). Browsers default rp.id to the page hostname.
+	 *
+	 * @return array<int, string>
+	 */
+	private static function webauthn_rp_ids(): array {
+		$ids = [];
+		foreach ( self::webauthn_allowed_origins() as $o ) {
+			$h = (string) wp_parse_url( $o, PHP_URL_HOST );
+			if ( '' !== $h ) {
+				$ids[] = $h;
+			}
+		}
+		return array_values( array_unique( $ids ) );
+	}
+
+	/**
+	 * Validates clientDataJSON (type, one-time challenge, exact origin) and authenticatorData
+	 * (RP ID hash, user-present + user-verified flags). Returns parsed parts or an error.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function webauthn_validate_common( string $client_data_b64, string $auth_data_b64, string $expected_type ): array {
+		$cd_raw = self::b64url_decode( $client_data_b64 );
+		$cdata  = '' !== $cd_raw ? json_decode( $cd_raw, true ) : null;
+		if ( ! is_array( $cdata ) || ( $cdata['type'] ?? '' ) !== $expected_type ) {
+			return [ 'error' => 'Invalid biometric payload type.' ];
+		}
+
 		$ch_b64 = (string) ( $cdata['challenge'] ?? '' );
 		$ch_key = 'eemts_webauthn_ch_' . hash( 'sha256', $ch_b64 );
 		$ch_val = get_transient( $ch_key );
-		if ( false === $ch_val ) {
+		if ( false === $ch_val || '' === $ch_b64 ) {
 			return [ 'error' => 'Biometric challenge expired or already used. Please try again.' ];
 		}
 		delete_transient( $ch_key );
 
-		$expected_origin = ( is_ssl() ? 'https://' : 'http://' ) . (string) wp_parse_url( home_url(), PHP_URL_HOST );
-		$origin          = (string) ( $cdata['origin'] ?? '' );
-		if ( '' === $origin || 0 !== stripos( $origin, $expected_origin ) ) {
+		$origin = strtolower( rtrim( (string) ( $cdata['origin'] ?? '' ), '/' ) );
+		if ( '' === $origin || ! in_array( $origin, self::webauthn_allowed_origins(), true ) ) {
 			return [ 'error' => 'Biometric origin mismatch.' ];
 		}
 
-		$eval  = UserManager::evaluate_passkey_assertion( $credential_id, $expected_email );
+		$auth_data = self::b64url_decode( $auth_data_b64 );
+		if ( strlen( $auth_data ) < 37 ) {
+			return [ 'error' => 'Missing or malformed authenticator data.' ];
+		}
+		$rp_hash = substr( $auth_data, 0, 32 );
+		$rp_ok   = false;
+		foreach ( self::webauthn_rp_ids() as $rp_id ) {
+			if ( hash_equals( hash( 'sha256', $rp_id, true ), $rp_hash ) ) {
+				$rp_ok = true;
+				break;
+			}
+		}
+		if ( ! $rp_ok ) {
+			return [ 'error' => 'Biometric relying-party mismatch.' ];
+		}
+		$flags = ord( $auth_data[32] );
+		if ( ! ( $flags & 0x01 ) || ! ( $flags & 0x04 ) ) {
+			return [ 'error' => 'Fingerprint / Face ID user verification was not performed.' ];
+		}
+		$sign_count = unpack( 'N', substr( $auth_data, 33, 4 ) );
+
+		return [
+			'cdRaw'         => $cd_raw,
+			'authData'      => $auth_data,
+			'flags'         => $flags,
+			'signCount'     => is_array( $sign_count ) ? (int) $sign_count[1] : 0,
+			'challengeUser' => (string) $ch_val,
+		];
+	}
+
+	/**
+	 * Minimal, bounded CBOR decoder for the COSE_Key inside WebAuthn attested credential data.
+	 * Supports unsigned/negative ints, byte/text strings, arrays, maps and simple values; rejects
+	 * indefinite lengths, floats, tags and anything deeper than 4 levels.
+	 *
+	 * @return mixed
+	 * @throws \RuntimeException On malformed or unsupported input.
+	 */
+	private static function cbor_decode_item( string $buf, int &$pos, int $depth = 0 ) {
+		if ( $depth > 4 || $pos >= strlen( $buf ) ) {
+			throw new \RuntimeException( 'cbor' );
+		}
+		$ib    = ord( $buf[ $pos++ ] );
+		$major = $ib >> 5;
+		$info  = $ib & 0x1f;
+		if ( $info < 24 ) {
+			$val = $info;
+		} elseif ( $info >= 24 && $info <= 27 ) {
+			$n = 1 << ( $info - 24 );
+			if ( $pos + $n > strlen( $buf ) || $n > 4 ) {
+				throw new \RuntimeException( 'cbor' ); // 8-byte lengths/ints never occur in a COSE key.
+			}
+			$val = 0;
+			for ( $i = 0; $i < $n; $i++ ) {
+				$val = ( $val << 8 ) | ord( $buf[ $pos++ ] );
+			}
+		} else {
+			throw new \RuntimeException( 'cbor' );
+		}
+		switch ( $major ) {
+			case 0:
+				return $val;
+			case 1:
+				return -1 - $val;
+			case 2:
+			case 3:
+				if ( $val > 4096 || $pos + $val > strlen( $buf ) ) {
+					throw new \RuntimeException( 'cbor' );
+				}
+				$out  = substr( $buf, $pos, $val );
+				$pos += $val;
+				return $out;
+			case 4:
+			case 5:
+				if ( $val > 32 ) {
+					throw new \RuntimeException( 'cbor' );
+				}
+				$out = [];
+				for ( $i = 0; $i < $val; $i++ ) {
+					if ( 4 === $major ) {
+						$out[] = self::cbor_decode_item( $buf, $pos, $depth + 1 );
+					} else {
+						$k = self::cbor_decode_item( $buf, $pos, $depth + 1 );
+						if ( ! is_int( $k ) && ! is_string( $k ) ) {
+							throw new \RuntimeException( 'cbor' );
+						}
+						$out[ $k ] = self::cbor_decode_item( $buf, $pos, $depth + 1 );
+					}
+				}
+				return $out;
+			case 7:
+				if ( 20 === $val ) {
+					return false;
+				}
+				if ( 21 === $val ) {
+					return true;
+				}
+				if ( 22 === $val ) {
+					return null;
+				}
+				throw new \RuntimeException( 'cbor' );
+		}
+		throw new \RuntimeException( 'cbor' );
+	}
+
+	private static function der_len( int $len ): string {
+		if ( $len < 0x80 ) {
+			return chr( $len );
+		}
+		$bytes = ltrim( pack( 'N', $len ), "\x00" );
+		return chr( 0x80 | strlen( $bytes ) ) . $bytes;
+	}
+
+	private static function der_uint( string $raw ): string {
+		$raw = ltrim( $raw, "\x00" );
+		if ( '' === $raw || ( ord( $raw[0] ) & 0x80 ) ) {
+			$raw = "\x00" . $raw;
+		}
+		return "\x02" . self::der_len( strlen( $raw ) ) . $raw;
+	}
+
+	/**
+	 * Converts a decoded COSE_Key (ES256 / P-256 or RS256) to a PEM SubjectPublicKeyInfo.
+	 *
+	 * @param array<int|string, mixed> $cose
+	 * @return array{pem: string, alg: int}|array{error: string}
+	 */
+	public static function cose_key_to_pem( array $cose ): array {
+		$kty = $cose[1] ?? null;
+		$alg = $cose[3] ?? null;
+		if ( 2 === $kty && -7 === $alg ) {
+			$crv = $cose[-1] ?? null;
+			$x   = $cose[-2] ?? '';
+			$y   = $cose[-3] ?? '';
+			if ( 1 !== $crv || ! is_string( $x ) || ! is_string( $y ) || 32 !== strlen( $x ) || 32 !== strlen( $y ) ) {
+				return [ 'error' => 'Unsupported elliptic-curve passkey key.' ];
+			}
+			// SEQUENCE { SEQUENCE { id-ecPublicKey, prime256v1 }, BIT STRING 0x04||X||Y }
+			$der = hex2bin( '3059301306072a8648ce3d020106082a8648ce3d03010703420004' ) . $x . $y;
+		} elseif ( 3 === $kty && -257 === $alg ) {
+			$n = $cose[-1] ?? '';
+			$e = $cose[-2] ?? '';
+			if ( ! is_string( $n ) || ! is_string( $e ) || strlen( $n ) < 256 || '' === $e ) {
+				return [ 'error' => 'Unsupported RSA passkey key (minimum 2048 bits).' ];
+			}
+			$rsa_key = self::der_uint( $n ) . self::der_uint( $e );
+			$rsa_seq = "\x30" . self::der_len( strlen( $rsa_key ) ) . $rsa_key;
+			$bitstr  = "\x03" . self::der_len( strlen( $rsa_seq ) + 1 ) . "\x00" . $rsa_seq;
+			$algid   = hex2bin( '300d06092a864886f70d0101010500' );
+			$body    = $algid . $bitstr;
+			$der     = "\x30" . self::der_len( strlen( $body ) ) . $body;
+		} else {
+			return [ 'error' => 'Unsupported biometric key algorithm. Fingerprint / Face ID keys must use ES256 or RS256.' ];
+		}
+		$pem = "-----BEGIN PUBLIC KEY-----\n" . chunk_split( base64_encode( $der ), 64, "\n" ) . "-----END PUBLIC KEY-----\n";
+		if ( ! function_exists( 'openssl_pkey_get_public' ) || false === openssl_pkey_get_public( $pem ) ) {
+			return [ 'error' => 'Invalid biometric public key.' ];
+		}
+		return [ 'pem' => $pem, 'alg' => (int) $alg ];
+	}
+
+	/**
+	 * Extracts the credential public key from attested credential data (authenticatorData bytes
+	 * 55+credIdLen onward) and returns it as PEM. This is the key the authenticator itself signed
+	 * into authenticatorData, so the client cannot substitute a different one.
+	 *
+	 * @return array{pem: string, alg: int}|array{error: string}
+	 */
+	private static function attested_public_key( string $auth_data, int $cred_len ): array {
+		$pos = 55 + $cred_len;
+		try {
+			$cose = self::cbor_decode_item( $auth_data, $pos );
+		} catch ( \RuntimeException $e ) {
+			return [ 'error' => 'Malformed passkey public key in authenticator data.' ];
+		}
+		if ( ! is_array( $cose ) ) {
+			return [ 'error' => 'Malformed passkey public key in authenticator data.' ];
+		}
+		return self::cose_key_to_pem( $cose );
+	}
+
+	/**
+	 * Verifies a WebAuthn registration (navigator.credentials.create) for the signed-in user
+	 * and returns the PEM public key to store. The credential ID in the attested credential
+	 * data must match the submitted rawId. The public key and algorithm are taken from the
+	 * COSE key inside authenticatorData; the client-supplied SPKI ($spki_b64) and $alg are
+	 * accepted for API compatibility but are not trusted.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function verify_webauthn_registration( string $session_email, string $credential_id_b64, string $client_data_b64, string $auth_data_b64, string $spki_b64, int $alg ): array {
+		$chk = self::webauthn_validate_common( $client_data_b64, $auth_data_b64, 'webauthn.create' );
+		if ( isset( $chk['error'] ) ) {
+			return $chk;
+		}
+		if ( '*' !== $chk['challengeUser'] && strtolower( $chk['challengeUser'] ) !== strtolower( $session_email ) ) {
+			return [ 'error' => 'Biometric challenge was issued for a different account.' ];
+		}
+		if ( ! ( $chk['flags'] & 0x40 ) ) {
+			return [ 'error' => 'Authenticator did not return attested credential data.' ];
+		}
+		$auth_data = (string) $chk['authData'];
+		if ( strlen( $auth_data ) < 55 ) {
+			return [ 'error' => 'Malformed attested credential data.' ];
+		}
+		$len_arr  = unpack( 'n', substr( $auth_data, 53, 2 ) );
+		$cred_len = is_array( $len_arr ) ? (int) $len_arr[1] : 0;
+		$att_cred = substr( $auth_data, 55, $cred_len );
+		$raw_id   = base64_decode( strtr( trim( $credential_id_b64 ), '-_', '+/' ), true );
+		if ( $cred_len <= 0 || ! is_string( $raw_id ) || ! hash_equals( $att_cred, $raw_id ) ) {
+			return [ 'error' => 'Credential ID does not match the authenticator data.' ];
+		}
+		$key = self::attested_public_key( $auth_data, $cred_len );
+		if ( isset( $key['error'] ) ) {
+			return $key;
+		}
+		return [
+			'publicKeyPem' => $key['pem'],
+			'alg'          => $key['alg'],
+			'signCount'    => (int) $chk['signCount'],
+		];
+	}
+
+	/**
+	 * Verifies a WebAuthn assertion: one-time challenge, exact origin, RP ID hash,
+	 * user-verification flag, the ECDSA/RSA signature over authenticatorData || SHA-256(clientDataJSON)
+	 * with the stored public key, and a non-decreasing signature counter.
+	 */
+	public static function verify_webauthn_assertion( string $credential_id, string $client_data_b64, string $expected_email = '', string $auth_data_b64 = '', string $signature_b64 = '' ): array {
+		if ( '' === trim( $credential_id ) || '' === trim( $client_data_b64 ) || '' === trim( $auth_data_b64 ) || '' === trim( $signature_b64 ) ) {
+			return [ 'error' => 'Missing biometric verification payload. Please refresh the page and try again.' ];
+		}
+		$chk = self::webauthn_validate_common( $client_data_b64, $auth_data_b64, 'webauthn.get' );
+		if ( isset( $chk['error'] ) ) {
+			return $chk;
+		}
+
+		$key_row = UserManager::get_passkey_key( $credential_id );
+		if ( ! $key_row ) {
+			return [ 'error' => 'Fingerprint / Face ID passkey not recognized for this account on this device. Please sign in with your 4-digit PIN.' ];
+		}
+		if ( '' === (string) $key_row['public_key'] ) {
+			return [ 'error' => 'This Fingerprint / Face ID enrollment predates a security upgrade. Sign in with your 4-digit PIN and enable Fingerprint / Face ID again.' ];
+		}
+		if ( '' !== $expected_email && strtolower( trim( $expected_email ) ) !== strtolower( (string) $key_row['user_email'] ) ) {
+			return [ 'error' => 'Fingerprint / Face ID passkey not recognized for this account on this device. Please sign in with your 4-digit PIN.' ];
+		}
+
+		$signature = self::b64url_decode( $signature_b64 );
+		$signed    = (string) $chk['authData'] . hash( 'sha256', (string) $chk['cdRaw'], true );
+		$pub       = function_exists( 'openssl_pkey_get_public' ) ? openssl_pkey_get_public( (string) $key_row['public_key'] ) : false;
+		if ( '' === $signature || false === $pub || 1 !== openssl_verify( $signed, $signature, $pub, OPENSSL_ALGO_SHA256 ) ) {
+			RbacGuard::log_audit( (string) $key_row['user_email'], (string) $key_row['user_email'], 'Auth', 'PASSKEY_SIGNATURE_INVALID', 'Rejected a biometric sign-in with an invalid signature.' );
+			return [ 'error' => 'Fingerprint / Face ID verification failed. Please sign in with your 4-digit PIN.' ];
+		}
+
+		$stored_count = (int) $key_row['sign_count'];
+		$new_count    = (int) $chk['signCount'];
+		if ( ( $stored_count > 0 || $new_count > 0 ) && $new_count <= $stored_count ) {
+			RbacGuard::log_audit( (string) $key_row['user_email'], (string) $key_row['user_email'], 'Auth', 'PASSKEY_COUNTER_REPLAY', 'Rejected a biometric sign-in with a non-increasing signature counter (possible cloned authenticator).' );
+			return [ 'error' => 'Fingerprint / Face ID verification failed. Please sign in with your 4-digit PIN.' ];
+		}
+
+		$eval  = UserManager::evaluate_passkey_assertion( $credential_id, (string) $key_row['user_email'], $new_count );
 		$email = (string) ( $eval['email'] ?? '' );
 		if ( '' === $email ) {
 			return [ 'error' => 'Fingerprint / Face ID passkey not recognized for this account on this device. Please sign in with your 4-digit PIN.' ];
@@ -629,6 +1133,8 @@ class SessionManager {
 		return [
 			'context'      => $ctx,
 			'sessionToken' => $raw_token,
+			'csrfToken'    => self::csrf_for_hash( $token_hash ),
+			'cacheScope'   => self::get_cache_scope( $clean_email ),
 		];
 	}
 

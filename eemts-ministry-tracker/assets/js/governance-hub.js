@@ -163,12 +163,9 @@
 		return data || {};
 	}
 
-	function getGovHeaders(nonce) {
-		let tok = '';
-		try { tok = localStorage.getItem('eemts_session_token') || ''; } catch (e) {}
-		const h = { 'X-WP-Nonce': nonce || '' };
-		if (tok) h['X-EEMTS-Session'] = tok;
-		return h;
+	function getGovHeaders(nonce, method) {
+		const auth = (window.EEMTS_Auth && typeof window.EEMTS_Auth.headers === 'function') ? window.EEMTS_Auth.headers(method || 'GET') : {};
+		return Object.assign({ 'X-WP-Nonce': nonce || '' }, auth);
 	}
 
 	async function refreshRestNonceIfNeeded() {
@@ -182,6 +179,7 @@
 			const bData = await bRes.json();
 			if (bData && bData.restNonce) {
 				cfg.nonce = bData.restNonce;
+				if (window.EEMTS_Auth) window.EEMTS_Auth.absorb(bData);
 				return bData.restNonce;
 			}
 		} catch (e) {}
@@ -216,7 +214,7 @@
 			method: 'POST',
 			credentials: 'same-origin',
 			cache: 'no-store',
-			headers: Object.assign({ 'Content-Type': 'application/json' }, getGovHeaders(nonce)),
+			headers: Object.assign({ 'Content-Type': 'application/json' }, getGovHeaders(nonce, 'POST')),
 			body: JSON.stringify(payload || {}),
 		});
 		if (res.status === 403 || res.status === 401) {
@@ -225,7 +223,7 @@
 				method: 'POST',
 				credentials: 'same-origin',
 				cache: 'no-store',
-				headers: Object.assign({ 'Content-Type': 'application/json' }, getGovHeaders(nonce)),
+				headers: Object.assign({ 'Content-Type': 'application/json' }, getGovHeaders(nonce, 'POST')),
 				body: JSON.stringify(payload || {}),
 			});
 		}
@@ -2140,7 +2138,7 @@
 		}
 	}
 
-	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('governance-hub', '6.9.0');
+	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('governance-hub', '6.9.1');
 	window.EEMTS_GovernanceHub = {
 		openStoriesView: async function (filterType, scopeType, scopeKey) {
 			gState.pendingStoryFilter = filterType || 'all';

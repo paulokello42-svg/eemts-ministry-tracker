@@ -65,7 +65,24 @@ class UserManager {
 	/**
 	 * @return array<int, array<string, mixed>>
 	 */
+	/** @var array<int, array<string, mixed>>|null Per-request role definitions cache. */
+	private static ?array $roles_cache = null;
+
+	public static function flush_roles_cache(): void {
+		self::$roles_cache = null;
+		if ( class_exists( '\EEMTS\Auth\RbacGuard' ) ) {
+			RbacGuard::flush_context_cache();
+		}
+	}
+
 	public static function get_roles(): array {
+		if ( null === self::$roles_cache ) {
+			self::$roles_cache = self::load_roles();
+		}
+		return self::$roles_cache;
+	}
+
+	private static function load_roles(): array {
 		global $wpdb;
 		$table = $wpdb->prefix . 'eemts_roles';
 		$existing_slugs = (array) $wpdb->get_col( "SELECT role_slug FROM {$table}" );
@@ -114,7 +131,14 @@ class UserManager {
 		return null;
 	}
 
-	public static function create_custom_role( array $input, array $actor ): array {
+	/**
+	 * Creates a custom role, or updates an existing one with the same slug/name.
+	 *
+	 * Built-in (is_system) roles can only be changed when $allow_system_overwrite is true, which is
+	 * reserved for the WP Admin screen (manage_options). The portal REST endpoint never passes it, so
+	 * a portal admin cannot silently rewrite a built-in role's tier or capabilities.
+	 */
+	public static function create_custom_role( array $input, array $actor, bool $allow_system_overwrite = false ): array {
 		global $wpdb;
 		$table = $wpdb->prefix . 'eemts_roles';
 
@@ -135,7 +159,18 @@ class UserManager {
 		}
 		$caps['can_view_portal'] = true;
 
-		$exists = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE role_slug = %s OR LOWER(role_name) = %s", $slug, strtolower( $name ) ) );
+		$existing = $wpdb->get_row( $wpdb->prepare( "SELECT id, is_system FROM {$table} WHERE role_slug = %s OR LOWER(role_name) = %s LIMIT 1", $slug, strtolower( $name ) ) );
+		$exists   = $existing ? (int) $existing->id : 0;
+		if ( $exists > 0 && ! empty( $existing->is_system ) && ! $allow_system_overwrite ) {
+			RbacGuard::log_audit(
+				(string) ( $actor['email'] ?? '' ),
+				(string) ( $actor['name'] ?? '' ),
+				(string) ( $actor['role'] ?? '' ),
+				'ROLE_EDIT_DENIED',
+				"Blocked an attempt to overwrite built-in role '{$name}' from the portal."
+			);
+			return [ 'error' => 'Built-in roles can only be changed in WP Admin → EEMTS → Roles & Users.' ];
+		}
 		if ( $exists > 0 ) {
 			$wpdb->update(
 				$table,
@@ -145,6 +180,14 @@ class UserManager {
 					'is_active'         => 1,
 				],
 				[ 'id' => $exists ]
+			);
+			self::flush_roles_cache();
+			RbacGuard::log_audit(
+				(string) ( $actor['email'] ?? 'admin' ),
+				(string) ( $actor['name'] ?? 'Admin' ),
+				(string) ( $actor['role'] ?? 'System Administrator' ),
+				'UPDATE_ROLE',
+				"Updated role '{$name}' (tier: {$scope})."
 			);
 			return [ 'id' => $exists ];
 		}
@@ -165,6 +208,7 @@ class UserManager {
 		if ( false === $inserted ) {
 			return [ 'error' => 'Failed to save custom role.' ];
 		}
+		self::flush_roles_cache();
 
 		RbacGuard::log_audit(
 			(string) ( $actor['email'] ?? 'admin' ),
@@ -189,6 +233,10 @@ class UserManager {
 			return [ 'error' => 'You cannot suspend your own active administrator account.' ];
 		}
 		$wpdb->update( $table, [ 'is_active' => $active ? 1 : 0 ], [ 'id' => $user_id ] );
+		RbacGuard::flush_context_cache();
+		if ( ! $active ) {
+			SessionManager::revoke_sessions_for_email( (string) $row->email );
+		}
 		$act_code = $active ? 'REACTIVATE_USER' : 'SUSPEND_USER';
 		RbacGuard::log_audit(
 			(string) ( $actor['email'] ?? 'admin' ),
@@ -207,15 +255,19 @@ class UserManager {
 		if ( ! $row ) {
 			return [ 'error' => 'User not found.' ];
 		}
-		$wpdb->update(
+		$reset_ok = $wpdb->update(
 			$table,
 			[
 				'totp_enabled'      => 0,
-				'totp_secret'       => null,
-				'backup_codes_json' => null,
+				'totp_secret'       => '',
+				'totp_backup_codes' => null,
 			],
 			[ 'id' => $user_id ]
 		);
+		if ( false === $reset_ok ) {
+			return [ 'error' => 'Failed to reset Authenticator App 2FA.' ];
+		}
+		delete_transient( 'eemts_totp_last_step_' . hash( 'sha256', strtolower( (string) $row->email ) ) );
 		RbacGuard::log_audit(
 			(string) ( $actor['email'] ?? 'admin' ),
 			(string) ( $actor['name'] ?? 'Admin' ),
@@ -237,6 +289,7 @@ class UserManager {
 			return [ 'error' => 'Built-in EE system roles cannot be deleted.' ];
 		}
 		$wpdb->delete( $table, [ 'id' => $role_id ], [ '%d' ] );
+		self::flush_roles_cache();
 		RbacGuard::log_audit(
 			(string) ( $actor['email'] ?? 'admin' ),
 			(string) ( $actor['name'] ?? 'Admin' ),
@@ -264,6 +317,19 @@ class UserManager {
 		if ( ! is_email( $email ) || $name === '' || empty( $role_list ) ) {
 			return [ 'error' => 'Full name, valid email, and at least one role are required.' ];
 		}
+
+		// Only defined roles may be granted: free-text role names previously conferred
+		// admin / global powers through substring matching in RbacGuard.
+		$canonical_roles = [];
+		foreach ( $role_list as $r_item ) {
+			$r_def = self::get_role_by_name( $r_item );
+			if ( ! $r_def ) {
+				return [ 'error' => "Unknown role '{$r_item}'. Create the role first or choose an existing role." ];
+			}
+			$canonical_roles[] = (string) $r_def['name'];
+		}
+		$role_list = array_values( array_unique( $canonical_roles ) );
+		$role      = implode( ', ', $role_list );
 
 		$parts      = preg_split( '/\s+/', trim( $name ), 2 );
 		$first_name = sanitize_text_field( (string) ( $input['first_name'] ?? ( $parts[0] ?? '' ) ) );
@@ -315,7 +381,7 @@ class UserManager {
 			'is_active'          => 1,
 		];
 
-		$existing_row          = $wpdb->get_row( $wpdb->prepare( "SELECT id, is_active FROM {$table} WHERE LOWER(email) = %s LIMIT 1", $email ) );
+		$existing_row          = $wpdb->get_row( $wpdb->prepare( "SELECT id, is_active FROM {$table} WHERE email = %s LIMIT 1", $email ) );
 		$is_new_or_reactivated = ( ! $existing_row || (int) $existing_row->is_active === 0 );
 
 		if ( $existing_row ) {
@@ -330,6 +396,7 @@ class UserManager {
 			$user_id = (int) $wpdb->insert_id;
 			$action  = 'CREATE_USER';
 		}
+		RbacGuard::flush_context_cache();
 
 		RbacGuard::log_audit(
 			(string) ( $actor['email'] ?? 'admin' ),
@@ -385,7 +452,7 @@ class UserManager {
 	public static function get_profile( string $email, array $ctx ): array {
 		global $wpdb;
 		$table = $wpdb->prefix . 'eemts_users';
-		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE LOWER(email) = %s LIMIT 1", strtolower( trim( $email ) ) ) );
+		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE email = %s LIMIT 1", strtolower( trim( $email ) ) ) );
 
 		$full = $row && ! empty( $row->full_name ) ? (string) $row->full_name : (string) ( $ctx['name'] ?? '' );
 		$bits = preg_split( '/\s+/', trim( $full ), 2 );
@@ -420,7 +487,7 @@ class UserManager {
 		$phone      = sanitize_text_field( (string) ( $input['phoneNumber'] ?? '' ) );
 		$avatar_url = isset( $input['avatarUrl'] ) ? esc_url_raw( (string) $input['avatarUrl'] ) : null;
 
-		$existing = $wpdb->get_row( $wpdb->prepare( "SELECT id, avatar_url FROM {$table} WHERE LOWER(email) = %s LIMIT 1", $clean ) );
+		$existing = $wpdb->get_row( $wpdb->prepare( "SELECT id, avatar_url FROM {$table} WHERE email = %s LIMIT 1", $clean ) );
 		$data     = [
 			'full_name'          => $full,
 			'first_name'         => $first,
@@ -460,14 +527,14 @@ class UserManager {
 		$u_table = $wpdb->prefix . 'eemts_users';
 		$a_table = $wpdb->prefix . 'eemts_audit_logs';
 
-		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT login_count, last_login_at FROM {$u_table} WHERE LOWER(email) = %s LIMIT 1", $clean ) );
+		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT login_count, last_login_at FROM {$u_table} WHERE email = %s LIMIT 1", $clean ) );
 		$count = $row ? (int) $row->login_count : 0;
 		$last  = $row && ! empty( $row->last_login_at ) ? (string) $row->last_login_at : '';
 
 		// Check verified sign-ins in audit logs (covers Nation ND/Comms & WP Admin users)
 		if ( $count === 0 ) {
 			$audit_row = $wpdb->get_row(
-				$wpdb->prepare( "SELECT COUNT(id) AS cnt, MAX(created_at) AS last_at FROM {$a_table} WHERE LOWER(user_email) = %s AND action_type IN ('OTP_LOGIN', 'EXTERNAL_LOGIN')", $clean )
+				$wpdb->prepare( "SELECT COUNT(id) AS cnt, MAX(created_at) AS last_at FROM {$a_table} WHERE user_email = %s AND action_type IN ('OTP_LOGIN', 'EXTERNAL_LOGIN')", $clean )
 			);
 			$audit_cnt = $audit_row ? (int) $audit_row->cnt : 0;
 			if ( $audit_cnt > 0 ) {
@@ -494,7 +561,7 @@ class UserManager {
 		$u_table = $wpdb->prefix . 'eemts_users';
 		$now     = current_time( 'mysql' );
 
-		$existing = $wpdb->get_row( $wpdb->prepare( "SELECT id, login_count FROM {$u_table} WHERE LOWER(email) = %s LIMIT 1", $clean ) );
+		$existing = $wpdb->get_row( $wpdb->prepare( "SELECT id, login_count FROM {$u_table} WHERE email = %s LIMIT 1", $clean ) );
 		if ( $existing ) {
 			$wpdb->query(
 				$wpdb->prepare(
@@ -612,6 +679,8 @@ class UserManager {
 			return false;
 		}
 		$wpdb->update( $table, [ 'is_active' => 0 ], [ 'id' => $user_id ], [ '%d' ], [ '%d' ] );
+		RbacGuard::flush_context_cache();
+		SessionManager::revoke_sessions_for_email( (string) $row->email );
 		RbacGuard::log_audit(
 			(string) ( $actor['email'] ?? 'admin' ),
 			(string) ( $actor['name'] ?? 'Admin' ),
@@ -628,12 +697,9 @@ class UserManager {
 		$clean   = strtolower( trim( $email ) );
 		$u_table = $wpdb->prefix . 'eemts_users';
 		$p_table = $wpdb->prefix . 'eemts_user_passkeys';
-		$row     = $wpdb->get_row( $wpdb->prepare( "SELECT id, pin_hash, email_verified_at, totp_enabled, login_count FROM {$u_table} WHERE LOWER(email) = %s LIMIT 1", $clean ) );
+		$row     = $wpdb->get_row( $wpdb->prepare( "SELECT id, pin_hash, email_verified_at, totp_enabled, login_count FROM {$u_table} WHERE email = %s LIMIT 1", $clean ) );
 		$status  = self::get_login_status( $clean );
-		$pk_cnt  = 0;
-		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $p_table ) ) === $p_table ) {
-			$pk_cnt = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$p_table} WHERE LOWER(user_email) = %s", $clean ) );
-		}
+		$pk_cnt  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$p_table} WHERE user_email = %s AND public_key IS NOT NULL AND public_key <> ''", $clean ) );
 		return [
 			'hasPin'          => $row && ! empty( $row->pin_hash ),
 			'isEmailVerified' => ( $row && ! empty( $row->email_verified_at ) ) || ! $status['isFirstAccess'],
@@ -657,7 +723,7 @@ class UserManager {
 		$u_table = $wpdb->prefix . 'eemts_users';
 		$now     = current_time( 'mysql' );
 		$hash    = password_hash( $digits, PASSWORD_DEFAULT );
-		$row     = $wpdb->get_row( $wpdb->prepare( "SELECT id FROM {$u_table} WHERE LOWER(email) = %s LIMIT 1", $clean ) );
+		$row     = $wpdb->get_row( $wpdb->prepare( "SELECT id FROM {$u_table} WHERE email = %s LIMIT 1", $clean ) );
 		if ( $row ) {
 			$wpdb->update(
 				$u_table,
@@ -698,12 +764,12 @@ class UserManager {
 			return false;
 		}
 		$u_table = $wpdb->prefix . 'eemts_users';
-		$hash    = (string) $wpdb->get_var( $wpdb->prepare( "SELECT pin_hash FROM {$u_table} WHERE LOWER(email) = %s AND is_active = 1 LIMIT 1", $clean ) );
+		$hash    = (string) $wpdb->get_var( $wpdb->prepare( "SELECT pin_hash FROM {$u_table} WHERE email = %s AND is_active = 1 LIMIT 1", $clean ) );
 		return '' !== $hash && password_verify( $digits, $hash );
 	}
 
 	private static function current_client_network_sig(): array {
-		$raw_ip = sanitize_text_field( wp_unslash( (string) ( $_SERVER['REMOTE_ADDR'] ?? '' ) ) );
+		$raw_ip = SessionManager::client_ip();
 		$subnet = $raw_ip;
 		if ( filter_var( $raw_ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
 			$parts  = explode( '.', $raw_ip );
@@ -724,56 +790,95 @@ class UserManager {
 		global $wpdb;
 		$clean   = strtolower( trim( $email ) );
 		$p_table = $wpdb->prefix . 'eemts_user_passkeys';
-		if ( '' === $clean || $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $p_table ) ) !== $p_table ) {
+		if ( '' === $clean ) {
 			return [];
 		}
-		$rows = $wpdb->get_col( $wpdb->prepare( "SELECT credential_id FROM {$p_table} WHERE LOWER(user_email) = %s ORDER BY last_used_at DESC, id DESC LIMIT 10", $clean ) ) ?: [];
+		$rows = $wpdb->get_col( $wpdb->prepare( "SELECT credential_id FROM {$p_table} WHERE user_email = %s AND public_key IS NOT NULL AND public_key <> '' ORDER BY last_used_at DESC, id DESC LIMIT 10", $clean ) ) ?: [];
 		return array_values( array_filter( array_map( 'strval', $rows ) ) );
 	}
 
-	public static function save_user_passkey( string $email, string $credential_id, string $public_key = '', string $device_label = 'Biometric Device' ): bool {
+	/**
+	 * Stores a WebAuthn credential whose registration was verified by
+	 * SessionManager::verify_webauthn_registration(). A credential ID already bound to a
+	 * different account is never re-bound.
+	 */
+	public static function save_user_passkey( string $email, string $credential_id, string $public_key_pem, int $alg, int $sign_count, string $device_label = 'Biometric Device' ): bool {
 		global $wpdb;
 		$clean   = strtolower( trim( $email ) );
 		$p_table = $wpdb->prefix . 'eemts_user_passkeys';
-		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $p_table ) ) !== $p_table ) {
+		$cred    = sanitize_text_field( $credential_id );
+		if ( '' === $clean || '' === $cred || '' === $public_key_pem ) {
 			return false;
 		}
-		$net    = self::current_client_network_sig();
-		$exists = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$p_table} WHERE credential_id = %s LIMIT 1", $credential_id ) );
-		if ( $exists > 0 ) {
-			$wpdb->update(
+		$net      = self::current_client_network_sig();
+		$existing = $wpdb->get_row( $wpdb->prepare( "SELECT id, user_email FROM {$p_table} WHERE credential_id = %s LIMIT 1", $cred ) );
+		if ( $existing ) {
+			if ( strtolower( (string) $existing->user_email ) !== $clean ) {
+				return false;
+			}
+			return false !== $wpdb->update(
 				$p_table,
 				[
-					'last_used_at' => current_time( 'mysql' ),
-					'last_ip'      => $net['ip'],
-					'last_ua_hash' => $net['uaHash'],
+					'public_key'     => $public_key_pem,
+					'public_key_alg' => $alg,
+					'sign_count'     => max( 0, $sign_count ),
+					'device_label'   => sanitize_text_field( $device_label ?: 'Biometric Device' ),
+					'last_used_at'   => current_time( 'mysql' ),
+					'last_ip'        => $net['ip'],
+					'last_ua_hash'   => $net['uaHash'],
 				],
-				[ 'id' => $exists ]
+				[ 'id' => (int) $existing->id ]
 			);
-			return true;
 		}
 		return false !== $wpdb->insert(
 			$p_table,
 			[
-				'user_email'    => $clean,
-				'credential_id' => sanitize_text_field( $credential_id ),
-				'public_key'    => $public_key,
-				'device_label'  => sanitize_text_field( $device_label ?: 'Biometric Device' ),
-				'last_ip'       => $net['ip'],
-				'last_ua_hash'  => $net['uaHash'],
-				'created_at'    => current_time( 'mysql' ),
-				'last_used_at'  => current_time( 'mysql' ),
+				'user_email'     => $clean,
+				'credential_id'  => $cred,
+				'public_key'     => $public_key_pem,
+				'public_key_alg' => $alg,
+				'sign_count'     => max( 0, $sign_count ),
+				'device_label'   => sanitize_text_field( $device_label ?: 'Biometric Device' ),
+				'last_ip'        => $net['ip'],
+				'last_ua_hash'   => $net['uaHash'],
+				'created_at'     => current_time( 'mysql' ),
+				'last_used_at'   => current_time( 'mysql' ),
 			]
 		);
 	}
 
-	public static function evaluate_passkey_assertion( string $credential_id, string $expected_email = '' ): array {
+	/**
+	 * Returns the stored key material for a credential ID (or null).
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	public static function get_passkey_key( string $credential_id ): ?array {
 		global $wpdb;
 		$p_table = $wpdb->prefix . 'eemts_user_passkeys';
-		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $p_table ) ) !== $p_table ) {
-			return [ 'email' => '', 'discrepancy' => false, 'reasons' => [] ];
+		$row     = $wpdb->get_row(
+			$wpdb->prepare( "SELECT id, user_email, public_key, public_key_alg, sign_count FROM {$p_table} WHERE credential_id = %s LIMIT 1", sanitize_text_field( $credential_id ) ),
+			ARRAY_A
+		);
+		if ( ! is_array( $row ) || empty( $row['user_email'] ) ) {
+			return null;
 		}
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$p_table} WHERE credential_id = %s LIMIT 1", $credential_id ) );
+		return [
+			'id'         => (int) $row['id'],
+			'user_email' => strtolower( (string) $row['user_email'] ),
+			'public_key' => (string) ( $row['public_key'] ?? '' ),
+			'alg'        => (int) ( $row['public_key_alg'] ?? 0 ),
+			'sign_count' => (int) ( $row['sign_count'] ?? 0 ),
+		];
+	}
+
+	/**
+	 * Post-signature risk evaluation (network / browser / staleness discrepancy) and usage bookkeeping.
+	 * Call only after the assertion signature has been verified.
+	 */
+	public static function evaluate_passkey_assertion( string $credential_id, string $expected_email = '', int $new_sign_count = 0 ): array {
+		global $wpdb;
+		$p_table = $wpdb->prefix . 'eemts_user_passkeys';
+		$row     = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$p_table} WHERE credential_id = %s LIMIT 1", $credential_id ) );
 		if ( ! $row || empty( $row->user_email ) ) {
 			return [ 'email' => '', 'discrepancy' => false, 'reasons' => [] ];
 		}
@@ -821,6 +926,7 @@ class UserManager {
 				'last_used_at' => current_time( 'mysql' ),
 				'last_ip'      => $net['ip'],
 				'last_ua_hash' => $net['uaHash'],
+				'sign_count'   => max( (int) ( $row->sign_count ?? 0 ), $new_sign_count ),
 			],
 			[ 'id' => (int) $row->id ]
 		);
@@ -844,7 +950,7 @@ class UserManager {
 
 	private static function base32_decode_secret( string $secret ): string {
 		$alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-		$clean    = strtoupper( preg_replace( '/[^A-Z2-7]/', '', $secret ) );
+		$clean    = (string) preg_replace( '/[^A-Z2-7]/', '', strtoupper( $secret ) );
 		$bits     = '';
 		$out      = '';
 		$len      = strlen( $clean );
@@ -930,7 +1036,7 @@ class UserManager {
 		$ok = false !== $wpdb->update(
 			$u_table,
 			[
-				'totp_secret'       => $enabled ? sanitize_text_field( $secret ) : '',
+				'totp_secret'       => $enabled ? \EEMTS\Security\Crypto::encrypt( sanitize_text_field( $secret ) ) : '',
 				'totp_enabled'      => $enabled ? 1 : 0,
 				'totp_backup_codes' => $enabled ? wp_json_encode( $hashed_codes ) : null,
 			],
@@ -947,12 +1053,16 @@ class UserManager {
 		global $wpdb;
 		$clean   = strtolower( trim( $email ) );
 		$u_table = $wpdb->prefix . 'eemts_users';
-		$row     = $wpdb->get_row( $wpdb->prepare( "SELECT id, totp_secret, totp_enabled, totp_backup_codes FROM {$u_table} WHERE LOWER(email) = %s AND is_active = 1 LIMIT 1", $clean ) );
+		$row     = $wpdb->get_row( $wpdb->prepare( "SELECT id, totp_secret, totp_enabled, totp_backup_codes FROM {$u_table} WHERE email = %s AND is_active = 1 LIMIT 1", $clean ) );
 		if ( ! $row || empty( $row->totp_enabled ) || empty( $row->totp_secret ) ) {
 			return false;
 		}
 
-		$matched_step = self::verify_totp_code_step( (string) $row->totp_secret, $code, 2 );
+		$secret_plain = \EEMTS\Security\Crypto::decrypt( (string) $row->totp_secret );
+		if ( '' === $secret_plain ) {
+			return false;
+		}
+		$matched_step = self::verify_totp_code_step( $secret_plain, $code, 2 );
 		if ( null !== $matched_step ) {
 			$replay_key = 'eemts_totp_last_step_' . hash( 'sha256', $clean );
 			$last_step  = (int) get_transient( $replay_key );
@@ -988,11 +1098,8 @@ class UserManager {
 		global $wpdb;
 		$clean   = strtolower( trim( $email ) );
 		$p_table = $wpdb->prefix . 'eemts_user_passkeys';
-		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $p_table ) ) !== $p_table ) {
-			return [];
-		}
 		$rows = $wpdb->get_results(
-			$wpdb->prepare( "SELECT id, credential_id, device_label, created_at, last_used_at FROM {$p_table} WHERE LOWER(user_email) = %s ORDER BY id DESC", $clean ),
+			$wpdb->prepare( "SELECT id, credential_id, device_label, created_at, last_used_at FROM {$p_table} WHERE user_email = %s ORDER BY id DESC", $clean ),
 			ARRAY_A
 		) ?: [];
 		return array_map( static function ( array $r ): array {
@@ -1010,9 +1117,6 @@ class UserManager {
 		global $wpdb;
 		$clean   = strtolower( trim( $email ) );
 		$p_table = $wpdb->prefix . 'eemts_user_passkeys';
-		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $p_table ) ) !== $p_table ) {
-			return false;
-		}
 		return false !== $wpdb->delete( $p_table, [ 'id' => $passkey_id, 'user_email' => $clean ], [ '%d', '%s' ] );
 	}
 

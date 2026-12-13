@@ -163,6 +163,8 @@ class PwaHandler {
 		foreach ( $js_files as $jf ) {
 			$shell_urls[] = EEMTS_PLUGIN_URL . 'assets/js/' . $jf . '?ver=' . $ver;
 		}
+		// React migration bundle, when any screen is enabled site-wide (see Frontend\ReactScreens).
+		$shell_urls = array_merge( $shell_urls, \EEMTS\Frontend\ReactScreens::precache_urls() );
 
 		header( 'Content-Type: application/javascript; charset=UTF-8' );
 		header( 'Service-Worker-Allowed: /' );
@@ -231,11 +233,14 @@ self.addEventListener('notificationclick', (event) => {
 	);
 });
 
+// Cache entries are partitioned by an opaque per-user scope (HMAC of the email, sent by the client as
+// X-EEMTS-Cache-Scope). Requests without a scope are never cached, so one user can never be served
+// another user's jurisdiction data from a shared device cache.
 function buildSessionScopedKey(req) {
-	const tok = req.headers.get('X-EEMTS-Session') || 'cookie';
-	const suffix = tok.length > 12 ? tok.slice(-12) : tok;
+	const scope = (req.headers.get('X-EEMTS-Cache-Scope') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
+	if (!scope) return null;
 	const u = new URL(req.url);
-	u.searchParams.set('_sw_s', suffix);
+	u.searchParams.set('_sw_s', scope);
 	return new Request(u.toString(), { method: 'GET' });
 }
 
@@ -253,6 +258,7 @@ self.addEventListener('fetch', (event) => {
 		if (!isCacheableFeed) return;
 
 		const scopedReq = buildSessionScopedKey(req);
+		if (!scopedReq) return;
 		event.respondWith(
 			caches.open(EEMTS_API_CACHE).then(async (cache) => {
 				const cached = await cache.match(scopedReq);

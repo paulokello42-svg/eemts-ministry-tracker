@@ -62,9 +62,10 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	<link rel="manifest" href="<?php echo esc_url( add_query_arg( 'eemts_pwa', 'manifest', home_url( '/' ) ) ); ?>">
 	<link rel="icon" href="<?php echo esc_url( $favicon_url !== '' ? $favicon_url : $default_svg_favicon ); ?>">
 	<link rel="apple-touch-icon" href="<?php echo esc_url( $app_icon_url !== '' ? $app_icon_url : ( $favicon_url !== '' ? $favicon_url : EEMTS_PLUGIN_URL . 'assets/icons/eemts-icon-192.png' ) ); ?>">
-	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
 	<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 	<link href="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/css/eemts-portal.min.css?ver=' . EEMTS_VERSION ); ?>" rel="stylesheet">
+	<?php echo \EEMTS\Frontend\ReactScreens::style_tag(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_url(); '' unless a React screen is enabled. ?>
 	<script>
 		(function(){
 			try {
@@ -77,15 +78,16 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 				}
 			} catch (e) {}
 
-			// 0ms Pre-Paint Session Guard: if server session OR valid 45m client session token is active,
+			// 0ms Pre-Paint Session Guard: if server session OR the non-secret 45m client expiry hint is active,
 			// mark <html> immediately before <body> renders so the login screen never flashes on refresh.
+			// (The session token itself is never stored in localStorage; legacy copies are removed.)
 			try {
 				var preParams = new URLSearchParams(window.location.search);
 				var hasSetupLink = Boolean(preParams.get('eemts_first_setup') || preParams.get('eemts_pin_reset'));
 				var serverAuthed = <?php echo $server_authed ? 'true' : 'false'; ?>;
-				var tok = localStorage.getItem('eemts_session_token') || '';
+				localStorage.removeItem('eemts_session_token');
 				var expAt = Number(localStorage.getItem('eemts_session_expires_at') || '0');
-				var withinSafeWindow = Boolean(tok) && (expAt === 0 || Date.now() < expAt);
+				var withinSafeWindow = expAt > 0 && Date.now() < expAt;
 				if (!hasSetupLink && (serverAuthed || withinSafeWindow)) {
 					document.documentElement.classList.add('eemts-session-active');
 				}
@@ -110,7 +112,8 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 			portalTitle: <?php echo wp_json_encode( $portal_title ); ?>,
 			orgName: <?php echo wp_json_encode( $org_name ); ?>,
 			googleWorkspaceClientId: <?php echo wp_json_encode( trim( (string) get_option( 'eemts_google_workspace_client_id', '' ) ) ); ?>,
-			pwaSwUrl: <?php echo wp_json_encode( add_query_arg( 'eemts_pwa', 'sw', home_url( '/' ) ) ); ?>
+			pwaSwUrl: <?php echo wp_json_encode( add_query_arg( 'eemts_pwa', 'sw', home_url( '/' ) ) ); ?>,
+			react: <?php echo wp_json_encode( \EEMTS\Frontend\ReactScreens::client_config() ); ?>
 		};	</script>
 </head>
 <body class="eemts-portal-body"><a href="#eemts-workspace" class="eemts-skip-link">Skip to main workspace</a>
@@ -2552,9 +2555,9 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 		</div>
 	</footer>
 
-	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-	<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-	<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
+	<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
+	<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" integrity="sha384-hJnF5AwidE18GSWTAGHv3ByzzvfNZ1Tcx5y1UUV3WkauuMCEzBJBMSwSt/PUPXnM" crossorigin="anonymous"></script>
 	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/ui.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
 	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/i18n.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
 	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/identity-wall.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
@@ -2911,6 +2914,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/analytics.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
 	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/modals.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
 	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/state.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
+	<?php echo \EEMTS\Frontend\ReactScreens::script_tag(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_url(); must follow state.min.js. ?>
 	<!-- 360° LOCAL CHURCH MINISTRY PROFILE MODAL (Phase 1 & 2 Deep Hierarchy) -->
 	<div class="modal fade" id="eemtsChurchProfileModal" tabindex="-1" aria-hidden="true">
 		<div class="modal-dialog modal-lg modal-dialog-scrollable">

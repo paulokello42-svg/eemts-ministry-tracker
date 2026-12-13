@@ -21,6 +21,7 @@ class CodeGenerator {
 		'ZIMBABWE'                 => 'ZWE',
 		"COTE D'IVOIRE"            => 'CIV',
 		'CÔTE D’IVOIRE'            => 'CIV',
+		"CÔTE D'IVOIRE"            => 'CIV',
 		'IVORY COAST'              => 'CIV',
 		'CENTRAL AFRICAN REPUBLIC' => 'CAF',
 		'SOUTH AFRICA'             => 'ZAF',
@@ -46,7 +47,9 @@ class CodeGenerator {
 			return $stored_clean;
 		}
 
-		$clean = strtoupper( trim( $nation_name ) );
+		// Multibyte-aware so accented names (e.g. "Côte d’Ivoire") match the map. Accented letters are
+		// stripped below either way, so the initials fallback is unchanged.
+		$clean = function_exists( 'mb_strtoupper' ) ? mb_strtoupper( trim( $nation_name ), 'UTF-8' ) : strtoupper( trim( $nation_name ) );
 		if ( $clean === '' ) {
 			return 'UNK';
 		}
