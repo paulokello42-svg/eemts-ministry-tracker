@@ -1319,12 +1319,16 @@
 		}
 	}
 
+	function isReactOwnedPane(paneId) {
+		return Boolean(document.getElementById(`pane-${paneId}`)?.classList.contains('eemts-react-owned'));
+	}
+
 	function renderCurrentViews() {
 		const wsTimed = filterByTimeframe(state.workshops, 'startDate', 'endDate');
 		const implTimed = filterByTimeframe(state.implementations, 'startDate', 'distDate');
 
 		renderDashboardUpcomingEvents();
-		if (window.EEMTS_CalendarHub && typeof window.EEMTS_CalendarHub.refresh === 'function') {
+		if (!isReactOwnedPane('calendar') && window.EEMTS_CalendarHub && typeof window.EEMTS_CalendarHub.refresh === 'function') {
 			window.EEMTS_CalendarHub.refresh();
 		}
 		syncGlobalFilterIndicators();
@@ -1334,7 +1338,9 @@
 		renderRestocks();
 		emitLegacyEvent('eemts:data-updated', {});
 
-		window.EEMTS_Analytics.render(buildAnalyticsInput(wsTimed, implTimed));
+		if (!isReactOwnedPane('analytics')) {
+			window.EEMTS_Analytics.render(buildAnalyticsInput(wsTimed, implTimed));
+		}
 		if (window.EEMTS_I18N && window.EEMTS_I18N.translateDomTree) {
 			window.EEMTS_I18N.translateDomTree(document.body);
 		}
@@ -1768,8 +1774,8 @@
 			}
 
 			const typeTag = isBookReq
-				? '<span class="badge rounded-pill" style="background:#eef5f4;color:#34635c;">Local Book Intake</span>'
-				: '<span class="badge rounded-pill" style="background:#ebf0f9;color:#003595;">HFK External Restock</span>';
+				? '<span class="eemts-badge-green-soft">Local Book Intake</span>'
+				: '<span class="eemts-delta-pill eemts-delta-blue">HFK External Restock</span>';
 
 			return `
 				<tr>
@@ -2278,7 +2284,9 @@
 			const res = await apiFetch('/notifications');
 			const items = (res && Array.isArray(res.items)) ? res.items : [];
 			const cnt = Number(res?.count ?? items.length);
-
+			let dismissedNotifIds = [];
+			try { dismissedNotifIds = JSON.parse(localStorage.getItem('eemts_dismissed_notifs') || '[]'); } catch (e) {}
+			const activeItems = items.filter((it) => !dismissedNotifIds.includes(String(it.id || '')));
 
 			const liveCnt = activeItems.length;
 
@@ -2401,10 +2409,6 @@
 				});
 				return;
 			}
-
-			let dismissedNotifIds = [];
-			try { dismissedNotifIds = JSON.parse(localStorage.getItem('eemts_dismissed_notifs') || '[]'); } catch (e) {}
-			const activeItems = items.filter((it) => !dismissedNotifIds.includes(String(it.id || '')));
 
 			if (!activeItems.length) {
 				listEl.innerHTML = optInHtml + '<div class="p-3 text-center small text-muted">All caught up! Your ministry scope is up to date.</div>';
@@ -2731,16 +2735,22 @@
 			};
 		}
 
-		document.getElementById('eemts-set-theme-light')?.addEventListener('click', () => {
-			if (document.documentElement.getAttribute('data-eemts-theme') === 'dark') {
-				document.getElementById('eemts-theme-toggle-btn')?.click();
-			}
-		});
-		document.getElementById('eemts-set-theme-dark')?.addEventListener('click', () => {
-			if (document.documentElement.getAttribute('data-eemts-theme') !== 'dark') {
-				document.getElementById('eemts-theme-toggle-btn')?.click();
-			}
-		});
+		const themeLightBtn = document.getElementById('eemts-set-theme-light');
+		if (themeLightBtn) {
+			themeLightBtn.onclick = () => {
+				if (document.documentElement.getAttribute('data-eemts-theme') === 'dark') {
+					document.getElementById('eemts-theme-toggle-btn')?.click();
+				}
+			};
+		}
+		const themeDarkBtn = document.getElementById('eemts-set-theme-dark');
+		if (themeDarkBtn) {
+			themeDarkBtn.onclick = () => {
+				if (document.documentElement.getAttribute('data-eemts-theme') !== 'dark') {
+					document.getElementById('eemts-theme-toggle-btn')?.click();
+				}
+			};
+		}
 
 		const savePrefsBtn = document.getElementById('eemts-set-save-prefs-btn');
 		if (savePrefsBtn) {
@@ -3006,7 +3016,7 @@
 								<div class="text-muted" style="font-size:0.72rem;">${esc(String(p.category || '').toUpperCase())}</div>
 							</div>
 						</div>
-						${isLocked ? '<span class="badge rounded-pill" style="background:#f8f6ee;color:#7b858b;border:1px solid #e6e1cb;">Has Records (Protected)</span>' : ''}
+						${isLocked ? '<span class="eemts-soft-badge">Has Records (Protected)</span>' : ''}
 					</label>
 				`;
 			}).join('');
@@ -3591,8 +3601,8 @@
 				bodyEl.innerHTML = `
 					<div class="row g-2 mb-3">
 						<div class="col-4"><div class="eemts-mini-kpi"><div class="eemts-mini-kpi-val eemts-tabular">${spProg ? spProg.completed : 0} / ${spProg ? spProg.target : 0}</div><div class="eemts-mini-kpi-lbl">Annual Events</div></div></div>
-						<div class="col-4"><div class="eemts-mini-kpi"><div class="eemts-mini-kpi-val eemts-tabular">${invRow ? Number(invRow.currentPrimary || 0).toLocaleString() : '—'}</div><div class="eemts-mini-kpi-lbl">TB In Stock</div></div></div>
-						<div class="col-4"><div class="eemts-mini-kpi"><div class="eemts-mini-kpi-val eemts-tabular">${invRow ? Number(invRow.currentSecondary || 0).toLocaleString() : '—'}</div><div class="eemts-mini-kpi-lbl">AB In Stock</div></div></div>
+						<div class="col-4"><div class="eemts-mini-kpi"><div class="eemts-mini-kpi-val eemts-tabular">${invRow ? Number(invRow.currPrimary ?? invRow.currentPrimary ?? 0).toLocaleString() : '—'}</div><div class="eemts-mini-kpi-lbl">TB In Stock</div></div></div>
+						<div class="col-4"><div class="eemts-mini-kpi"><div class="eemts-mini-kpi-val eemts-tabular">${invRow ? Number(invRow.currSecondary ?? invRow.currentSecondary ?? 0).toLocaleString() : '—'}</div><div class="eemts-mini-kpi-lbl">AB In Stock</div></div></div>
 					</div>
 					<div class="eemts-section-eyebrow mb-2">SCHEDULED &amp; COMPLETED WORKSHOPS (${progWs.length})</div>
 					<div class="d-flex flex-column gap-2">
@@ -3890,6 +3900,8 @@
 	}
 
 	async function refreshWorkspace() {
+		state.isLoading = true;
+		emitLegacyEvent('eemts:data-updated', { loading: true });
 		applyProgramBranding();
 		const nations = getSelectedNations();
 		const q = new URLSearchParams();
@@ -3915,6 +3927,7 @@
 			state.inventory = invRes || { byProgram: [], totals: {} };
 			state.restocks = rsRes.requests || [];
 			state.strategicPlan = spRes || null;
+			state.hasLoadedData = true;
 
 			window.EEMTS_Offline.saveReadCache(cacheKey, {
 				workshops: state.workshops,
@@ -3931,12 +3944,16 @@
 				state.inventory = cached.inventory || { byProgram: [], totals: {} };
 				state.restocks = cached.restocks || [];
 				state.strategicPlan = cached.strategicPlan || null;
+				state.hasLoadedData = true;
 				window.EEMTS_UI.toast('Loaded cached ministry data for offline viewing.', 'warning');
 			} else {
+				state.isLoading = false;
+				emitLegacyEvent('eemts:data-updated', { loading: false });
 				throw netErr;
 			}
 		}
 
+		state.isLoading = false;
 		populateYearDropdown();
 		await translateActiveRecords();
 		renderCurrentViews();
@@ -4050,15 +4067,17 @@
 		} catch (e) {}
 		setStoredSessionToken('');
 		resetOtpLoginFields({ clearEmail: true, clearCode: true, showEmailStep: true });
-		// Purge cached API responses so the next user on a shared device cannot read them offline.
+		// Purge cached API responses, portal HTML shell, queued ops & drafts so shared devices never leak data.
 		try {
 			if (window.caches && caches.keys) {
 				const cKeys = await caches.keys();
-				await Promise.all(cKeys.filter((k) => k.indexOf('eemts-api') === 0).map((k) => caches.delete(k)));
+				await Promise.all(cKeys.filter((k) => k.indexOf('eemts-api') === 0 || k.indexOf('eemts-portal') === 0).map((k) => caches.delete(k)));
 			}
 		} catch (e) {}
 		try {
-			if (window.EEMTS_Offline && typeof window.EEMTS_Offline.clearReadCache === 'function') {
+			if (window.EEMTS_Offline && typeof window.EEMTS_Offline.clearAllUserData === 'function') {
+				await window.EEMTS_Offline.clearAllUserData();
+			} else if (window.EEMTS_Offline && typeof window.EEMTS_Offline.clearReadCache === 'function') {
 				await window.EEMTS_Offline.clearReadCache();
 			}
 		} catch (e) {}
@@ -4535,6 +4554,17 @@
 		const canAdmin = !!(ctx.isAdmin || ctx.canManageUsers || (ctx.capabilities && ctx.capabilities.can_manage_users));
 		const adminTab = document.getElementById('nav-item-admin');
 		if (adminTab) adminTab.style.display = canAdmin ? 'block' : 'none';
+		const mobileAdminBtn = document.getElementById('mbn-btn-admin');
+		if (mobileAdminBtn) mobileAdminBtn.style.display = canAdmin ? '' : 'none';
+		const brandHome = document.getElementById('eemts-brand-home');
+		if (brandHome && !brandHome.dataset.boundHome) {
+			brandHome.dataset.boundHome = '1';
+			brandHome.addEventListener('click', (ev) => {
+				ev.preventDefault();
+				showTabAction('analytics');
+				window.scrollTo({ top: 0, behavior: 'smooth' });
+			});
+		}
 
 		// Enforce strict role visibility for entry & book/restock buttons
 		const canEnter = Boolean(ctx.canEnterRecords || ctx.isAdmin);
@@ -4567,12 +4597,24 @@
 		});
 		document.getElementById('filter-date-from')?.addEventListener('change', (e) => {
 			state.dateFrom = e.target.value;
+			const dtEl = document.getElementById('filter-date-to');
+			if (state.dateFrom && state.dateTo && state.dateFrom > state.dateTo) {
+				state.dateTo = state.dateFrom;
+				if (dtEl) dtEl.value = state.dateTo;
+				window.EEMTS_UI?.toast('Adjusted end date to match start date.', 'info');
+			}
 			if (window.EEMTS_CalendarHub && typeof window.EEMTS_CalendarHub.jumpToDate === 'function') window.EEMTS_CalendarHub.jumpToDate(state.dateFrom);
 			emitLegacyEvent('eemts:calendar-jump', { target: state.dateFrom });
 			renderCurrentViews();
 		});
 		document.getElementById('filter-date-to')?.addEventListener('change', (e) => {
 			state.dateTo = e.target.value;
+			const dfEl = document.getElementById('filter-date-from');
+			if (state.dateFrom && state.dateTo && state.dateTo < state.dateFrom) {
+				state.dateFrom = state.dateTo;
+				if (dfEl) dfEl.value = state.dateFrom;
+				window.EEMTS_UI?.toast('Adjusted start date to match end date.', 'info');
+			}
 			renderCurrentViews();
 		});
 		document.getElementById('btn-reset-all-filters')?.addEventListener('click', () => {
@@ -4668,8 +4710,9 @@
 		if (stickyBar && mainFilterWrap && !window.__eemtsStickyScrollBound) {
 			window.__eemtsStickyScrollBound = true;
 			const syncStickyVisibility = () => {
-				const isGovActive = document.getElementById('tab-btn-restocks')?.classList.contains('active');
-				if (isGovActive) {
+				const hideStickyTabs = ['tab-btn-restocks', 'tab-btn-calendar', 'tab-btn-stories', 'tab-btn-admin'];
+				const isHiddenTab = hideStickyTabs.some((id) => document.getElementById(id)?.classList.contains('active'));
+				if (isHiddenTab || mainFilterWrap.offsetParent === null) {
 					stickyBar.style.display = 'none';
 					return;
 				}
@@ -5214,14 +5257,10 @@
 		actions: {
 			inspectRecord: (type, code) => openRecordDetailDrawer(type, code),
 			addWorkshop: (startDate) => {
-				window.EEMTS_Modals.openWorkshopModal(null, state.activeProgramId, state.activeNation);
-				const startEl = startDate ? document.getElementById('ws-start') : null;
-				if (startEl) startEl.value = startDate;
+				window.EEMTS_Modals.openWorkshopModal(null, state.activeProgramId, state.activeNation, startDate ? { startDate } : {});
 			},
 			addImplementation: (startDate) => {
-				window.EEMTS_Modals.openImplementationModal(null, state.activeProgramId, state.activeNation);
-				const startEl = startDate ? document.getElementById('impl-start') : null;
-				if (startEl) startEl.value = startDate;
+				window.EEMTS_Modals.openImplementationModal(null, state.activeProgramId, state.activeNation, startDate ? { startDate } : {});
 			},
 			togglePin: (code) => window.EEMTS_togglePinnedRecord(code),
 			openRecordInTab: (type, code) => {
@@ -5547,9 +5586,9 @@
 			if (ev.key === 'Enter') { ev.preventDefault(); savePinBtn?.click(); }
 		});
 		totpInput?.addEventListener('input', () => {
-			totpInput.value = totpInput.value.replace(/\D/g, '').slice(0, 6);
+			totpInput.value = totpInput.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 9);
 			if (window.EEMTS_UI?.haptic) window.EEMTS_UI.haptic('tap');
-			if (totpInput.value.length === 6 && verifyTotpBtn && !verifyTotpBtn.disabled) {
+			if (/^\d{6}$/.test(totpInput.value) && verifyTotpBtn && !verifyTotpBtn.disabled) {
 				setTimeout(() => verifyTotpBtn.click(), 120);
 			}
 		});
@@ -5841,7 +5880,8 @@
 			} catch (err) {
 				showAuthError(err.message, Boolean(err.securityAlert));
 			} finally {
-				sendBtn.disabled = false;
+				if (window.EEMTS_UI && window.EEMTS_UI.setSubmitLoading) window.EEMTS_UI.setSubmitLoading(sendBtn, false);
+				else sendBtn.disabled = false;
 			}
 		};
 		const resendWelcomeBtn = document.getElementById('eemts-resend-welcome-btn');

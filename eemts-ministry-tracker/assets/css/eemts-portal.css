@@ -4043,12 +4043,16 @@ body.eemts-portal-body .modal {
    ========================================================================= */
 .eemts-portal-body button:focus-visible,
 .eemts-portal-body [role="button"]:focus-visible,
-.eemts-portal-body a:focus-visible,
+.eemts-portal-body a:focus-visible {
+	outline: 2px solid var(--ee-muted) !important;
+	outline-offset: 2px !important;
+}
 .eemts-portal-body select:focus-visible,
 .eemts-portal-body input:focus-visible,
 .eemts-portal-body textarea:focus-visible {
-	outline: 2px solid var(--ee-blue) !important;
-	outline-offset: 2px !important;
+	border-color: var(--ee-border) !important;
+	outline: none !important;
+	box-shadow: 0 0 0 3px rgba(123, 133, 139, 0.28) !important;
 }
 
 .eemts-btn-primary:active,
@@ -5241,8 +5245,15 @@ html[data-eemts-theme="dark"] .btn-outline-secondary:hover {
 }
 
 .eemts-portal-body :focus-visible {
-	outline: 2.5px solid var(--ee-blue) !important;
+	outline: 2px solid var(--ee-muted) !important;
 	outline-offset: 2px !important;
+}
+.eemts-portal-body input:focus-visible,
+.eemts-portal-body select:focus-visible,
+.eemts-portal-body textarea:focus-visible {
+	outline: none !important;
+	border-color: var(--ee-border) !important;
+	box-shadow: 0 0 0 3px rgba(123, 133, 139, 0.28) !important;
 }
 
 @media (max-width: 767.98px) {
@@ -7643,12 +7654,11 @@ html[data-eemts-theme="dark"] .eemts-cal-pill-grad {
 	font-weight: 700;
 }
 
-/* 2. Clean White Elevated Task & Event Cards with Subtle Semantic Top Accent */
+/* 2. Clean White Elevated Task & Event Cards (borderless, no 3px accent stripes per CLAUDE.md §3B.1) */
 .eemts-cal-event-card {
 	background: #ffffff !important;
-	border: 1px solid var(--ee-border) !important;
-	border-top-width: 3px !important;
-	box-shadow: 0 2px 10px rgba(16, 24, 40, 0.03) !important;
+	border: 0 !important;
+	box-shadow: 0 2px 12px rgba(16, 24, 40, 0.045) !important;
 }
 
 .eemts-cal-event-card:hover {
@@ -7656,41 +7666,16 @@ html[data-eemts-theme="dark"] .eemts-cal-pill-grad {
 	box-shadow: 0 10px 24px rgba(16, 24, 40, 0.07) !important;
 }
 
-.eemts-cal-event-card.is-tone-workshop,
-.eemts-cal-list-row.is-tone-workshop {
-	border-top-color: #003595 !important;
-}
-
-.eemts-cal-event-card.is-tone-implementation,
-.eemts-cal-list-row.is-tone-implementation {
-	border-top-color: #34635c !important;
-}
-
-.eemts-cal-event-card.is-tone-milestone,
-.eemts-cal-list-row.is-tone-milestone {
-	border-top-color: #6d4aff !important;
-}
-
-.eemts-cal-event-card.is-tone-pinned,
-.eemts-cal-list-row.is-tone-pinned {
-	border-top-color: #d97706 !important;
-}
-
 .eemts-cal-list-row {
 	background: #ffffff !important;
-	border: 1px solid var(--ee-border) !important;
-	border-left-width: 3px !important;
+	border: 0 !important;
+	box-shadow: 0 2px 12px rgba(16, 24, 40, 0.045) !important;
 }
-
-.eemts-cal-list-row.is-tone-workshop { border-left-color: #003595 !important; }
-.eemts-cal-list-row.is-tone-implementation { border-left-color: #34635c !important; }
-.eemts-cal-list-row.is-tone-milestone { border-left-color: #6d4aff !important; }
-.eemts-cal-list-row.is-tone-pinned { border-left-color: #d97706 !important; }
 
 html[data-eemts-theme="dark"] .eemts-cal-event-card,
 html[data-eemts-theme="dark"] .eemts-cal-list-row {
 	background: var(--ee-surface) !important;
-	border-color: var(--ee-border) !important;
+	border: 0 !important;
 }
 
 .eemts-cal-white-date-pill {
@@ -8542,8 +8527,41 @@ html[data-eemts-theme="dark"] .eemts-cal-gap-divider {
 	background: var(--ee-muted-green-soft);
 	color: var(--ee-muted-green-deep);
 }
+html[data-eemts-theme="dark"] .eemts-diff-del,
+html[data-eemts-theme="dark"] .eemts-badge-red,
+html[data-eemts-theme="dark"] .eemts-auth-error,
+html[data-eemts-theme="dark"] .eemts-low-stock {
+	background: #2a1518 !important;
+	color: #f5a3a7 !important;
+	border-color: #5c2328 !important;
+}
+html[data-eemts-theme="dark"] .eemts-badge-gray,
+html[data-eemts-theme="dark"] .eemts-formula-box {
+	background: #18233c !important;
+	color: #94a3b8 !important;
+	border-color: #253452 !important;
+}
+html[data-eemts-theme="dark"] .eemts-badge-gold,
+html[data-eemts-theme="dark"] .eemts-gold-pill,
+html[data-eemts-theme="dark"] .eemts-security-alert {
+	background: #2b2614 !important;
+	color: #f0dc8a !important;
+	border-color: #4a3f1e !important;
+}
+html[data-eemts-theme="dark"] .eemts-badge-green-soft,
+html[data-eemts-theme="dark"] .eemts-delta-green {
+	background: #14272a !important;
+	color: #9fd0c7 !important;
+	border-color: #25484d !important;
+}
+html[data-eemts-theme="dark"] .eemts-delta-blue,
+html[data-eemts-theme="dark"] .eemts-filter-pill-accent {
+	background: #16223d !important;
+	color: #9db8ec !important;
+	border-color: #253452 !important;
+}
 
-/* 7. Mobile Responsive Tables (Sticky First Column + 44px Touch Targets) & Narrow Range Pill */
+/* 7. Mobile Responsive Tables (Sticky First Column on Record Tables + 44px Touch Targets) & Narrow Range Pill */
 @media (max-width: 767.98px) {
 	.table-responsive .eemts-airy-table th:first-child,
 	.table-responsive .eemts-airy-table td:first-child {
@@ -8553,6 +8571,14 @@ html[data-eemts-theme="dark"] .eemts-cal-gap-divider {
 		background: var(--ee-surface);
 		box-shadow: 2px 0 6px rgba(16, 24, 40, 0.04);
 	}
+	/* Do not stick narrow Rank (#1) or wide Timestamp columns on Analytics/Admin tables */
+	.eemts-rx-analytics .table-responsive .eemts-airy-table th:first-child,
+	.eemts-rx-analytics .table-responsive .eemts-airy-table td:first-child,
+	.eemts-rx-admin .table-responsive .eemts-airy-table th:first-child,
+	.eemts-rx-admin .table-responsive .eemts-airy-table td:first-child {
+		position: static;
+		box-shadow: none;
+	}
 	html[data-eemts-theme="dark"] .table-responsive .eemts-airy-table th:first-child,
 	html[data-eemts-theme="dark"] .table-responsive .eemts-airy-table td:first-child {
 		background: #131c31;
@@ -8560,7 +8586,19 @@ html[data-eemts-theme="dark"] .eemts-cal-gap-divider {
 	.table-responsive .btn-sm,
 	.eemts-filter-toggle-btn,
 	.eemts-hero-cta-btn {
-		min-height: 40px;
+		min-height: 44px;
+	}
+}
+@media (pointer: coarse) {
+	.eemts-icon-circle-btn,
+	.eemts-cal-nav-arrow,
+	.eemts-wall-icon-btn,
+	.eemts-coach-nav-btn,
+	.eemts-gov-star-btn,
+	.eemts-cal-pin-icon-btn,
+	.eemts-pin-eye-btn {
+		min-width: 44px;
+		min-height: 44px;
 	}
 }
 

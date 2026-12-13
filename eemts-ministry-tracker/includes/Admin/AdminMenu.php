@@ -198,6 +198,7 @@ class AdminMenu {
 		$mail_cfg       = SmtpMailer::get_settings();
 		$adm_logo_color = (string) get_option( 'eemts_brand_logo_color', '' );
 		$adm_title      = (string) get_option( 'eemts_brand_portal_title', 'EE Ministry Tracking System' );
+		$current_user   = wp_get_current_user();
 
 		$flat_continents = [];
 		$flat_regions    = [];
@@ -271,7 +272,7 @@ class AdminMenu {
 
 		$smtp_ready = ( 'smtp' === $mail_cfg['transport'] && $mail_cfg['host'] !== '' );
 		?>
-		<div class="eemts-adm-wrap">
+		<div class="wrap eemts-adm-wrap">
 
 			<!-- TOP EXECUTIVE HEADER BAR -->
 			<header class="eemts-adm-topbar">
@@ -512,7 +513,7 @@ class AdminMenu {
 								<a class="eemts-adm-qtile" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=diagnostics' ) ); ?>">
 									<div>
 										<h4 class="eemts-adm-qtile-title">System Health</h4>
-										<p class="eemts-adm-qtile-sub">Verify all 20 MySQL tables, Portal page, OpenSSL, and Fileinfo security.</p>
+										<p class="eemts-adm-qtile-sub">Verify all 28 MySQL tables, Portal page, OpenSSL, and Fileinfo security.</p>
 									</div>
 									<span class="eemts-adm-arrow-circle"><i data-lucide="arrow-up-right" class="eemts-adm-icon-xs"></i></span>
 								</a>
@@ -759,18 +760,20 @@ class AdminMenu {
 								<?php if ( empty( $sa['byRole'] ) ) : ?>
 									<div class="eemts-adm-empty">No role telemetry recorded yet.</div>
 								<?php else : ?>
-									<table class="eemts-adm-table">
-										<thead><tr><th>Role</th><th>Leaders</th><th>Views &amp; Actions</th></tr></thead>
-										<tbody>
-											<?php foreach ( $sa['byRole'] as $rl_r ) : ?>
-												<tr>
-													<td><strong><?php echo esc_html( (string) $rl_r['user_role'] ); ?></strong></td>
-													<td class="eemts-adm-num"><?php echo esc_html( number_format_i18n( (int) $rl_r['users_cnt'] ) ); ?></td>
-													<td class="eemts-adm-num"><strong><?php echo esc_html( number_format_i18n( (int) $rl_r['events_cnt'] ) ); ?></strong></td>
-												</tr>
-											<?php endforeach; ?>
-										</tbody>
-									</table>
+									<div class="eemts-adm-table-wrap">
+										<table class="eemts-adm-table">
+											<thead><tr><th>Role</th><th>Leaders</th><th>Views &amp; Actions</th></tr></thead>
+											<tbody>
+												<?php foreach ( $sa['byRole'] as $rl_r ) : ?>
+													<tr>
+														<td><strong><?php echo esc_html( (string) $rl_r['user_role'] ); ?></strong></td>
+														<td class="eemts-adm-num"><?php echo esc_html( number_format_i18n( (int) $rl_r['users_cnt'] ) ); ?></td>
+														<td class="eemts-adm-num"><strong><?php echo esc_html( number_format_i18n( (int) $rl_r['events_cnt'] ) ); ?></strong></td>
+													</tr>
+												<?php endforeach; ?>
+											</tbody>
+										</table>
+									</div>
 								<?php endif; ?>
 								<?php if ( ! empty( $sa['byLocale'] ) ) : ?>
 									<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--ee-border);display:flex;flex-wrap:wrap;gap:6px;">
@@ -1773,12 +1776,11 @@ class AdminMenu {
 							</div>
 						</div>
 
-						<!-- 4-STEP GUIDED WIZARD STEPPER -->
+						<!-- 3-STEP GUIDED WIZARD STEPPER -->
 						<div class="eemts-adm-wizard-bar" id="imp-wizard-stepper" style="margin-bottom:18px;">
 							<button type="button" class="eemts-adm-wiz-step is-active" data-wiz-goto="1"><span>1</span> Dataset &amp; Source</button>
 							<button type="button" class="eemts-adm-wiz-step" data-wiz-goto="2"><span>2</span> Smart Column Map</button>
-							<button type="button" class="eemts-adm-wiz-step" data-wiz-goto="3"><span>3</span> Validate &amp; Preview</button>
-							<button type="button" class="eemts-adm-wiz-step" data-wiz-goto="4"><span>4</span> Confirm &amp; Import</button>
+							<button type="button" class="eemts-adm-wiz-step" data-wiz-goto="3"><span>3</span> Validate, Preview &amp; Import</button>
 						</div>
 
 						<div class="eemts-adm-card">
@@ -1981,7 +1983,7 @@ class AdminMenu {
 									<div class="eemts-adm-field">
 										<label class="eemts-adm-label" for="eemts_mail_transport">Transport Mode</label>
 										<select name="mail_transport" id="eemts_mail_transport" class="eemts-adm-select">
-											<option value="wp_mail" <?php selected( $mail_cfg['transport'], 'wp_mail' ); ?>>WordPress Default Mailer (wp_mail)</option>
+											<option value="wp_default" <?php selected( $mail_cfg['transport'], 'wp_default' ); ?>>WordPress Default Mailer (wp_mail)</option>
 											<option value="smtp" <?php selected( $mail_cfg['transport'], 'smtp' ); ?>>Built-In Authenticated SMTP (Recommended)</option>
 										</select>
 									</div>
@@ -2012,7 +2014,7 @@ class AdminMenu {
 										</div>
 										<div>
 											<label class="eemts-adm-label">SMTP Password / App Password</label>
-											<input type="password" name="smtp_password" class="eemts-adm-input" value="" placeholder="<?php echo $mail_cfg['has_password'] ? '•••••••••••• (Stored Encrypted)' : 'Enter SMTP password'; ?>" autocomplete="new-password">
+											<input type="password" name="smtp_password" class="eemts-adm-input" value="" placeholder="<?php echo ! empty( $mail_cfg['password'] ) ? '•••••••••••• (Stored Encrypted — leave blank to keep)' : 'Enter SMTP password'; ?>" autocomplete="new-password">
 										</div>
 									</div>
 
@@ -2058,7 +2060,7 @@ class AdminMenu {
 											</div>
 											<div>
 												<label class="eemts-adm-label">Backup Password</label>
-												<input type="password" name="failover_pass" class="eemts-adm-input" value="" placeholder="<?php echo $mail_cfg['has_failover_pass'] ? '•••••••••••• (Encrypted)' : 'Optional'; ?>" autocomplete="new-password">
+												<input type="password" name="failover_pass" class="eemts-adm-input" value="" placeholder="<?php echo ! empty( $mail_cfg['failover_pass'] ) ? '•••••••••••• (Encrypted — leave blank to keep)' : 'Optional'; ?>" autocomplete="new-password">
 											</div>
 										</div>
 										<label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#231f20;cursor:pointer;">
@@ -2772,7 +2774,6 @@ class AdminMenu {
 								<div style="font-weight:700;color:#003595;margin-bottom:4px;">Universal Google Drive Story Storage Hierarchy (Active)</div>
 								<code>Master Folder &rarr; Continent &rarr; Region (where applicable) &rarr; Nation &rarr; Training Program &rarr; {EVENT_CODE} - {YYYY-MM-DD}</code>
 							</div>
-							</div>
 
 							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 								<input type="hidden" name="action" value="eemts_save_drive">
@@ -2942,11 +2943,11 @@ class AdminMenu {
 						</div>
 
 					<?php else :
-						// DEDICATED SYSTEM HEALTH & DIAGNOSTICS TAB (ALL 27 TABLES, INDEXES, CRON & STORAGE)
+						// DEDICATED SYSTEM HEALTH & DIAGNOSTICS TAB (ALL 28 TABLES, INDEXES, CRON & STORAGE)
 						$tables = [
 							'eemts_continents', 'eemts_regions', 'eemts_nations', 'eemts_zones',
 							'eemts_churches', 'eemts_programs', 'eemts_program_levels',
-							'eemts_roles', 'eemts_users', 'eemts_user_passkeys',
+							'eemts_roles', 'eemts_users', 'eemts_user_passkeys', 'eemts_sessions',
 							'eemts_code_sequences', 'eemts_workshops', 'eemts_implementations',
 							'eemts_stories', 'eemts_story_media', 'eemts_multiplication_nodes',
 							'eemts_inventory', 'eemts_church_custody', 'eemts_restock_requests',
@@ -2986,7 +2987,7 @@ class AdminMenu {
 						<div class="eemts-adm-page-head" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
 							<div>
 								<h2 class="eemts-adm-page-title">System Health &amp; Diagnostics</h2>
-								<p class="eemts-adm-page-desc">Infrastructure verification across all 27 custom EEMTS tables, MySQL indexes, security shields, PHP runtime, and background workers.</p>
+								<p class="eemts-adm-page-desc">Infrastructure verification across all 28 custom EEMTS tables, MySQL indexes, security shields, PHP runtime, and background workers.</p>
 							</div>
 							<div style="display:flex;gap:8px;flex-wrap:wrap;">
 								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0;">
@@ -3108,15 +3109,38 @@ class AdminMenu {
 							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 								<input type="hidden" name="action" value="eemts_save_react_screens">
 								<?php wp_nonce_field( 'eemts_save_react_screens_nonce' ); ?>
-								<div class="eemts-adm-field" style="display:flex;flex-wrap:wrap;gap:10px 22px;">
-									<?php foreach ( ReactScreens::LABELS as $react_id => $react_label ) : ?>
-										<label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-											<input type="checkbox" name="react_screens[]" value="<?php echo esc_attr( $react_id ); ?>" <?php checked( in_array( $react_id, $react_on, true ) ); ?>>
-											<span><?php echo esc_html( $react_label ); ?></span>
-										</label>
-									<?php endforeach; ?>
+								<div class="eemts-adm-field" style="margin-bottom:12px;">
+									<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#7b858b;margin-bottom:8px;">Portal Tabs</div>
+									<div style="display:flex;flex-wrap:wrap;gap:10px 22px;">
+										<?php foreach ( ReactScreens::SCREENS as $react_id ) :
+											$react_label = ReactScreens::LABELS[ $react_id ] ?? $react_id;
+										?>
+											<label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+												<input type="checkbox" name="react_screens[]" value="<?php echo esc_attr( $react_id ); ?>" <?php checked( in_array( $react_id, $react_on, true ) ); ?>>
+												<span><?php echo esc_html( $react_label ); ?></span>
+											</label>
+										<?php endforeach; ?>
+									</div>
 								</div>
-								<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm">Save Interface Setting</button>
+								<div class="eemts-adm-field" style="margin-bottom:14px;padding-top:10px;border-top:1px solid var(--ee-border);">
+									<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#7b858b;margin-bottom:8px;">Record Forms</div>
+									<div style="display:flex;flex-wrap:wrap;gap:10px 22px;">
+										<?php foreach ( ReactScreens::FEATURES as $react_id ) :
+											$react_label = ReactScreens::LABELS[ $react_id ] ?? $react_id;
+										?>
+											<label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+												<input type="checkbox" name="react_screens[]" value="<?php echo esc_attr( $react_id ); ?>" <?php checked( in_array( $react_id, $react_on, true ) ); ?>>
+												<span><?php echo esc_html( $react_label ); ?></span>
+											</label>
+										<?php endforeach; ?>
+									</div>
+								</div>
+								<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+									<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm">Save Interface Setting</button>
+									<?php if ( $react_saved ) : ?>
+										<button type="submit" name="reset_react_default" value="1" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm">Reset to Default (All)</button>
+									<?php endif; ?>
+								</div>
 							</form>
 						</div>
 						<div class="eemts-adm-card">
@@ -3889,20 +3913,29 @@ class AdminMenu {
 							return '<option value="' + f.key + '"' + (f.key === chosen ? ' selected' : '') + '>' + f.label + '</option>';
 						}).join('');
 
+						var escImp = function (v) {
+							return String(v == null ? '' : v)
+								.replace(/&/g, '&amp;')
+								.replace(/</g, '&lt;')
+								.replace(/>/g, '&gt;')
+								.replace(/"/g, '&quot;')
+								.replace(/'/g, '&#39;');
+						};
+
 						var colLetter = colIndexToLetter(idx);
 						return '<div class="imp-map-card" style="background:#ffffff;border:1.5px solid ' + (isMatched ? '#81a7a1' : 'var(--ee-border)') + ';border-radius:11px;padding:10px 12px;">'
 							+ '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:4px;">'
 							+ '  <div style="font-size:12.5px;font-weight:700;color:#231f20;line-height:1.3;word-break:break-word;">'
 							+ '    <span style="display:inline-block;background:#eef2f6;color:#4a5568;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;margin-right:5px;">Col ' + colLetter + '</span>'
-							+      (h || ('Column ' + (idx + 1)))
+							+      escImp(h || ('Column ' + (idx + 1)))
 							+ '  </div>'
-							+ '  <span class="eemts-adm-pill imp-card-pill ' + pillCls + '" style="flex-shrink:0;">' + pillTxt + '</span>'
+							+ '  <span class="eemts-adm-pill imp-card-pill ' + pillCls + '" style="flex-shrink:0;">' + escImp(pillTxt) + '</span>'
 							+ '</div>'
 							+ '<div style="font-size:11px;color:var(--ee-muted);margin-bottom:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'
-							+ (sampleVal ? ('Sample: <code style="color:#231f20;">' + sampleVal.replace(/</g, '&lt;') + '</code>') : 'Sample: <em>(empty in row 1)</em>')
+							+ (sampleVal ? ('Sample: <code style="color:#231f20;">' + escImp(sampleVal) + '</code>') : 'Sample: <em>(empty in row 1)</em>')
 							+ '</div>'
 							+ '<label style="display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#003595;margin-bottom:3px;">Target EEMTS Database Column:</label>'
-							+ '<input type="hidden" name="col_header[' + idx + ']" value="' + h.replace(/"/g, '&quot;') + '">'
+							+ '<input type="hidden" name="col_header[' + idx + ']" value="' + escImp(h) + '">'
 							+ '<select name="' + fieldName + '" class="eemts-adm-select imp-col-sel">' + optsHtml + '</select>'
 							+ '</div>';
 					}).join('');
@@ -4005,14 +4038,23 @@ class AdminMenu {
 						return { cells: r, statusBadge: '<span class="eemts-adm-pill eemts-adm-pill-ok">Ready (Upsert)</span>' };
 					});
 
+					var escPreview = function (v) {
+						return String(v == null ? '' : v)
+							.replace(/&/g, '&amp;')
+							.replace(/</g, '&lt;')
+							.replace(/>/g, '&gt;')
+							.replace(/"/g, '&quot;')
+							.replace(/'/g, '&#39;');
+					};
+
 					var headCells = '<th>Validation</th>' + headers.map(function (h, i) {
 						var mk = mapByIdx[i] || 'ignored';
-						return '<th>' + (h || ('Col ' + (i + 1))) + '<div style="font-size:10px;color:#003595;">→ ' + mk + '</div></th>';
+						return '<th>' + escPreview(h || ('Col ' + (i + 1))) + '<div style="font-size:10px;color:#003595;">→ ' + escPreview(mk) + '</div></th>';
 					}).join('');
 
 					var bodyRows = evaluatedRows.slice(0, 12).map(function (ev) {
 						return '<tr><td>' + ev.statusBadge + '</td>' + headers.map(function (_, i) {
-							return '<td>' + (ev.cells[i] || '<span class="eemts-adm-muted">—</span>') + '</td>';
+							return '<td>' + (ev.cells[i] ? escPreview(ev.cells[i]) : '<span class="eemts-adm-muted">—</span>') + '</td>';
 						}).join('') + '</tr>';
 					}).join('');
 
@@ -4312,10 +4354,13 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 			$edit_id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE code_prefix = %s", $prefix ) );
 		}
 
-		$existing_row = $edit_id > 0 ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $edit_id ) ) : null;
-		$old_cfg      = $existing_row ? ( json_decode( (string) $existing_row->data_collection_config, true ) ?: [] ) : [];
+		$existing_row  = $edit_id > 0 ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $edit_id ) ) : null;
+		$old_cfg       = $existing_row ? ( json_decode( (string) $existing_row->data_collection_config, true ) ?: [] ) : [];
+		$old_story_cfg = $existing_row ? ( json_decode( (string) $existing_row->story_rules_config, true ) ?: [] ) : [];
 
-		$lines     = array_values( array_filter( array_map( 'trim', explode( "\n", sanitize_textarea_field( wp_unslash( $_POST['checklist_lines'] ?? '' ) ) ) ) ) );
+		$lines     = isset( $_POST['checklist_lines'] )
+			? array_values( array_filter( array_map( 'trim', explode( "\n", sanitize_textarea_field( wp_unslash( $_POST['checklist_lines'] ) ) ) ) ) )
+			: ( is_array( $old_story_cfg['checklist'] ?? null ) ? $old_story_cfg['checklist'] : [] );
 		$story_cfg = wp_json_encode( [
 			'require_media' => ! empty( $_POST['require_media'] ),
 			'min_words'     => max( 0, (int) ( $_POST['min_words'] ?? 30 ) ),
@@ -4685,17 +4730,24 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		update_option( SmtpMailer::OPTION_TRANSPORT, $transport );
 		update_option( SmtpMailer::OPTION_FROM_NAME, sanitize_text_field( wp_unslash( $_POST['mail_from_name'] ?? 'EE Ministry Tracking System' ) ) );
 		update_option( SmtpMailer::OPTION_FROM_EMAIL, sanitize_email( wp_unslash( $_POST['mail_from_email'] ?? '' ) ) );
+		update_option( SmtpMailer::OPTION_REPLY_TO, sanitize_email( wp_unslash( $_POST['mail_reply_to'] ?? '' ) ) );
 		update_option( SmtpMailer::OPTION_SMTP_HOST, sanitize_text_field( wp_unslash( $_POST['smtp_host'] ?? '' ) ) );
 		update_option( SmtpMailer::OPTION_SMTP_PORT, $port );
 		update_option( SmtpMailer::OPTION_SMTP_ENC, $enc );
 		update_option( SmtpMailer::OPTION_SMTP_USER, sanitize_text_field( wp_unslash( $_POST['smtp_username'] ?? '' ) ) );
-		update_option( SmtpMailer::OPTION_SMTP_PASS, Crypto::encrypt( (string) wp_unslash( $_POST['smtp_password'] ?? '' ) ) );
+		$submitted_pass = (string) wp_unslash( $_POST['smtp_password'] ?? '' );
+		if ( '' !== $submitted_pass ) {
+			update_option( SmtpMailer::OPTION_SMTP_PASS, Crypto::encrypt( $submitted_pass ) );
+		}
 		$fo_enc = sanitize_key( wp_unslash( $_POST['failover_enc'] ?? 'tls' ) );
 		update_option( SmtpMailer::OPTION_FAILOVER_HOST, sanitize_text_field( wp_unslash( $_POST['failover_host'] ?? '' ) ) );
 		update_option( SmtpMailer::OPTION_FAILOVER_PORT, max( 1, min( 65535, (int) ( $_POST['failover_port'] ?? 587 ) ) ) );
 		update_option( SmtpMailer::OPTION_FAILOVER_ENC, in_array( $fo_enc, [ 'tls', 'ssl', 'none' ], true ) ? $fo_enc : 'tls' );
 		update_option( SmtpMailer::OPTION_FAILOVER_USER, sanitize_text_field( wp_unslash( $_POST['failover_user'] ?? '' ) ) );
-		update_option( SmtpMailer::OPTION_FAILOVER_PASS, Crypto::encrypt( (string) wp_unslash( $_POST['failover_pass'] ?? '' ) ) );
+		$submitted_fo_pass = (string) wp_unslash( $_POST['failover_pass'] ?? '' );
+		if ( '' !== $submitted_fo_pass ) {
+			update_option( SmtpMailer::OPTION_FAILOVER_PASS, Crypto::encrypt( $submitted_fo_pass ) );
+		}
 		update_option( SmtpMailer::OPTION_ASYNC_QUEUE, ! empty( $_POST['async_queue'] ) ? 1 : 0 );
 
 		SystemLogger::info( 'mail', "Updated EEMTS mail configuration (mode: {$transport})." );
@@ -6276,8 +6328,12 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( 'Unauthorized' );
 		}
-		$raw = isset( $_POST['react_screens'] ) && is_array( $_POST['react_screens'] ) ? array_map( 'strval', wp_unslash( $_POST['react_screens'] ) ) : [];
-		ReactScreens::save_screens( $raw );
+		if ( ! empty( $_POST['reset_react_default'] ) ) {
+			delete_option( ReactScreens::OPTION );
+		} else {
+			$raw = isset( $_POST['react_screens'] ) && is_array( $_POST['react_screens'] ) ? array_map( 'strval', wp_unslash( $_POST['react_screens'] ) ) : [];
+			ReactScreens::save_screens( $raw );
+		}
 		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=diagnostics&updated=1' ) );
 		exit;
 	}

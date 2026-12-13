@@ -38,13 +38,13 @@ export function FormsHost() {
 			return true;
 		};
 		window.EEMTS_ReactForms = {
-			openWorkshop(row, defaultProgramId = 0, defaultNation = '') {
+			openWorkshop(row, defaultProgramId = 0, defaultNation = '', opts = {}) {
 				seq += 1;
-				return show({ kind: 'workshop', seq, data: { row, programId: defaultProgramId, nation: String(defaultNation || '') } });
+				return show({ kind: 'workshop', seq, data: { row, programId: defaultProgramId, nation: String(defaultNation || ''), startDate: opts?.startDate } });
 			},
 			openImplementation(row, defaultProgramId = 0, defaultNation = '', opts = {}) {
 				seq += 1;
-				return show({ kind: 'implementation', seq, data: { row, programId: defaultProgramId, nation: String(defaultNation || ''), forceStatus: opts?.forceStatus } });
+				return show({ kind: 'implementation', seq, data: { row, programId: defaultProgramId, nation: String(defaultNation || ''), forceStatus: opts?.forceStatus, startDate: opts?.startDate } });
 			},
 		};
 		return () => {
@@ -66,7 +66,12 @@ export function fallBackToLegacy(): void {
 	const open = window.EEMTS_Modals?.[LEGACY_OPENERS[req.kind]];
 	if (typeof open !== 'function') return;
 	if (req.kind === 'implementation') {
-		(open as (row: unknown, progId: unknown, nation: string, opts: object) => void)(req.data.row, req.data.programId, req.data.nation, req.data.forceStatus ? { forceStatus: req.data.forceStatus } : {});
+		const opts: { forceStatus?: string; startDate?: string } = {};
+		if (req.data.forceStatus) opts.forceStatus = req.data.forceStatus;
+		if (req.data.startDate) opts.startDate = req.data.startDate;
+		(open as (row: unknown, progId: unknown, nation: string, opts: object) => void)(req.data.row, req.data.programId, req.data.nation, opts);
+	} else if (req.data.startDate) {
+		(open as (row: unknown, progId: unknown, nation: string, opts: object) => void)(req.data.row, req.data.programId, req.data.nation, { startDate: req.data.startDate });
 	} else {
 		(open as (row: unknown, progId: unknown, nation: string) => void)(req.data.row, req.data.programId, req.data.nation);
 	}

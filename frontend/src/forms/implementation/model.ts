@@ -62,6 +62,7 @@ export function initialImplementationValues(
 	programs: FormProgram[],
 	nations: string[],
 	forceStatus = '',
+	defaultStartDate = '',
 ): ImplementationValues {
 	const prog = findProgram(programs, row ? row.programId : defaultProgId);
 	const wantNation = row ? str(row.nation) : defaultNation;
@@ -82,7 +83,7 @@ export function initialImplementationValues(
 		coordEmail: row ? str(row.coordEmail) : '',
 		semester: (row ? str(row.semester) : '') || '1',
 		language: (row ? str(row.language) : '') || 'English (US)',
-		startDate: row ? str(row.startDate) : '',
+		startDate: row ? str(row.startDate) : str(defaultStartDate),
 		distDate: row ? str(row.distDate) : '',
 		status: (row ? str(row.status) : '') || 'Scheduled',
 		targetChildren: row ? num(row.targetChildren) : '0',

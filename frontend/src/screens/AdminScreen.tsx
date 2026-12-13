@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Icon } from '../components/Icon';
+import { TableBodySkeleton } from '../components/Skeleton';
 import { apiFetch, apiPost } from '../legacy';
 import { toastError } from '../records/RecordTable';
 import { useLegacyState } from '../useLegacyState';
@@ -41,7 +42,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 	) : null;
 }
 
-function UserAccessCard({ roles, onSaved }: { roles: AdminRole[]; onSaved: () => Promise<void> }) {
+function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: AdminRole[]; rolesError: string; onRetryRoles: () => void; onSaved: () => Promise<void> }) {
 	const uid = useId();
 	const [values, setValues] = useState<UserFormValues>(EMPTY_USER_FORM);
 	const [errors, setErrors] = useState<UserFormErrors>({});
@@ -146,6 +147,32 @@ function UserAccessCard({ roles, onSaved }: { roles: AdminRole[]; onSaved: () =>
 							</option>
 						))}
 					</select>
+					{roles.length > 0 && (
+						<div className="eemts-rx-role-chips mt-2 d-md-none" role="group" aria-label="Tap to assign roles">
+							{roles.map((r) => {
+								const picked = values.roles.includes(r.name);
+								return (
+									<button
+										key={r.name}
+										type="button"
+										aria-pressed={picked}
+										className={`eemts-rx-role-chip${picked ? ' is-picked' : ''}`}
+										onClick={() => set('roles', picked ? values.roles.filter((x) => x !== r.name) : [...values.roles, r.name])}
+									>
+										{r.name}
+									</button>
+								);
+							})}
+						</div>
+					)}
+					{rolesError && (
+						<div className="small eemts-rx-danger-text mt-1" role="alert">
+							{rolesError}{' '}
+							<button type="button" className="btn btn-sm btn-link p-0 fw-semibold" onClick={onRetryRoles}>
+								Retry
+							</button>
+						</div>
+					)}
 					<FieldError id={`${uid}-roles-err`} message={errors.roles} />
 				</div>
 				<div className="col-md-6">
@@ -179,7 +206,7 @@ function UserAccessCard({ roles, onSaved }: { roles: AdminRole[]; onSaved: () =>
 	);
 }
 
-function UsersTable({ load, onRevoke, revoking }: { load: Load<AdminUser[]>; onRevoke: (u: AdminUser) => void; revoking: string | null }) {
+function UsersTable({ load, onRevoke, onRetry, revoking }: { load: Load<AdminUser[]>; onRevoke: (u: AdminUser) => void; onRetry: () => void; revoking: string | null }) {
 	return (
 		<div className="table-responsive mt-4">
 			<table className="table eemts-airy-table table-sm align-middle mb-0">
@@ -195,15 +222,14 @@ function UsersTable({ load, onRevoke, revoking }: { load: Load<AdminUser[]>; onR
 				</thead>
 				<tbody>
 					{load.status === 'loading' ? (
-						<tr>
-							<td colSpan={4} className="text-center text-muted">
-								Loading users...
-							</td>
-						</tr>
+						<TableBodySkeleton rows={3} colSpan={4} />
 					) : load.status === 'error' ? (
 						<tr>
-							<td colSpan={4} className="text-center text-muted">
-								{load.message}
+							<td colSpan={4} className="text-center py-3" role="alert">
+								<span className="eemts-rx-danger-text small me-2">{load.message}</span>
+								<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold" onClick={onRetry}>
+									Retry
+								</button>
 							</td>
 						</tr>
 					) : load.data.length ? (
@@ -242,9 +268,9 @@ function UsersTable({ load, onRevoke, revoking }: { load: Load<AdminUser[]>; onR
 	);
 }
 
-function AuditCard({ load }: { load: Load<AuditLog[]> }) {
+function AuditCard({ load, onRetry }: { load: Load<AuditLog[]>; onRetry: () => void }) {
 	return (
-		<div className="eemts-card p-4">
+		<div className="eemts-card p-3 p-md-4">
 			<h6 className="eemts-card-title mb-3">Recent System Audit Log</h6>
 			<div className="table-responsive" style={{ maxHeight: 380, overflow: 'auto' }}>
 				<table className="table eemts-airy-table table-sm align-middle mb-0 small">
@@ -257,10 +283,15 @@ function AuditCard({ load }: { load: Load<AuditLog[]> }) {
 						</tr>
 					</thead>
 					<tbody>
-						{load.status !== 'ready' ? (
+						{load.status === 'loading' ? (
+							<TableBodySkeleton rows={4} colSpan={4} />
+						) : load.status === 'error' ? (
 							<tr>
-								<td colSpan={4} className="text-center text-muted">
-									{load.status === 'loading' ? 'Loading audit log...' : load.message}
+								<td colSpan={4} className="text-center py-3" role="alert">
+									<span className="eemts-rx-danger-text small me-2">{load.message}</span>
+									<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold" onClick={onRetry}>
+										Retry
+									</button>
 								</td>
 							</tr>
 						) : load.data.length ? (
@@ -269,7 +300,7 @@ function AuditCard({ load }: { load: Load<AuditLog[]> }) {
 									<td className="text-nowrap">{l.logged_at}</td>
 									<td>{l.user_name}</td>
 									<td>
-										<span className="badge bg-secondary">{l.action_type}</span>
+										<span className="eemts-soft-badge">{l.action_type}</span>
 									</td>
 									<td>{l.details}</td>
 								</tr>
@@ -341,10 +372,15 @@ function SystemLogsCard() {
 						</tr>
 					</thead>
 					<tbody>
-						{load.status !== 'ready' ? (
+						{load.status === 'loading' ? (
+							<TableBodySkeleton rows={4} colSpan={5} />
+						) : load.status === 'error' ? (
 							<tr>
-								<td colSpan={5} className="text-center text-muted py-3">
-									{load.status === 'loading' ? 'Loading system logs...' : load.message}
+								<td colSpan={5} className="text-center py-3" role="alert">
+									<span className="eemts-rx-danger-text small me-2">{load.message}</span>
+									<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold" onClick={() => void refresh(level)}>
+										Retry
+									</button>
 								</td>
 							</tr>
 						) : load.data.logs.length ? (
@@ -377,20 +413,30 @@ function SystemLogsCard() {
 
 export function AdminScreen() {
 	const ctx = useLegacyState((s) => s.context);
+	const isLoadingCtx = useLegacyState((s) => Boolean(s.isLoading && !s.context));
 	const allowed = canManageUsers(ctx);
 	const [users, setUsers] = useState<Load<AdminUser[]>>({ status: 'loading' });
 	const [roles, setRoles] = useState<AdminRole[]>([]);
+	const [rolesError, setRolesError] = useState('');
 	const [audit, setAudit] = useState<Load<AuditLog[]>>({ status: 'loading' });
 	const [revoking, setRevoking] = useState<string | null>(null);
+	const consoleSeq = useRef(0);
 
 	const loadConsole = useCallback(async () => {
+		const mine = ++consoleSeq.current;
 		const [u, r, l] = await Promise.allSettled([
 			apiFetch<{ users?: AdminUser[] }>('/admin/users'),
 			apiFetch<{ roles?: AdminRole[] }>('/admin/roles'),
 			apiFetch<{ logs?: AuditLog[] }>('/admin/audit-logs'),
 		]);
+		if (mine !== consoleSeq.current) return;
 		setUsers(u.status === 'fulfilled' ? { status: 'ready', data: u.value?.users ?? [] } : { status: 'error', message: errorMessage(u.reason, 'Unable to load users.') });
-		if (r.status === 'fulfilled') setRoles(r.value?.roles ?? []);
+		if (r.status === 'fulfilled') {
+			setRoles(r.value?.roles ?? []);
+			setRolesError('');
+		} else {
+			setRolesError(errorMessage(r.reason, 'Unable to load roles.'));
+		}
 		setAudit(l.status === 'fulfilled' ? { status: 'ready', data: l.value?.logs ?? [] } : { status: 'error', message: errorMessage(l.reason, 'Unable to load the audit log.') });
 	}, []);
 
@@ -413,9 +459,18 @@ export function AdminScreen() {
 		}
 	};
 
+	if (isLoadingCtx) {
+		return (
+			<div className="eemts-card p-3 p-md-4 eemts-rx-admin" aria-busy="true" aria-label="Loading admin console">
+				<div className="eemts-skel eemts-skel-lg mb-3" style={{ width: '36%' }} />
+				<div className="eemts-skel mb-2" style={{ width: '100%', height: 120 }} />
+			</div>
+		);
+	}
+
 	if (!allowed) {
 		return (
-			<div className="eemts-card p-4 eemts-rx-admin">
+			<div className="eemts-card p-3 p-md-4 eemts-rx-admin">
 				<p className="text-muted mb-0">The admin console is available to administrators and user managers.</p>
 			</div>
 		);
@@ -424,14 +479,14 @@ export function AdminScreen() {
 	return (
 		<div className="row g-4 eemts-rx-admin">
 			<div className="col-lg-6">
-				<div className="eemts-card p-4">
+				<div className="eemts-card p-3 p-md-4">
 					<h6 className="eemts-card-title mb-3">Grant / Update User Access</h6>
-					<UserAccessCard roles={roles} onSaved={loadConsole} />
-					<UsersTable load={users} onRevoke={(u) => void revoke(u)} revoking={revoking} />
+					<UserAccessCard roles={roles} rolesError={rolesError} onRetryRoles={() => void loadConsole()} onSaved={loadConsole} />
+					<UsersTable load={users} onRevoke={(u) => void revoke(u)} onRetry={() => void loadConsole()} revoking={revoking} />
 				</div>
 			</div>
 			<div className="col-lg-6">
-				<AuditCard load={audit} />
+				<AuditCard load={audit} onRetry={() => void loadConsole()} />
 			</div>
 			<div className="col-12">
 				<SystemLogsCard />

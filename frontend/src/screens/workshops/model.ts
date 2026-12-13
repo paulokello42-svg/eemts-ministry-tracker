@@ -16,7 +16,7 @@ export interface Workshop extends RecordRow {
 }
 
 export type WorkshopAlert = 'OVERDUE' | 'MISSING_STORY';
-export const STATUS_OPTIONS = ['ALL', 'Scheduled', 'Completed', 'Cancelled'] as const;
+export const STATUS_OPTIONS = ['ALL', 'Scheduled', 'Confirmed', 'Ongoing', 'Completed', 'Cancelled'] as const;
 
 export function isOverdue(w: Workshop, today: string): boolean {
 	const open = w.status === 'Scheduled' || w.status === 'Confirmed' || w.status === 'Ongoing' || w.status === 'Pending';

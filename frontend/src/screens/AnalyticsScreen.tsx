@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../components/Icon';
 import { LegacyIsland } from '../components/LegacyIsland';
 import { NationBadge } from '../components/NationBadge';
+import { KpiSkeletonStrip, TableSkeleton } from '../components/Skeleton';
 import { tr } from '../i18n';
 import { getLegacy, type DrilldownSpec } from '../legacy';
 import { useLegacyState } from '../useLegacyState';
@@ -201,7 +202,15 @@ function downloadCsv(csv: string, filename: string): void {
 
 export function AnalyticsScreen() {
 	const input = useLegacyState(() => getLegacy().getAnalyticsInput());
-	const isDark = isDarkTheme();
+	const isLoading = useLegacyState((s) => Boolean(s.isLoading && !s.hasLoadedData));
+	const [isDark, setIsDark] = useState(() => isDarkTheme());
+	useEffect(() => {
+		const sync = () => setIsDark(isDarkTheme());
+		sync();
+		const obs = new MutationObserver(sync);
+		obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-eemts-theme'] });
+		return () => obs.disconnect();
+	}, []);
 	const labels = input.categoryLabels;
 	const m = computeAnalytics(input, new Date(), tr);
 
@@ -227,6 +236,21 @@ export function AnalyticsScreen() {
 	const churchKey = JSON.stringify([m.monthly.churchesTrained, m.monthly.churchesLaunching, isDark]);
 	const compareKey = JSON.stringify([contributors, isDark]);
 	const hasChurchActivity = m.monthly.churchesTrained.some((v) => v > 0) || m.monthly.churchesLaunching.some((v) => v > 0);
+
+	if (isLoading && !input.workshops.length && !input.implementations.length) {
+		return (
+			<div className="eemts-rx-analytics">
+				<KpiSkeletonStrip />
+				<div className="eemts-card p-3 p-md-4 mb-4" aria-busy="true">
+					<div className="eemts-skel eemts-skel-lg mb-3" style={{ width: '32%' }} />
+					<div className="eemts-skel" style={{ height: 220, width: '100%' }} />
+				</div>
+				<div className="eemts-card p-3 p-md-4">
+					<TableSkeleton rows={4} cols={5} label="Loading leaderboard" />
+				</div>
+			</div>
+		);
+	}
 
 	return (
 		<div className="eemts-rx-analytics">
@@ -515,7 +539,7 @@ export function AnalyticsScreen() {
 												<div className="eemts-card-sub" style={{ fontSize: '0.68rem' }}>INDEX</div>
 											</div>
 										</div>
-										<div className="row g-1 text-center bg-white rounded-3 p-2 small border eemts-rx-podium-stats">
+										<div className="row g-1 text-center rounded-3 p-2 small border eemts-rx-podium-stats">
 											{[
 												[r.chImpl.toLocaleString(), 'Churches'],
 												[r.beingTaught.toLocaleString(), 'Ongoing'],
@@ -579,11 +603,28 @@ export function AnalyticsScreen() {
 									sorted.map((r, idx) => {
 										const rank = idx + 1;
 										return (
-											<tr className="eemts-lb-row" key={r.nation} {...nationProps(r.nation)}>
+											<tr className="eemts-lb-row" key={r.nation} onClick={() => void getLegacy().actions.drillNation(r.nation)}>
 												<td>{rank <= 3 ? <span className={`eemts-medal-badge eemts-medal-${rank}`}>{`#${rank}`}</span> : <span className="fw-semibold text-muted ps-2">{`#${rank}`}</span>}</td>
 												<td>
 													<div className="eemts-lb-nation-cell">
-														<NationBadge nation={r.nation} />
+														<button
+															type="button"
+															className="eemts-rx-row-trigger"
+															aria-label={`Open ${r.nation}`}
+															onClick={(e) => {
+																e.stopPropagation();
+																void getLegacy().actions.drillNation(r.nation);
+															}}
+															onKeyDown={(e) => {
+																if (e.key === 'Enter' || e.key === ' ') {
+																	e.preventDefault();
+																	e.stopPropagation();
+																	void getLegacy().actions.drillNation(r.nation);
+																}
+															}}
+														>
+															<NationBadge nation={r.nation} />
+														</button>
 														<OverdueBadge row={r} />
 													</div>
 												</td>

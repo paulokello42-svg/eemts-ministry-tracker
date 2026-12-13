@@ -818,7 +818,6 @@
 			+ '<section class="eemts-card p-4 p-md-5 mb-4">'
 			+ '  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">'
 			+ '    <div>'
-			+ '      <div class="eemts-section-eyebrow mb-1">TRAINING PROGRAMS</div>'
 			+ '      <h5 class="eemts-card-title mb-0">Offered Training Programs</h5>'
 			+ '    </div>'
 			+ '    <div class="d-flex align-items-center gap-2 flex-wrap">' + headerActions.join('') + '</div>'
@@ -1153,7 +1152,6 @@
 			+ '<section class="eemts-card p-4 mb-4">'
 			+ '  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">'
 			+ '    <div>'
-			+ '      <div class="eemts-section-eyebrow mb-1">ANNUAL STRATEGIC TARGETS</div>'
 			+ '      <h5 class="eemts-card-title mb-0">Annual Training Targets &amp; Progress</h5>'
 			+ '    </div>'
 			+ '    <div class="d-flex align-items-center gap-2 flex-wrap">'
@@ -1346,20 +1344,25 @@
 	}
 
 	function renderGovernanceView() {
+		const isReactRestocks = Boolean(document.getElementById('pane-restocks')?.classList.contains('eemts-react-owned'));
+		const isReactStories = Boolean(document.getElementById('pane-stories')?.classList.contains('eemts-react-owned'));
 		const root = document.getElementById('eemts-governance-root');
-		if (root && gState.current) {
+		if (!isReactRestocks && root && gState.current) {
 			const d = gState.current;
 			root.innerHTML = ''
 				+ renderHeroAndKpis(d)
 				+ renderUpcomingEventsCard(d)
 				+ renderTrainingProgramsLogoStrip(d)
 				+ renderDirectorySection(d)
+				+ renderTeamSection(d)
 				+ renderAnnualTargetsCard(d);
 			root.classList.remove('eemts-scope-entering');
 			void root.offsetWidth;
 			root.classList.add('eemts-scope-entering');
 		}
-		renderStoriesHubView();
+		if (!isReactStories) {
+			renderStoriesHubView();
+		}
 	}
 
 	function openProfileModal() {
@@ -1458,12 +1461,9 @@
 		});
 	}
 
-	function openMemberDetailModal(idx) {
+	function showMemberDetailModal(m) {
 		const d = gState.current;
-		if (!d || d.scopeType !== 'nation') return;
-		const filtered = getFilteredNationalTeam(d);
-		const m = filtered[idx];
-		if (!m) return;
+		if (!d || d.scopeType !== 'nation' || !m) return;
 
 		gState.selectedMember = m;
 		document.getElementById('gov-detail-category').textContent = (m.groupType === 'board' ? 'NATIONAL BOARD' : 'NATIONAL STAFF');
@@ -1496,6 +1496,15 @@
 		}
 	}
 
+	function openMemberDetailModal(idx) {
+		const d = gState.current;
+		if (!d || d.scopeType !== 'nation') return;
+		const filtered = getFilteredNationalTeam(d);
+		const m = filtered[idx];
+		if (!m) return;
+		showMemberDetailModal(m);
+	}
+
 	function openTeamFormModal(member, defaultGroup) {
 		const form = document.getElementById('eemts-gov-team-form');
 		if (!form) return;
@@ -1522,10 +1531,88 @@
 		}
 	}
 
+	async function openChurchProfileModal(churchId) {
+		const modalEl = document.getElementById('eemtsChurchProfileModal');
+		const titleEl = document.getElementById('eemts-cp-title');
+		const bodyEl = document.getElementById('eemts-cp-body');
+		if (!modalEl || !bodyEl) return;
+		if (titleEl) titleEl.textContent = '360° Local Church Profile';
+		bodyEl.innerHTML = '<div class="p-3" aria-busy="true"><div class="eemts-skel eemts-skel-lg mb-2" style="width:45%;"></div><div class="eemts-skel mb-2" style="width:75%;"></div><div class="eemts-skel" style="height:84px;width:100%;"></div></div>';
+		if (window.bootstrap) {
+			bootstrap.Modal.getOrCreateInstance(modalEl).show();
+		}
+		try {
+			const data = await apiFetch('/church-profile/' + encodeURIComponent(String(churchId)));
+			const ch = (data && data.church) || {};
+			const wsList = (data && Array.isArray(data.workshops)) ? data.workshops : [];
+			const implList = (data && Array.isArray(data.implementations)) ? data.implementations : [];
+			const totalGrad = implList.reduce(function (acc, i) { return acc + Number(i.grad_participants || 0); }, 0);
+			if (titleEl) titleEl.textContent = String(ch.name || 'Local Church Profile');
+			bodyEl.innerHTML = ''
+				+ '<div class="d-flex flex-wrap gap-2 mb-3">'
+				+ (ch.nation_name ? window.EEMTS_UI.renderNationBadge(ch.nation_name) : '')
+				+ (ch.zone_name ? '<span class="eemts-soft-badge">' + esc(ch.zone_name) + '</span>' : '')
+				+ (ch.city_town ? '<span class="eemts-soft-badge">' + esc(ch.city_town) + '</span>' : '')
+				+ '</div>'
+				+ '<div class="row g-2 mb-3">'
+				+ '  <div class="col-4"><div class="eemts-mini-kpi"><div class="eemts-mini-kpi-val eemts-tabular">' + fmtNum(wsList.length) + '</div><div class="eemts-mini-kpi-lbl">Workshops</div></div></div>'
+				+ '  <div class="col-4"><div class="eemts-mini-kpi"><div class="eemts-mini-kpi-val eemts-tabular">' + fmtNum(implList.length) + '</div><div class="eemts-mini-kpi-lbl">Implementations</div></div></div>'
+				+ '  <div class="col-4"><div class="eemts-mini-kpi"><div class="eemts-mini-kpi-val eemts-tabular">' + fmtNum(totalGrad) + '</div><div class="eemts-mini-kpi-lbl">Graduated</div></div></div>'
+				+ '</div>'
+				+ (ch.coord_name ? '<div class="small text-muted mb-3">Local Coordinator: <strong class="text-dark">' + esc(ch.coord_name) + '</strong></div>' : '')
+				+ '<h6 class="eemts-card-title mb-2">Ministry History</h6>'
+				+ (implList.length || wsList.length
+					? '<div class="d-flex flex-column gap-2">'
+						+ implList.map(function (im) {
+							return '<div class="eemts-sp-prog"><div class="d-flex justify-content-between align-items-center gap-2"><strong class="small">' + esc(im.code) + ' &middot; ' + esc(im.program_name || '') + '</strong><span class="eemts-soft-badge">' + esc(im.status || '') + '</span></div><div class="eemts-card-sub">Sem ' + esc(im.semester || '1') + ' &middot; ' + esc(im.start_date || '—') + ' &middot; Graduated: ' + fmtNum(im.grad_participants || 0) + '</div></div>';
+						}).join('')
+						+ wsList.map(function (ws) {
+							return '<div class="eemts-sp-prog"><div class="d-flex justify-content-between align-items-center gap-2"><strong class="small">' + esc(ws.code) + ' &middot; ' + esc(ws.program_name || '') + '</strong><span class="eemts-soft-badge">' + esc(ws.status || '') + '</span></div><div class="eemts-card-sub">' + esc(ws.start_date || '—') + ' &middot; Trained: ' + fmtNum(ws.participants_count || 0) + '</div></div>';
+						}).join('')
+					+ '</div>'
+					: '<div class="eemts-gov-empty">No workshops or implementations linked to this church yet.</div>');
+		} catch (err) {
+			bodyEl.innerHTML = '<div class="eemts-gov-empty text-danger" role="alert">' + esc(err && err.message ? err.message : 'Unable to load church profile.') + '</div>';
+		}
+	}
+
 	function populateHfkApprovalsModal() {
 		const host = document.getElementById('eemts-hfk-modal-list');
 		if (!host || !gState.current) return;
 		const nationName = (gState.current.displayName || '').toLowerCase();
+		const legacyState = window.EEMTS_Legacy && typeof window.EEMTS_Legacy.getState === 'function' ? window.EEMTS_Legacy.getState() : null;
+		const allReqs = legacyState && Array.isArray(legacyState.restocks) ? legacyState.restocks : [];
+		const structured = allReqs.filter(function (r) {
+			const code = String(r.request_code || '').toLowerCase();
+			const nat = String(r.nation_name || '').toLowerCase();
+			return code.indexOf('book-') !== 0 && (!nationName || nat === nationName);
+		});
+		const stockRow = (gState.current.stock && Array.isArray(gState.current.stock.byProgram))
+			? gState.current.stock.byProgram.find(function (p) { return String(p.programName || '').toLowerCase().indexOf('hope for kids') !== -1; })
+			: null;
+		const availAb = stockRow ? Number(stockRow.currSecondary || 0) : null;
+		const availTb = stockRow ? Number(stockRow.currPrimary || 0) : null;
+
+		if (structured.length) {
+			host.innerHTML = '<div class="d-flex flex-column gap-2">' + structured.map(function (r) {
+				const reqNum = Number(r.quantity || 0);
+				const isTb = String(r.material_type || '').toUpperCase() === 'TB' || String(r.material_type || '').toLowerCase().indexOf('teacher') !== -1;
+				const curBal = isTb ? availTb : availAb;
+				const diffHtml = (curBal !== null && reqNum > 0)
+					? '<div class="eemts-diff-strip mt-2"><span class="eemts-diff-add">Requested: <strong>+' + reqNum.toLocaleString() + '</strong></span><span class="eemts-diff-add">Current: <strong>' + curBal.toLocaleString() + '</strong> &rarr; Projected: <strong>' + (curBal + reqNum).toLocaleString() + '</strong></span></div>'
+					: '';
+				return '<div class="eemts-sp-prog">'
+					+ '<div class="d-flex justify-content-between align-items-center mb-1">'
+					+ '  <strong>' + esc(r.request_code || '') + (r.program_name ? ' &middot; ' + esc(r.program_name) : '') + '</strong>'
+					+ '  <span class="eemts-soft-badge">' + esc(r.status || '') + '</span>'
+					+ '</div>'
+					+ '<div class="eemts-card-sub">' + esc(r.material_type || '') + ' (' + esc(r.language || '') + ') &middot; Qty: <strong>' + reqNum.toLocaleString() + '</strong></div>'
+					+ diffHtml
+					+ '</div>';
+			}).join('') + '</div>';
+			return;
+		}
+
 		const tbody = document.getElementById('eemts-restocks-tbody');
 		const rows = tbody ? Array.from(tbody.querySelectorAll('tr')) : [];
 		const matched = rows.filter(function (tr) {
@@ -1536,11 +1623,6 @@
 			host.innerHTML = '<div class="eemts-gov-empty">No Hope for Kids restock requests currently listed for ' + esc(gState.current.displayName || 'this nation') + '.</div>';
 			return;
 		}
-		const stockRow = (gState.current.stock && Array.isArray(gState.current.stock.byProgram))
-			? gState.current.stock.byProgram.find(function (p) { return String(p.programName || '').toLowerCase().indexOf('hope for kids') !== -1; })
-			: null;
-		const availAb = stockRow ? Number(stockRow.currSecondary || 0) : null;
-		const availTb = stockRow ? Number(stockRow.currPrimary || 0) : null;
 
 		host.innerHTML = '<div class="d-flex flex-column gap-2">' + matched.map(function (tr) {
 			const tds = Array.from(tr.querySelectorAll('td'));
@@ -1550,10 +1632,10 @@
 			const qtyTxt  = tds[4] ? tds[4].textContent.trim() : '';
 			const stTxt   = tds[5] ? tds[5].textContent.trim() : '';
 			const reqNum  = parseInt(qtyTxt.replace(/\D/g, ''), 10) || 0;
-			const isTb    = matTxt.toLowerCase().indexOf('teacher') !== -1;
+			const isTb    = matTxt.toLowerCase().indexOf('teacher') !== -1 || matTxt.toUpperCase().indexOf('TB') === 0;
 			const curBal  = isTb ? availTb : availAb;
 			const diffHtml = (curBal !== null && reqNum > 0)
-				? '<div class="eemts-diff-strip mt-2"><span class="eemts-diff-del">Requested: <strong>-' + reqNum.toLocaleString() + '</strong></span><span class="eemts-diff-add">Available: <strong>' + curBal.toLocaleString() + '</strong> &rarr; After: <strong>' + Math.max(0, curBal - reqNum).toLocaleString() + '</strong></span></div>'
+				? '<div class="eemts-diff-strip mt-2"><span class="eemts-diff-add">Requested: <strong>+' + reqNum.toLocaleString() + '</strong></span><span class="eemts-diff-add">Current: <strong>' + curBal.toLocaleString() + '</strong> &rarr; Projected: <strong>' + (curBal + reqNum).toLocaleString() + '</strong></span></div>'
 				: '';
 			return '<div class="eemts-sp-prog">'
 				+ '<div class="d-flex justify-content-between align-items-center mb-1">'
@@ -2249,6 +2331,19 @@
 		openChurchProfile: function (churchId) {
 			if (Number(churchId) > 0) {
 				openChurchProfileModal(Number(churchId));
+			}
+		},
+		openAddTeamMember: function (groupType) {
+			openTeamFormModal(null, groupType === 'board' ? 'board' : 'staff');
+		},
+		openTeamMember: function (member) {
+			if (member) {
+				showMemberDetailModal(member);
+			}
+		},
+		openEditTeamMember: function (member) {
+			if (member) {
+				openTeamFormModal(member, member.groupType || 'staff');
 			}
 		},
 		init: function () {

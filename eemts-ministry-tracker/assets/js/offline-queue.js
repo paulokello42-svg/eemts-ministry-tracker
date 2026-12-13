@@ -175,24 +175,61 @@ window.EEMTS_Offline = (() => {
 		});
 	}
 
+	async function clearAllUserData() {
+		await clearReadCache();
+		try {
+			const db = await openDb();
+			await new Promise((resolve, reject) => {
+				const tx = db.transaction([STORE_PENDING, STORE_DRAFTS], 'readwrite');
+				tx.objectStore(STORE_PENDING).clear();
+				tx.objectStore(STORE_DRAFTS).clear();
+				tx.oncomplete = () => resolve();
+				tx.onerror = () => reject(tx.error);
+			});
+		} catch (e) {}
+		await renderStatus();
+	}
+
 	async function flushQueue(postFn, onSynced) {
 		if (!navigator.onLine) return;
 		const items = await getAll();
 		if (!items.length) return;
 
 		let synced = 0;
+		let dropped = 0;
 		for (const item of items) {
 			try {
 				await postFn(item.endpoint, item.payload);
 				await removeById(item.id);
 				synced++;
 			} catch (err) {
-				break;
+				const status = Number(err && (err.status || err.statusCode)) || 0;
+				const attempts = (Number(item.attempts) || 0) + 1;
+				const permanent = (status >= 400 && status < 500 && status !== 408 && status !== 429) || attempts >= 3;
+				if (permanent) {
+					await removeById(item.id);
+					dropped++;
+					continue;
+				}
+				try {
+					const db = await openDb();
+					await new Promise((resolve, reject) => {
+						const tx = db.transaction(STORE_PENDING, 'readwrite');
+						tx.objectStore(STORE_PENDING).put(Object.assign({}, item, { attempts, lastError: String(err?.message || 'Network error') }));
+						tx.oncomplete = () => resolve();
+						tx.onerror = () => reject(tx.error);
+					});
+				} catch (dbErr) {}
+				// Keep transient network failures queued without blocking unrelated entries when online.
+				if (!navigator.onLine) break;
 			}
 		}
 		await renderStatus();
 		if (synced > 0 && window.EEMTS_UI) {
 			window.EEMTS_UI.toast(`Synced ${synced} offline submission(s) to server.`, 'success');
+		}
+		if (dropped > 0 && window.EEMTS_UI) {
+			window.EEMTS_UI.toast(`${dropped} queued offline item(s) could not be accepted by the server and were cleared.`, 'warning');
 		}
 		if (typeof onSynced === 'function') {
 			onSynced();
@@ -213,7 +250,7 @@ window.EEMTS_Offline = (() => {
 			} else if (lowBw) {
 				badge.innerHTML = `<span class="badge text-bg-info">Low-Bandwidth Mode (Auto-Compression On)</span>`;
 			} else {
-				badge.innerHTML = `<span class="badge" style="background:#eef5f4;color:#34635c;">Online &amp; Synced</span>`;
+				badge.innerHTML = `<span class="eemts-badge-green-soft">Online &amp; Synced</span>`;
 			}
 			if (window.lucide && typeof window.lucide.createIcons === 'function') {
 				window.lucide.createIcons({ root: badge });
@@ -226,7 +263,7 @@ window.EEMTS_Offline = (() => {
 				topBanner.innerHTML = `<span><i data-lucide="wifi-off" class="eemts-icon-xs me-2"></i><strong>Offline Mode:</strong> Viewing cached data. Any new workshops, implementations, or stories will queue safely and auto-sync when connection returns (${items.length} pending).</span>`;
 			} else if (items.length > 0) {
 				topBanner.style.display = 'flex';
-				topBanner.innerHTML = `<span><i data-lucide="cloud-upload" class="eemts-icon-xs me-2"></i><strong>${items.length} offline item(s) waiting to sync.</strong></span><button type="button" class="btn btn-sm bg-white text-dark fw-semibold py-0 px-2" id="btn-manual-sync-now">Sync Now</button>`;
+				topBanner.innerHTML = `<span><i data-lucide="cloud-upload" class="eemts-icon-xs me-2"></i><strong>${items.length} offline item(s) waiting to sync.</strong></span><button type="button" class="btn btn-sm eemts-btn-outline fw-semibold py-0 px-2" id="btn-manual-sync-now">Sync Now</button>`;
 			} else if (lowBw) {
 				topBanner.style.display = 'flex';
 				topBanner.innerHTML = `<span><i data-lucide="wifi" class="eemts-icon-xs me-2"></i><strong>Low-Connectivity Saver Active:</strong> Photos are automatically compressed before upload so your stories arrive cleanly on slow networks.</span>`;
@@ -246,6 +283,7 @@ window.EEMTS_Offline = (() => {
 		saveReadCache,
 		loadReadCache,
 		clearReadCache,
+		clearAllUserData,
 		saveStoryDraft,
 		loadStoryDraft,
 		clearStoryDraft,

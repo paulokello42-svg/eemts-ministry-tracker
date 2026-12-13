@@ -65,6 +65,10 @@ export const centerTextPlugin = {
 /** Hero stacked bars: reached (top) and trained per month, the peak month in full colour. */
 export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, trainedLabel: string, t: ChartTheme): Config {
 	const { peakIdx } = m.monthly;
+	const peakReached = t.isDark ? '#6bb0d9' : '#4f87a9';
+	const restReached = t.isDark ? '#253452' : '#ebf0f9';
+	const peakTrained = t.isDark ? '#5896ff' : '#003595';
+	const restTrained = t.isDark ? '#16223d' : '#c5d6ee';
 	return {
 		type: 'bar',
 		data: {
@@ -73,7 +77,7 @@ export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, traine
 				{
 					label: reachedLabel,
 					data: m.monthly.reached,
-					backgroundColor: MONTHS.map((_, i) => (i === peakIdx ? '#4f87a9' : '#ebf0f9')),
+					backgroundColor: MONTHS.map((_, i) => (i === peakIdx ? peakReached : restReached)),
 					borderRadius: 10,
 					borderSkipped: false,
 					maxBarThickness: 38,
@@ -81,7 +85,7 @@ export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, traine
 				{
 					label: trainedLabel,
 					data: m.monthly.trained,
-					backgroundColor: MONTHS.map((_, i) => (i === peakIdx ? '#003595' : '#c5d6ee')),
+					backgroundColor: MONTHS.map((_, i) => (i === peakIdx ? peakTrained : restTrained)),
 					borderRadius: 10,
 					borderSkipped: false,
 					maxBarThickness: 38,
@@ -124,7 +128,7 @@ export function statusConfig(m: AnalyticsModel, statusLabels: string[], t: Chart
 			datasets: [
 				{
 					data: total > 0 ? LIFECYCLE_STATUSES.map((s) => m.statusCounts[s]) : [1],
-					backgroundColor: total > 0 ? ['#d2cba4', '#4f87a9', '#81a7a1', '#c22026'] : ['#f3f5f7'],
+					backgroundColor: total > 0 ? ['#d2cba4', '#4f87a9', '#81a7a1', '#c22026'] : [t.isDark ? '#253452' : '#f3f5f7'],
 					borderWidth: 2,
 					borderColor: t.isDark ? '#131c31' : '#ffffff',
 				},
@@ -156,8 +160,8 @@ export function churchConfig(m: AnalyticsModel, t: ChartTheme, drill: Drill): Co
 		data: {
 			labels: [...MONTHS],
 			datasets: [
-				{ label: 'Churches Trained', data: m.monthly.churchesTrained, backgroundColor: '#d6e2f5', borderRadius: 6 },
-				{ label: 'Launching Classes', data: m.monthly.churchesLaunching, backgroundColor: '#003595', borderRadius: 6 },
+				{ label: 'Churches Trained', data: m.monthly.churchesTrained, backgroundColor: t.isDark ? '#253452' : '#d6e2f5', borderRadius: 6 },
+				{ label: 'Launching Classes', data: m.monthly.churchesLaunching, backgroundColor: t.isDark ? '#5896ff' : '#003595', borderRadius: 6 },
 			],
 		},
 		options: {
@@ -188,7 +192,9 @@ export function compareConfig(m: AnalyticsModel, t: ChartTheme, drill: Drill): C
 				{
 					label: 'Total Impact',
 					data: entries.length ? entries.map((e) => e[1]) : [0],
-					backgroundColor: ['#003595', '#4f87a9', '#81a7a1', '#7b858b', '#d3b337', '#d2cba4'],
+					backgroundColor: t.isDark
+						? ['#5896ff', '#6bb0d9', '#88b8b1', '#94a3b8', '#e6c64c', '#d2cba4']
+						: ['#003595', '#4f87a9', '#81a7a1', '#7b858b', '#d3b337', '#d2cba4'],
 					borderRadius: 6,
 				},
 			],

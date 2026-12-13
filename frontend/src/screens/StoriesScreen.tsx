@@ -72,7 +72,7 @@ function StoryCover({ story, index, loaded, onLoad }: { story: GovernanceStory; 
 	return (
 		<div className="eemts-gov-story-img">
 			{video ? (
-				<video src={url} controls preload="none" playsInline autoPlay={loaded} style={{ width: '100%', height: '100%', objectFit: 'cover', background: '#0f172a' }} />
+				<video src={url} controls preload="none" playsInline autoPlay={loaded} className="eemts-rx-video-cover" />
 			) : (
 				<img src={url} alt={alt} decoding="async" {...(index < 3 && !loaded ? { fetchPriority: 'high' as const } : { loading: 'lazy' as const })} />
 			)}
@@ -115,7 +115,7 @@ function StoryCard({ story, index, scope, onKind, onStar, starBusy }: { story: G
 					<div className="eemts-card-sub mb-1">
 						{showNation && (
 							<>
-								<FlagImg nation={String(story.nationName || '')} iso2={story.iso2} className="eemts-real-flag-xs" />
+								<FlagImg nation={String(story.nationName || '')} iso2={story.iso2} className="eemts-real-flag-xs" decorative />
 								<span>{story.nationName}</span> ·{' '}
 							</>
 						)}
@@ -153,7 +153,9 @@ function StoryCard({ story, index, scope, onKind, onStar, starBusy }: { story: G
 }
 
 export function StoriesScreen() {
+	const hub = getGovernanceHub();
 	const scope = useLegacyState(() => getGovernanceHub()?.getCurrent() ?? null);
+	const load = useLegacyState(() => getGovernanceHub()?.getLoadState?.() ?? { loading: false, error: null });
 	const request = useLegacyState(() => getGovernanceHub()?.getStoryRequest() ?? null);
 
 	const [filters, setFilters] = useState<StoryFilters>(() => (request && request.seq > 0 ? { ...DEFAULT_FILTERS, kind: request.filter } : DEFAULT_FILTERS));
@@ -161,6 +163,20 @@ export function StoriesScreen() {
 	/** Optimistic featured flags while POST /governance/feature-story is in flight. */
 	const [pendingStars, setPendingStars] = useState<Record<string, boolean>>({});
 	const [syncLabel, setSyncLabel] = useState<string | null>(null);
+	const mounted = useRef(true);
+	useEffect(() => {
+		mounted.current = true;
+		return () => {
+			mounted.current = false;
+		};
+	}, []);
+
+	// Ensure the governance scope loads when the user lands directly on Stories.
+	useEffect(() => {
+		if (!scope && !load.loading && !load.error) {
+			void getGovernanceHub()?.ensureLoaded?.();
+		}
+	}, [scope, load.loading, load.error]);
 
 	// Like loadScope(): a new scope shows all stories again.
 	const scopeId = scope ? `${scope.scopeType}:${scope.scopeKey}` : '';
@@ -183,11 +199,31 @@ export function StoriesScreen() {
 	}, [seq, request]);
 
 	if (!scope) {
+		if (load.error) {
+			return (
+				<div className="eemts-rx-stories">
+					<div className="eemts-card p-4 mb-4 text-center" role="alert">
+						<div className="fw-semibold eemts-rx-danger-text mb-2">{load.error}</div>
+						<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold" onClick={() => void hub?.reload()}>
+							<Icon name="refresh" className="eemts-icon-xs me-1" /> Retry
+						</button>
+					</div>
+				</div>
+			);
+		}
 		return (
 			<div className="eemts-rx-stories">
-				<div className="eemts-card p-4 mb-4" aria-busy="true">
-					<div className="eemts-skel eemts-skel-lg mb-2" style={{ width: '35%' }} />
-					<div className="eemts-skel" style={{ width: '65%' }} />
+				<div className="eemts-card p-3 p-md-4 mb-4" aria-busy="true">
+					<div className="eemts-skel eemts-skel-lg mb-3" style={{ width: '35%' }} />
+					<div className="row g-3">
+						{[0, 1, 2].map((k) => (
+							<div className="col-12 col-md-6 col-xl-4" key={k}>
+								<div className="eemts-skel mb-2" style={{ height: 140, width: '100%' }} />
+								<div className="eemts-skel mb-2" style={{ width: '72%' }} />
+								<div className="eemts-skel" style={{ width: '48%' }} />
+							</div>
+						))}
+					</div>
 				</div>
 			</div>
 		);
@@ -234,6 +270,7 @@ export function StoriesScreen() {
 			let totalTexts = 0;
 			let totalChecked = 0;
 			for (let batch = 0; batch < 25; batch++) {
+				if (!mounted.current) return;
 				const res = (await apiPost<SyncResult>('/stories/sync-all-drive', { batchSize: 5, offset })) ?? {};
 				totalChecked += Number(res.checked || 0);
 				totalMedia += Number(res.importedMedia || 0);
@@ -241,8 +278,9 @@ export function StoriesScreen() {
 				const total = Number(res.totalPending || 0);
 				if (Number(res.remaining || 0) <= 0 || Number(res.checked || 0) === 0) break;
 				offset = Number(res.nextOffset || offset + 5);
-				setSyncLabel(`Syncing (${Math.min(offset, total)}/${total})...`);
+				if (mounted.current) setSyncLabel(`Syncing (${Math.min(offset, total)}/${total})...`);
 			}
+			if (!mounted.current) return;
 			toast(
 				totalChecked > 0
 					? `Synced ${totalChecked} Drive folder(s): imported ${totalTexts} story text(s) and ${totalMedia} media file(s).`
@@ -250,9 +288,9 @@ export function StoriesScreen() {
 			);
 			await getGovernanceHub()?.reload();
 		} catch (err) {
-			toastError(err, 'Unable to sync Drive stories.');
+			if (mounted.current) toastError(err, 'Unable to sync Drive stories.');
 		} finally {
-			setSyncLabel(null);
+			if (mounted.current) setSyncLabel(null);
 		}
 	}
 
@@ -265,7 +303,7 @@ export function StoriesScreen() {
 						<span className="eemts-soft-badge eemts-tabular">{filtered.length.toLocaleString()}</span>
 						{showBadge && (
 							<span className="eemts-nation-badge">
-								<FlagImg nation={title} iso2={filters.nation === 'ALL' ? scope.iso2 : undefined} className="eemts-real-flag-xs" />
+								<FlagImg nation={title} iso2={filters.nation === 'ALL' ? scope.iso2 : undefined} className="eemts-real-flag-xs" decorative />
 								<span>{title}</span>
 							</span>
 						)}
@@ -377,7 +415,21 @@ export function StoriesScreen() {
 						)}
 					</>
 				) : (
-					<div className="eemts-gov-empty">No stories match the selected search or filters.</div>
+					<div className="eemts-gov-empty">
+						<div>{hasActiveFilters(filters) ? 'No stories match the selected search or filters.' : `No stories recorded for ${title} yet.`}</div>
+						{hasActiveFilters(filters) && (
+							<button
+								type="button"
+								className="btn btn-sm eemts-btn-outline fw-semibold mt-2"
+								onClick={() => {
+									setFilters(DEFAULT_FILTERS);
+									setLimit(PAGE_SIZE);
+								}}
+							>
+								Clear Search &amp; Filters
+							</button>
+						)}
+					</div>
 				)}
 			</section>
 		</div>

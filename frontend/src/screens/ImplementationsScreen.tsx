@@ -3,6 +3,7 @@
  * Same structure as WorkshopsScreen; shared pieces live in ../records/.
  */
 import { NationBadge } from '../components/NationBadge';
+import { KpiSkeletonStrip, TableSkeleton } from '../components/Skeleton';
 import { fmt, tr } from '../i18n';
 import { getLegacy } from '../legacy';
 import { num, paginate, rowPermissions, todayIso, type RecordContext } from '../records/model';
@@ -45,7 +46,16 @@ function ImplementationRow({ i, ctx, show, isHfk, today }: { i: Implementation; 
 
 	return (
 		<tr {...inspectableRow('implementation', i.code, rowClass(i, today))}>
-			<td className="fw-bold eemts-text-blue text-nowrap">{i.code}</td>
+			<td className="fw-bold eemts-text-blue text-nowrap">
+				<button
+					type="button"
+					className="eemts-rx-row-trigger fw-bold eemts-text-blue"
+					aria-label={`Inspect implementation ${i.code}`}
+					onClick={() => getLegacy().actions.inspectRecord('implementation', i.code)}
+				>
+					{i.code}
+				</button>
+			</td>
 			{show('col-program') && <td className="col-program">{tr(i.programName)}</td>}
 			<td className="col-nation text-nowrap">
 				<NationBadge nation={i.nation} />
@@ -118,6 +128,7 @@ function ImplementationRow({ i, ctx, show, isHfk, today }: { i: Implementation; 
 export function ImplementationsScreen() {
 	const legacy = getLegacy();
 	const all = useLegacyState((s) => s.implementations) as Implementation[];
+	const isLoading = useLegacyState((s) => Boolean(s.isLoading && !s.hasLoadedData));
 	const ctx = useLegacyState((s) => s.context) as RecordContext | null;
 	const pageSize = useLegacyState((s) => Number(s.pageSize) || 25);
 	const labels = useLegacyState(() => legacy.getCategoryLabels());
@@ -131,9 +142,10 @@ export function ImplementationsScreen() {
 	const pg = paginate(filtered, list.page, pageSize);
 	const visibleCols = TOTAL_COLUMNS - TOGGLE_COLUMNS.filter((c) => list.hidden.includes(c.id)).length;
 	const canEnter = Boolean(ctx?.canEnterRecords || ctx?.isAdmin);
+	const hasLocalFilters = Boolean(list.query.trim() || list.status !== 'ALL' || list.alert !== 'ALL');
 
 	return (
-		<div className="eemts-card p-4 eemts-rx-records eemts-rx-implementations">
+		<div className="eemts-card p-3 p-md-4 eemts-rx-records eemts-rx-implementations">
 			<RecordToolbar
 				title="Implementations"
 				searchPlaceholder="Search code, church, coordinator..."
@@ -145,57 +157,74 @@ export function ImplementationsScreen() {
 				add={canEnter ? { label: 'Implementation', className: 'eemts-btn-green', onClick: () => legacy.actions.addImplementation() } : undefined}
 			/>
 
-			<KpiStrip
-				items={[
-					{ key: 'total', value: summary.total, label: `Classes (${summary.ongoing} Ongoing · ${summary.graduated} Grad.)` },
-					{ key: 'target', value: summary.target, label: labels.target_label },
-					{ key: 'graduated', value: summary.graduatedPeople, label: labels.graduated_label },
-					{ key: 'issued', value: summary.materialsIssued, label: 'National Materials Issued' },
-				]}
-			/>
+			{isLoading && !all.length ? (
+				<>
+					<KpiSkeletonStrip />
+					<TableSkeleton rows={5} cols={6} label="Loading implementations" />
+				</>
+			) : (
+				<>
+					<KpiStrip
+						items={[
+							{ key: 'total', value: summary.total, label: `Classes (${summary.ongoing} Ongoing · ${summary.graduated} Grad.)` },
+							{ key: 'target', value: summary.target, label: labels.target_label },
+							{ key: 'graduated', value: summary.graduatedPeople, label: labels.graduated_label },
+							{ key: 'issued', value: summary.materialsIssued, label: 'National Materials Issued' },
+						]}
+					/>
 
-			<AlertPills<ImplementationAlert>
-				groupLabel="Implementation alerts"
-				active={list.alert}
-				onToggle={list.toggleAlert}
-				pills={[
-					{ id: 'NEEDS_ACTIVATION', count: summary.needsActivation, label: 'Needs Activation', icon: 'play', tone: 'orange' },
-					{ id: 'PENDING_GRAD', count: summary.pendingGrad, label: 'Pending Graduation', icon: 'graduation', tone: 'green' },
-					{ id: 'MISSING_STORY', count: summary.missingStory, label: 'Missing Stories', icon: 'camera', tone: 'purple' },
-				]}
-			/>
+					<AlertPills<ImplementationAlert>
+						groupLabel="Implementation alerts"
+						active={list.alert}
+						onToggle={list.toggleAlert}
+						pills={[
+							{ id: 'NEEDS_ACTIVATION', count: summary.needsActivation, label: 'Needs Activation', icon: 'play', tone: 'orange' },
+							{ id: 'PENDING_GRAD', count: summary.pendingGrad, label: 'Pending Graduation', icon: 'graduation', tone: 'green' },
+							{ id: 'MISSING_STORY', count: summary.missingStory, label: 'Missing Stories', icon: 'camera', tone: 'purple' },
+						]}
+					/>
 
-			<div className="table-responsive">
-				<table className="table eemts-airy-table align-middle">
-					<thead>
-						<tr>
-							<th>Code</th>
-							{list.show('col-program') && <th className="col-program">Program</th>}
-							<th className="col-nation">Nation</th>
-							{list.show('col-semester') && <th className="col-semester">Sem.</th>}
-							{list.show('col-dates') && <th className="col-dates">Dates</th>}
-							<th>Host Church &amp; Location</th>
-							{list.show('col-coordinator') && <th className="col-coordinator">Coordinator</th>}
-							{list.show('col-language') && <th className="col-language">Language</th>}
-							<th>Trainees</th>
-							{list.show('col-materials') && <th className="col-materials">Materials</th>}
-							<th>Status</th>
-							{list.show('col-verification') && <th className="col-verification">Verification</th>}
-							{list.show('col-stories') && <th className="col-stories">Stories</th>}
-							<th>Actions</th>
-						</tr>
-					</thead>
-					<tbody>
-						{pg.rows.length ? (
-							pg.rows.map((i) => <ImplementationRow key={i.code} i={i} ctx={ctx} show={list.show} isHfk={legacy.isHfkRecord(i)} today={today} />)
-						) : (
-							<EmptyRow colSpan={visibleCols} label="No implementations match the current filter." onClear={list.clearFilters} />
-						)}
-					</tbody>
-				</table>
-			</div>
+					<div className="table-responsive">
+						<table className="table eemts-airy-table align-middle">
+							<thead>
+								<tr>
+									<th>Code</th>
+									{list.show('col-program') && <th className="col-program">Program</th>}
+									<th className="col-nation">Nation</th>
+									{list.show('col-semester') && <th className="col-semester">Sem.</th>}
+									{list.show('col-dates') && <th className="col-dates">Dates</th>}
+									<th>Host Church &amp; Location</th>
+									{list.show('col-coordinator') && <th className="col-coordinator">Coordinator</th>}
+									{list.show('col-language') && <th className="col-language">Language</th>}
+									<th>Trainees</th>
+									{list.show('col-materials') && <th className="col-materials">Materials</th>}
+									<th>Status</th>
+									{list.show('col-verification') && <th className="col-verification">Verification</th>}
+									{list.show('col-stories') && <th className="col-stories">Stories</th>}
+									<th>Actions</th>
+								</tr>
+							</thead>
+							<tbody>
+								{pg.rows.length ? (
+									pg.rows.map((i) => <ImplementationRow key={i.code} i={i} ctx={ctx} show={list.show} isHfk={legacy.isHfkRecord(i)} today={today} />)
+								) : (
+									<EmptyRow
+										colSpan={visibleCols}
+										label="No implementations match the current filter."
+										emptyLabel="No implementations recorded in this scope and period yet."
+										hasFilters={hasLocalFilters || timed.length > 0}
+										onClear={list.clearFilters}
+										onAdd={canEnter ? () => legacy.actions.addImplementation() : undefined}
+										addLabel="Schedule Implementation"
+									/>
+								)}
+							</tbody>
+						</table>
+					</div>
 
-			<Pagination total={filtered.length} page={pg.page} pageSize={pageSize} onPage={list.setPage} />
+					<Pagination total={filtered.length} page={pg.page} pageSize={pageSize} onPage={list.setPage} />
+				</>
+			)}
 		</div>
 	);
 }

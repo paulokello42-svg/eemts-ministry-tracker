@@ -164,13 +164,16 @@ class PwaHandler {
 			$shell_urls[] = EEMTS_PLUGIN_URL . 'assets/js/' . $jf . '?ver=' . $ver;
 		}
 		// React migration bundle, when any screen is enabled site-wide (see Frontend\ReactScreens).
-		$shell_urls = array_merge( $shell_urls, \EEMTS\Frontend\ReactScreens::precache_urls() );
+		$react_urls = \EEMTS\Frontend\ReactScreens::precache_urls();
+		$shell_urls = array_merge( $shell_urls, $react_urls );
+		$react_js   = EEMTS_PLUGIN_DIR . \EEMTS\Frontend\ReactScreens::JS_FILE;
+		$cache_ver  = $ver . ( is_readable( $react_js ) ? '-' . substr( md5( (string) @filemtime( $react_js ) ), 0, 8 ) : '' );
 
 		header( 'Content-Type: application/javascript; charset=UTF-8' );
 		header( 'Service-Worker-Allowed: /' );
 		header( 'Cache-Control: no-cache, no-store, must-revalidate' );
 
-		echo "const EEMTS_CACHE = 'eemts-shell-v" . esc_js( $ver ) . "';\n";
+		echo "const EEMTS_CACHE = 'eemts-shell-v" . esc_js( $cache_ver ) . "';\n";
 		echo "const EEMTS_CDN_CACHE = 'eemts-cdn-v" . esc_js( $ver ) . "';\n";
 		echo "const EEMTS_API_CACHE = 'eemts-api-v" . esc_js( $ver ) . "';\n";
 		echo "const PORTAL_URL = " . wp_json_encode( $portal_url, JSON_UNESCAPED_SLASHES ) . ";\n";
@@ -251,7 +254,7 @@ self.addEventListener('fetch', (event) => {
 
 	if (url.pathname.includes('/wp-admin/')) return;
 
-	// 1. Stale-While-Revalidate for read-only ministry data API endpoints (strictly session-scoped)
+	// 1. Network-First with offline cache fallback for read-only ministry data API endpoints (strictly session-scoped)
 	if (url.pathname.includes('/wp-json/eemts/v1/')) {
 		if (/\/wp-json\/eemts\/v1\/(?:auth|profile|user|logs)(?:\/|$)/.test(url.pathname)) return;
 		const isCacheableFeed = /\/wp-json\/eemts\/v1\/(?:data|inventory|strategic-plan|governance)(?:\/|$)/.test(url.pathname);
@@ -261,23 +264,20 @@ self.addEventListener('fetch', (event) => {
 		if (!scopedReq) return;
 		event.respondWith(
 			caches.open(EEMTS_API_CACHE).then(async (cache) => {
-				const cached = await cache.match(scopedReq);
-				const networkFetch = fetch(req).then((resp) => {
-					if (resp && resp.status === 200) {
-						cache.put(scopedReq, resp.clone()).catch(() => {});
+				try {
+					const fresh = await fetch(req);
+					if (fresh && fresh.status === 200) {
+						cache.put(scopedReq, fresh.clone()).catch(() => {});
 					}
-					return resp;
-				}).catch(() => null);
-
-				if (cached) {
-					event.waitUntil(networkFetch);
-					return cached;
+					return fresh;
+				} catch (e) {
+					const cached = await cache.match(scopedReq);
+					if (cached) return cached;
+					return new Response(JSON.stringify({ error: 'Offline and no cached data available.' }), {
+						status: 503,
+						headers: { 'Content-Type': 'application/json' }
+					});
 				}
-				const fresh = await networkFetch;
-				return fresh || new Response(JSON.stringify({ error: 'Offline and no cached data available.' }), {
-					status: 503,
-					headers: { 'Content-Type': 'application/json' }
-				});
 			})
 		);
 		return;

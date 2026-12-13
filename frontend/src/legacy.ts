@@ -38,6 +38,10 @@ export interface LegacyState {
 	activeProgramId: number | string | null;
 	/** Upper-case record codes pinned on the calendar. */
 	pinnedRecordCodes?: string[];
+	/** True while refreshWorkspace() is fetching /data. */
+	isLoading?: boolean;
+	/** True once /data has resolved at least once. */
+	hasLoadedData?: boolean;
 	[key: string]: unknown;
 }
 

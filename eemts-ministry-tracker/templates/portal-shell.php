@@ -289,11 +289,11 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 							</div>
 						</div>
 
-						<!-- Step 4: Authenticator App 2FA (6-Digit TOTP — Shown ONLY when enabled on account) -->
+						<!-- Step 4: Authenticator App 2FA (6-Digit TOTP or 8-Char Backup Code — Shown ONLY when enabled on account) -->
 						<div id="eemts-login-step-totp" style="display:none;">
-							<div class="eemts-otp-banner mb-3">Enter the 6-digit code from your Authenticator App (Google Authenticator, Microsoft Authenticator, or 1Password).</div>
-							<div class="d-flex justify-content-between align-items-center mb-1"><label for="eemts-login-totp-input" class="eemts-field-label mb-0">6-Digit Authenticator Code</label><span class="eemts-soft-badge eemts-tabular" id="eemts-totp-timer-badge" style="font-size:0.7rem;">15:00</span></div>
-							<input type="text" id="eemts-login-totp-input" class="eemts-input eemts-otp-input mb-3" maxlength="6" inputmode="numeric" placeholder="000000" autocomplete="one-time-code">
+							<div class="eemts-otp-banner mb-3">Enter the 6-digit code from your Authenticator App, or an 8-character single-use backup recovery code (e.g. XXXX-XXXX).</div>
+							<div class="d-flex justify-content-between align-items-center mb-1"><label for="eemts-login-totp-input" class="eemts-field-label mb-0">Authenticator or Backup Code</label><span class="eemts-soft-badge eemts-tabular" id="eemts-totp-timer-badge" style="font-size:0.7rem;">15:00</span></div>
+							<input type="text" id="eemts-login-totp-input" class="eemts-input eemts-otp-input mb-3" maxlength="9" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="000000 or XXXX-XXXX" autocomplete="one-time-code">
 							<button type="button" class="eemts-auth-submit" id="eemts-verify-totp-btn">Verify Authenticator Code</button>
 							<button type="button" class="eemts-auth-backlink mt-3" id="eemts-totp-back-email-btn"><i data-lucide="chevron-left" class="eemts-icon-xs me-1"></i>Back to sign in</button>
 						</div>
@@ -509,7 +509,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 						<div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom gap-2">
 							<span class="fw-bold small text-dark" data-i18n="Notifications">Notifications</span>
 							<div class="d-flex align-items-center gap-2">
-								<span class="badge rounded-pill" style="background:#ebf0f9;color:#003595;" id="eemts-notif-count-lbl">0 pending</span>
+								<span class="eemts-delta-pill eemts-delta-blue" id="eemts-notif-count-lbl">0 pending</span>
 								<button type="button" class="btn btn-sm btn-link text-decoration-none p-0 fw-semibold small" id="eemts-notif-clear-all-btn" style="font-size:0.74rem;display:none;">Clear all</button>
 							</div>
 						</div>
@@ -1090,9 +1090,11 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 							<div class="d-flex flex-wrap align-items-center gap-2">
 								<h5 class="eemts-card-title mb-0 me-2" data-i18n="Workshops">Workshops</h5>
 								<input type="search" id="ws-search" class="form-control form-control-sm eemts-pill-input" style="width:220px;" placeholder="Search code, host, location, language...">
-								<select id="ws-status-filter" class="form-select form-select-sm eemts-pill-input w-auto">
+								<select id="ws-status-filter" class="form-select form-select-sm eemts-pill-input w-auto" aria-label="Filter workshops by status">
 									<option value="ALL">All Statuses</option>
 									<option value="Scheduled">Scheduled</option>
+									<option value="Confirmed">Confirmed</option>
+									<option value="Ongoing">Ongoing</option>
 									<option value="Completed">Completed</option>
 									<option value="Cancelled">Cancelled</option>
 								</select>
@@ -2422,7 +2424,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 				</div>
 				<div class="modal-body bg-white p-4">
 					<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-						<span class="badge rounded-pill" style="background:#ebf0f9;color:#003595;padding:6px 12px;font-weight:600;" id="eemts-pwa-device-badge">Detecting device...</span>
+						<span class="eemts-delta-pill eemts-delta-blue" id="eemts-pwa-device-badge">Detecting device...</span>
 						<span class="small text-muted">Full-screen &bull; Fast &bull; Offline ready</span>
 					</div>
 
@@ -2545,13 +2547,19 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 		<button type="button" class="eemts-mbn-item" data-tab-target="tab-btn-stories">
 			<i data-lucide="book-open" class="eemts-icon-sm"></i><span data-i18n="Stories">Stories</span>
 		</button>
+		<button type="button" class="eemts-mbn-item" id="mbn-btn-admin" data-tab-target="tab-btn-admin" style="display:none;">
+			<i data-lucide="shield-check" class="eemts-icon-sm"></i><span data-i18n="Admin">Admin</span>
+		</button>
 	</nav>
 
 	<!-- Subtle Executive Workspace Footer -->
 	<footer id="eemts-portal-footer" class="eemts-footer"<?php echo $server_authed ? '' : ' style="display:none;"'; ?>>
 		<div class="eemts-container eemts-footer-inner">
 			<span><?php echo esc_html( $org_name ); ?> &mdash; <?php echo esc_html( $portal_title ); ?></span>
-			<span class="eemts-footer-meta">Version <?php echo esc_html( EEMTS_VERSION ); ?> &middot; Developed by <?php echo esc_html( EEMTS_AUTHOR ); ?></span>
+			<span class="eemts-footer-meta">
+				<button type="button" class="btn btn-sm btn-link p-0 me-2 text-decoration-none fw-semibold" data-bs-toggle="modal" data-bs-target="#eemtsPolicyModal">Terms, Privacy &amp; Safeguarding</button>
+				&middot; Version <?php echo esc_html( EEMTS_VERSION ); ?> &middot; Developed by <?php echo esc_html( EEMTS_AUTHOR ); ?>
+			</span>
 		</div>
 	</footer>
 

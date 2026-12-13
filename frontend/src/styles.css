@@ -12,98 +12,184 @@
 
 /* A pane owned by React shows only the React root; the legacy markup stays in the DOM, hidden, so the
    error boundary can hand the pane back if the React screen fails. */
-.eemts-react-owned > :not([data-eemts-react-root]) {
+.eemts-portal-body .eemts-react-owned > :not([data-eemts-react-root]) {
 	display: none !important;
 }
 
+/* ---- Shared React helpers (scoped inside .eemts-portal-body per GEMINI.md Rule 2) ---- */
+.eemts-portal-body .eemts-rx-search-input {
+	width: 220px;
+}
+@media (max-width: 575.98px) {
+	.eemts-portal-body .eemts-rx-search-input {
+		width: 100%;
+	}
+}
+.eemts-portal-body .eemts-rx-danger-text {
+	color: var(--ee-danger, #c22026);
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-danger-text,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-modal .invalid-feedback,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-admin .invalid-feedback {
+	color: #f5a3a7;
+}
+.eemts-portal-body .eemts-rx-row-trigger {
+	background: transparent;
+	border: 0;
+	padding: 0;
+	font: inherit;
+	color: inherit;
+	text-align: inherit;
+}
+.eemts-portal-body .eemts-rx-row-trigger:hover {
+	text-decoration: underline;
+}
+.eemts-portal-body .eemts-rx-video-cover {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	background: #0f172a;
+}
+.eemts-portal-body .eemts-rx-podium-stats {
+	background: var(--ee-surface, #ffffff);
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-podium-stats {
+	background: var(--ee-bg, #0b1120);
+}
+/* Mirror directional React inline Lucide SVGs in RTL locales (Arabic). */
+html[dir="rtl"] .eemts-portal-body .lucide-chevron-left,
+html[dir="rtl"] .eemts-portal-body .lucide-chevron-right,
+html[dir="rtl"] .eemts-portal-body .lucide-arrow-left,
+html[dir="rtl"] .eemts-portal-body .lucide-arrow-right,
+html[dir="rtl"] .eemts-portal-body .lucide-arrow-up-right {
+	transform: scaleX(-1);
+}
+
 /* ---- Record tables (records/RecordTable.tsx: Workshops, Implementations) ---- */
-.eemts-rx-records .eemts-rx-delreq-badge {
+.eemts-portal-body .eemts-rx-records .eemts-rx-delreq-badge {
 	background: #fdf0f0;
 	color: var(--ee-danger, #c22026);
 	border: 1px solid #f2c2c4;
 	border-radius: 12px;
 	font-weight: 600;
 }
-html[data-eemts-theme="dark"] .eemts-rx-records .eemts-rx-delreq-badge {
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-records .eemts-rx-delreq-badge {
 	background: #2a1518;
 	color: #f5a3a7;
 	border-color: #5c2328;
 }
-.eemts-rx-records .dropdown-menu.show {
+.eemts-portal-body .eemts-rx-records .dropdown-menu.show {
 	position: absolute;
 	inset: 100% 0 auto auto;
 	margin-top: 4px;
 	z-index: 1050;
 }
+html[dir="rtl"] .eemts-portal-body .eemts-rx-records .dropdown-menu.show {
+	inset: 100% auto auto 0;
+}
+@media (pointer: coarse) {
+	.eemts-portal-body .eemts-rx-records .table-responsive .btn-sm,
+	.eemts-portal-body .eemts-rx-admin .table-responsive .btn-sm {
+		min-height: 44px;
+		min-width: 44px;
+	}
+	.eemts-portal-body .eemts-rx-records .eemts-rx-comms-check {
+		width: 22px;
+		height: 22px;
+	}
+}
 
 /* ---- Calendar (CalendarScreen.tsx); mirrors the legacy #eemts-calendar-canvas rule ---- */
 @media (max-width: 991.98px) {
-	.eemts-rx-calendar .eemts-rx-cal-canvas {
+	.eemts-portal-body .eemts-rx-calendar .eemts-rx-cal-canvas {
 		overflow-x: auto;
 	}
 }
 
 /* ---- Admin console (AdminScreen.tsx) ---- */
-.eemts-rx-admin .eemts-rx-role-select {
+.eemts-portal-body .eemts-rx-admin .eemts-rx-role-select {
 	border-radius: 12px;
 }
-.eemts-rx-admin .eemts-rx-log-badge {
+.eemts-portal-body .eemts-rx-admin .eemts-rx-log-badge {
 	border-radius: 12px;
 	font-weight: 600;
 }
-.eemts-rx-admin .eemts-rx-log-badge.is-error { background: #fdf0f0; color: var(--ee-danger, #c22026); }
-.eemts-rx-admin .eemts-rx-log-badge.is-caution { background: #fbf6e2; color: var(--ee-text, #231f20); }
-.eemts-rx-admin .eemts-rx-log-badge.is-perf { background: #ebf0f9; color: var(--ee-blue, #003595); }
-.eemts-rx-admin .eemts-rx-log-badge.is-info { background: #eef5f4; color: var(--ee-muted-green-deep, #34635c); }
-html[data-eemts-theme="dark"] .eemts-rx-admin .eemts-rx-log-badge.is-error { background: #2a1518; color: #f5a3a7; }
-html[data-eemts-theme="dark"] .eemts-rx-admin .eemts-rx-log-badge.is-caution { background: #2b2614; color: #f0dc8a; }
-html[data-eemts-theme="dark"] .eemts-rx-admin .eemts-rx-log-badge.is-perf { background: #16223d; color: #9db8ec; }
-html[data-eemts-theme="dark"] .eemts-rx-admin .eemts-rx-log-badge.is-info { background: #14272a; color: #9fd0c7; }
+.eemts-portal-body .eemts-rx-admin .eemts-rx-log-badge.is-error { background: #fdf0f0; color: var(--ee-danger, #c22026); }
+.eemts-portal-body .eemts-rx-admin .eemts-rx-log-badge.is-caution { background: #fbf6e2; color: var(--ee-text, #231f20); }
+.eemts-portal-body .eemts-rx-admin .eemts-rx-log-badge.is-perf { background: #ebf0f9; color: var(--ee-blue, #003595); }
+.eemts-portal-body .eemts-rx-admin .eemts-rx-log-badge.is-info { background: #eef5f4; color: var(--ee-muted-green-deep, #34635c); }
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-admin .eemts-rx-log-badge.is-error { background: #2a1518; color: #f5a3a7; }
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-admin .eemts-rx-log-badge.is-caution { background: #2b2614; color: #f0dc8a; }
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-admin .eemts-rx-log-badge.is-perf { background: #16223d; color: #9db8ec; }
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-admin .eemts-rx-log-badge.is-info { background: #14272a; color: #9fd0c7; }
+.eemts-portal-body .eemts-rx-admin .eemts-rx-role-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-role-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 10px;
+	min-height: 36px;
+	border-radius: 12px;
+	border: 1px solid var(--ee-border, #e4e8ec);
+	background: var(--ee-surface, #ffffff);
+	font-size: 0.8rem;
+	cursor: pointer;
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-role-chip.is-picked {
+	background: var(--ee-blue-soft, #ebf0f9);
+	border-color: var(--ee-blue, #003595);
+	color: var(--ee-blue, #003595);
+	font-weight: 600;
+}
 
 /* ---- Analytics dashboard (AnalyticsScreen.tsx) ---- */
-.eemts-rx-analytics .eemts-rx-chart-click canvas,
-.eemts-rx-analytics .eemts-podium-card {
+.eemts-portal-body .eemts-rx-analytics .eemts-rx-chart-click canvas,
+.eemts-portal-body .eemts-rx-analytics .eemts-podium-card {
 	cursor: pointer;
 }
 /* Dark-mode parity for the SVG gauge (the legacy gauge kept dark ink and light segments). */
-html[data-eemts-theme="dark"] .eemts-rx-analytics .eemts-rx-gauge-val {
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-analytics .eemts-rx-gauge-val {
 	fill: #f1f5f9;
 }
-html[data-eemts-theme="dark"] .eemts-rx-analytics .eemts-rx-gauge-sub {
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-analytics .eemts-rx-gauge-sub {
 	fill: #94a3b8;
 }
-html[data-eemts-theme="dark"] .eemts-rx-analytics .eemts-gauge-wrap line.is-off {
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-analytics .eemts-gauge-wrap line.is-off {
 	stroke: #263352;
 }
-html[data-eemts-theme="dark"] .eemts-rx-analytics .eemts-gauge-wrap line.is-on {
-	stroke: #4f87a9;
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-analytics .eemts-gauge-wrap line.is-on {
+	stroke: #5896ff;
 }
 
 /* ---- Governance hub (RestocksScreen.tsx) ---- */
 /* The legacy program wordmark is fixed #231f20 ink; follow the text token so it stays readable in dark mode. */
-.eemts-rx-governance .eemts-rx-prog-word {
+.eemts-portal-body .eemts-rx-governance .eemts-rx-prog-word {
 	fill: var(--ee-text, #231f20);
 }
 
 /* ---- Record forms (forms/, React modals) ---- */
 /* One step under Bootstrap's dialog layer, so the legacy confirm dialog (Discard? / Verify...) opens on top. */
-.eemts-rx-modal {
+.eemts-portal-body .eemts-rx-modal {
 	z-index: 1054;
 }
-.eemts-rx-story {
+.eemts-portal-body .eemts-rx-story {
 	border: 0;
 	margin: 0;
 	padding: 0;
 	min-width: 0;
 }
-.eemts-rx-story-thumb {
+.eemts-portal-body .eemts-rx-story-thumb {
 	width: 46px;
 	height: 46px;
 	object-fit: cover;
 	border-radius: 8px;
 	border: 1px solid var(--ee-border, #e4e8ec);
 }
-.eemts-rx-chain {
+.eemts-portal-body .eemts-rx-chain {
 	list-style: none;
 	margin: 0;
 	padding: 0;
@@ -113,6 +199,6 @@ html[data-eemts-theme="dark"] .eemts-rx-analytics .eemts-gauge-wrap line.is-on {
 	font-size: 0.8rem;
 	color: var(--ee-muted, #7b858b);
 }
-.eemts-rx-chain li.is-filled {
+.eemts-portal-body .eemts-rx-chain li.is-filled {
 	color: var(--ee-text, #231f20);
 }

@@ -273,6 +273,7 @@ export function StoryFields({
 						accept="image/jpeg,image/png,image/webp,image/gif"
 						className={`form-control form-control-sm${errors.photos ? ' is-invalid' : ''}`}
 						aria-invalid={Boolean(errors.photos)}
+						aria-describedby={errors.photos ? `${uid}-photos-err` : undefined}
 						onChange={(e) => set({ photos: Array.from(e.target.files ?? []) })}
 					/>
 					<FieldError id={`${uid}-photos-err`} msg={errors.photos} />
@@ -282,14 +283,29 @@ export function StoryFields({
 					<label className="form-label small fw-bold" htmlFor={`${uid}-videos`}>
 						Step 3: Video Upload <span className="eemts-badge-gray">Optional</span>
 					</label>
-					<input id={`${uid}-videos`} type="file" multiple accept="video/mp4,video/quicktime,video/webm" className={`form-control form-control-sm${errors.media ? ' is-invalid' : ''}`} onChange={(e) => set({ videos: Array.from(e.target.files ?? []) })} />
+					<input
+						id={`${uid}-videos`}
+						type="file"
+						multiple
+						accept="video/mp4,video/quicktime,video/webm"
+						className={`form-control form-control-sm${errors.media ? ' is-invalid' : ''}`}
+						aria-invalid={Boolean(errors.media)}
+						aria-describedby={errors.media ? `${uid}-media-err` : undefined}
+						onChange={(e) => set({ videos: Array.from(e.target.files ?? []) })}
+					/>
 					<div className="small text-muted mt-1">
 						{draft.videos.length ? `${draft.videos.length} video(s) selected (${(draft.videos.reduce((s, f) => s + (f.size || 0), 0) / (1024 * 1024)).toFixed(2)} MB)` : 'Separate optional video field (max 40MB total)'}
 					</div>
 					<FieldError id={`${uid}-media-err`} msg={errors.media} />
 				</div>
 			</div>
-			<div className="eemts-consent-box p-2 mt-2" role="radiogroup" aria-labelledby={`${uid}-consent-h`}>
+			<div
+				className="eemts-consent-box p-2 mt-2"
+				role="radiogroup"
+				aria-labelledby={`${uid}-consent-h`}
+				aria-describedby={errors.consent ? `${uid}-consent-err` : undefined}
+				aria-invalid={Boolean(errors.consent)}
+			>
 				<div id={`${uid}-consent-h`} className="fw-bold small text-dark mb-1">
 					Photo, Video &amp; Name Permission / Child Safeguarding <span className="text-danger">*</span>
 				</div>
@@ -297,7 +313,7 @@ export function StoryFields({
 				<div className="d-flex flex-wrap gap-2">
 					{CONSENTS.map((c) => (
 						<label key={c.value} className="eemts-inline-consent-pill">
-							<input type="radio" name={`${uid}-consent`} value={c.value} className="form-check-input mt-0" checked={draft.consent === c.value} onChange={() => set({ consent: c.value })} />{' '}
+							<input type="radio" name={`${uid}-consent`} value={c.value} className="form-check-input mt-0" checked={draft.consent === c.value} aria-invalid={Boolean(errors.consent)} onChange={() => set({ consent: c.value })} />{' '}
 							<span>
 								<strong>{c.strong}</strong>
 								{c.rest}
@@ -309,9 +325,12 @@ export function StoryFields({
 				{draft.consent === 'context' ? (
 					<div className="mt-2">
 						<textarea
+							id={`${uid}-consent-notes`}
 							className={`form-control eemts-studio-input${errors.consentNotes ? ' is-invalid' : ''}`}
 							rows={2}
 							aria-label="Permission context"
+							aria-invalid={Boolean(errors.consentNotes)}
+							aria-describedby={errors.consentNotes ? `${uid}-notes-err` : undefined}
 							placeholder="Provide specific permission context (e.g. 'Photo approved, no names' or 'Internal prayer update only')..."
 							value={draft.consentNotes}
 							onChange={(e) => set({ consentNotes: e.target.value })}

@@ -471,8 +471,9 @@ window.EEMTS_Stories = (() => {
 						const arch = findArchetype(activeType, st.story_type);
 						const chainArr = Array.isArray(st.structured_beats?.chain) ? st.structured_beats.chain : [];
 						const translatedBlock = (window.EEMTS_I18N && window.EEMTS_I18N.getLocale() !== 'en-US' && st.caption)
-							? `<div class="p-3 rounded-3 mb-3 small" class="eemts-translated-callout"><strong class="eemts-text-blue">Translated (${esc(window.EEMTS_I18N.getLocale())}):</strong><div class="mt-1">${esc(window.EEMTS_I18N.d(st.caption))}</div></div>`
+							? `<div class="p-3 rounded-3 mb-3 small eemts-translated-callout"><div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1"><strong class="eemts-text-blue">Translated (${esc(window.EEMTS_I18N.getLocale())})</strong><span class="eemts-provenance-pill"><i data-lucide="sparkles" class="eemts-icon-xs"></i> Translated &middot; EEI Glossary Verified</span></div><div class="mt-1">${esc(window.EEMTS_I18N.d(st.caption))}</div></div>`
 							: '';
+						const isLowData = Boolean(window.EEMTS_UI && typeof window.EEMTS_UI.isLowDataMode === 'function' && window.EEMTS_UI.isLowDataMode());
 						const seenMediaUrls = new Set();
 						const uniqueMedia = (st.media_files || []).filter((m) => {
 							const uKey = String(m.url || m.name || '').trim();
@@ -484,6 +485,14 @@ window.EEMTS_Stories = (() => {
 							const isImg = String(m.mime_type || '').startsWith('image/');
 							const isVid = String(m.mime_type || '').startsWith('video/') || /\.(mp4|mov|webm)(\?|$)/i.test(String(m.url || ''));
 							if (isImg) {
+								if (isLowData) {
+									return `<button type="button" class="eemts-reader-photo-card eemts-deferred-media-box border-0 text-center p-3" data-load-reader-img="${esc(m.url)}" data-load-reader-alt="${esc(m.photo_caption || m.name)}">
+											<i data-lucide="image" class="eemts-icon-md eemts-text-blue mb-1"></i>
+											<span class="small fw-semibold text-dark d-block">Tap to load photo</span>
+											<span class="text-muted" style="font-size:0.7rem;">Low-Data Mode active</span>
+											${m.photo_caption ? `<div class="eemts-reader-photo-cap mt-1">${esc(m.photo_caption)}</div>` : ''}
+									   </button>`;
+								}
 								return `<a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer" class="eemts-reader-photo-card text-decoration-none">
 										<img src="${esc(m.url)}" alt="${esc(m.photo_caption || m.name)}" decoding="async" loading="lazy">
 										${m.is_cover ? '<span class="eemts-cover-tag">Cover</span>' : ''}
@@ -514,7 +523,7 @@ window.EEMTS_Stories = (() => {
 									${consentBadgeHtml(st.consent_status, st.consent_notes)}
 								</div>
 								${st.story_title ? `<h4 class="fw-bold text-dark mb-2" style="font-size:1.15rem;">${esc(st.story_title)}</h4>` : ''}
-								${st.consent_status === 'context' && st.consent_notes ? `<div class="small p-2 rounded-3 mb-3" class="eemts-consent-context-note"><strong>Permission Context:</strong> ${esc(st.consent_notes)}</div>` : ''}
+								${st.consent_status === 'context' && st.consent_notes ? `<div class="small p-2 rounded-3 mb-3 eemts-consent-context-note"><strong>Permission Context:</strong> ${esc(st.consent_notes)}</div>` : ''}
 								${chainArr.some((c) => String(c || '').trim()) ? `<div class="mb-3">${renderMultiplicationChainVisual(chainArr)}</div>` : ''}
 								${st.direct_quote ? `<blockquote class="eemts-reader-quote mb-3">&ldquo;${esc(st.direct_quote)}&rdquo;</blockquote>` : ''}
 								${translatedBlock}
@@ -527,6 +536,19 @@ window.EEMTS_Stories = (() => {
 				</div>
 			`;
 			if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
+			bodyEl.querySelectorAll('[data-load-reader-img]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const imgUrl = btn.getAttribute('data-load-reader-img') || '';
+					const imgAlt = btn.getAttribute('data-load-reader-alt') || '';
+					const link = document.createElement('a');
+					link.href = imgUrl;
+					link.target = '_blank';
+					link.rel = 'noopener noreferrer';
+					link.className = 'eemts-reader-photo-card text-decoration-none';
+					link.innerHTML = `<img src="${esc(imgUrl)}" alt="${esc(imgAlt)}" decoding="async">`;
+					btn.replaceWith(link);
+				});
+			});
 			return;
 		}
 
@@ -1059,7 +1081,7 @@ window.EEMTS_Stories = (() => {
 				const ok = await window.EEMTS_UI.confirmDialog('Delete Media File', 'Remove this file from local storage and Drive backup?', 'Delete', true);
 				if (!ok) return;
 				try {
-					await deleteMediaFn(mid);
+					await resolvedDeleteMediaFn(mid);
 					document.getElementById(`media-row-${mid}`)?.remove();
 					window.EEMTS_UI.toast('Media file removed.', 'success');
 				} catch (err) {
@@ -1067,6 +1089,45 @@ window.EEMTS_Stories = (() => {
 				}
 			});
 		});
+
+		const draftKey = `story_${activeType}_${activeCode}`;
+		let draftTimer = null;
+		const persistStudioDraft = () => {
+			if (!window.EEMTS_Offline || typeof window.EEMTS_Offline.saveStoryDraft !== 'function') return;
+			clearTimeout(draftTimer);
+			draftTimer = setTimeout(() => {
+				const titleVal = (document.getElementById('sb-title-input')?.value || '').trim();
+				const quoteVal = (document.getElementById('sb-quote-input')?.value || '').trim();
+				const captionVal = (document.getElementById('sb-caption-input')?.value || '').trim();
+				if (!titleVal && !quoteVal && !captionVal) return;
+				window.EEMTS_Offline.saveStoryDraft(draftKey, {
+					title: titleVal,
+					quote: quoteVal,
+					caption: captionVal,
+					archetype: selectedArchetypeKey,
+					role: selectedSubjectRole,
+					beats: beatValues,
+				});
+			}, 1200);
+		};
+		['sb-title-input', 'sb-quote-input', 'sb-caption-input'].forEach((id) => {
+			document.getElementById(id)?.addEventListener('input', persistStudioDraft);
+		});
+		if (window.EEMTS_Offline && typeof window.EEMTS_Offline.loadStoryDraft === 'function') {
+			window.EEMTS_Offline.loadStoryDraft(draftKey).then((savedDraft) => {
+				if (!savedDraft || !savedDraft.caption) return;
+				const tEl = document.getElementById('sb-title-input');
+				const qEl = document.getElementById('sb-quote-input');
+				const cEl = document.getElementById('sb-caption-input');
+				if (tEl && !tEl.value && savedDraft.title) tEl.value = savedDraft.title;
+				if (qEl && !qEl.value && savedDraft.quote) qEl.value = savedDraft.quote;
+				if (cEl && !cEl.value && savedDraft.caption) {
+					cEl.value = savedDraft.caption;
+					cEl.dispatchEvent(new Event('input'));
+					window.EEMTS_UI?.toast('Restored your unsaved local story draft.', 'info');
+				}
+			}).catch(() => {});
+		}
 
 		document.getElementById('sb-launch-new-wizard')?.addEventListener('click', () => {
 			const root = document.getElementById('sb-wizard-root');
@@ -1292,10 +1353,13 @@ window.EEMTS_Stories = (() => {
 			saveBtn.disabled = true;
 			saveBtn.textContent = 'Saving...';
 			try {
-				await saveStoryFn(activeType, activeCode, bundles);
+				await resolvedSaveStoryFn(activeType, activeCode, bundles);
+				if (window.EEMTS_Offline && typeof window.EEMTS_Offline.clearStoryDraft === 'function') {
+					await window.EEMTS_Offline.clearStoryDraft(draftKey);
+				}
 				modal.hide();
 				window.EEMTS_UI.toast('EE Story saved successfully!', 'success');
-				if (typeof onSaved === 'function') onSaved();
+				resolvedOnSaved();
 			} catch (err) {
 				window.EEMTS_UI.toast(err.message || 'Failed to save story.', 'danger');
 			} finally {

@@ -94,6 +94,6 @@ add_shortcode( 'eemts_portal', function (): string {
 	return '<div style="padding:24px;border:1px solid #e4e8ec;border-radius:16px;background:#ffffff;text-align:center;box-shadow:0 6px 20px rgba(16,24,40,0.05);">'
 		. '<h3 style="color:#003595;margin-top:0;">EE Ministry Tracking System (EEMTS)</h3>'
 		. '<p style="color:#7b858b;">Launch the full-screen branded EEMTS Portal (isolated from theme styles).</p>'
-		. '<a href="' . esc_url( $url ) . '" style="display:inline-block;padding:10px 24px;background:#003595;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:600;">Open EEMTS Portal</a>'
+		. '<a href="' . esc_url( $url ) . '" style="display:inline-block;padding:10px 24px;background:#003595;color:#ffffff;text-decoration:none;border-radius:12px;font-weight:600;">Open EEMTS Portal</a>'
 		. '</div>';
 } );

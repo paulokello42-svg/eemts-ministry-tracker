@@ -7,6 +7,7 @@
  * same modals, drawer and Story Studio and refresh the workspace afterwards.
  */
 import { NationBadge } from '../components/NationBadge';
+import { KpiSkeletonStrip, TableSkeleton } from '../components/Skeleton';
 import { fmt, tr } from '../i18n';
 import { getLegacy } from '../legacy';
 import { paginate, rowPermissions, todayIso, type RecordContext } from '../records/model';
@@ -46,7 +47,16 @@ function WorkshopRow({ w, ctx, show, isHfk, today }: { w: Workshop; ctx: RecordC
 
 	return (
 		<tr {...inspectableRow('workshop', w.code, rowClass)}>
-			<td className="fw-bold eemts-text-blue text-nowrap">{w.code}</td>
+			<td className="fw-bold eemts-text-blue text-nowrap">
+				<button
+					type="button"
+					className="eemts-rx-row-trigger fw-bold eemts-text-blue"
+					aria-label={`Inspect workshop ${w.code}`}
+					onClick={() => getLegacy().actions.inspectRecord('workshop', w.code)}
+				>
+					{w.code}
+				</button>
+			</td>
 			{show('col-program') && <td className="col-program">{tr(w.programName)}</td>}
 			<td className="col-nation text-nowrap">
 				<NationBadge nation={w.nation} />
@@ -101,6 +111,7 @@ function WorkshopRow({ w, ctx, show, isHfk, today }: { w: Workshop; ctx: RecordC
 export function WorkshopsScreen() {
 	const legacy = getLegacy();
 	const all = useLegacyState((s) => s.workshops) as Workshop[];
+	const isLoading = useLegacyState((s) => Boolean(s.isLoading && !s.hasLoadedData));
 	const ctx = useLegacyState((s) => s.context) as RecordContext | null;
 	const pageSize = useLegacyState((s) => Number(s.pageSize) || 25);
 	const list = useRecordList<WorkshopAlert>('ws-search', HIDDEN_COLS_KEY);
@@ -113,9 +124,10 @@ export function WorkshopsScreen() {
 	const pg = paginate(filtered, list.page, pageSize);
 	const visibleCols = TOTAL_COLUMNS - TOGGLE_COLUMNS.filter((c) => list.hidden.includes(c.id)).length;
 	const canEnter = Boolean(ctx?.canEnterRecords || ctx?.isAdmin);
+	const hasLocalFilters = Boolean(list.query.trim() || list.status !== 'ALL' || list.alert !== 'ALL');
 
 	return (
-		<div className="eemts-card p-4 eemts-rx-records eemts-rx-workshops">
+		<div className="eemts-card p-3 p-md-4 eemts-rx-records eemts-rx-workshops">
 			<RecordToolbar
 				title="Workshops"
 				searchPlaceholder="Search code, host, location, language..."
@@ -127,55 +139,72 @@ export function WorkshopsScreen() {
 				add={canEnter ? { label: 'Workshop', className: 'eemts-btn-primary', onClick: () => legacy.actions.addWorkshop() } : undefined}
 			/>
 
-			<KpiStrip
-				items={[
-					{ key: 'total', value: summary.total, label: `Workshops (${summary.completed} Completed)` },
-					{ key: 'churches', value: summary.churches, label: 'Churches Trained' },
-					{ key: 'trainees', value: summary.trainees, label: 'Trainees Equipped' },
-					{ key: 'books', value: summary.books, label: 'National Books Given' },
-				]}
-			/>
+			{isLoading && !all.length ? (
+				<>
+					<KpiSkeletonStrip />
+					<TableSkeleton rows={5} cols={6} label="Loading workshops" />
+				</>
+			) : (
+				<>
+					<KpiStrip
+						items={[
+							{ key: 'total', value: summary.total, label: `Workshops (${summary.completed} Completed)` },
+							{ key: 'churches', value: summary.churches, label: 'Churches Trained' },
+							{ key: 'trainees', value: summary.trainees, label: 'Trainees Equipped' },
+							{ key: 'books', value: summary.books, label: 'National Books Given' },
+						]}
+					/>
 
-			<AlertPills<WorkshopAlert>
-				groupLabel="Workshop alerts"
-				active={list.alert}
-				onToggle={list.toggleAlert}
-				pills={[
-					{ id: 'OVERDUE', count: summary.overdue, label: 'Overdue Workshop(s)', icon: 'clock', tone: 'red' },
-					{ id: 'MISSING_STORY', count: summary.missingStory, label: 'Missing Stories', icon: 'camera', tone: 'purple' },
-				]}
-			/>
+					<AlertPills<WorkshopAlert>
+						groupLabel="Workshop alerts"
+						active={list.alert}
+						onToggle={list.toggleAlert}
+						pills={[
+							{ id: 'OVERDUE', count: summary.overdue, label: 'Overdue Workshop(s)', icon: 'clock', tone: 'red' },
+							{ id: 'MISSING_STORY', count: summary.missingStory, label: 'Missing Stories', icon: 'camera', tone: 'purple' },
+						]}
+					/>
 
-			<div className="table-responsive">
-				<table className="table eemts-airy-table align-middle">
-					<thead>
-						<tr>
-							<th>Code</th>
-							{list.show('col-program') && <th className="col-program">Program</th>}
-							<th className="col-nation">Nation</th>
-							{list.show('col-dates') && <th className="col-dates">Dates</th>}
-							<th>Host Church &amp; Location</th>
-							{list.show('col-language') && <th className="col-language">Language</th>}
-							<th>Churches</th>
-							<th>Trainees</th>
-							{list.show('col-materials') && <th className="col-materials">Materials</th>}
-							<th>Status</th>
-							{list.show('col-verification') && <th className="col-verification">Verification</th>}
-							{list.show('col-stories') && <th className="col-stories">Stories</th>}
-							<th>Actions</th>
-						</tr>
-					</thead>
-					<tbody>
-						{pg.rows.length ? (
-							pg.rows.map((w) => <WorkshopRow key={w.code} w={w} ctx={ctx} show={list.show} isHfk={legacy.isHfkRecord(w)} today={today} />)
-						) : (
-							<EmptyRow colSpan={visibleCols} label="No workshops match the current filter." onClear={list.clearFilters} />
-						)}
-					</tbody>
-				</table>
-			</div>
+					<div className="table-responsive">
+						<table className="table eemts-airy-table align-middle">
+							<thead>
+								<tr>
+									<th>Code</th>
+									{list.show('col-program') && <th className="col-program">Program</th>}
+									<th className="col-nation">Nation</th>
+									{list.show('col-dates') && <th className="col-dates">Dates</th>}
+									<th>Host Church &amp; Location</th>
+									{list.show('col-language') && <th className="col-language">Language</th>}
+									<th>Churches</th>
+									<th>Trainees</th>
+									{list.show('col-materials') && <th className="col-materials">Materials</th>}
+									<th>Status</th>
+									{list.show('col-verification') && <th className="col-verification">Verification</th>}
+									{list.show('col-stories') && <th className="col-stories">Stories</th>}
+									<th>Actions</th>
+								</tr>
+							</thead>
+							<tbody>
+								{pg.rows.length ? (
+									pg.rows.map((w) => <WorkshopRow key={w.code} w={w} ctx={ctx} show={list.show} isHfk={legacy.isHfkRecord(w)} today={today} />)
+								) : (
+									<EmptyRow
+										colSpan={visibleCols}
+										label="No workshops match the current filter."
+										emptyLabel="No workshops recorded in this scope and period yet."
+										hasFilters={hasLocalFilters || timed.length > 0}
+										onClear={list.clearFilters}
+										onAdd={canEnter ? () => legacy.actions.addWorkshop() : undefined}
+										addLabel="Schedule Workshop"
+									/>
+								)}
+							</tbody>
+						</table>
+					</div>
 
-			<Pagination total={filtered.length} page={pg.page} pageSize={pageSize} onPage={list.setPage} />
+					<Pagination total={filtered.length} page={pg.page} pageSize={pageSize} onPage={list.setPage} />
+				</>
+			)}
 		</div>
 	);
 }

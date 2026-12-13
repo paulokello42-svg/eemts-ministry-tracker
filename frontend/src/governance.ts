@@ -132,6 +132,60 @@ export interface NationProfile {
 	pinnedEvents?: unknown[];
 }
 
+export interface TeamSummaryNation {
+	nationName: string;
+	iso2?: string;
+	flagEmoji?: string;
+	boardCount?: number;
+	staffCount?: number;
+}
+
+export interface TeamSummary {
+	totalBoard?: number;
+	totalStaff?: number;
+	combinedTotal?: number;
+	byNation?: TeamSummaryNation[];
+}
+
+export interface RawCustomTeamMember {
+	id?: number | string;
+	group_type?: 'board' | 'staff' | string;
+	full_name?: string;
+	role_title?: string;
+	phone_number?: string;
+	year_joined?: string | number;
+	expertise_area?: string;
+	member_status?: string;
+	year_left?: string | number;
+}
+
+export interface RawPortalStaffMember {
+	id?: number | string;
+	fullName?: string;
+	roleTitle?: string;
+	phoneNumber?: string;
+	yearJoined?: string | number;
+	expertiseArea?: string;
+}
+
+export interface NationalTeamPayload {
+	custom?: RawCustomTeamMember[];
+	portalStaff?: RawPortalStaffMember[];
+}
+
+export interface TeamMemberRecord {
+	id?: number | string;
+	groupType: 'board' | 'staff';
+	fullName: string;
+	roleTitle: string;
+	phoneNumber: string;
+	yearJoined: string;
+	expertiseArea: string;
+	memberStatus: string;
+	yearLeft: string;
+	isPortal: boolean;
+}
+
 /** The GET /governance payload for one scope (RestRoutes governance handler). */
 export interface GovernanceScope {
 	scopeType: ScopeType;
@@ -141,9 +195,12 @@ export interface GovernanceScope {
 	flagEmoji?: string;
 	canEdit?: boolean;
 	canManagePrograms?: boolean;
+	canManageTeam?: boolean;
 	showStock?: boolean;
 	stories?: GovernanceStory[];
 	profile?: NationProfile;
+	teamSummary?: TeamSummary;
+	team?: NationalTeamPayload;
 	nationalDirector?: { fullName: string; avatarUrl?: string } | null;
 	scopeLeaders?: Array<{ role: string; name: string }>;
 	stats?: ScopeStats;
@@ -173,6 +230,9 @@ export interface GovernanceHub {
 	/** Opens the legacy Story Studio manager (read-only) for a record. */
 	openStoryManager(kind: string, code: string): void;
 	openStoriesView(filterKind: StoryKind, scopeType?: ScopeType, scopeKey?: string): Promise<void>;
+	openAddTeamMember?(groupType: 'board' | 'staff'): void;
+	openTeamMember?(member: TeamMemberRecord): void;
+	openEditTeamMember?(member: TeamMemberRecord): void;
 	ensureLoaded(): Promise<GovernanceScope | null>;
 	/** Parent scopes visited before the current one (breadcrumbs). */
 	getHistory(): ScopeCrumb[];

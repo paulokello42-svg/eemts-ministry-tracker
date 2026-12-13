@@ -81,9 +81,10 @@ declare global {
 
 	/** Record forms the React bundle serves; each returns true when it handled the request. */
 	interface EemtsReactForms {
-		openWorkshop(row: Record<string, unknown> | null, defaultProgramId?: number | string, defaultNation?: string): boolean;
-		/** opts.forceStatus: 'Graduated' from the table's Graduate button. */
-		openImplementation(row: Record<string, unknown> | null, defaultProgramId?: number | string, defaultNation?: string, opts?: { forceStatus?: string }): boolean;
+		/** opts.startDate: prefilled YYYY-MM-DD from the Calendar day modal. */
+		openWorkshop(row: Record<string, unknown> | null, defaultProgramId?: number | string, defaultNation?: string, opts?: { startDate?: string }): boolean;
+		/** opts.forceStatus: 'Graduated' from the table's Graduate button; opts.startDate from Calendar. */
+		openImplementation(row: Record<string, unknown> | null, defaultProgramId?: number | string, defaultNation?: string, opts?: { forceStatus?: string; startDate?: string }): boolean;
 	}
 
 	interface EemtsI18n {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 /**
  * React version of EEMTS_UI.renderFlagImg(): flagcdn SVG, then the w80 PNG, then the flag-icons SVG,
@@ -17,10 +17,13 @@ export function nationIso2(nation: string): string {
 }
 
 /** `iso2` overrides the lookup by name (the governance payload carries the code). */
-export function FlagImg({ nation, iso2: givenIso2, className = 'eemts-nation-flag-img' }: { nation: string; iso2?: string; className?: string }) {
+export function FlagImg({ nation, iso2: givenIso2, className = 'eemts-nation-flag-img', decorative = false }: { nation: string; iso2?: string; className?: string; decorative?: boolean }) {
 	const given = String(givenIso2 || '').trim().toLowerCase();
 	const iso2 = /^[a-z]{2}(-[a-z0-9]{1,3})?$/.test(given) ? given : nationIso2(nation);
 	const [step, setStep] = useState(0);
+	useEffect(() => {
+		setStep(0);
+	}, [iso2]);
 	if (!iso2) {
 		return (
 			<span className="eemts-nation-flag-globe" aria-hidden="true">
@@ -29,5 +32,16 @@ export function FlagImg({ nation, iso2: givenIso2, className = 'eemts-nation-fla
 		);
 	}
 	if (step >= FLAG_SOURCES.length) return null;
-	return <img key={step} src={FLAG_SOURCES[step]!(iso2)} alt={nation} className={className} loading="eager" decoding="async" onError={() => setStep((s) => s + 1)} />;
+	return (
+		<img
+			key={`${iso2}-${step}`}
+			src={FLAG_SOURCES[step]!(iso2)}
+			alt={decorative ? '' : nation}
+			aria-hidden={decorative ? true : undefined}
+			className={className}
+			loading="eager"
+			decoding="async"
+			onError={() => setStep((s) => s + 1)}
+		/>
+	);
 }

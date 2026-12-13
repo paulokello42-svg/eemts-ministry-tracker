@@ -473,8 +473,8 @@ window.EEMTS_Modals = (() => {
 		await onSavedFn(meta);
 	}
 
-	function openWorkshopModal(existingRow = null, defaultProgId = 0, defaultNation = '') {
-		if (openInReact('openWorkshop', [existingRow, defaultProgId, defaultNation])) return;
+	function openWorkshopModal(existingRow = null, defaultProgId = 0, defaultNation = '', opts = {}) {
+		if (openInReact('openWorkshop', [existingRow, defaultProgId, defaultNation, opts])) return;
 		const form = document.getElementById('eemtsWorkshopForm');
 		if (!form) return;
 		form.reset();
@@ -516,6 +516,9 @@ window.EEMTS_Modals = (() => {
 			const tpEl = document.getElementById('ws-trainee-paid-books');
 			if (tpEl) tpEl.value = existingRow.traineePaidBooks || 0;
 			document.getElementById('ws-cancel-reason').value = existingRow.cancelReason || '';
+		} else if (opts && opts.startDate) {
+			const wsStartEl = document.getElementById('ws-start');
+			if (wsStartEl) wsStartEl.value = String(opts.startDate);
 		}
 
 		syncWorkshopConditionalFields();
@@ -723,6 +726,9 @@ window.EEMTS_Modals = (() => {
 			const nextSemNum = Number(existingRow.semester || 1) + 1;
 			const nextSemEl = document.getElementById('impl-next-sem');
 			if (nextSemEl && !Number.isNaN(nextSemNum)) nextSemEl.value = String(nextSemNum);
+		} else if (opts && opts.startDate) {
+			const implStartEl = document.getElementById('impl-start');
+			if (implStartEl) implStartEl.value = String(opts.startDate);
 		}
 
 		prevImplStatusBeforeEdit = existingRow ? (existingRow.status || 'Scheduled') : '';

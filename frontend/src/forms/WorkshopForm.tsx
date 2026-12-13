@@ -31,6 +31,7 @@ export interface WorkshopRequest {
 	row: Record<string, unknown> | null;
 	programId: unknown;
 	nation: string;
+	startDate?: string;
 }
 
 export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; onClose: () => void }) {
@@ -41,7 +42,7 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 	const existingStories = request.row ? Number(request.row.storyCount) || 0 : 0;
 
 	const [values, setValues] = useState<WorkshopValues>(() => {
-		const v = initialWorkshopValues(request.row, request.programId, request.nation, programs, nations);
+		const v = initialWorkshopValues(request.row, request.programId, request.nation, programs, nations, request.startDate ?? '');
 		const zones = nationZones(window.EEMTS_DEEP_HIERARCHY?.zones ?? [], v.nation);
 		return zones.some((z) => z.id === v.zoneId) ? v : { ...v, zoneId: '0' };
 	});
@@ -107,6 +108,13 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 		setStoryErrors(sErrors);
 		if (Object.keys(fieldErrors).length || Object.keys(sErrors).length) {
 			setFormError('Please fix the highlighted fields.');
+			const firstField = Object.keys(fieldErrors)[0];
+			const targetId = firstField ? `${uid}-${firstField}` : `${uid}-story-${Object.keys(sErrors)[0] || 'caption'}`;
+			window.setTimeout(() => {
+				const el = document.getElementById(targetId) ?? document.querySelector<HTMLElement>('.eemts-rx-modal .is-invalid, .eemts-rx-modal [role="alert"]');
+				el?.focus?.();
+				if (typeof el?.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			}, 0);
 			return;
 		}
 		for (const c of saveConfirmations(values)) {

@@ -199,31 +199,44 @@ class EmailTemplate {
 	 */
 	private static function get_adaptive_dark_css(): string {
 		return '<style>'
+			. ':root{color-scheme:light dark;supported-color-schemes:light dark;}'
 			. '@media (prefers-color-scheme:dark){'
 			. '.eemts-mail-body,.eemts-mail-canvas{background-color:#0b1120 !important;color:#f1f5f9 !important;}'
 			. '.eemts-mail-card{background-color:#131c31 !important;border-color:#253452 !important;box-shadow:0 8px 28px rgba(0,0,0,0.35) !important;}'
 			. '.eemts-mail-topband{background-color:#18233c !important;border-bottom-color:#253452 !important;}'
 			. '.eemts-mail-inset,.eemts-mail-footerband{background-color:#0f172a !important;border-color:#253452 !important;}'
 			. '.eemts-mail-heading,.eemts-mail-val,.eemts-mail-strong{color:#f8fafc !important;}'
-			. '.eemts-mail-text{color:#cbd5e1 !important;}.eemts-logo-light{display:none !important;max-height:0 !important;}.eemts-logo-dark{display:block !important;max-height:40px !important;overflow:visible !important;}'
+			. '.eemts-mail-text{color:#cbd5e1 !important;}'
 			. '.eemts-mail-muted{color:#94a3b8 !important;}'
 			. '.eemts-mail-pill{background-color:#1e2f52 !important;color:#93c5fd !important;border-color:#2d4373 !important;}'
 			. '.eemts-mail-digit{background-color:#0f172a !important;border-color:#334155 !important;color:#79b8ff !important;}'
 			. '.eemts-mail-callout{background-color:#232018 !important;border-color:#443d26 !important;}'
 			. '.eemts-mail-divider{border-top-color:#253452 !important;}'
+			. '.eemts-mail-cta{background-color:#2563eb !important;border-color:#3b82f6 !important;color:#ffffff !important;}'
 			. '.eemts-logo-light{display:none !important;max-height:0 !important;overflow:hidden !important;}'
-			. '.eemts-logo-dark{display:block !important;max-height:56px !important;overflow:visible !important;}'
+			. '.eemts-logo-dark{display:block !important;max-height:40px !important;overflow:visible !important;}'
 			. '}'
 			. '[data-ogsc] .eemts-mail-body,[data-ogsc] .eemts-mail-canvas{background-color:#0b1120 !important;color:#f1f5f9 !important;}'
 			. '[data-ogsc] .eemts-mail-card{background-color:#131c31 !important;border-color:#253452 !important;}'
 			. '[data-ogsc] .eemts-mail-topband{background-color:#18233c !important;border-bottom-color:#253452 !important;}'
 			. '[data-ogsc] .eemts-mail-inset,[data-ogsc] .eemts-mail-footerband{background-color:#0f172a !important;border-color:#253452 !important;}'
-			. '[data-ogsc] .eemts-mail-heading,[data-ogsc] .eemts-mail-val{color:#f8fafc !important;}'
+			. '[data-ogsc] .eemts-mail-heading,[data-ogsc] .eemts-mail-val,[data-ogsc] .eemts-mail-strong{color:#f8fafc !important;}'
 			. '[data-ogsc] .eemts-mail-text{color:#cbd5e1 !important;}'
 			. '[data-ogsc] .eemts-mail-muted{color:#94a3b8 !important;}'
+			. '[data-ogsc] .eemts-mail-pill{background-color:#1e2f52 !important;color:#93c5fd !important;border-color:#2d4373 !important;}'
+			. '[data-ogsc] .eemts-mail-callout{background-color:#232018 !important;border-color:#443d26 !important;}'
+			. '[data-ogsc] .eemts-mail-divider{border-top-color:#253452 !important;}'
+			. '[data-ogsc] .eemts-mail-cta{background-color:#2563eb !important;border-color:#3b82f6 !important;color:#ffffff !important;}'
 			. '[data-ogsc] .eemts-mail-digit{background-color:#0f172a !important;border-color:#334155 !important;color:#79b8ff !important;}'
-			. '[data-ogsc] .eemts-logo-light{display:none !important;}'
-			. '[data-ogsc] .eemts-logo-dark{display:block !important;max-height:56px !important;}'
+			. '[data-ogsc] .eemts-logo-light{display:none !important;max-height:0 !important;overflow:hidden !important;}'
+			. '[data-ogsc] .eemts-logo-dark{display:block !important;max-height:40px !important;overflow:visible !important;}'
+			. '@media only screen and (max-width:600px){'
+			. '.eemts-mail-canvas{padding:18px 10px !important;}'
+			. '.eemts-mail-topband{padding:14px 18px !important;}'
+			. '.eemts-mail-content{padding:22px 18px 20px !important;}'
+			. '.eemts-mail-digit-td{padding-left:4px !important;}'
+			. '.eemts-mail-digit{width:36px !important;height:44px !important;line-height:44px !important;font-size:20px !important;}'
+			. '}'
 			. '</style>';
 	}
 
@@ -247,9 +260,9 @@ class EmailTemplate {
 
 		$sub  = trim( (string) ( $custom['subject'] ?? '' ) ) !== '' ? (string) $custom['subject'] : $default_subject;
 		$lead = trim( (string) ( $custom['lead'] ?? '' ) ) !== '' ? (string) $custom['lead'] : $default_lead;
-		$call = array_key_exists( 'callout_body', $custom ) && trim( (string) $custom['callout_body'] ) !== '' ? (string) $custom['callout_body'] : $default_callout;
+		$call = array_key_exists( 'callout_body', $custom ) ? (string) $custom['callout_body'] : $default_callout;
 		$cta  = trim( (string) ( $custom['cta_label'] ?? '' ) ) !== '' ? (string) $custom['cta_label'] : $default_cta;
-		$help = array_key_exists( 'help_line', $custom ) && trim( (string) $custom['help_line'] ) !== '' ? (string) $custom['help_line'] : $default_help;
+		$help = array_key_exists( 'help_line', $custom ) ? (string) $custom['help_line'] : $default_help;
 
 		foreach ( $vars as $k => $v ) {
 			$ph   = '{{' . $k . '}}';
@@ -351,6 +364,8 @@ class EmailTemplate {
 			. '<html lang="en"><head>'
 			. '<meta charset="UTF-8">'
 			. '<meta name="viewport" content="width=device-width,initial-scale=1.0">'
+			. '<meta name="color-scheme" content="light dark">'
+			. '<meta name="supported-color-schemes" content="light dark">'
 			. '<title>' . esc_html( $subject ) . '</title>'
 			. self::get_adaptive_dark_css()
 			. '</head>'
@@ -366,7 +381,7 @@ class EmailTemplate {
 			. '</tr></table>'
 			. '</td></tr>'
 			// Main Content Body
-			. '<tr><td align="left" style="padding:32px 32px 26px;">'
+			. '<tr><td align="left" class="eemts-mail-content" style="padding:32px 32px 26px;">'
 			. ( '' !== trim( $badge ) ? '<div class="eemts-mail-muted" style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#4f87a9;">' . esc_html( $badge ) . '</div>' : '' )
 			. '<h1 class="eemts-mail-heading" style="margin:0 0 12px;font-size:21px;line-height:1.3;font-weight:700;letter-spacing:-0.015em;color:#231f20;">' . esc_html( $heading ) . '</h1>'
 			. '<p class="eemts-mail-text" style="margin:0 0 22px;font-size:14px;line-height:1.65;font-weight:400;color:#4b5563;">' . esc_html( $lead_line ) . '</p>'
@@ -469,7 +484,8 @@ class EmailTemplate {
 		$digit_tds = [];
 		foreach ( $digits as $idx => $d_char ) {
 			$pad_left    = $idx > 0 ? 'padding-left:7px;' : '';
-			$digit_tds[] = '<td style="' . $pad_left . '">'
+			$td_cls      = $idx > 0 ? ' class="eemts-mail-digit-td"' : '';
+			$digit_tds[] = '<td' . $td_cls . ' style="' . $pad_left . '">'
 				. '<div class="eemts-mail-digit" style="width:42px;height:50px;line-height:50px;text-align:center;background-color:#ffffff;border:1.5px solid #d8dee4;border-radius:11px;box-shadow:0 2px 6px rgba(16,24,40,0.05);font-family:\'Open Sans\',Arial,sans-serif;font-size:23px;font-weight:700;color:#003595;">'
 				. esc_html( $d_char )
 				. '</div>'
@@ -483,6 +499,8 @@ class EmailTemplate {
 			. '<html lang="en"><head>'
 			. '<meta charset="UTF-8">'
 			. '<meta name="viewport" content="width=device-width,initial-scale=1.0">'
+			. '<meta name="color-scheme" content="light dark">'
+			. '<meta name="supported-color-schemes" content="light dark">'
 			. '<title>' . esc_html( $subject ) . '</title>'
 			. self::get_adaptive_dark_css()
 			. '</head>'
@@ -490,7 +508,7 @@ class EmailTemplate {
 			. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="eemts-mail-canvas" style="background-color:#f3f5f7;width:100%;margin:0;padding:40px 16px;">'
 			. '<tr><td align="center">'
 			. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="eemts-mail-card" style="max-width:460px;background-color:#ffffff;border:1px solid #e4e8ec;border-radius:18px;box-shadow:0 4px 24px rgba(16,24,40,0.04);">'
-			. '<tr><td align="center" style="padding:38px 28px 32px;">'
+			. '<tr><td align="center" class="eemts-mail-content" style="padding:38px 28px 32px;">'
 			// 1. EE Logo
 			. '<div style="margin:0 0 20px;">' . $icon_badge_html . '</div>'
 			// 2. "Hello, name"

@@ -12,7 +12,7 @@ import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type Touc
 import { FlagImg } from '../components/FlagImg';
 import { Icon } from '../components/Icon';
 import { LegacyIsland } from '../components/LegacyIsland';
-import { getGovernanceHub, type GovernanceScope, type TrainingProgram, type UpcomingEvent } from '../governance';
+import { getGovernanceHub, type GovernanceScope, type TeamMemberRecord, type TrainingProgram, type UpcomingEvent } from '../governance';
 import { getLegacy } from '../legacy';
 import { useLegacyState } from '../useLegacyState';
 import {
@@ -262,6 +262,7 @@ function EventCard({ ev, onOpen }: { ev: UpcomingEvent; onOpen: () => void }) {
 			className={`eemts-cal-event-card ${toneClass(ev)}`}
 			role="button"
 			tabIndex={0}
+			aria-label={`${String(ev.title || 'Event')} (${dates.start})`}
 			onClick={onOpen}
 			onKeyDown={(e) => {
 				if (e.key === 'Enter' || e.key === ' ') {
@@ -298,7 +299,7 @@ function EventCard({ ev, onOpen }: { ev: UpcomingEvent; onOpen: () => void }) {
 				</span>
 				{ev.nationName ? (
 					<span className="eemts-nation-badge">
-						<FlagImg nation={String(ev.nationName)} iso2={ev.iso2} className="eemts-real-flag-xs" />
+						<FlagImg nation={String(ev.nationName)} iso2={ev.iso2} className="eemts-real-flag-xs" decorative />
 						<span>{ev.nationName}</span>
 					</span>
 				) : null}
@@ -314,6 +315,7 @@ function EventRow({ ev, onOpen }: { ev: UpcomingEvent; onOpen: () => void }) {
 			className={`eemts-cal-list-row ${toneClass(ev)}`}
 			role="button"
 			tabIndex={0}
+			aria-label={`${String(ev.title || 'Event')} (${dates.start})`}
 			onClick={onOpen}
 			onKeyDown={(e) => {
 				if (e.key === 'Enter' || e.key === ' ') {
@@ -350,7 +352,7 @@ function EventRow({ ev, onOpen }: { ev: UpcomingEvent; onOpen: () => void }) {
 				<div className="d-flex flex-wrap align-items-center gap-2">
 					{ev.nationName ? (
 						<>
-							<FlagImg nation={String(ev.nationName)} iso2={ev.iso2} className="eemts-real-flag-xs" />
+							<FlagImg nation={String(ev.nationName)} iso2={ev.iso2} className="eemts-real-flag-xs" decorative />
 							<span className="small fw-semibold text-dark">{ev.nationName}</span>
 						</>
 					) : null}
@@ -360,7 +362,7 @@ function EventRow({ ev, onOpen }: { ev: UpcomingEvent; onOpen: () => void }) {
 				</div>
 			</div>
 			<div className="eemts-cal-list-action">
-				<span className="eemts-cal-more-btn" aria-label="Inspect">
+				<span className="eemts-cal-more-btn" aria-hidden="true">
 					<Icon name="arrowUpRight" className="eemts-icon-sm" />
 				</span>
 			</div>
@@ -571,6 +573,7 @@ function DirCard({ scopeType, scopeKey, children }: { scopeType: 'continent' | '
 				className="eemts-gov-dir-card h-100"
 				role="button"
 				tabIndex={0}
+				aria-label={`Open ${scopeKey}`}
 				onClick={go}
 				onKeyDown={(e) => {
 					if (e.key === 'Enter' || e.key === ' ') {
@@ -636,7 +639,14 @@ function Directory({ scope, tab, onTab }: { scope: GovernanceScope; tab: Directo
 				))}
 			</div>
 		) : (
-			<div className="eemts-gov-empty">No continents match your search.</div>
+			<div className="eemts-gov-empty">
+				<div>No continents match your search.</div>
+				{query && (
+					<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold mt-2" onClick={() => setQuery('')}>
+						Clear search
+					</button>
+				)}
+			</div>
 		);
 	} else if (list === 'regions') {
 		const rows = filterRegions(regions, query);
@@ -659,7 +669,14 @@ function Directory({ scope, tab, onTab }: { scope: GovernanceScope; tab: Directo
 				))}
 			</div>
 		) : (
-			<div className="eemts-gov-empty">No regions match your search.</div>
+			<div className="eemts-gov-empty">
+				<div>No regions match your search.</div>
+				{query && (
+					<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold mt-2" onClick={() => setQuery('')}>
+						Clear search
+					</button>
+				)}
+			</div>
 		);
 	} else {
 		const rows = filterNations(nations, query);
@@ -668,13 +685,10 @@ function Directory({ scope, tab, onTab }: { scope: GovernanceScope; tab: Directo
 				{rows.map((nat) => (
 					<DirCard key={nat.nationName} scopeType="nation" scopeKey={nat.nationName}>
 						<div className="d-flex align-items-center gap-2 mb-2">
-							<FlagImg nation={nat.nationName} iso2={nat.iso2} className="eemts-real-flag-sm" />
+							<FlagImg nation={nat.nationName} iso2={nat.iso2} className="eemts-real-flag-sm" decorative />
 							<div>
 								<h6 className="eemts-card-title mb-0">{nat.nationName}</h6>
-								<div className="eemts-card-sub">
-									{nat.multiplyingStatus || 'Emerging Nation'}
-									{nat.multiplyingYear ? ` · ${String(nat.multiplyingYear)}` : ''}
-								</div>
+								<div className="eemts-card-sub">{`${nat.multiplyingStatus || 'Emerging Nation'}${nat.multiplyingYear ? ` · ${String(nat.multiplyingYear)}` : ''}`}</div>
 							</div>
 						</div>
 						<div className="eemts-card-sub mb-3">{(nat.leadersList ?? []).length ? (nat.leadersList ?? []).map((l) => l.name).join(' · ') : 'National Ministry'}</div>
@@ -688,7 +702,14 @@ function Directory({ scope, tab, onTab }: { scope: GovernanceScope; tab: Directo
 				))}
 			</div>
 		) : (
-			<div className="eemts-gov-empty">No nations match your search.</div>
+			<div className="eemts-gov-empty">
+				<div>No nations match your search.</div>
+				{query && (
+					<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold mt-2" onClick={() => setQuery('')}>
+						Clear search
+					</button>
+				)}
+			</div>
 		);
 	}
 
@@ -699,8 +720,7 @@ function Directory({ scope, tab, onTab }: { scope: GovernanceScope; tab: Directo
 				<div className="d-flex flex-wrap align-items-center gap-2">
 					<input
 						type="search"
-						className="form-control form-control-sm eemts-pill-input"
-						style={{ width: 210 }}
+						className="form-control form-control-sm eemts-pill-input eemts-rx-search-input"
 						placeholder="Filter directory..."
 						aria-label="Filter directory"
 						value={query}
@@ -727,10 +747,9 @@ function AnnualTargets({ scope }: { scope: GovernanceScope }) {
 	const targets = scope.targets ?? [];
 	const sum = targetsSummary(targets);
 	return (
-		<section className="eemts-card p-4 mb-4">
+		<section className="eemts-card p-3 p-md-4 mb-4">
 			<div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
 				<div>
-					<div className="eemts-section-eyebrow mb-1">ANNUAL STRATEGIC TARGETS</div>
 					<h5 className="eemts-card-title mb-0">Annual Training Targets &amp; Progress</h5>
 				</div>
 				<div className="d-flex align-items-center gap-2 flex-wrap">
@@ -745,7 +764,7 @@ function AnnualTargets({ scope }: { scope: GovernanceScope }) {
 					) : null}
 				</div>
 			</div>
-			<div className="eemts-runway-track mb-4" style={{ height: 12 }}>
+			<div className="eemts-runway-track mb-4" style={{ height: 12 }} role="progressbar" aria-label="Annual training targets progress" aria-valuenow={sum.pct} aria-valuemin={0} aria-valuemax={100}>
 				<div className="eemts-runway-fill" style={{ width: `${sum.pct}%` }} />
 			</div>
 			{targets.length ? (
@@ -757,10 +776,10 @@ function AnnualTargets({ scope }: { scope: GovernanceScope }) {
 								<button type="button" className="eemts-sp-prog w-100 text-start" onClick={() => getGovernanceHub()?.selectProgram(Number(t.programId))}>
 									<div className="d-flex justify-content-between align-items-center small mb-1">
 										<span className="fw-semibold text-dark text-truncate pe-2">{t.programName}</span>
-										{bar.hasTarget ? <span className={`fw-bold eemts-tabular ${bar.done ? 'text-success' : 'eemts-text-blue'}`}>{bar.pct}%</span> : <span className="eemts-soft-badge">No Target Set</span>}
+										{bar.hasTarget ? <span className={`fw-bold eemts-tabular ${bar.done ? 'eemts-text-green' : 'eemts-text-blue'}`}>{`${bar.pct}%`}</span> : <span className="eemts-soft-badge">No Target Set</span>}
 									</div>
 									<div className="eemts-card-sub eemts-tabular mb-2" style={{ fontSize: '0.74rem' }}>
-										{fmt(t.completed)} / {fmt(t.target)} events completed
+										{`${fmt(t.completed)} / ${fmt(t.target)} events completed`}
 									</div>
 									<div className="eemts-sp-bar-track">
 										<div className="eemts-sp-bar-fill" style={{ width: `${bar.width}%`, background: safeColor(bar.color, '#003595') }} />
@@ -773,6 +792,265 @@ function AnnualTargets({ scope }: { scope: GovernanceScope }) {
 			) : (
 				<div className="eemts-gov-empty">No annual training event targets set yet.</div>
 			)}
+		</section>
+	);
+}
+
+function TeamSection({ scope }: { scope: GovernanceScope }) {
+	const [teamTab, setTeamTab] = useState<'board' | 'staff'>('board');
+	const [statusFilter, setStatusFilter] = useState<'Current' | 'Left' | 'All'>('Current');
+
+	if (scope.scopeType !== 'nation') {
+		if (!scope.teamSummary) return null;
+		const ts = scope.teamSummary;
+		const byNation = ts.byNation ?? [];
+		return (
+			<section className="eemts-card p-4 mb-4">
+				<div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+					<h5 className="eemts-card-title mb-0">Board &amp; Staff Overview</h5>
+					<span className="eemts-soft-badge">View Only</span>
+				</div>
+				<div className="row g-3 mb-3">
+					<div className="col-6 col-md-4">
+						<div className="eemts-mini-kpi">
+							<div className="eemts-mini-kpi-val eemts-tabular">{fmt(ts.totalBoard)}</div>
+							<div className="eemts-mini-kpi-lbl">Total Board Members</div>
+						</div>
+					</div>
+					<div className="col-6 col-md-4">
+						<div className="eemts-mini-kpi">
+							<div className="eemts-mini-kpi-val eemts-tabular">{fmt(ts.totalStaff)}</div>
+							<div className="eemts-mini-kpi-lbl">Total Staff Members</div>
+						</div>
+					</div>
+					<div className="col-12 col-md-4">
+						<div className="eemts-mini-kpi">
+							<div className="eemts-mini-kpi-val eemts-tabular">{fmt(ts.combinedTotal)}</div>
+							<div className="eemts-mini-kpi-lbl">Combined Active Team</div>
+						</div>
+					</div>
+				</div>
+				{byNation.length ? (
+					<div className="row g-3">
+						{byNation.map((nr) => {
+							const tot = Number(nr.boardCount || 0) + Number(nr.staffCount || 0);
+							return (
+								<div key={nr.nationName} className="col-12 col-md-6 col-xl-4">
+									<article
+										className="eemts-gov-dir-card h-100"
+										role="button"
+										tabIndex={0}
+										aria-label={`Open ${nr.nationName} team overview`}
+										onClick={() => void getGovernanceHub()?.openScope('nation', nr.nationName)}
+										onKeyDown={(e) => {
+											if (e.key === 'Enter' || e.key === ' ') {
+												e.preventDefault();
+												void getGovernanceHub()?.openScope('nation', nr.nationName);
+											}
+										}}
+									>
+										<div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+											<div className="d-flex align-items-center gap-2">
+												<FlagImg nation={nr.nationName} iso2={nr.iso2} className="eemts-real-flag-sm" decorative />
+												<strong className="eemts-card-title mb-0">{nr.nationName}</strong>
+											</div>
+											<span className="eemts-soft-badge eemts-tabular">{fmt(tot)} Total</span>
+										</div>
+										<div className="eemts-gov-dir-metrics">
+											<span>
+												<strong>{fmt(nr.boardCount)}</strong> Board
+											</span>
+											<span>
+												<strong>{fmt(nr.staffCount)}</strong> Staff
+											</span>
+										</div>
+									</article>
+								</div>
+							);
+						})}
+					</div>
+				) : (
+					<div className="eemts-gov-empty">No nation team records available in this scope yet.</div>
+				)}
+			</section>
+		);
+	}
+
+	if (!scope.team) return null;
+	const custom = scope.team.custom ?? [];
+	const portalStaff = scope.team.portalStaff ?? [];
+	const boardList: TeamMemberRecord[] = custom
+		.filter((m) => m.group_type === 'board')
+		.map((m) => ({
+			id: m.id,
+			groupType: 'board',
+			fullName: String(m.full_name || ''),
+			roleTitle: String(m.role_title || ''),
+			phoneNumber: String(m.phone_number || ''),
+			yearJoined: String(m.year_joined || ''),
+			expertiseArea: String(m.expertise_area || ''),
+			memberStatus: String(m.member_status || 'Current'),
+			yearLeft: String(m.year_left || ''),
+			isPortal: false,
+		}));
+	const staffList: TeamMemberRecord[] = [
+		...portalStaff.map((u) => ({
+			id: u.id,
+			groupType: 'staff' as const,
+			fullName: String(u.fullName || ''),
+			roleTitle: String(u.roleTitle || ''),
+			phoneNumber: String(u.phoneNumber || ''),
+			yearJoined: String(u.yearJoined || ''),
+			expertiseArea: String(u.expertiseArea || 'Portal Ministry Staff'),
+			memberStatus: 'Current',
+			yearLeft: '',
+			isPortal: true,
+		})),
+		...custom
+			.filter((m) => m.group_type === 'staff')
+			.map((m) => ({
+				id: m.id,
+				groupType: 'staff' as const,
+				fullName: String(m.full_name || ''),
+				roleTitle: String(m.role_title || ''),
+				phoneNumber: String(m.phone_number || ''),
+				yearJoined: String(m.year_joined || ''),
+				expertiseArea: String(m.expertise_area || ''),
+				memberStatus: String(m.member_status || 'Current'),
+				yearLeft: String(m.year_left || ''),
+				isPortal: false,
+			})),
+	];
+
+	const activeList = teamTab === 'board' ? boardList : staffList;
+	const filtered = activeList.filter((m) => {
+		if (statusFilter === 'Current') return (m.memberStatus || 'Current') === 'Current';
+		if (statusFilter === 'Left') return m.memberStatus === 'Left';
+		return true;
+	});
+
+	return (
+		<section className="eemts-card p-4 mb-4">
+			<div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+				<h5 className="eemts-card-title mb-0">National Team</h5>
+				{scope.canManageTeam ? (
+					<div className="d-flex flex-wrap gap-2">
+						<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold" onClick={() => getGovernanceHub()?.openAddTeamMember?.('board')}>
+							<Icon name="plus" className="eemts-icon-xs me-1" />
+							Add Board
+						</button>
+						<button type="button" className="btn btn-sm eemts-btn-primary fw-semibold" onClick={() => getGovernanceHub()?.openAddTeamMember?.('staff')}>
+							<Icon name="plus" className="eemts-icon-xs me-1" />
+							Add Staff
+						</button>
+					</div>
+				) : null}
+			</div>
+
+			<div className="row g-3 mb-4">
+				<div className="col-12 col-md-6">
+					<button type="button" className={`eemts-team-cat-card w-100 text-start${teamTab === 'board' ? ' is-selected' : ''}`} onClick={() => setTeamTab('board')}>
+						<div className="d-flex justify-content-between align-items-center">
+							<div>
+								<h6 className="eemts-card-title mb-1">National Board</h6>
+								<div className="eemts-team-cat-count eemts-tabular">
+									{fmt(boardList.length)} <span className="eemts-card-sub fw-normal">Members</span>
+								</div>
+							</div>
+							<span className="eemts-team-cat-cta">
+								View Board <Icon name="arrowUpRight" className="eemts-icon-xs" />
+							</span>
+						</div>
+					</button>
+				</div>
+				<div className="col-12 col-md-6">
+					<button type="button" className={`eemts-team-cat-card w-100 text-start${teamTab === 'staff' ? ' is-selected' : ''}`} onClick={() => setTeamTab('staff')}>
+						<div className="d-flex justify-content-between align-items-center">
+							<div>
+								<h6 className="eemts-card-title mb-1">National Staff</h6>
+								<div className="eemts-team-cat-count eemts-tabular">
+									{fmt(staffList.length)} <span className="eemts-card-sub fw-normal">Members</span>
+								</div>
+							</div>
+							<span className="eemts-team-cat-cta">
+								View Staff <Icon name="arrowUpRight" className="eemts-icon-xs" />
+							</span>
+						</div>
+					</button>
+				</div>
+			</div>
+
+			<div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+				<div className="fw-semibold small text-dark">{teamTab === 'board' ? 'National Board Roster' : 'National Staff Roster'}</div>
+				<div className="eemts-seg-pills" role="group" aria-label="Filter team status">
+					{(['Current', 'Left', 'All'] as const).map((st) => (
+						<button key={st} type="button" className={`eemts-seg-pill${statusFilter === st ? ' is-active' : ''}`} aria-pressed={statusFilter === st} onClick={() => setStatusFilter(st)}>
+							{st}
+						</button>
+					))}
+				</div>
+			</div>
+
+			<div className="table-responsive">
+				<table className="table eemts-airy-table align-middle mb-0">
+					<thead>
+						<tr>
+							<th>Name</th>
+							<th>Role</th>
+							<th>Phone Number</th>
+							<th>Year Joined</th>
+							<th>Area of Expertise</th>
+							<th>Status</th>
+							<th className="text-end">Action</th>
+						</tr>
+					</thead>
+					<tbody>
+						{filtered.length ? (
+							filtered.map((m, idx) => {
+								const isLeft = m.memberStatus === 'Left';
+								return (
+									<tr key={`${m.isPortal ? 'p' : 'c'}-${m.id ?? idx}`}>
+										<td>
+											<button type="button" className="eemts-rx-row-trigger d-inline-flex align-items-center gap-2" onClick={() => getGovernanceHub()?.openTeamMember?.(m)}>
+												<span className="eemts-gov-avatar-sm">{initials(m.fullName)}</span>
+												<span className="fw-semibold text-dark">{m.fullName}</span>
+											</button>
+										</td>
+										<td>{m.roleTitle}</td>
+										<td className="eemts-tabular">{m.phoneNumber || '—'}</td>
+										<td className="eemts-tabular">{m.yearJoined || '—'}</td>
+										<td>{m.expertiseArea || '—'}</td>
+										<td>
+											{isLeft ? (
+												<span className="eemts-soft-badge">{m.yearLeft ? `Left (${m.yearLeft})` : 'Left'}</span>
+											) : (
+												<span className="eemts-badge-green-soft">Current</span>
+											)}
+										</td>
+										<td className="text-end text-nowrap">
+											{scope.canManageTeam && !m.isPortal ? (
+												<button type="button" className="btn btn-sm eemts-btn-outline" onClick={() => getGovernanceHub()?.openEditTeamMember?.(m)}>
+													Edit
+												</button>
+											) : (
+												<button type="button" className="btn btn-sm eemts-btn-outline" onClick={() => getGovernanceHub()?.openTeamMember?.(m)}>
+													Details
+												</button>
+											)}
+										</td>
+									</tr>
+								);
+							})
+						) : (
+							<tr>
+								<td colSpan={7} className="text-center text-muted py-4">
+									No {statusFilter.toLowerCase()} members in this list.
+								</td>
+							</tr>
+						)}
+					</tbody>
+				</table>
+			</div>
 		</section>
 	);
 }
@@ -841,6 +1119,7 @@ export function RestocksScreen() {
 				<UpcomingEvents events={scope.upcoming ?? EMPTY_EVENTS} mode={mode} onMode={setMode} />
 				<TrainingPrograms scope={scope} />
 				<Directory scope={scope} tab={dirTab} onTab={(tab) => setDirPick({ scopeId, tab })} />
+				<TeamSection scope={scope} />
 				<AnnualTargets scope={scope} />
 			</div>
 		);
@@ -850,7 +1129,9 @@ export function RestocksScreen() {
 		<div className="eemts-rx-governance">
 			{scope && !load.loading ? <Breadcrumbs scope={scope} /> : null}
 			{body}
-			<LegacyIsland selector="#eemts-nation-stock-anchor" />
+			<div style={load.loading || Boolean(load.error) || !scope ? { display: 'none' } : undefined}>
+				<LegacyIsland selector="#eemts-nation-stock-anchor" />
+			</div>
 		</div>
 	);
 }

@@ -6,7 +6,7 @@ export function NationBadge({ nation, className = '' }: { nation: string; classN
 	if (!name) return <span className="text-muted small">—</span>;
 	return (
 		<span className={className ? `eemts-nation-badge ${className}` : 'eemts-nation-badge'}>
-			<FlagImg nation={name} />
+			<FlagImg nation={name} decorative />
 			<span>{name}</span>
 		</span>
 	);

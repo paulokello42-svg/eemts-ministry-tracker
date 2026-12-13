@@ -33,6 +33,7 @@ export interface ImplementationRequest {
 	programId: unknown;
 	nation: string;
 	forceStatus?: string;
+	startDate?: string;
 }
 
 export function ImplementationForm({ request, onClose }: { request: ImplementationRequest; onClose: () => void }) {
@@ -49,7 +50,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 	};
 
 	const [values, setValues] = useState<ImplementationValues>(() => {
-		const v = initialImplementationValues(request.row, request.programId, request.nation, programs, nations, request.forceStatus);
+		const v = initialImplementationValues(request.row, request.programId, request.nation, programs, nations, request.forceStatus, request.startDate ?? '');
 		// Like populateDeepHierarchyModalSelects(): a saved link that is no longer offered falls back to the default.
 		if (!nationZones(dh.zones ?? [], v.nation).some((z) => z.id === v.zoneId)) v.zoneId = '0';
 		if (v.sourceWorkshopCode && !sourceWorkshops(dh.workshops ?? [], v.nation).some((w) => w.code === v.sourceWorkshopCode)) v.sourceWorkshopCode = '';
@@ -136,6 +137,13 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 		setStoryErrors(sErrors);
 		if (Object.keys(fieldErrors).length || Object.keys(sErrors).length) {
 			setFormError('Please fix the highlighted fields.');
+			const firstField = Object.keys(fieldErrors)[0];
+			const targetId = firstField ? `${uid}-${firstField}` : `${uid}-story-${Object.keys(sErrors)[0] || 'caption'}`;
+			window.setTimeout(() => {
+				const el = document.getElementById(targetId) ?? document.querySelector<HTMLElement>('.eemts-rx-modal .is-invalid, .eemts-rx-modal [role="alert"]');
+				el?.focus?.();
+				if (typeof el?.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			}, 0);
 			return;
 		}
 		for (const c of graduationConfirmations(values, ctx, catLabels.participant_term)) {

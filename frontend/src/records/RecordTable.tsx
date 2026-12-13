@@ -109,12 +109,23 @@ export function useRecordList<A extends string>(legacySearchId: string, hiddenCo
 export function ColumnsMenu({ columns, hidden, onToggle }: { columns: readonly ToggleColumn[]; hidden: string[]; onToggle: (col: string, visible: boolean) => void }) {
 	const [open, setOpen] = useState(false);
 	const ref = useRef<HTMLDivElement>(null);
-	const closeMenu = useCallback(() => setOpen(false), []);
+	const btnRef = useRef<HTMLButtonElement>(null);
+	const closeMenu = useCallback(() => {
+		setOpen(false);
+		btnRef.current?.focus();
+	}, []);
 	useDismiss(ref, open, closeMenu);
 
 	return (
 		<div className="dropdown" ref={ref}>
-			<button className={`btn btn-sm eemts-btn-outline dropdown-toggle fw-semibold${open ? ' show' : ''}`} type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+			<button
+				ref={btnRef}
+				className={`btn btn-sm eemts-btn-outline dropdown-toggle fw-semibold${open ? ' show' : ''}`}
+				type="button"
+				aria-haspopup="menu"
+				aria-expanded={open}
+				onClick={() => setOpen((o) => !o)}
+			>
 				<Icon name="columns" className="eemts-icon-xs me-1" /> Columns
 			</button>
 			<div className={`dropdown-menu dropdown-menu-end p-2 small eemts-dropdown-menu${open ? ' show' : ''}`} style={{ minWidth: 195 }}>
@@ -146,8 +157,7 @@ export function RecordToolbar({ title, searchPlaceholder, searchLabel, statusOpt
 				<h5 className="eemts-card-title mb-0 me-2">{tr(title)}</h5>
 				<input
 					type="search"
-					className="form-control form-control-sm eemts-pill-input"
-					style={{ width: 220 }}
+					className="form-control form-control-sm eemts-pill-input eemts-rx-search-input"
 					placeholder={searchPlaceholder}
 					aria-label={searchLabel}
 					value={list.query}
@@ -238,11 +248,11 @@ export function Pagination({ total, page, pageSize, onPage }: { total: number; p
 						Showing <strong>{`${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`}</strong> of <strong>{total}</strong>
 					</span>
 					<div className="btn-group btn-group-sm">
-						<button type="button" className="btn btn-outline-secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+						<button type="button" className="btn btn-outline-secondary" aria-label="Previous page" disabled={page <= 1} onClick={() => onPage(page - 1)}>
 							« Prev
 						</button>
-						<button type="button" className="btn btn-light disabled">{`Page ${page} of ${Math.max(1, Math.ceil(total / pageSize))}`}</button>
-						<button type="button" className="btn btn-outline-secondary" disabled={page * pageSize >= total} onClick={() => onPage(page + 1)}>
+						<button type="button" className="btn btn-light" disabled aria-current="page">{`Page ${page} of ${Math.max(1, Math.ceil(total / pageSize))}`}</button>
+						<button type="button" className="btn btn-outline-secondary" aria-label="Next page" disabled={page * pageSize >= total} onClick={() => onPage(page + 1)}>
 							Next »
 						</button>
 					</div>
@@ -252,14 +262,36 @@ export function Pagination({ total, page, pageSize, onPage }: { total: number; p
 	);
 }
 
-export function EmptyRow({ colSpan, label, onClear }: { colSpan: number; label: string; onClear: () => void }) {
+export function EmptyRow({
+	colSpan,
+	label,
+	onClear,
+	hasFilters = true,
+	emptyLabel,
+	onAdd,
+	addLabel,
+}: {
+	colSpan: number;
+	label: string;
+	onClear: () => void;
+	hasFilters?: boolean;
+	emptyLabel?: string;
+	onAdd?: () => void;
+	addLabel?: string;
+}) {
 	return (
 		<tr>
 			<td colSpan={colSpan} className="text-center text-muted py-4">
-				<div className="mb-2">{label}</div>
-				<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold" onClick={onClear}>
-					Clear Search &amp; Filters
-				</button>
+				<div className="mb-2">{hasFilters ? label : (emptyLabel ?? label)}</div>
+				{hasFilters ? (
+					<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold" onClick={onClear}>
+						Clear Search &amp; Filters
+					</button>
+				) : onAdd && addLabel ? (
+					<button type="button" className="btn btn-sm eemts-btn-primary fw-semibold" onClick={onAdd}>
+						<Icon name="plus" className="eemts-icon-xs me-1" /> {addLabel}
+					</button>
+				) : null}
 			</td>
 		</tr>
 	);
@@ -349,7 +381,7 @@ export function StoriesCell({ type, row, canArchive }: { type: RecordType; row: 
 			{canArchive && (
 				<input
 					type="checkbox"
-					className="form-check-input ms-2"
+					className="form-check-input eemts-rx-comms-check ms-2"
 					checked={archived}
 					title="Mark story reviewed by Comms"
 					aria-label={`Mark ${row.code} story reviewed by Comms`}

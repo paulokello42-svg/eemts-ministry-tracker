@@ -54,7 +54,7 @@ export function isHfkProgram(prog: FormProgram | null): boolean {
 }
 
 /** openWorkshopModal(): an existing row, or a blank form on the given program and nation. */
-export function initialWorkshopValues(row: Record<string, unknown> | null, defaultProgId: unknown, defaultNation: string, programs: FormProgram[], nations: string[]): WorkshopValues {
+export function initialWorkshopValues(row: Record<string, unknown> | null, defaultProgId: unknown, defaultNation: string, programs: FormProgram[], nations: string[], defaultStartDate = ''): WorkshopValues {
 	const prog = findProgram(programs, row ? row.programId : defaultProgId);
 	const wantNation = row ? str(row.nation) : defaultNation;
 	const nation = nations.includes(wantNation) ? wantNation : (nations[0] ?? '');
@@ -65,7 +65,7 @@ export function initialWorkshopValues(row: Record<string, unknown> | null, defau
 		programId: prog ? str(prog.id) : '',
 		nation,
 		zoneId: row ? num(row.zoneId) : '0',
-		startDate: row ? str(row.startDate) : '',
+		startDate: row ? str(row.startDate) : str(defaultStartDate),
 		endDate: row ? str(row.endDate) : '',
 		host: row ? str(row.host) : '',
 		location: row ? str(row.location) : '',
