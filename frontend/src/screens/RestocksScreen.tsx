@@ -14,7 +14,9 @@ import { Icon } from '../components/Icon';
 import { LegacyIsland } from '../components/LegacyIsland';
 import { getGovernanceHub, type GovernanceScope, type TeamMemberRecord, type TrainingProgram, type UpcomingEvent } from '../governance';
 import { getLegacy } from '../legacy';
+import { tr } from '../i18n';
 import { useLegacyState } from '../useLegacyState';
+import { usePaneOpened } from '../usePaneOpened';
 import {
 	continentPath,
 	defaultDirectoryTab,
@@ -452,7 +454,7 @@ function UpcomingEvents({ events, mode, onMode }: { events: UpcomingEvent[]; mod
 					<span className="eemts-cal-header-icon">
 						<Icon name="calendar" className="eemts-icon-sm" />
 					</span>
-					<h5 className="eemts-card-title mb-0">Schedule Overview</h5>
+					<h5 className="eemts-card-title mb-0">{tr('Schedule Overview')}</h5>
 					<span className="eemts-soft-badge">
 						{fmt(filtered.length)} Event{filtered.length === 1 ? '' : 's'}
 					</span>
@@ -536,7 +538,7 @@ function TrainingPrograms({ scope }: { scope: GovernanceScope }) {
 	return (
 		<section className="eemts-card p-4 p-md-5 mb-4">
 			<div className={`d-flex flex-wrap justify-content-between align-items-center gap-2 ${progs.length ? 'mb-4' : 'mb-3'}`}>
-				<h5 className="eemts-card-title mb-0">Offered Training Programs</h5>
+				<h5 className="eemts-card-title mb-0">{tr('Offered Training Programs')}</h5>
 				{actions}
 			</div>
 			{progs.length ? (
@@ -750,7 +752,7 @@ function AnnualTargets({ scope }: { scope: GovernanceScope }) {
 		<section className="eemts-card p-3 p-md-4 mb-4">
 			<div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
 				<div>
-					<h5 className="eemts-card-title mb-0">Annual Training Targets &amp; Progress</h5>
+					<h5 className="eemts-card-title mb-0">{tr('Annual Training Targets & Progress')}</h5>
 				</div>
 				<div className="d-flex align-items-center gap-2 flex-wrap">
 					<span className="eemts-period-chip eemts-tabular">
@@ -807,7 +809,7 @@ function TeamSection({ scope }: { scope: GovernanceScope }) {
 		return (
 			<section className="eemts-card p-4 mb-4">
 				<div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-					<h5 className="eemts-card-title mb-0">Board &amp; Staff Overview</h5>
+					<h5 className="eemts-card-title mb-0">{tr('Board & Staff Overview')}</h5>
 					<span className="eemts-soft-badge">View Only</span>
 				</div>
 				<div className="row g-3 mb-3">
@@ -932,7 +934,7 @@ function TeamSection({ scope }: { scope: GovernanceScope }) {
 	return (
 		<section className="eemts-card p-4 mb-4">
 			<div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-				<h5 className="eemts-card-title mb-0">National Team</h5>
+				<h5 className="eemts-card-title mb-0">{tr('National Team')}</h5>
 				{scope.canManageTeam ? (
 					<div className="d-flex flex-wrap gap-2">
 						<button type="button" className="btn btn-sm eemts-btn-outline fw-semibold" onClick={() => getGovernanceHub()?.openAddTeamMember?.('board')}>
@@ -952,7 +954,7 @@ function TeamSection({ scope }: { scope: GovernanceScope }) {
 					<button type="button" className={`eemts-team-cat-card w-100 text-start${teamTab === 'board' ? ' is-selected' : ''}`} onClick={() => setTeamTab('board')}>
 						<div className="d-flex justify-content-between align-items-center">
 							<div>
-								<h6 className="eemts-card-title mb-1">National Board</h6>
+								<h6 className="eemts-card-title mb-1">{tr('National Board')}</h6>
 								<div className="eemts-team-cat-count eemts-tabular">
 									{fmt(boardList.length)} <span className="eemts-card-sub fw-normal">Members</span>
 								</div>
@@ -967,7 +969,7 @@ function TeamSection({ scope }: { scope: GovernanceScope }) {
 					<button type="button" className={`eemts-team-cat-card w-100 text-start${teamTab === 'staff' ? ' is-selected' : ''}`} onClick={() => setTeamTab('staff')}>
 						<div className="d-flex justify-content-between align-items-center">
 							<div>
-								<h6 className="eemts-card-title mb-1">National Staff</h6>
+								<h6 className="eemts-card-title mb-1">{tr('National Staff')}</h6>
 								<div className="eemts-team-cat-count eemts-tabular">
 									{fmt(staffList.length)} <span className="eemts-card-sub fw-normal">Members</span>
 								</div>
@@ -995,13 +997,13 @@ function TeamSection({ scope }: { scope: GovernanceScope }) {
 				<table className="table eemts-airy-table align-middle mb-0">
 					<thead>
 						<tr>
-							<th>Name</th>
-							<th>Role</th>
-							<th>Phone Number</th>
-							<th>Year Joined</th>
-							<th>Area of Expertise</th>
-							<th>Status</th>
-							<th className="text-end">Action</th>
+							<th>{tr('Name')}</th>
+							<th>{tr('Role')}</th>
+							<th>{tr('Phone Number')}</th>
+							<th>{tr('Year Joined')}</th>
+							<th>{tr('Area of Expertise')}</th>
+							<th>{tr('Status')}</th>
+							<th className="text-end">{tr('Action')}</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -1090,11 +1092,14 @@ export function RestocksScreen() {
 	/** The directory tab picked for one scope; a new scope opens on its default, like loadScope(). */
 	const [dirPick, setDirPick] = useState<{ scopeId: string; tab: DirectoryTab } | null>(null);
 
-	// The hub loads its first scope when its tab is first needed.
+	// The hub loads its first scope when its tab is first opened by a signed-in user.
+	const signedIn = useLegacyState((s) => Boolean(s.context));
+	const opened = usePaneOpened('restocks');
 	useEffect(() => {
+		if (!signedIn || !opened) return;
 		const hub = getGovernanceHub();
 		if (hub && !hub.getCurrent() && !hub.getLoadState().loading) void hub.ensureLoaded();
-	}, []);
+	}, [signedIn, opened]);
 
 	const scopeId = scope ? `${scope.scopeType}:${scope.scopeKey}` : '';
 	const dirTab = dirPick && dirPick.scopeId === scopeId ? dirPick.tab : defaultDirectoryTab(scope?.scopeType ?? 'global');

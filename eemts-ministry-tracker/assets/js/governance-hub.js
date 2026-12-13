@@ -2385,7 +2385,10 @@
 				gState.initialized = true;
 			}
 			if (!gState.current) {
-				const ctx = (window.EEMTS_STATE && window.EEMTS_STATE.context) ? window.EEMTS_STATE.context : {};
+				// The signed-in context comes from the state.js bridge; before sign-in there is nothing to load.
+				const legacyState = window.EEMTS_Legacy && typeof window.EEMTS_Legacy.getState === 'function' ? window.EEMTS_Legacy.getState() : null;
+				const ctx = legacyState && legacyState.context ? legacyState.context : null;
+				if (!ctx) return null;
 				let initType = '';
 				let initKey = '';
 				if (!ctx.isGlobal) {

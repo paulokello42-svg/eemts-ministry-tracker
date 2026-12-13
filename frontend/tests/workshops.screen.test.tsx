@@ -56,6 +56,23 @@ afterEach(() => {
 });
 
 describe('WorkshopsScreen', () => {
+	it('shows a load error with Retry instead of an empty table when the data never loaded', async () => {
+		setup({ isLoading: false, hasLoadedData: false, loadError: 'Request failed (500)' });
+		const alert = screen.getByRole('alert');
+		expect(alert.textContent).toContain('Ministry data could not be loaded. Request failed (500)');
+		expect(screen.queryByRole('table')).toBeNull();
+		await act(async () => {
+			fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+		});
+		expect(fake.bridge.refreshWorkspace).toHaveBeenCalledTimes(1);
+	});
+
+	it('keeps showing loaded records when a later refresh fails', () => {
+		setup({ hasLoadedData: true, loadError: 'Request failed (500)', activeYear: '2026', workshops: [ws({ code: 'KEN-WS-001' })] });
+		expect(screen.queryByText(/could not be loaded/)).toBeNull();
+		expect(screen.getByText('KEN-WS-001')).toBeTruthy();
+	});
+
 	it('shows KPIs, alert pills and rows for the global timeframe', () => {
 		setup({
 			activeYear: '2026',

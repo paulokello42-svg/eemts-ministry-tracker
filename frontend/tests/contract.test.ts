@@ -134,3 +134,27 @@ describe('UI audit P0 regression guards (legacy JS, PHP, CSS)', () => {
 		expect(src).not.toMatch(/@media \(max-width: 768px\) \{\n\t\.eemts-pill-nav-wrap/);
 	});
 });
+
+describe('UI audit P1 regression guards (legacy JS)', () => {
+	it('i18n.js leaves React text alone and announces new translations', () => {
+		for (const file of ['assets/js/i18n.js', 'assets/js/i18n.min.js']) {
+			const js = plugin(file);
+			expect(js, file).toMatch(/data-eemts-react-root/);
+			expect(js, file).toContain(LEGACY_EVENTS.translationsUpdated);
+		}
+	});
+
+	it('state.js binds legacy rows once and never React rows; refreshWorkspace records loadError', () => {
+		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
+			const js = plugin(file);
+			expect(js, file).toMatch(/closest\(["']\[data-eemts-react-root\]["']\)\s*\|\|\s*trEl\.dataset\.eemtsRowBound/);
+			expect(js, file).toMatch(/state\.loadError\s*=/);
+		}
+	});
+
+	it('governance hub reads the signed-in context from the state.js bridge', () => {
+		for (const file of ['assets/js/governance-hub.js', 'assets/js/governance-hub.min.js']) {
+			expect(plugin(file), file).not.toMatch(/EEMTS_STATE\b/);
+		}
+	});
+});

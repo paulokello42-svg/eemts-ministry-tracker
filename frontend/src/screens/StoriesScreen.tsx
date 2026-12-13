@@ -14,6 +14,7 @@ import { tr } from '../i18n';
 import { apiPost } from '../legacy';
 import { toastError } from '../records/RecordTable';
 import { useLegacyState } from '../useLegacyState';
+import { usePaneOpened } from '../usePaneOpened';
 import {
 	DEFAULT_FILTERS,
 	PAGE_SIZE,
@@ -171,12 +172,14 @@ export function StoriesScreen() {
 		};
 	}, []);
 
-	// Ensure the governance scope loads when the user lands directly on Stories.
+	// Ensure the governance scope loads when a signed-in user first opens Stories.
+	const signedIn = useLegacyState((s) => Boolean(s.context));
+	const opened = usePaneOpened('stories');
 	useEffect(() => {
-		if (!scope && !load.loading && !load.error) {
+		if (signedIn && opened && !scope && !load.loading && !load.error) {
 			void getGovernanceHub()?.ensureLoaded?.();
 		}
-	}, [scope, load.loading, load.error]);
+	}, [signedIn, opened, scope, load.loading, load.error]);
 
 	// Like loadScope(): a new scope shows all stories again.
 	const scopeId = scope ? `${scope.scopeType}:${scope.scopeKey}` : '';

@@ -14,6 +14,7 @@ import { NationBadge } from '../components/NationBadge';
 import { KpiSkeletonStrip, TableSkeleton } from '../components/Skeleton';
 import { tr } from '../i18n';
 import { getLegacy, type DrilldownSpec } from '../legacy';
+import { LoadErrorAlert } from '../components/LoadErrorAlert';
 import { useLegacyState } from '../useLegacyState';
 import { chartTheme, churchConfig, compareConfig, isDarkTheme, statusConfig, trajectoryConfig } from './analytics/charts';
 import {
@@ -237,6 +238,8 @@ export function AnalyticsScreen() {
 	const compareKey = JSON.stringify([contributors, isDark]);
 	const hasChurchActivity = m.monthly.churchesTrained.some((v) => v > 0) || m.monthly.churchesLaunching.some((v) => v > 0);
 
+	const loadError = useLegacyState((s) => (s.hasLoadedData ? '' : s.loadError || ''));
+	if (loadError) return <LoadErrorAlert message={loadError} />;
 	if (isLoading && !input.workshops.length && !input.implementations.length) {
 		return (
 			<div className="eemts-rx-analytics">
@@ -324,7 +327,7 @@ export function AnalyticsScreen() {
 					<div className="eemts-card p-4">
 						<div className="d-flex justify-content-between align-items-start mb-3">
 							<div>
-								<h6 className="eemts-card-title mb-1">Story Tracker</h6>
+								<h6 className="eemts-card-title mb-1">{tr('Story Tracker')}</h6>
 								<div className="eemts-card-sub">{m.story.status}</div>
 							</div>
 							<button type="button" className="eemts-corner-arrow" title="View Workshops & Stories" aria-label="View stories" onClick={() => actions.openStoriesView('all')}>
@@ -415,7 +418,7 @@ export function AnalyticsScreen() {
 
 			{/* Ministry health strip */}
 			<div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-				<h6 className="eemts-section-eyebrow mb-0">Ministry Health</h6>
+				<h6 className="eemts-section-eyebrow mb-0">{tr('Ministry Health')}</h6>
 				<CollapseButton collapsed={healthCollapsed} onToggle={toggleHealth} show="Show Health" hide="Hide Health" />
 			</div>
 			<div className="row g-3 g-md-4 mb-4 mb-xl-5" style={healthCollapsed ? { display: 'none' } : undefined} data-section="health">
@@ -444,7 +447,7 @@ export function AnalyticsScreen() {
 					<div className="eemts-card p-4 h-100">
 						<div className="d-flex justify-content-between align-items-center mb-3">
 							<div>
-								<h6 className="eemts-card-title mb-0">Implementation Lifecycle</h6>
+								<h6 className="eemts-card-title mb-0">{tr('Implementation Lifecycle')}</h6>
 								<div className="eemts-card-sub">Active status distribution</div>
 							</div>
 							<span className="eemts-soft-badge">{`${m.totalImpl} Total`}</span>
@@ -455,7 +458,7 @@ export function AnalyticsScreen() {
 				<div className="col-lg-4">
 					<div className="eemts-card p-4 h-100">
 						<div className="mb-3">
-							<h6 className="eemts-card-title mb-0">Monthly Church Mobilization</h6>
+							<h6 className="eemts-card-title mb-0">{tr('Monthly Church Mobilization')}</h6>
 							<div className="eemts-card-sub">Churches trained vs. launching classes</div>
 						</div>
 						<ChartCanvas
@@ -575,8 +578,8 @@ export function AnalyticsScreen() {
 						<table className="table eemts-airy-table align-middle mb-0">
 							<thead>
 								<tr>
-									<th style={{ width: 68 }}>Rank</th>
-									<th>Nation &amp; Health</th>
+									<th style={{ width: 68 }}>{tr('Rank')}</th>
+									<th>{tr('Nation & Health')}</th>
 									<th className="text-center">
 										Churches Impl. <span className="eemts-th-w">×100</span>
 									</th>
@@ -589,7 +592,7 @@ export function AnalyticsScreen() {
 									<th className="text-center">
 										Completed WS <span className="eemts-th-w">×1</span>
 									</th>
-									<th style={{ minWidth: 180 }} className="text-end">Performance Index</th>
+									<th style={{ minWidth: 180 }} className="text-end">{tr('Performance Index')}</th>
 								</tr>
 							</thead>
 							<tbody>

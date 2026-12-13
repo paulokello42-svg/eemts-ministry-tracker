@@ -19,6 +19,8 @@ export const LEGACY_EVENTS = {
 	pinsChanged: 'eemts:pins-changed',
 	/** governance-hub.js loaded a scope, recorded a stories-view request or changed a featured story. */
 	governanceUpdated: 'eemts:governance-updated',
+	/** i18n.js fetched translations for text on React screens; re-render so tr() picks them up. */
+	translationsUpdated: 'eemts:translations-updated',
 } as const;
 
 /** Not a data change: the global Year / From filter asks the calendar to show a date (detail: { target }). */
@@ -42,6 +44,8 @@ export interface LegacyState {
 	isLoading?: boolean;
 	/** True once /data has resolved at least once. */
 	hasLoadedData?: boolean;
+	/** Why the last workspace load failed with no cached copy to show ('' once data loads). */
+	loadError?: string;
 	[key: string]: unknown;
 }
 

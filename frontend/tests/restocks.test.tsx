@@ -1,7 +1,8 @@
 import { act } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GovernanceHub, GovernanceScope, UpcomingEvent } from '../src/governance';
+import type { LegacyState } from '../src/legacy';
 import { RestocksScreen } from '../src/screens/RestocksScreen';
 import {
 	continentPath,
@@ -168,13 +169,14 @@ describe('RestocksScreen', () => {
 		...over,
 	});
 
-	function mount(scope: GovernanceScope | null) {
+	const SIGNED_IN = { context: { email: 'nd@example.org' } } as Partial<LegacyState>;
+	function mount(scope: GovernanceScope | null, state: Partial<LegacyState> = SIGNED_IN, container?: HTMLElement) {
 		hub = makeGovernanceHub(scope);
-		legacy = makeLegacy();
+		legacy = makeLegacy(state);
 		window.EEMTS_GovernanceHub = hub as unknown as GovernanceHub;
 		window.EEMTS_Legacy = legacy.bridge;
 		window.EEMTS_UI = makeUi();
-		return render(<RestocksScreen />);
+		return render(<RestocksScreen />, container ? { container } : undefined);
 	}
 	const emit = (fn: () => void) =>
 		act(() => {
@@ -207,6 +209,19 @@ describe('RestocksScreen', () => {
 		});
 		expect(container.querySelector('[aria-busy="true"]')).toBeNull();
 		expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Kenya');
+	});
+
+	it('does not load before sign-in, or before its tab is first opened', () => {
+		mount(null, {});
+		expect(hub.ensureLoaded).not.toHaveBeenCalled();
+		cleanup();
+		__resetLegacyStoreForTests();
+
+		const pane = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'pane-restocks', className: 'tab-pane' }));
+		mount(null, SIGNED_IN, pane);
+		expect(hub.ensureLoaded).not.toHaveBeenCalled();
+		act(() => pane.classList.add('active'));
+		return waitFor(() => expect(hub.ensureLoaded).toHaveBeenCalledTimes(1));
 	});
 
 	it('shows a load error with a retry', () => {

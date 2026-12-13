@@ -7,8 +7,10 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import { Icon } from '../components/Icon';
 import { TableBodySkeleton } from '../components/Skeleton';
 import { apiFetch, apiPost } from '../legacy';
+import { tr } from '../i18n';
 import { toastError } from '../records/RecordTable';
 import { useLegacyState } from '../useLegacyState';
+import { usePaneOpened } from '../usePaneOpened';
 import {
 	DEFAULT_SYSLOG_SUMMARY,
 	EMPTY_USER_FORM,
@@ -212,9 +214,9 @@ function UsersTable({ load, onRevoke, onRetry, revoking }: { load: Load<AdminUse
 			<table className="table eemts-airy-table table-sm align-middle mb-0">
 				<thead>
 					<tr>
-						<th>Name</th>
-						<th>Role</th>
-						<th>Scope</th>
+						<th>{tr('Name')}</th>
+						<th>{tr('Role')}</th>
+						<th>{tr('Scope')}</th>
 						<th>
 							<span className="visually-hidden">Actions</span>
 						</th>
@@ -271,15 +273,15 @@ function UsersTable({ load, onRevoke, onRetry, revoking }: { load: Load<AdminUse
 function AuditCard({ load, onRetry }: { load: Load<AuditLog[]>; onRetry: () => void }) {
 	return (
 		<div className="eemts-card p-3 p-md-4">
-			<h6 className="eemts-card-title mb-3">Recent System Audit Log</h6>
+			<h6 className="eemts-card-title mb-3">{tr('Recent System Audit Log')}</h6>
 			<div className="table-responsive" style={{ maxHeight: 380, overflow: 'auto' }}>
 				<table className="table eemts-airy-table table-sm align-middle mb-0 small">
 					<thead>
 						<tr>
-							<th>Time</th>
-							<th>User</th>
-							<th>Action</th>
-							<th>Details</th>
+							<th>{tr('Time')}</th>
+							<th>{tr('User')}</th>
+							<th>{tr('Action')}</th>
+							<th>{tr('Details')}</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -343,7 +345,7 @@ function SystemLogsCard() {
 		<div className="eemts-card p-4">
 			<div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
 				<div>
-					<h6 className="eemts-card-title mb-0">EEMTS System Logs &amp; Performance Telemetry</h6>
+					<h6 className="eemts-card-title mb-0">{tr('EEMTS System Logs & Performance Telemetry')}</h6>
 					<div className="eemts-card-sub">{load.status === 'ready' ? systemLogSummary(load.data.stats) : DEFAULT_SYSLOG_SUMMARY}</div>
 				</div>
 				<div className="d-flex flex-wrap align-items-center gap-2">
@@ -364,11 +366,11 @@ function SystemLogsCard() {
 				<table className="table eemts-airy-table table-sm align-middle mb-0 small">
 					<thead>
 						<tr>
-							<th>Time</th>
-							<th>Level</th>
-							<th>Category</th>
-							<th>Message</th>
-							<th className="text-end">Speed</th>
+							<th>{tr('Time')}</th>
+							<th>{tr('Level')}</th>
+							<th>{tr('Category')}</th>
+							<th>{tr('Message')}</th>
+							<th className="text-end">{tr('Speed')}</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -440,9 +442,11 @@ export function AdminScreen() {
 		setAudit(l.status === 'fulfilled' ? { status: 'ready', data: l.value?.logs ?? [] } : { status: 'error', message: errorMessage(l.reason, 'Unable to load the audit log.') });
 	}, []);
 
+	// Fetched when an admin first opens the tab, not at every sign-in.
+	const opened = usePaneOpened('admin');
 	useEffect(() => {
-		if (allowed) void loadConsole();
-	}, [allowed, loadConsole]);
+		if (allowed && opened) void loadConsole();
+	}, [allowed, opened, loadConsole]);
 
 	const revoke = async (u: AdminUser) => {
 		const confirm = window.EEMTS_UI?.confirmDialog;
@@ -480,7 +484,7 @@ export function AdminScreen() {
 		<div className="row g-4 eemts-rx-admin">
 			<div className="col-lg-6">
 				<div className="eemts-card p-3 p-md-4">
-					<h6 className="eemts-card-title mb-3">Grant / Update User Access</h6>
+					<h6 className="eemts-card-title mb-3">{tr('Grant / Update User Access')}</h6>
 					<UserAccessCard roles={roles} rolesError={rolesError} onRetryRoles={() => void loadConsole()} onSaved={loadConsole} />
 					<UsersTable load={users} onRevoke={(u) => void revoke(u)} onRetry={() => void loadConsole()} revoking={revoking} />
 				</div>

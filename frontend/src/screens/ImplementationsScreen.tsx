@@ -21,6 +21,7 @@ import {
 	useRecordList,
 	type RecordListState,
 } from '../records/RecordTable';
+import { LoadErrorAlert } from '../components/LoadErrorAlert';
 import { useLegacyState } from '../useLegacyState';
 import {
 	HIDDEN_COLS_KEY,
@@ -144,6 +145,8 @@ export function ImplementationsScreen() {
 	const canEnter = Boolean(ctx?.canEnterRecords || ctx?.isAdmin);
 	const hasLocalFilters = Boolean(list.query.trim() || list.status !== 'ALL' || list.alert !== 'ALL');
 
+	const loadError = useLegacyState((s) => (s.hasLoadedData ? '' : s.loadError || ''));
+	if (loadError) return <LoadErrorAlert message={loadError} />;
 	return (
 		<div className="eemts-card p-3 p-md-4 eemts-rx-records eemts-rx-implementations">
 			<RecordToolbar
@@ -188,20 +191,20 @@ export function ImplementationsScreen() {
 						<table className="table eemts-airy-table align-middle">
 							<thead>
 								<tr>
-									<th>Code</th>
-									{list.show('col-program') && <th className="col-program">Program</th>}
-									<th className="col-nation">Nation</th>
-									{list.show('col-semester') && <th className="col-semester">Sem.</th>}
-									{list.show('col-dates') && <th className="col-dates">Dates</th>}
-									<th>Host Church &amp; Location</th>
-									{list.show('col-coordinator') && <th className="col-coordinator">Coordinator</th>}
-									{list.show('col-language') && <th className="col-language">Language</th>}
-									<th>Trainees</th>
-									{list.show('col-materials') && <th className="col-materials">Materials</th>}
-									<th>Status</th>
-									{list.show('col-verification') && <th className="col-verification">Verification</th>}
-									{list.show('col-stories') && <th className="col-stories">Stories</th>}
-									<th>Actions</th>
+									<th>{tr('Code')}</th>
+									{list.show('col-program') && <th className="col-program">{tr('Program')}</th>}
+									<th className="col-nation">{tr('Nation')}</th>
+									{list.show('col-semester') && <th className="col-semester">{tr('Sem.')}</th>}
+									{list.show('col-dates') && <th className="col-dates">{tr('Dates')}</th>}
+									<th>{tr('Host Church & Location')}</th>
+									{list.show('col-coordinator') && <th className="col-coordinator">{tr('Coordinator')}</th>}
+									{list.show('col-language') && <th className="col-language">{tr('Language')}</th>}
+									<th>{tr('Trainees')}</th>
+									{list.show('col-materials') && <th className="col-materials">{tr('Materials')}</th>}
+									<th>{tr('Status')}</th>
+									{list.show('col-verification') && <th className="col-verification">{tr('Verification')}</th>}
+									{list.show('col-stories') && <th className="col-stories">{tr('Stories')}</th>}
+									<th>{tr('Actions')}</th>
 								</tr>
 							</thead>
 							<tbody>

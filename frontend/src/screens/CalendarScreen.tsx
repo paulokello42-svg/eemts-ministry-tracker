@@ -12,6 +12,7 @@ import { Modal } from '../components/Modal';
 import { useDismiss } from '../components/useDismiss';
 import { tr } from '../i18n';
 import { CALENDAR_JUMP_EVENT, getLegacy } from '../legacy';
+import { LoadErrorAlert } from '../components/LoadErrorAlert';
 import { useLegacyState } from '../useLegacyState';
 import {
 	WEEKDAYS,
@@ -376,6 +377,8 @@ export function CalendarScreen() {
 		setQuery('');
 	};
 
+	const loadError = useLegacyState((s) => (s.hasLoadedData ? '' : s.loadError || ''));
+	if (loadError) return <LoadErrorAlert message={loadError} />;
 	return (
 		<div className="eemts-rx-calendar">
 			<div className="eemts-cal-single-toolbar mb-3">

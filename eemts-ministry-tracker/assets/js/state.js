@@ -3665,7 +3665,11 @@
 	window.EEMTS_OpenRecordDrawer = openRecordDetailDrawer;
 
 	function bindRowEvents() {
-			document.querySelectorAll('.eemts-inspectable-row').forEach((trEl) => {
+		document.querySelectorAll('.eemts-inspectable-row').forEach((trEl) => {
+			// React rows open the drawer themselves, and a row that is not re-rendered must not
+			// collect one more listener on every refresh (each one opened the drawer again).
+			if (trEl.closest('[data-eemts-react-root]') || trEl.dataset.eemtsRowBound === '1') return;
+			trEl.dataset.eemtsRowBound = '1';
 			trEl.addEventListener('click', (ev) => {
 				if (ev.target.closest('button, select, input, a, label')) return;
 				openRecordDetailDrawer(trEl.getAttribute('data-inspect-type'), trEl.getAttribute('data-inspect-code'));
@@ -3934,6 +3938,7 @@
 			state.restocks = rsRes.requests || [];
 			state.strategicPlan = spRes || null;
 			state.hasLoadedData = true;
+			state.loadError = '';
 
 			window.EEMTS_Offline.saveReadCache(cacheKey, {
 				workshops: state.workshops,
@@ -3951,9 +3956,12 @@
 				state.restocks = cached.restocks || [];
 				state.strategicPlan = cached.strategicPlan || null;
 				state.hasLoadedData = true;
+				state.loadError = '';
 				window.EEMTS_UI.toast('Loaded cached ministry data for offline viewing.', 'warning');
 			} else {
 				state.isLoading = false;
+				// React screens show this with a Retry button instead of an empty "no records" state.
+				state.loadError = String((netErr && netErr.message) || 'Please check your connection and try again.');
 				emitLegacyEvent('eemts:data-updated', { loading: false });
 				throw netErr;
 			}

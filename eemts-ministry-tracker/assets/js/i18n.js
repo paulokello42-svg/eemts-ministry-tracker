@@ -158,6 +158,13 @@ window.EEMTS_I18N = (() => {
 	 * Sweeps all static & executive UI labels, card titles/subtitles, KPI captions,
 	 * Identity Wall, buttons, table headers, and modals non-destructively.
 	 */
+	// React renders its own text (translated with EEMTS_I18N.d); changing it here would detach
+	// React's text nodes, so its updates were lost and it could crash. Legacy islands inside
+	// React screens are still legacy markup and are translated as before.
+	function isReactText(el) {
+		return Boolean(el.closest('[data-eemts-react-root], [data-eemts-react-forms]')) && !el.closest('[data-eemts-legacy-island]');
+	}
+
 	async function translateDomTree(rootEl = document.body) {
 		if (!rootEl) return;
 		const selector = [
@@ -181,10 +188,14 @@ window.EEMTS_I18N = (() => {
 		});
 
 		const bag = [];
+		const reactBag = [];
 		nodes.forEach((el) => {
 			if (el.children.length === 0) {
 				const txt = el.textContent.trim();
-				if (txt.length >= 2) {
+				if (txt.length >= 2 && isReactText(el)) {
+					// Fetch React's strings too, without touching its nodes.
+					reactBag.push(txt);
+				} else if (txt.length >= 2) {
 					if (!el.dataset.eemtsOrig) {
 						el.dataset.eemtsOrig = txt;
 					} else if (currentLocale === 'en-US') {
@@ -195,15 +206,20 @@ window.EEMTS_I18N = (() => {
 			}
 		});
 
-		await translateDynamic(bag);
+		const known = Object.keys(dynamicCache[currentLocale] || {}).length;
+		await translateDynamic(bag.concat(reactBag));
 		applyDomTranslations(rootEl);
+		// Lets React screens re-render with the translations that just arrived.
+		if (reactBag.length && Object.keys(dynamicCache[currentLocale] || {}).length > known) {
+			window.dispatchEvent(new CustomEvent('eemts:translations-updated'));
+		}
 	}
 
 	function applyDomTranslations(rootEl = document.body) {
 		if (!rootEl) return;
 		rootEl.querySelectorAll('[data-eemts-orig]').forEach((el) => {
 			const orig = el.dataset.eemtsOrig;
-			if (!orig) return;
+			if (!orig || isReactText(el)) return;
 			el.textContent = (showOriginal || currentLocale === 'en-US') ? orig : d(orig);
 		});
 	}

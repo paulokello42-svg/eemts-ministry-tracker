@@ -108,6 +108,11 @@
   - The offline copy of the portal is only refreshed from the portal page itself, so visiting other pages of the site can no longer replace it.
   - Dark mode: calendar events no longer flash white on hover, and links, error text, alerts, loading shimmers, callouts and pinned events are readable.
   - At exactly 768px wide the navigation tabs and the Filters drawer content show again. On phones 420px wide or less, the clock, Low-Data and theme buttons move out of the top bar so the profile menu stays on screen; Low-Data and theme are in Search. Low-Data mode now also refreshes the open Nation / Region view.
+- **25. React and legacy working together (UI audit P1-1, P1-2, P1-6, P1-7; `assets/js/state.js`, `governance-hub.js`, `i18n.js` + `.min.js`, `assets/react/`):**
+  - The sign-in screen no longer fires Nation / Region, Stories and Admin requests that fail before anyone has signed in. Those tabs now load their data the first time they are opened, which also saves data on slow connections.
+  - Clicking a row in the Workshops or Implementations table opens the record drawer once, not once per refresh.
+  - In languages other than English, page headings and labels no longer freeze on old text (for example the calendar month or the Stories title) and React screens no longer risk breaking when translated. Table headers and section titles on the new screens are translated through the same glossary.
+  - When the ministry data cannot be loaded and there is no offline copy, the Dashboard, Workshops, Implementations and Calendar tabs say so and offer Retry, instead of showing "No records yet".
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11
