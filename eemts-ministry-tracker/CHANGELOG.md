@@ -124,6 +124,13 @@
   - Settings that fail now say why: general errors, a failed Google Drive connection test (with Google's reason) and the number of story authors updated from Drive are shown at the top of the page.
   - Data importer: the step bar fits its three steps, the step buttons show their arrow icons at the right size, and language names from the spreadsheet's column headers are shown as text in the preview.
   - Offline app: Bootstrap, Chart.js and Lucide downloaded at install are now used offline; a new React build always refreshes the app's cached files, styles included; and signing out removes the signed-in copy of the portal page from the device as well as the cached ministry data.
+- **28. Accessibility fixes from the UI audit (P1-14, first part; `templates/portal-shell.php`, `includes/Admin/AdminMenu.php`, `assets/js/ui.js` + `.min.js`, `assets/css/eemts-portal.css` + `.min.css`, `assets/react/`):**
+  - Every field label in the portal forms (110) and the WP Admin settings (66) is now tied to its field, so screen readers read the label and tapping it focuses the field. Groups of choices (continuing to next semester, theme, roles, capabilities, story rules) are announced with their heading.
+  - All 26 portal pop-up windows are announced by their title, their close buttons are labelled "Close", the inactivity warning is announced as an alert, and sign-in errors are read out when they appear.
+  - Event cards, agenda rows and other clickable cards open with Enter or Space, not only with a mouse or tap.
+  - Calendar event-type tabs and the Upcoming Events month bar work like standard tabs: one Tab stop, then arrow keys, Home and End move between them.
+  - Admin → User Access on phones shows only the tap-to-pick role chips instead of the chips and the desktop list together.
+  - Dark mode: blue filled badges use dark text so their labels stay readable.
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11

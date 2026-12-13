@@ -212,3 +212,39 @@ describe('UI audit P1 regression guards (admin console and service worker)', () 
 		}
 	});
 });
+
+describe('UI audit P1-14 accessibility guards (portal shell and WP Admin)', () => {
+	// A <label> must name a control: for="", a wrapped control, or (for a group) an id that
+	// a role="group"/"radiogroup" element points at with aria-labelledby.
+	const unnamedLabels = (html: string) => {
+		const out: string[] = [];
+		for (const m of html.matchAll(/<label\b((?:<\?php[\s\S]*?\?>|[^>])*)>([\s\S]*?)<\/label>/g)) {
+			const [, attrs = '', inner = ''] = m;
+			if (/\bfor\s*=/.test(attrs) || /<(input|select|textarea)\b/.test(inner)) continue;
+			const id = attrs.match(/\bid="([^"]+)"/)?.[1];
+			if (id && html.includes(`aria-labelledby="${id}"`)) continue;
+			out.push(inner.replace(/<[^>]+>/g, '').trim().slice(0, 50));
+		}
+		return out;
+	};
+
+	it('every label in the portal shell and admin console names its control', () => {
+		expect(unnamedLabels(plugin('templates/portal-shell.php'))).toEqual([]);
+		expect(unnamedLabels(plugin('includes/Admin/AdminMenu.php'))).toEqual([]);
+	});
+
+	it('legacy modals are named and their close buttons are labelled', () => {
+		const shell = plugin('templates/portal-shell.php');
+		const roots = [...shell.matchAll(/<div\b[^>]*\bclass="modal(?:\s[^"]*)?"[^>]*>/g)].map((m) => m[0]);
+		expect(roots.length).toBeGreaterThanOrEqual(26);
+		for (const tag of roots) expect(tag).toMatch(/aria-labelledby="|aria-label="/);
+		for (const m of shell.matchAll(/<button\b[^>]*class="btn-close[^"]*"[^>]*>/g)) expect(m[0]).toContain('aria-label=');
+		expect(shell).toMatch(/id="eemts-auth-error"[^>]*role="alert"/);
+	});
+
+	it('dark mode gives filled blue badges dark ink', () => {
+		for (const file of ['assets/css/eemts-portal.css', 'assets/css/eemts-portal.min.css']) {
+			expect(plugin(file), file).toMatch(/html\[data-eemts-theme="?dark"?\] \.eemts-badge-blue,\s*html\[data-eemts-theme="?dark"?\] \.eemts-portal-body \.bg-primary\s*\{\s*color:\s*#0f172a\s*!important/);
+		}
+	});
+});

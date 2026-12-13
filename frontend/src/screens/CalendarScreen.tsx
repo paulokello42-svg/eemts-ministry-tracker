@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { FlagImg } from '../components/FlagImg';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
+import { rovingTabProps } from '../components/rovingTabs';
 import { useDismiss } from '../components/useDismiss';
 import { tr } from '../i18n';
 import { CALENDAR_JUMP_EVENT, getLegacy } from '../legacy';
@@ -408,18 +409,11 @@ export function CalendarScreen() {
 						<button
 							key={t.id}
 							type="button"
-							role="tab"
+							{...rovingTabProps(idx, TYPE_TABS.findIndex((x) => x.id === type), TYPE_TABS.length, (i) => setType(TYPE_TABS[i]!.id))}
 							aria-selected={type === t.id}
 							aria-controls="eemts-rx-cal-panel"
 							className={`eemts-seg-pill${type === t.id ? ' is-active' : ''}`}
 							onClick={() => setType(t.id)}
-							onKeyDown={(e) => {
-								if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-									e.preventDefault();
-									const next = TYPE_TABS[(idx + (e.key === 'ArrowRight' ? 1 : TYPE_TABS.length - 1)) % TYPE_TABS.length]!;
-									setType(next.id);
-								}
-							}}
 						>
 							<span>{tr(t.label)}</span> <span className="eemts-tabular opacity-75 ms-1">{`(${counts[t.id]})`}</span>
 						</button>

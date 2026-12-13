@@ -12,6 +12,7 @@ import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type Touc
 import { FlagImg } from '../components/FlagImg';
 import { Icon } from '../components/Icon';
 import { LegacyIsland } from '../components/LegacyIsland';
+import { rovingTabProps } from '../components/rovingTabs';
 import { getGovernanceHub, type GovernanceScope, type TeamMemberRecord, type TrainingProgram, type UpcomingEvent } from '../governance';
 import { getLegacy } from '../legacy';
 import { tr } from '../i18n';
@@ -407,14 +408,15 @@ function UpcomingEvents({ events, mode, onMode }: { events: UpcomingEvent[]; mod
 		if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) setView((v) => shiftWeek(v, dx < 0 ? 1 : -1));
 	};
 
+	const months = monthTabs(view, today);
 	return (
 		<section className="eemts-card p-4 mb-4" aria-label="Upcoming Events">
 			<div className="eemts-cal-months-bar mb-3" role="tablist" aria-label="Select Month">
-				{monthTabs(view, today).map((m) => (
+				{months.map((m, idx) => (
 					<button
 						key={m.ym}
 						type="button"
-						role="tab"
+						{...rovingTabProps(idx, months.findIndex((x) => x.active), months.length, (i) => setView((v) => pickMonth(v, months[i]!.ym)))}
 						aria-selected={m.active}
 						className={`eemts-cal-month-tab${m.active ? ' is-active' : ''}${m.current ? ' is-current-month' : ''}`}
 						onClick={() => setView((v) => pickMonth(v, m.ym))}

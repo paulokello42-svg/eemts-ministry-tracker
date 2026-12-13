@@ -289,6 +289,12 @@ describe('RestocksScreen', () => {
 		fireEvent.click(screen.getByRole('tab', { name: 'July' }));
 		expect(screen.getByRole('tab', { name: 'July' }).className).toContain('is-active');
 		expect(screen.getByRole('tab', { name: 'June' }).className).toContain('is-current-month');
+		// Roving tab stop: only the selected month is in the Tab order; arrows move selection and focus.
+		expect(screen.getAllByRole('tab').filter((t) => t.tabIndex === 0).map((t) => t.textContent)).toEqual(['July']);
+		fireEvent.keyDown(screen.getByRole('tab', { name: 'July' }), { key: 'ArrowLeft' });
+		expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'June' }));
+		expect(screen.getByRole('tab', { name: 'June' }).getAttribute('aria-selected')).toBe('true');
+		fireEvent.click(screen.getByRole('tab', { name: 'July' }));
 		expect(container.querySelector('.eemts-cal-day-pill')?.getAttribute('title')).toBe('2026-07-01');
 		expect(count()).toBe('1 Event');
 		fireEvent.click(screen.getByRole('button', { name: 'Next week' }));

@@ -814,6 +814,25 @@ window.EEMTS_UI = (() => {
 
 	window.EEMTS_registerModuleVersion('ui', '6.9.1');
 
+	// Keyboard access for clickable cards and rows rendered as <div role="button" tabindex="0">:
+	// Enter and Space activate them like a real button. React screens handle their own keys,
+	// so markup they own is skipped (legacy islands inside them are not).
+	function activateRoleButtonOnKey(ev) {
+		if (ev.defaultPrevented || ev.repeat || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+		if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar') return;
+		const el = ev.target;
+		if (!el || el.nodeType !== 1 || el.getAttribute('role') !== 'button') return;
+		if (/^(BUTTON|A|INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(el.tagName) || el.isContentEditable) return;
+		if (el.closest('[data-eemts-react-root]') && !el.closest('[data-eemts-legacy-island]')) return;
+		if (el.getAttribute('aria-disabled') === 'true') return;
+		ev.preventDefault();
+		el.click();
+	}
+	if (!window.__eemtsRoleButtonKeysBound) {
+		window.__eemtsRoleButtonKeysBound = true;
+		document.addEventListener('keydown', activateRoleButtonOnKey);
+	}
+
 	return {
 		escapeHtml,
 		haptic,

@@ -67,7 +67,12 @@ function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: A
 		setErrors(errs);
 		const first = (Object.keys(errs) as Array<keyof UserFormValues>)[0];
 		if (first) {
-			document.getElementById(`${uid}-${first}`)?.focus();
+			const el = document.getElementById(`${uid}-${first}`);
+			// On phones the role list is hidden in favour of the tap chips: focus the first chip instead.
+			const chip = first === 'roles' && el && getComputedStyle(el).display === 'none'
+				? document.getElementById(`${uid}-roles-chips`)?.querySelector<HTMLElement>('button')
+				: null;
+			(chip ?? el)?.focus();
 			return;
 		}
 		setSaving(true);
@@ -127,13 +132,13 @@ function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: A
 					<FieldError id={`${uid}-email-err`} message={errors.email} />
 				</div>
 				<div className="col-12">
-					<label className="form-label small fw-semibold mb-1" htmlFor={`${uid}-roles`}>
-						Assign Role(s) <span className="text-muted fw-normal">(Hold Ctrl/Cmd to select multiple)</span>
+					<label className="form-label small fw-semibold mb-1" htmlFor={`${uid}-roles`} id={`${uid}-roles-lbl`}>
+						Assign Role(s) <span className="text-muted fw-normal d-none d-md-inline">(Hold Ctrl/Cmd to select multiple)</span>
 					</label>
 					<select
 						multiple
 						size={4}
-						className={`form-select form-select-sm eemts-rx-role-select${errors.roles ? ' is-invalid' : ''}`}
+						className={`form-select form-select-sm eemts-rx-role-select d-none d-md-block${errors.roles ? ' is-invalid' : ''}`}
 						value={values.roles}
 						onChange={(e) =>
 							set(
@@ -150,7 +155,13 @@ function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: A
 						))}
 					</select>
 					{roles.length > 0 && (
-						<div className="eemts-rx-role-chips mt-2 d-md-none" role="group" aria-label="Tap to assign roles">
+						<div
+							id={`${uid}-roles-chips`}
+							className="eemts-rx-role-chips mt-md-2 d-md-none"
+							role="group"
+							aria-labelledby={`${uid}-roles-lbl`}
+							aria-describedby={errors.roles ? `${uid}-roles-err` : undefined}
+						>
 							{roles.map((r) => {
 								const picked = values.roles.includes(r.name);
 								return (

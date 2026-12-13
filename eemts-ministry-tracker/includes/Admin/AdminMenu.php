@@ -851,24 +851,24 @@ class AdminMenu {
 								<?php wp_nonce_field( 'eemts_save_bi_webhooks_nonce' ); ?>
 								<div class="eemts-adm-grid-2" style="gap:14px;margin-bottom:14px;">
 									<div>
-										<label class="eemts-adm-label">Outbound Webhook Endpoint URL (Optional)</label>
-										<input type="url" name="webhook_url" class="eemts-adm-input" value="<?php echo esc_attr( (string) get_option( 'eemts_outbound_webhook_url', '' ) ); ?>" placeholder="https://hooks.your-warehouse.org/eemts">
+										<label for="eemts-adm-f-webhook_url" class="eemts-adm-label">Outbound Webhook Endpoint URL (Optional)</label>
+										<input id="eemts-adm-f-webhook_url" type="url" name="webhook_url" class="eemts-adm-input" value="<?php echo esc_attr( (string) get_option( 'eemts_outbound_webhook_url', '' ) ); ?>" placeholder="https://hooks.your-warehouse.org/eemts">
 									</div>
 									<div>
-										<label class="eemts-adm-label">Webhook HMAC-SHA256 Signing Secret</label>
-										<input type="password" name="webhook_secret" class="eemts-adm-input" value="" autocomplete="new-password" placeholder="<?php echo esc_attr( self::secret_placeholder( Crypto::get_secret_option( 'eemts_outbound_webhook_secret', 'EEMTS_WEBHOOK_SECRET' ), 'Enter a signing secret (encrypted at rest)' ) ); ?>">
+										<label for="eemts-adm-f-webhook_secret" class="eemts-adm-label">Webhook HMAC-SHA256 Signing Secret</label>
+										<input id="eemts-adm-f-webhook_secret" type="password" name="webhook_secret" class="eemts-adm-input" value="" autocomplete="new-password" placeholder="<?php echo esc_attr( self::secret_placeholder( Crypto::get_secret_option( 'eemts_outbound_webhook_secret', 'EEMTS_WEBHOOK_SECRET' ), 'Enter a signing secret (encrypted at rest)' ) ); ?>">
 										<label style="display:block;margin-top:6px;font-size:12.5px;"><input type="checkbox" name="webhook_secret_clear" value="1"> Clear saved value</label>
 									</div>
 								</div>
 								<div class="eemts-adm-grid-2" style="gap:14px;margin-bottom:14px;">
 									<div>
-										<label class="eemts-adm-label">Read-Only BI Connector Endpoint</label>
-										<input type="text" class="eemts-adm-input" readonly value="<?php echo esc_attr( rest_url( 'eemts/v1/bi/summary' ) ); ?>">
+										<label for="eemts-adm-f-bi-endpoint" class="eemts-adm-label">Read-Only BI Connector Endpoint</label>
+										<input type="text" id="eemts-adm-f-bi-endpoint" class="eemts-adm-input" readonly value="<?php echo esc_attr( rest_url( 'eemts/v1/bi/summary' ) ); ?>">
 									</div>
 									<div>
-										<label class="eemts-adm-label">BI Connector API Key (<code>X-EEMTS-BI-Key</code> Header)</label>
+										<label for="eemts-adm-f-bi_api_key" class="eemts-adm-label">BI Connector API Key (<code>X-EEMTS-BI-Key</code> Header)</label>
 										<?php $bi_key_saved = Crypto::get_secret_option( 'eemts_bi_connector_key', 'EEMTS_BI_API_KEY' ); ?>
-										<input type="text" name="bi_api_key" class="eemts-adm-input" autocomplete="off" value="<?php echo '' === $bi_key_saved ? esc_attr( wp_generate_password( 32, false ) ) : ''; ?>" placeholder="<?php echo esc_attr( self::secret_placeholder( $bi_key_saved, 'Enter or generate a key' ) ); ?>">
+										<input id="eemts-adm-f-bi_api_key" type="text" name="bi_api_key" class="eemts-adm-input" autocomplete="off" value="<?php echo '' === $bi_key_saved ? esc_attr( wp_generate_password( 32, false ) ) : ''; ?>" placeholder="<?php echo esc_attr( self::secret_placeholder( $bi_key_saved, 'Enter or generate a key' ) ); ?>">
 										<?php if ( '' !== $bi_key_saved ) : ?><div class="eemts-adm-help" style="font-size:12px;margin-top:4px;">The saved key is not shown again. To replace it, enter a new key and update your BI tool.</div><?php endif; ?>
 										<label style="display:block;margin-top:6px;font-size:12.5px;"><input type="checkbox" name="bi_api_key_clear" value="1"> Clear saved value</label>
 									</div>
@@ -1035,17 +1035,17 @@ class AdminMenu {
 
 								<div class="eemts-adm-grid-2" style="margin-bottom:16px;">
 									<div class="eemts-adm-field">
-										<label class="eemts-adm-label">Primary Material Name &amp; Qty / Trainee</label>
+										<label for="eemts-adm-f-primary_material_name" class="eemts-adm-label">Primary Material Name &amp; Qty / Trainee</label>
 										<div class="eemts-adm-input-row">
-											<input type="text" name="primary_material_name" class="eemts-adm-input" style="flex:1;" value="<?php echo esc_attr( (string) ( $ep_data['primary_material_name'] ?? "Teacher's Book (TB)" ) ); ?>" required>
-											<input type="number" step="0.1" min="0" name="primary_per_trainee" class="eemts-adm-input" style="width:90px;" value="<?php echo esc_attr( (string) ( $ep_data['primary_per_trainee'] ?? 1 ) ); ?>">
+											<input id="eemts-adm-f-primary_material_name" type="text" name="primary_material_name" class="eemts-adm-input" style="flex:1;" value="<?php echo esc_attr( (string) ( $ep_data['primary_material_name'] ?? "Teacher's Book (TB)" ) ); ?>" required>
+											<input type="number" step="0.1" min="0" name="primary_per_trainee" aria-label="Primary material quantity per trainee" class="eemts-adm-input" style="width:90px;" value="<?php echo esc_attr( (string) ( $ep_data['primary_per_trainee'] ?? 1 ) ); ?>">
 										</div>
 									</div>
 									<div class="eemts-adm-field">
-										<label class="eemts-adm-label">Secondary Material Name &amp; Qty / Trainee</label>
+										<label for="ep_sec_mat" class="eemts-adm-label">Secondary Material Name &amp; Qty / Trainee</label>
 										<div class="eemts-adm-input-row">
 											<input type="text" id="ep_sec_mat" name="secondary_material_name" class="eemts-adm-input" style="flex:1;" value="<?php echo esc_attr( (string) ( $ep_data['secondary_material_name'] ?? 'Activity Book (AB)' ) ); ?>">
-											<input type="number" step="0.1" min="0" id="ep_sec_ratio" name="secondary_per_trainee" class="eemts-adm-input" style="width:90px;" value="<?php echo esc_attr( (string) ( $ep_data['secondary_per_trainee'] ?? 1 ) ); ?>">
+											<input type="number" step="0.1" min="0" id="ep_sec_ratio" name="secondary_per_trainee" aria-label="Secondary material quantity per trainee" class="eemts-adm-input" style="width:90px;" value="<?php echo esc_attr( (string) ( $ep_data['secondary_per_trainee'] ?? 1 ) ); ?>">
 										</div>
 									</div>
 									<div class="eemts-adm-field" style="grid-column:1 / -1;">
@@ -1072,11 +1072,11 @@ class AdminMenu {
 
 								<div class="eemts-adm-grid-2" style="margin-bottom:16px;">
 									<div class="eemts-adm-field">
-										<label class="eemts-adm-label">Story Rules</label>
-										<div class="eemts-adm-input-row">
+										<label class="eemts-adm-label" id="eemts-adm-story-rules-lbl">Story Rules</label>
+										<div class="eemts-adm-input-row" role="group" aria-labelledby="eemts-adm-story-rules-lbl">
 											<label style="font-size:13px;"><input type="checkbox" name="require_media" value="1" <?php checked( ! isset( $ep_story['require_media'] ) || ! empty( $ep_story['require_media'] ) ); ?>> Require Photo/Media</label>
 											<span style="margin-left:10px;font-size:13px;">Min Words:</span>
-											<input type="number" name="min_words" value="<?php echo esc_attr( (string) ( $ep_story['min_words'] ?? 30 ) ); ?>" min="0" class="eemts-adm-input" style="width:84px;">
+											<input type="number" name="min_words" aria-label="Minimum words per story" value="<?php echo esc_attr( (string) ( $ep_story['min_words'] ?? 30 ) ); ?>" min="0" class="eemts-adm-input" style="width:84px;">
 										</div>
 									</div>
 
@@ -1153,8 +1153,8 @@ class AdminMenu {
 									<input type="hidden" name="action" value="eemts_save_continent">
 									<?php wp_nonce_field( 'eemts_save_continent_nonce' ); ?>
 									<div class="eemts-adm-field">
-										<label class="eemts-adm-label">Continent Name *</label>
-										<input type="text" name="name" class="eemts-adm-input" placeholder="e.g. Middle East" required>
+										<label for="eemts-adm-f-name" class="eemts-adm-label">Continent Name *</label>
+										<input id="eemts-adm-f-name" type="text" name="name" class="eemts-adm-input" placeholder="e.g. Middle East" required>
 									</div>
 									<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm">Save Continent</button>
 								</form>
@@ -1167,16 +1167,16 @@ class AdminMenu {
 									<input type="hidden" name="action" value="eemts_save_region">
 									<?php wp_nonce_field( 'eemts_save_region_nonce' ); ?>
 									<div class="eemts-adm-field">
-										<label class="eemts-adm-label">Parent Continent *</label>
-										<select name="continent_id" class="eemts-adm-select" required>
+										<label for="eemts-adm-f-continent_id" class="eemts-adm-label">Parent Continent *</label>
+										<select id="eemts-adm-f-continent_id" name="continent_id" class="eemts-adm-select" required>
 											<?php foreach ( $flat_continents as $c ) : ?>
 												<option value="<?php echo esc_attr( (string) $c['id'] ); ?>"><?php echo esc_html( $c['name'] ); ?></option>
 											<?php endforeach; ?>
 										</select>
 									</div>
 									<div class="eemts-adm-field">
-										<label class="eemts-adm-label">Region Name *</label>
-										<input type="text" name="name" class="eemts-adm-input" placeholder="e.g. East Africa" required>
+										<label for="eemts-adm-f-name-2" class="eemts-adm-label">Region Name *</label>
+										<input id="eemts-adm-f-name-2" type="text" name="name" class="eemts-adm-input" placeholder="e.g. East Africa" required>
 									</div>
 									<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm">Save Region</button>
 								</form>
@@ -1195,7 +1195,7 @@ class AdminMenu {
 									<input type="hidden" name="nation_id" value="<?php echo esc_attr( (string) ( $edit_nat ? (int) $edit_nat->id : 0 ) ); ?>">
 									<?php wp_nonce_field( 'eemts_save_nation_nonce' ); ?>
 									<div class="eemts-adm-field">
-										<label class="eemts-adm-label">Select World Nation *</label>
+										<label for="eemts_adm_world_nation" class="eemts-adm-label">Select World Nation *</label>
 										<select name="name" id="eemts_adm_world_nation" class="eemts-adm-select" required>
 											<option value="">&mdash; Select Nation &mdash;</option>
 											<?php foreach ( WorldNations::all() as $wn ) : ?>
@@ -1205,7 +1205,7 @@ class AdminMenu {
 									</div>
 									<div class="eemts-adm-grid-2" style="gap:10px;margin-bottom:12px;">
 										<div>
-											<label class="eemts-adm-label">Continent *</label>
+											<label for="eemts_adm_continent" class="eemts-adm-label">Continent *</label>
 											<select name="continent_id" id="eemts_adm_continent" class="eemts-adm-select" required>
 												<?php foreach ( $flat_continents as $c ) : ?>
 													<option value="<?php echo esc_attr( (string) $c['id'] ); ?>" data-cname="<?php echo esc_attr( (string) $c['name'] ); ?>" <?php selected( $edit_nat ? (int) $edit_nat->continent_id : 0, (int) $c['id'] ); ?>><?php echo esc_html( $c['name'] ); ?></option>
@@ -1213,8 +1213,8 @@ class AdminMenu {
 											</select>
 										</div>
 										<div>
-											<label class="eemts-adm-label">Region</label>
-											<select name="region_id" class="eemts-adm-select">
+											<label for="eemts-adm-f-region_id" class="eemts-adm-label">Region</label>
+											<select id="eemts-adm-f-region_id" name="region_id" class="eemts-adm-select">
 												<option value="0">&mdash; General &mdash;</option>
 												<?php foreach ( $flat_regions as $r ) : ?>
 													<option value="<?php echo esc_attr( (string) $r['id'] ); ?>" <?php selected( $edit_nat ? (int) $edit_nat->region_id : 0, (int) $r['id'] ); ?>><?php echo esc_html( $r['continent_name'] . ' › ' . $r['name'] ); ?></option>
@@ -1224,21 +1224,21 @@ class AdminMenu {
 									</div>
 									<input type="hidden" name="iso_code" id="eemts_adm_iso3" value="<?php echo esc_attr( $edit_nat ? (string) $edit_nat->iso_code : '' ); ?>">
 									<div class="eemts-adm-field">
-										<label class="eemts-adm-label">National Director Name *</label>
-										<input type="text" name="nd_name" class="eemts-adm-input" placeholder="Full Name" value="<?php echo esc_attr( $edit_nat ? (string) $edit_nat->nd_name : '' ); ?>" required>
+										<label for="eemts-adm-f-nd_name" class="eemts-adm-label">National Director Name *</label>
+										<input id="eemts-adm-f-nd_name" type="text" name="nd_name" class="eemts-adm-input" placeholder="Full Name" value="<?php echo esc_attr( $edit_nat ? (string) $edit_nat->nd_name : '' ); ?>" required>
 									</div>
 									<div class="eemts-adm-field">
-										<label class="eemts-adm-label">National Director Email *</label>
-										<input type="email" name="nd_email" class="eemts-adm-input" placeholder="nd@nation.org" value="<?php echo esc_attr( $edit_nat ? (string) $edit_nat->nd_email : '' ); ?>" required>
+										<label for="eemts-adm-f-nd_email" class="eemts-adm-label">National Director Email *</label>
+										<input id="eemts-adm-f-nd_email" type="email" name="nd_email" class="eemts-adm-input" placeholder="nd@nation.org" value="<?php echo esc_attr( $edit_nat ? (string) $edit_nat->nd_email : '' ); ?>" required>
 									</div>
 									<div class="eemts-adm-grid-2" style="gap:10px;margin-bottom:14px;">
 										<div>
-											<label class="eemts-adm-label">Nat. Comms Name</label>
-											<input type="text" name="coord_name" class="eemts-adm-input" placeholder="Optional" value="<?php echo esc_attr( $edit_nat ? (string) $edit_nat->coord_name : '' ); ?>">
+											<label for="eemts-adm-f-coord_name" class="eemts-adm-label">Nat. Comms Name</label>
+											<input id="eemts-adm-f-coord_name" type="text" name="coord_name" class="eemts-adm-input" placeholder="Optional" value="<?php echo esc_attr( $edit_nat ? (string) $edit_nat->coord_name : '' ); ?>">
 										</div>
 										<div>
-											<label class="eemts-adm-label">Nat. Comms Email</label>
-											<input type="email" name="coord_email" class="eemts-adm-input" placeholder="Optional" value="<?php echo esc_attr( $edit_nat ? (string) $edit_nat->coord_email : '' ); ?>">
+											<label for="eemts-adm-f-coord_email" class="eemts-adm-label">Nat. Comms Email</label>
+											<input id="eemts-adm-f-coord_email" type="email" name="coord_email" class="eemts-adm-input" placeholder="Optional" value="<?php echo esc_attr( $edit_nat ? (string) $edit_nat->coord_email : '' ); ?>">
 										</div>
 									</div>
 									<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm"><?php echo $edit_nat ? 'Update Nation' : 'Save Nation'; ?></button>
@@ -1299,26 +1299,26 @@ class AdminMenu {
 									<?php wp_nonce_field( 'eemts_save_church_nonce' ); ?>
 									<div class="eemts-adm-grid-2" style="gap:10px;margin-bottom:12px;">
 										<div>
-											<label class="eemts-adm-label">Nation *</label>
-											<select name="nation_id" class="eemts-adm-select" required>
+											<label for="eemts-adm-f-nation_id" class="eemts-adm-label">Nation *</label>
+											<select id="eemts-adm-f-nation_id" name="nation_id" class="eemts-adm-select" required>
 												<?php foreach ( $flat_nations as $fn ) : ?>
 													<option value="<?php echo esc_attr( (string) $fn['id'] ); ?>"><?php echo esc_html( $fn['flag'] . ' ' . $fn['name'] ); ?></option>
 												<?php endforeach; ?>
 											</select>
 										</div>
 										<div>
-											<label class="eemts-adm-label">Local Church Name *</label>
-											<input type="text" name="name" class="eemts-adm-input" placeholder="e.g. Grace Community Church" required>
+											<label for="eemts-adm-f-name-3" class="eemts-adm-label">Local Church Name *</label>
+											<input id="eemts-adm-f-name-3" type="text" name="name" class="eemts-adm-input" placeholder="e.g. Grace Community Church" required>
 										</div>
 									</div>
 									<div class="eemts-adm-grid-2" style="gap:10px;margin-bottom:12px;">
 										<div>
-											<label class="eemts-adm-label">City / Town</label>
-											<input type="text" name="city_town" class="eemts-adm-input" placeholder="e.g. Kampala">
+											<label for="eemts-adm-f-city_town" class="eemts-adm-label">City / Town</label>
+											<input id="eemts-adm-f-city_town" type="text" name="city_town" class="eemts-adm-input" placeholder="e.g. Kampala">
 										</div>
 										<div>
-											<label class="eemts-adm-label">Local Coordinator</label>
-											<input type="text" name="coord_name" class="eemts-adm-input" placeholder="Optional">
+											<label for="eemts-adm-f-coord_name-2" class="eemts-adm-label">Local Coordinator</label>
+											<input id="eemts-adm-f-coord_name-2" type="text" name="coord_name" class="eemts-adm-input" placeholder="Optional">
 										</div>
 									</div>
 									<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm">Save Local Church</button>
@@ -1373,18 +1373,18 @@ class AdminMenu {
 									<?php wp_nonce_field( 'eemts_save_user_nonce' ); ?>
 									<div class="eemts-adm-grid-2" style="gap:12px;margin-bottom:14px;">
 										<div>
-											<label class="eemts-adm-label">Full Name *</label>
+											<label for="eemts_usr_name" class="eemts-adm-label">Full Name *</label>
 											<input type="text" id="eemts_usr_name" name="full_name" class="eemts-adm-input" placeholder="e.g. Jane Doe" required>
 										</div>
 										<div>
-											<label class="eemts-adm-label">Authorized Email *</label>
+											<label for="eemts_usr_email" class="eemts-adm-label">Authorized Email *</label>
 											<input type="email" id="eemts_usr_email" name="email" class="eemts-adm-input" placeholder="leader@eeworks.org" required>
 										</div>
 									</div>
 
 									<div class="eemts-adm-field">
-										<label class="eemts-adm-label">Assign Role(s) &mdash; Select one or more *</label>
-										<div class="eemts-adm-checklist" id="eemts_usr_roles_box">
+										<label class="eemts-adm-label" id="eemts_usr_roles_lbl">Assign Role(s) &mdash; Select one or more *</label>
+										<div class="eemts-adm-checklist" id="eemts_usr_roles_box" role="group" aria-labelledby="eemts_usr_roles_lbl">
 											<?php foreach ( $roles as $rl ) : ?>
 												<label>
 													<input type="checkbox" class="eemts-usr-role-cb" name="roles[]" value="<?php echo esc_attr( (string) $rl['name'] ); ?>">
@@ -1396,7 +1396,7 @@ class AdminMenu {
 
 									<div class="eemts-adm-grid-2" style="gap:12px;margin-bottom:16px;">
 										<div>
-											<label class="eemts-adm-label">Jurisdiction Scope(s)</label>
+											<label for="eemts_usr_scopes" class="eemts-adm-label">Jurisdiction Scope(s)</label>
 											<select id="eemts_usr_scopes" name="jurisdiction_scope[]" multiple size="5" class="eemts-adm-select" style="height:auto;">
 												<option value="All">Global (All Continents)</option>
 												<?php foreach ( $flat_continents as $c ) : ?>
@@ -1415,7 +1415,7 @@ class AdminMenu {
 											<p class="eemts-adm-help">Hold Ctrl/Cmd to select multiple.</p>
 										</div>
 										<div>
-											<label class="eemts-adm-label">Program Access</label>
+											<label for="eemts_usr_progs" class="eemts-adm-label">Program Access</label>
 											<select id="eemts_usr_progs" name="program_ids[]" multiple size="5" class="eemts-adm-select" style="height:auto;">
 												<option value="0" selected>All EE Programs</option>
 												<?php foreach ( (array) $programs as $p ) : ?>
@@ -1442,12 +1442,12 @@ class AdminMenu {
 									<input type="hidden" name="action" value="eemts_save_role">
 									<?php wp_nonce_field( 'eemts_save_role_nonce' ); ?>
 									<div class="eemts-adm-field">
-										<label class="eemts-adm-label">Role Name *</label>
-										<input type="text" name="role_name" class="eemts-adm-input" placeholder="e.g. Youth Evangelism Specialist" required>
+										<label for="eemts-adm-f-role_name" class="eemts-adm-label">Role Name *</label>
+										<input id="eemts-adm-f-role_name" type="text" name="role_name" class="eemts-adm-input" placeholder="e.g. Youth Evangelism Specialist" required>
 									</div>
 									<div class="eemts-adm-field">
-										<label class="eemts-adm-label">Default Hierarchy Tier</label>
-										<select name="scope_level" class="eemts-adm-select">
+										<label for="eemts-adm-f-scope_level" class="eemts-adm-label">Default Hierarchy Tier</label>
+										<select id="eemts-adm-f-scope_level" name="scope_level" class="eemts-adm-select">
 											<option value="nation">Nation (Tier 4)</option>
 											<option value="region">Region (Tier 3)</option>
 											<option value="continent">Continent (Tier 2)</option>
@@ -1455,8 +1455,8 @@ class AdminMenu {
 										</select>
 									</div>
 									<div class="eemts-adm-field">
-										<label class="eemts-adm-label">Capabilities</label>
-										<div class="eemts-adm-checklist">
+										<label class="eemts-adm-label" id="eemts-adm-role-caps-lbl">Capabilities</label>
+										<div class="eemts-adm-checklist" role="group" aria-labelledby="eemts-adm-role-caps-lbl">
 											<label><input type="checkbox" name="can_edit_records" value="1"> Create &amp; Edit Workshops / Implementations</label>
 											<label><input type="checkbox" name="can_approve_records" value="1"> Approve / Flag Records</label>
 											<label><input type="checkbox" name="can_view_reports" value="1"> View Executive Reports &amp; Analytics</label>
@@ -1695,24 +1695,24 @@ class AdminMenu {
 								<?php wp_nonce_field( 'eemts_save_inventory_nonce' ); ?>
 								<div class="eemts-adm-grid-3" style="margin-bottom:16px;">
 									<div>
-										<label class="eemts-adm-label">Nation *</label>
-										<select name="nation_id" class="eemts-adm-select" required>
+										<label for="eemts-adm-f-nation_id-2" class="eemts-adm-label">Nation *</label>
+										<select id="eemts-adm-f-nation_id-2" name="nation_id" class="eemts-adm-select" required>
 											<?php foreach ( $flat_nations as $fn ) : ?>
 												<option value="<?php echo esc_attr( (string) $fn['id'] ); ?>"><?php echo esc_html( $fn['flag'] . ' ' . $fn['name'] ); ?></option>
 											<?php endforeach; ?>
 										</select>
 									</div>
 									<div>
-										<label class="eemts-adm-label">Training Program *</label>
-										<select name="program_id" class="eemts-adm-select" required>
+										<label for="eemts-adm-f-program_id" class="eemts-adm-label">Training Program *</label>
+										<select id="eemts-adm-f-program_id" name="program_id" class="eemts-adm-select" required>
 											<?php foreach ( (array) $programs as $p ) : ?>
 												<option value="<?php echo esc_attr( (string) $p->id ); ?>"><?php echo esc_html( (string) $p->name ); ?></option>
 											<?php endforeach; ?>
 										</select>
 									</div>
 									<div>
-										<label class="eemts-adm-label">Material Type *</label>
-										<select name="material_type" class="eemts-adm-select" required>
+										<label for="eemts-adm-f-material_type" class="eemts-adm-label">Material Type *</label>
+										<select id="eemts-adm-f-material_type" name="material_type" class="eemts-adm-select" required>
 											<option value="TB">Primary Material (Teacher's Book / Guide)</option>
 											<option value="AB" selected>Secondary Material (Activity Book / Workbook)</option>
 										</select>
@@ -1720,8 +1720,8 @@ class AdminMenu {
 								</div>
 								<div class="eemts-adm-grid-2" style="margin-bottom:18px;">
 									<div>
-										<label class="eemts-adm-label">Language *</label>
-										<select name="language" class="eemts-adm-select" required>
+										<label for="eemts-adm-f-language" class="eemts-adm-label">Language *</label>
+										<select id="eemts-adm-f-language" name="language" class="eemts-adm-select" required>
 											<?php foreach ( \EEMTS\I18n\Translator::get_all_ministry_languages() as $grp_lbl => $lang_list ) : ?>
 												<optgroup label="<?php echo esc_attr( $grp_lbl ); ?>">
 													<?php foreach ( $lang_list as $l_opt ) : ?>
@@ -1732,8 +1732,8 @@ class AdminMenu {
 										</select>
 									</div>
 									<div>
-										<label class="eemts-adm-label">Initial Stock Quantity *</label>
-										<input type="number" name="init_qty" class="eemts-adm-input" min="0" value="500" required>
+										<label for="eemts-adm-f-init_qty" class="eemts-adm-label">Initial Stock Quantity *</label>
+										<input id="eemts-adm-f-init_qty" type="number" name="init_qty" class="eemts-adm-input" min="0" value="500" required>
 									</div>
 								</div>
 								<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary">Save Stock Allocation</button>
@@ -1816,7 +1816,7 @@ class AdminMenu {
 								<div class="imp-wiz-pane" data-wiz-pane="1">
 									<div class="eemts-adm-grid-3" style="margin-bottom:16px;">
 										<div>
-											<label class="eemts-adm-label">Target EEMTS Dataset *</label>
+											<label for="imp-target-dataset" class="eemts-adm-label">Target EEMTS Dataset *</label>
 											<select name="target_dataset" id="imp-target-dataset" class="eemts-adm-select">
 												<optgroup label="Ministry Operations &amp; Stock">
 													<option value="workshops">1. Workshops (Training Events)</option>
@@ -1834,7 +1834,7 @@ class AdminMenu {
 											</select>
 										</div>
 										<div>
-											<label class="eemts-adm-label">Default EE Training Program</label>
+											<label for="imp-default-program" class="eemts-adm-label">Default EE Training Program</label>
 											<select name="default_program_id" id="imp-default-program" class="eemts-adm-select">
 												<?php foreach ( (array) $programs as $pr ) : ?>
 													<option value="<?php echo esc_attr( (string) $pr->id ); ?>" <?php selected( 'HFK', (string) $pr->code_prefix ); ?>><?php echo esc_html( (string) $pr->name . ' (' . strtoupper( (string) $pr->category ) . ')' ); ?></option>
@@ -1842,7 +1842,7 @@ class AdminMenu {
 											</select>
 										</div>
 										<div>
-											<label class="eemts-adm-label">Fallback Nation (If Row Has No Nation)</label>
+											<label for="imp-default-nation" class="eemts-adm-label">Fallback Nation (If Row Has No Nation)</label>
 											<select name="default_nation" id="imp-default-nation" class="eemts-adm-select">
 												<option value="">Auto-Detect From Row</option>
 												<?php foreach ( $flat_nations as $fn ) : ?>
@@ -1860,8 +1860,8 @@ class AdminMenu {
 												<div class="eemts-adm-help" style="margin:2px 0 0;"><code>INIT &lt;Language&gt; TB/AB</code> imports initial stock; <code>CURR &lt;Language&gt; TB/AB</code> is recognized as calculated current stock and ignored. Nations or languages with <code>0</code> stock are excluded completely so nations add stock at setup or via manual allocation.</div>
 											</div>
 											<div style="min-width:240px;">
-												<label class="eemts-adm-label" style="margin-bottom:4px;">Stock Quantity Update Mode</label>
-												<select name="inventory_import_mode" class="eemts-adm-select">
+												<label for="eemts-adm-f-inventory_import_mode" class="eemts-adm-label" style="margin-bottom:4px;">Stock Quantity Update Mode</label>
+												<select id="eemts-adm-f-inventory_import_mode" name="inventory_import_mode" class="eemts-adm-select">
 													<option value="replace">Set / Replace Initial Opening Stock</option>
 													<option value="add">Add Quantity to Existing Initial Stock</option>
 												</select>
@@ -1875,7 +1875,7 @@ class AdminMenu {
 
 									<div class="eemts-adm-grid-2" style="margin-bottom:16px;">
 										<div>
-											<label class="eemts-adm-label">Server-Side Google Sheets Fetch (URL or Sheet ID)</label>
+											<label for="imp-gsheet-url" class="eemts-adm-label">Server-Side Google Sheets Fetch (URL or Sheet ID)</label>
 											<div class="eemts-adm-input-row">
 												<input type="text" name="gsheet_url" id="imp-gsheet-url" class="eemts-adm-input" style="flex:1;" placeholder="https://docs.google.com/spreadsheets/d/...">
 												<input type="text" name="gsheet_tab" id="imp-gsheet-tab" class="eemts-adm-input" style="width:150px;" placeholder="Tab (e.g. Inventory_Master)">
@@ -1884,14 +1884,14 @@ class AdminMenu {
 											<div class="eemts-adm-help">Fetches via WordPress server using your Google Service Account or shared link (zero browser CORS errors).</div>
 										</div>
 										<div>
-											<label class="eemts-adm-label">Or Upload CSV / TSV File</label>
+											<label for="imp-csv-file" class="eemts-adm-label">Or Upload CSV / TSV File</label>
 											<input type="file" name="csv_file" id="imp-csv-file" accept=".csv,.tsv,.txt" class="eemts-adm-input">
 											<div class="eemts-adm-help">Supports UTF-8 CSV or tab-separated rows copied directly from Google Sheets / Excel.</div>
 										</div>
 									</div>
 
 									<div class="eemts-adm-field">
-										<label class="eemts-adm-label">Spreadsheet / CSV Rows (Header Row + Data Rows) *</label>
+										<label for="imp-raw-csv" class="eemts-adm-label">Spreadsheet / CSV Rows (Header Row + Data Rows) *</label>
 										<textarea name="raw_csv_data" id="imp-raw-csv" rows="6" class="eemts-adm-textarea" style="font-family:monospace;font-size:12px;" placeholder="Paste CSV or tab-separated rows from Google Sheets (or click Download Sample CSV above)..."></textarea>
 									</div>
 
@@ -1919,7 +1919,7 @@ class AdminMenu {
 									<div id="imp-column-mapper-grid" class="eemts-adm-grid-3" style="margin-bottom:16px;"></div>
 
 									<div class="eemts-adm-field" id="imp-drive-mode-wrap">
-										<label class="eemts-adm-label">Google Drive Story &amp; Media Import Mode</label>
+										<label for="imp-drive-mode" class="eemts-adm-label">Google Drive Story &amp; Media Import Mode</label>
 										<select name="drive_story_mode" id="imp-drive-mode" class="eemts-adm-select" style="max-width:460px;">
 											<option value="link_and_record">Create Story Record + Direct Drive Thumbnail &amp; Folder Link</option>
 											<option value="skip">Do Not Import Drive Links</option>
@@ -2014,15 +2014,15 @@ class AdminMenu {
 
 									<div class="eemts-adm-grid-3" style="gap:10px;margin-bottom:14px;">
 										<div>
-											<label class="eemts-adm-label">SMTP Host</label>
+											<label for="eemts_smtp_host" class="eemts-adm-label">SMTP Host</label>
 											<input type="text" id="eemts_smtp_host" name="smtp_host" class="eemts-adm-input" value="<?php echo esc_attr( $mail_cfg['host'] ); ?>" placeholder="smtp.gmail.com">
 										</div>
 										<div>
-											<label class="eemts-adm-label">Port</label>
+											<label for="eemts_smtp_port" class="eemts-adm-label">Port</label>
 											<input type="number" id="eemts_smtp_port" name="smtp_port" class="eemts-adm-input" value="<?php echo esc_attr( (string) $mail_cfg['port'] ); ?>" placeholder="587">
 										</div>
 										<div>
-											<label class="eemts-adm-label">Encryption</label>
+											<label for="eemts_smtp_enc" class="eemts-adm-label">Encryption</label>
 											<select id="eemts_smtp_enc" name="smtp_encryption" class="eemts-adm-select">
 												<option value="tls" <?php selected( $mail_cfg['encryption'], 'tls' ); ?>>STARTTLS (587)</option>
 												<option value="ssl" <?php selected( $mail_cfg['encryption'], 'ssl' ); ?>>SSL/TLS (465)</option>
@@ -2033,27 +2033,27 @@ class AdminMenu {
 
 									<div class="eemts-adm-grid-2" style="gap:10px;margin-bottom:14px;">
 										<div>
-											<label class="eemts-adm-label">SMTP Username</label>
-											<input type="text" name="smtp_username" class="eemts-adm-input" value="<?php echo esc_attr( $mail_cfg['username'] ); ?>" autocomplete="off">
+											<label for="eemts-adm-f-smtp_username" class="eemts-adm-label">SMTP Username</label>
+											<input id="eemts-adm-f-smtp_username" type="text" name="smtp_username" class="eemts-adm-input" value="<?php echo esc_attr( $mail_cfg['username'] ); ?>" autocomplete="off">
 										</div>
 										<div>
-											<label class="eemts-adm-label">SMTP Password / App Password</label>
-											<input type="password" name="smtp_password" class="eemts-adm-input" value="" placeholder="<?php echo ! empty( $mail_cfg['password'] ) ? '•••••••••••• (Stored Encrypted — leave blank to keep)' : 'Enter SMTP password'; ?>" autocomplete="new-password">
+											<label for="eemts-adm-f-smtp_password" class="eemts-adm-label">SMTP Password / App Password</label>
+											<input id="eemts-adm-f-smtp_password" type="password" name="smtp_password" class="eemts-adm-input" value="" placeholder="<?php echo ! empty( $mail_cfg['password'] ) ? '•••••••••••• (Stored Encrypted — leave blank to keep)' : 'Enter SMTP password'; ?>" autocomplete="new-password">
 										</div>
 									</div>
 
 									<div class="eemts-adm-grid-3" style="gap:10px;margin-bottom:12px;">
 										<div>
-											<label class="eemts-adm-label">From Name</label>
-											<input type="text" name="mail_from_name" class="eemts-adm-input" value="<?php echo esc_attr( $mail_cfg['from_name'] ); ?>">
+											<label for="eemts-adm-f-mail_from_name" class="eemts-adm-label">From Name</label>
+											<input id="eemts-adm-f-mail_from_name" type="text" name="mail_from_name" class="eemts-adm-input" value="<?php echo esc_attr( $mail_cfg['from_name'] ); ?>">
 										</div>
 										<div>
-											<label class="eemts-adm-label">From Email</label>
-											<input type="email" name="mail_from_email" class="eemts-adm-input" value="<?php echo esc_attr( $mail_cfg['from_email'] ); ?>">
+											<label for="eemts-adm-f-mail_from_email" class="eemts-adm-label">From Email</label>
+											<input id="eemts-adm-f-mail_from_email" type="email" name="mail_from_email" class="eemts-adm-input" value="<?php echo esc_attr( $mail_cfg['from_email'] ); ?>">
 										</div>
 										<div>
-											<label class="eemts-adm-label">Reply-To Email</label>
-											<input type="email" name="mail_reply_to" class="eemts-adm-input" value="<?php echo esc_attr( $mail_cfg['reply_to'] ); ?>" placeholder="communications@eeworks.org">
+											<label for="eemts-adm-f-mail_reply_to" class="eemts-adm-label">Reply-To Email</label>
+											<input id="eemts-adm-f-mail_reply_to" type="email" name="mail_reply_to" class="eemts-adm-input" value="<?php echo esc_attr( $mail_cfg['reply_to'] ); ?>" placeholder="communications@eeworks.org">
 										</div>
 									</div>
 
@@ -2061,16 +2061,16 @@ class AdminMenu {
 										<div style="font-size:12px;font-weight:700;color:#231f20;margin-bottom:8px;">High-Availability Failover &amp; Async Queue (Optional)</div>
 										<div class="eemts-adm-grid-3" style="gap:8px;margin-bottom:8px;">
 											<div>
-												<label class="eemts-adm-label">Backup SMTP Host</label>
-												<input type="text" name="failover_host" class="eemts-adm-input" value="<?php echo esc_attr( $mail_cfg['failover_host'] ); ?>" placeholder="smtp-relay.brevo.com">
+												<label for="eemts-adm-f-failover_host" class="eemts-adm-label">Backup SMTP Host</label>
+												<input id="eemts-adm-f-failover_host" type="text" name="failover_host" class="eemts-adm-input" value="<?php echo esc_attr( $mail_cfg['failover_host'] ); ?>" placeholder="smtp-relay.brevo.com">
 											</div>
 											<div>
-												<label class="eemts-adm-label">Backup Port</label>
-												<input type="number" name="failover_port" class="eemts-adm-input" value="<?php echo esc_attr( (string) $mail_cfg['failover_port'] ); ?>">
+												<label for="eemts-adm-f-failover_port" class="eemts-adm-label">Backup Port</label>
+												<input id="eemts-adm-f-failover_port" type="number" name="failover_port" class="eemts-adm-input" value="<?php echo esc_attr( (string) $mail_cfg['failover_port'] ); ?>">
 											</div>
 											<div>
-												<label class="eemts-adm-label">Backup Encryption</label>
-												<select name="failover_enc" class="eemts-adm-select">
+												<label for="eemts-adm-f-failover_enc" class="eemts-adm-label">Backup Encryption</label>
+												<select id="eemts-adm-f-failover_enc" name="failover_enc" class="eemts-adm-select">
 													<option value="tls" <?php selected( $mail_cfg['failover_enc'], 'tls' ); ?>>STARTTLS</option>
 													<option value="ssl" <?php selected( $mail_cfg['failover_enc'], 'ssl' ); ?>>SSL/TLS</option>
 													<option value="none" <?php selected( $mail_cfg['failover_enc'], 'none' ); ?>>None</option>
@@ -2079,12 +2079,12 @@ class AdminMenu {
 										</div>
 										<div class="eemts-adm-grid-2" style="gap:8px;margin-bottom:8px;">
 											<div>
-												<label class="eemts-adm-label">Backup Username</label>
-												<input type="text" name="failover_user" class="eemts-adm-input" value="<?php echo esc_attr( $mail_cfg['failover_user'] ); ?>">
+												<label for="eemts-adm-f-failover_user" class="eemts-adm-label">Backup Username</label>
+												<input id="eemts-adm-f-failover_user" type="text" name="failover_user" class="eemts-adm-input" value="<?php echo esc_attr( $mail_cfg['failover_user'] ); ?>">
 											</div>
 											<div>
-												<label class="eemts-adm-label">Backup Password</label>
-												<input type="password" name="failover_pass" class="eemts-adm-input" value="" placeholder="<?php echo ! empty( $mail_cfg['failover_pass'] ) ? '•••••••••••• (Encrypted — leave blank to keep)' : 'Optional'; ?>" autocomplete="new-password">
+												<label for="eemts-adm-f-failover_pass" class="eemts-adm-label">Backup Password</label>
+												<input id="eemts-adm-f-failover_pass" type="password" name="failover_pass" class="eemts-adm-input" value="" placeholder="<?php echo ! empty( $mail_cfg['failover_pass'] ) ? '•••••••••••• (Encrypted — leave blank to keep)' : 'Optional'; ?>" autocomplete="new-password">
 											</div>
 										</div>
 										<label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#231f20;cursor:pointer;">
@@ -2113,8 +2113,8 @@ class AdminMenu {
 									<input type="hidden" name="template_key" value="welcome">
 									<?php wp_nonce_field( 'eemts_test_mail_nonce' ); ?>
 									<div class="eemts-adm-field">
-										<label class="eemts-adm-label">Recipient Test Email *</label>
-										<input type="email" name="test_email" class="eemts-adm-input" value="<?php echo esc_attr( (string) get_option( 'admin_email', '' ) ); ?>" required>
+										<label for="eemts-adm-f-test_email" class="eemts-adm-label">Recipient Test Email *</label>
+										<input id="eemts-adm-f-test_email" type="email" name="test_email" class="eemts-adm-input" value="<?php echo esc_attr( (string) get_option( 'admin_email', '' ) ); ?>" required>
 									</div>
 									<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary" style="width:100%;">
 										<i data-lucide="send" class="eemts-adm-icon-xs"></i>
@@ -2608,44 +2608,44 @@ class AdminMenu {
 
 								<div class="eemts-adm-grid-2" style="margin-bottom:16px;">
 									<div>
-										<label class="eemts-adm-label">Translation Engine</label>
-										<select name="translate_provider" class="eemts-adm-select">
+										<label for="eemts-adm-f-translate_provider" class="eemts-adm-label">Translation Engine</label>
+										<select id="eemts-adm-f-translate_provider" name="translate_provider" class="eemts-adm-select">
 											<option value="gemini" <?php selected( $cur_provider, 'gemini' ); ?>>Gemini LLM (Google AI Studio — Recommended)</option>
 											<option value="google_v2" <?php selected( $cur_provider, 'google_v2' ); ?>>Google Cloud Translation API v2</option>
 											<option value="ollama" <?php selected( $cur_provider, 'ollama' ); ?>>Self-Hosted Ollama / OpenAI-Compatible Endpoint</option>
 										</select>
 									</div>
 									<div>
-										<label class="eemts-adm-label">API Key (Gemini or Google Cloud)</label>
-										<input type="password" name="translate_api_key" class="eemts-adm-input" value="" autocomplete="new-password" placeholder="<?php echo esc_attr( self::secret_placeholder( Crypto::get_secret_option( Translator::OPTION_API_KEY, 'EEMTS_TRANSLATE_API_KEY' ), 'AIza... (encrypted at rest)' ) ); ?>">
+										<label for="eemts-adm-f-translate_api_key" class="eemts-adm-label">API Key (Gemini or Google Cloud)</label>
+										<input id="eemts-adm-f-translate_api_key" type="password" name="translate_api_key" class="eemts-adm-input" value="" autocomplete="new-password" placeholder="<?php echo esc_attr( self::secret_placeholder( Crypto::get_secret_option( Translator::OPTION_API_KEY, 'EEMTS_TRANSLATE_API_KEY' ), 'AIza... (encrypted at rest)' ) ); ?>">
 										<label style="display:block;margin-top:6px;font-size:12.5px;"><input type="checkbox" name="translate_api_key_clear" value="1"> Clear saved value</label>
 									</div>
 								</div>
 
 								<div class="eemts-adm-grid-3" style="margin-bottom:16px;">
 									<div>
-										<label class="eemts-adm-label">Gemini Model</label>
-										<input type="text" name="gemini_model" class="eemts-adm-input" value="<?php echo esc_attr( $cur_gem_model ); ?>">
+										<label for="eemts-adm-f-gemini_model" class="eemts-adm-label">Gemini Model</label>
+										<input id="eemts-adm-f-gemini_model" type="text" name="gemini_model" class="eemts-adm-input" value="<?php echo esc_attr( $cur_gem_model ); ?>">
 									</div>
 									<div>
-										<label class="eemts-adm-label">Ollama Endpoint URL</label>
-										<input type="url" name="ollama_url" class="eemts-adm-input" value="<?php echo esc_attr( $cur_ollama_url ); ?>" placeholder="http://your-vps:11434/v1/chat/completions">
+										<label for="eemts-adm-f-ollama_url" class="eemts-adm-label">Ollama Endpoint URL</label>
+										<input id="eemts-adm-f-ollama_url" type="url" name="ollama_url" class="eemts-adm-input" value="<?php echo esc_attr( $cur_ollama_url ); ?>" placeholder="http://your-vps:11434/v1/chat/completions">
 									</div>
 									<div>
-										<label class="eemts-adm-label">Ollama Model</label>
-										<input type="text" name="ollama_model" class="eemts-adm-input" value="<?php echo esc_attr( $cur_ollama_mod ); ?>" placeholder="qwen3:14b">
+										<label for="eemts-adm-f-ollama_model" class="eemts-adm-label">Ollama Model</label>
+										<input id="eemts-adm-f-ollama_model" type="text" name="ollama_model" class="eemts-adm-input" value="<?php echo esc_attr( $cur_ollama_mod ); ?>" placeholder="qwen3:14b">
 									</div>
 								</div>
 
 								<div class="eemts-adm-field">
-									<label class="eemts-adm-label">EE Protected Terminology Glossary (<?php echo esc_html( (string) count( $official_entries ) ); ?> Official EEI Rules Active)</label>
-									<textarea name="ee_glossary" rows="8" class="eemts-adm-textarea is-code"><?php echo esc_textarea( $cur_glossary ); ?></textarea>
+									<label for="eemts-adm-f-ee_glossary" class="eemts-adm-label">EE Protected Terminology Glossary (<?php echo esc_html( (string) count( $official_entries ) ); ?> Official EEI Rules Active)</label>
+									<textarea id="eemts-adm-f-ee_glossary" name="ee_glossary" rows="8" class="eemts-adm-textarea is-code"><?php echo esc_textarea( $cur_glossary ); ?></textarea>
 									<p class="eemts-adm-help">Enforces official EEI terminology across all 9 portal languages (e.g., <code>Dr. D. James Kennedy</code>, <code>1962</code> / <code>1972</code>, <code>OJT</code>, <code>Clinic</code>, <code>XEE®</code>, <code>HFK</code>, <code>DC</code>, <code>SYF</code>, <code>EE4G</code>, <code>DR Congo-East</code> / <code>DR Congo-West</code>).</p>
 								</div>
 
 								<div class="eemts-adm-field">
-									<label class="eemts-adm-label">EE LLM System Prompt</label>
-									<textarea name="ee_system_prompt" rows="5" class="eemts-adm-textarea is-code"><?php echo esc_textarea( $cur_sys_prompt ); ?></textarea>
+									<label for="eemts-adm-f-ee_system_prompt" class="eemts-adm-label">EE LLM System Prompt</label>
+									<textarea id="eemts-adm-f-ee_system_prompt" name="ee_system_prompt" rows="5" class="eemts-adm-textarea is-code"><?php echo esc_textarea( $cur_sys_prompt ); ?></textarea>
 								</div>
 
 								<div style="margin-top:18px;">
@@ -2812,14 +2812,14 @@ class AdminMenu {
 								</div>
 
 								<div class="eemts-adm-field">
-									<label class="eemts-adm-label">Master Google Drive Folder ID (Active Story Archive)</label>
-									<input type="text" name="master_folder_id" class="eemts-adm-input" value="<?php echo esc_attr( $bk_stats['masterFolderId'] ); ?>">
+									<label for="eemts-adm-f-master_folder_id" class="eemts-adm-label">Master Google Drive Folder ID (Active Story Archive)</label>
+									<input id="eemts-adm-f-master_folder_id" type="text" name="master_folder_id" class="eemts-adm-input" value="<?php echo esc_attr( $bk_stats['masterFolderId'] ); ?>">
 								</div>
 
 								<div class="eemts-adm-field">
-									<label class="eemts-adm-label">Google Service Account JSON</label>
+									<label for="eemts-adm-f-service_json" class="eemts-adm-label">Google Service Account JSON</label>
 									<?php $sa_json_saved = Crypto::get_secret_option( DriveBackupWorker::OPTION_SERVICE_JSON, 'EEMTS_DRIVE_SERVICE_JSON' ); ?>
-									<textarea name="service_json" rows="6" class="eemts-adm-textarea is-code" placeholder="<?php echo esc_attr( self::service_json_placeholder( $sa_json_saved ) ); ?>"></textarea>
+									<textarea id="eemts-adm-f-service_json" name="service_json" rows="6" class="eemts-adm-textarea is-code" placeholder="<?php echo esc_attr( self::service_json_placeholder( $sa_json_saved ) ); ?>"></textarea>
 										<label style="display:block;margin-top:6px;font-size:12.5px;"><input type="checkbox" name="service_json_clear" value="1"> Clear saved value</label>
 									<p class="eemts-adm-help">Encrypted at rest (AES-256-CBC). Optionally set <code>EEMTS_DRIVE_SERVICE_JSON</code> in <code>wp-config.php</code>.</p>
 								</div>
@@ -3961,9 +3961,9 @@ class AdminMenu {
 							+ '<div style="font-size:11px;color:var(--ee-muted);margin-bottom:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'
 							+ (sampleVal ? ('Sample: <code style="color:#231f20;">' + escImp(sampleVal) + '</code>') : 'Sample: <em>(empty in row 1)</em>')
 							+ '</div>'
-							+ '<label style="display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#003595;margin-bottom:3px;">Target EEMTS Database Column:</label>'
+							+ '<label for="imp-col-sel-' + idx + '" style="display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#003595;margin-bottom:3px;">Target EEMTS Database Column:</label>'
 							+ '<input type="hidden" name="col_header[' + idx + ']" value="' + escImp(h) + '">'
-							+ '<select name="' + fieldName + '" class="eemts-adm-select imp-col-sel">' + optsHtml + '</select>'
+							+ '<select id="imp-col-sel-' + idx + '" name="' + fieldName + '" class="eemts-adm-select imp-col-sel">' + optsHtml + '</select>'
 							+ '</div>';
 					}).join('');
 

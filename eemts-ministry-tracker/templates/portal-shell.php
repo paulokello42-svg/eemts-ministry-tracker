@@ -372,7 +372,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 							</div>
 						</div>
 					</div>
-					<div id="eemts-auth-error" class="eemts-auth-error mt-3" style="display:none;"></div>
+					<div id="eemts-auth-error" class="eemts-auth-error mt-3" style="display:none;" role="alert"></div>
 				</div>
 			</div>
 		</div>
@@ -1364,7 +1364,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 									<div class="row g-2">
 										<div class="col-md-6"><input type="text" class="form-control form-control-sm eemts-pill-input" id="adm-u-name" placeholder="Full Name *" required></div>
 										<div class="col-md-6"><input type="email" class="form-control form-control-sm eemts-pill-input" id="adm-u-email" placeholder="Email Address *" required></div>
-										<div class="col-12"><label class="form-label small fw-semibold mb-1">Assign Role(s) <span class="text-muted fw-normal">(Hold Ctrl/Cmd to select multiple)</span></label><select class="form-select form-select-sm" id="adm-u-role" multiple size="4" style="border-radius:12px;" required></select></div>
+										<div class="col-12"><label for="adm-u-role" class="form-label small fw-semibold mb-1">Assign Role(s) <span class="text-muted fw-normal">(Hold Ctrl/Cmd to select multiple)</span></label><select class="form-select form-select-sm" id="adm-u-role" multiple size="4" style="border-radius:12px;" required></select></div>
 										<div class="col-md-6"><input type="text" class="form-control form-control-sm eemts-pill-input" id="adm-u-scope" placeholder="Scope (e.g. East Africa or Uganda, Kenya)" required></div>
 										<div class="col-12 mt-2"><button type="submit" class="btn btn-sm eemts-btn-primary fw-semibold px-3">Save User Access</button></div>
 									</div>
@@ -1425,12 +1425,12 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</main>
 
 	<!-- MODAL 0: MINISTRY HEALTH GLOSSARY -->
-	<div class="modal fade" id="eemtsHealthGlossaryModal" tabindex="-1" aria-hidden="true">
+	<div class="modal fade" id="eemtsHealthGlossaryModal" tabindex="-1" aria-hidden="true" aria-labelledby="eemtsHealthGlossaryModal-title">
 		<div class="modal-dialog modal-lg modal-dialog-centered">
 			<div class="modal-content eemts-modal-content">
 				<div class="modal-header">
 					<div>
-						<h5 class="modal-title fw-semibold mb-0" data-i18n="Ministry Health Glossary">Ministry Health &amp; Leaderboard Glossary</h5>
+						<h5 id="eemtsHealthGlossaryModal-title" class="modal-title fw-semibold mb-0" data-i18n="Ministry Health Glossary">Ministry Health &amp; Leaderboard Glossary</h5>
 					</div>
 					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 				</div>
@@ -1481,12 +1481,12 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</div>
 
 	<!-- MODAL 1: ADD / EDIT WORKSHOP -->
-	<div class="modal fade" id="eemtsWorkshopModal" tabindex="-1" data-bs-backdrop="static">
+	<div class="modal fade" id="eemtsWorkshopModal" tabindex="-1" data-bs-backdrop="static" aria-labelledby="ws-modal-title">
 		<div class="modal-dialog modal-lg">
 			<div class="modal-content eemts-modal-content">
 				<div class="modal-header">
 					<h5 class="modal-title fw-semibold" id="ws-modal-title">Add Workshop</h5>
-					<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 				</div>
 				<div class="modal-body">
 					<form id="eemtsWorkshopForm">
@@ -1494,46 +1494,46 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 						<input type="hidden" id="ws-code" value="">
 						<div class="row g-3">
 							<div class="col-md-6">
-								<label class="form-label small fw-bold">Training Program *</label>
+								<label for="ws-program" class="form-label small fw-bold">Training Program *</label>
 								<select class="form-select" id="ws-program" required></select>
 							</div>
 							<div class="col-md-6">
-								<label class="form-label small fw-bold">Nation *</label>
+								<label for="ws-nation" class="form-label small fw-bold">Nation *</label>
 								<select class="form-select" id="ws-nation" required></select>
 							</div>
 							<div class="col-md-6">
-								<label class="form-label small fw-bold">Start Date *</label>
+								<label for="ws-start" class="form-label small fw-bold">Start Date *</label>
 								<input type="date" class="form-control" id="ws-start" required>
 							</div>
 							<div class="col-md-6">
-								<label class="form-label small fw-bold">End Date *</label>
+								<label for="ws-end" class="form-label small fw-bold">End Date *</label>
 								<input type="date" class="form-control" id="ws-end" required>
 							</div>
 							<div class="col-md-6">
-								<label class="form-label small fw-bold">Host Church / Organization *</label>
+								<label for="ws-host" class="form-label small fw-bold">Host Church / Organization *</label>
 								<input type="text" class="form-control" id="ws-host" required>
 							</div>
 							<div class="d-none">
 								<select class="form-select" id="ws-zone"><option value="0">Default</option></select>
 							</div>
 							<div class="col-md-6">
-								<label class="form-label small fw-bold">Location / City *</label>
+								<label for="ws-location" class="form-label small fw-bold">Location / City *</label>
 								<input type="text" class="form-control" id="ws-location" required>
 							</div>
 							<div class="col-md-4">
-								<label class="form-label small fw-bold">Churches Represented *</label>
+								<label for="ws-churches" class="form-label small fw-bold">Churches Represented *</label>
 								<input type="number" class="form-control" id="ws-churches" min="0" value="1" required>
 							</div>
 							<div class="col-md-4">
-								<label class="form-label small fw-bold" id="ws-lbl-participants">Trainees *</label>
+								<label for="ws-participants" class="form-label small fw-bold" id="ws-lbl-participants">Trainees *</label>
 								<input type="number" class="form-control" id="ws-participants" min="0" value="0" required>
 							</div>
 							<div class="col-md-4">
-								<label class="form-label small fw-bold">Material Language *</label>
+								<label for="ws-language" class="form-label small fw-bold">Material Language *</label>
 								<select class="form-select eemts-language-select" id="ws-language" required><option value="English (US)">English (US)</option></select>
 							</div>
 							<div class="col-md-6">
-								<label class="form-label small fw-bold">Workshop Status *</label>
+								<label for="ws-status" class="form-label small fw-bold">Workshop Status *</label>
 								<select class="form-select fw-bold" id="ws-status" required>
 									<option value="Scheduled">Scheduled</option>
 									<option value="Confirmed">Confirmed</option>
@@ -1549,19 +1549,19 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 							<div class="small text-muted mb-2" id="ws-mat-box-sub">Enter materials supplied from national ministry stock (deducted from warehouse inventory).</div>
 							<div class="row g-2">
 								<div class="col-md-4">
-									<label class="form-label small fw-bold" id="ws-lbl-primary-mat">Primary Material Used</label>
+									<label for="ws-tb-used" class="form-label small fw-bold" id="ws-lbl-primary-mat">Primary Material Used</label>
 									<input type="number" class="form-control" id="ws-tb-used" min="0" value="0">
 								</div>
 								<div class="col-md-4">
-									<label class="form-label small fw-bold" id="ws-lbl-secondary-mat">Secondary Material Used</label>
+									<label for="ws-ab-used" class="form-label small fw-bold" id="ws-lbl-secondary-mat">Secondary Material Used</label>
 									<input type="number" class="form-control" id="ws-ab-used" min="0" value="0">
 								</div>
 								<div class="col-md-4" id="ws-ab-impl-col">
-									<label class="form-label small fw-bold" id="ws-lbl-impl-mat">AB Implementation</label>
+									<label for="ws-ab-impl" class="form-label small fw-bold" id="ws-lbl-impl-mat">AB Implementation</label>
 									<input type="number" class="form-control" id="ws-ab-impl" min="0" value="0">
 								</div>
 								<div class="col-md-4" id="ws-trainee-paid-col" style="display:none;">
-									<label class="form-label small fw-bold" id="ws-lbl-trainee-paid">Books Paid by Trainee</label>
+									<label for="ws-trainee-paid-books" class="form-label small fw-bold" id="ws-lbl-trainee-paid">Books Paid by Trainee</label>
 									<input type="number" class="form-control" id="ws-trainee-paid-books" min="0" value="0">
 								</div>
 							</div>
@@ -1583,21 +1583,21 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 								</div>
 								<div class="row g-2 mb-2">
 									<div class="col-md-7">
-										<label class="form-label small fw-bold mb-1">Story Archetype <span class="text-danger">*</span></label>
+										<label for="ws-story-type" class="form-label small fw-bold mb-1">Story Archetype <span class="text-danger">*</span></label>
 										<select class="form-select eemts-studio-select" id="ws-story-type"></select>
 									</div>
 									<div class="col-md-5">
-										<label class="form-label small fw-bold mb-1">Main Subject</label>
+										<label for="ws-story-role" class="form-label small fw-bold mb-1">Main Subject</label>
 										<select class="form-select eemts-studio-select" id="ws-story-role"></select>
 									</div>
 								</div>
 								<div class="row g-2 mb-2">
 									<div class="col-md-6">
-										<label class="form-label small fw-bold mb-1">Story Headline <span class="text-muted fw-normal">(Optional)</span></label>
+										<label for="ws-story-title" class="form-label small fw-bold mb-1">Story Headline <span class="text-muted fw-normal">(Optional)</span></label>
 										<input type="text" class="form-control eemts-studio-input" id="ws-story-title" placeholder="Short memorable headline...">
 									</div>
 									<div class="col-md-6">
-										<label class="form-label small fw-bold mb-1">Direct Pull-Quote <span class="text-muted fw-normal">(Optional)</span></label>
+										<label for="ws-story-quote" class="form-label small fw-bold mb-1">Direct Pull-Quote <span class="text-muted fw-normal">(Optional)</span></label>
 										<input type="text" class="form-control eemts-studio-input" id="ws-story-quote" placeholder="Exact memorable sentence spoken...">
 									</div>
 								</div>
@@ -1619,7 +1619,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 								</div>
 								<div class="mb-2">
 									<div class="d-flex justify-content-between align-items-center mb-1">
-										<label class="form-label small fw-bold mb-0">Authentic Written Story (min. 30 words) <span class="text-danger">*</span></label>
+										<label for="ws-story-caption" class="form-label small fw-bold mb-0">Authentic Written Story (min. 30 words) <span class="text-danger">*</span></label>
 										<button type="button" class="eemts-mic-btn" id="ws-story-mic" title="Speak your story"><i data-lucide="mic" class="eemts-icon-xs"></i></button>
 									</div>
 									<textarea class="form-control" id="ws-story-caption" rows="3" placeholder="Tell us in your own words what God did..."></textarea>
@@ -1633,12 +1633,12 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 								</div>
 								<div class="row g-2 mb-2">
 									<div class="col-md-6">
-										<label class="form-label small fw-bold">Step 2: Photos / Pictures <span class="text-danger">*</span></label>
+										<label for="ws-story-photos" class="form-label small fw-bold">Step 2: Photos / Pictures <span class="text-danger">*</span></label>
 										<input type="file" class="form-control form-control-sm" id="ws-story-photos" multiple accept="image/jpeg,image/png,image/webp,image/gif">
 										<div id="ws-story-photo-prev" class="d-flex flex-wrap gap-1 mt-1"></div>
 									</div>
 									<div class="col-md-6">
-										<label class="form-label small fw-bold">Step 3: Video Upload <span class="eemts-badge-gray">Optional</span></label>
+										<label for="ws-story-videos" class="form-label small fw-bold">Step 3: Video Upload <span class="eemts-badge-gray">Optional</span></label>
 										<input type="file" class="form-control form-control-sm" id="ws-story-videos" multiple accept="video/mp4,video/quicktime,video/webm">
 										<div class="small text-muted mt-1" id="ws-story-video-info">Separate optional video field (max 40MB total)</div>
 									</div>
@@ -1665,7 +1665,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 						</div>
 
 						<div id="ws-cancel-box" class="mt-3" style="display:none;">
-							<label class="form-label small fw-bold text-danger">Cancellation Reason *</label>
+							<label for="ws-cancel-reason" class="form-label small fw-bold text-danger">Cancellation Reason *</label>
 							<textarea class="form-control" id="ws-cancel-reason" rows="2"></textarea>
 						</div>
 					</form>
@@ -1679,12 +1679,12 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</div>
 
 	<!-- MODAL 2: ADD / EDIT IMPLEMENTATION -->
-	<div class="modal fade" id="eemtsImplModal" tabindex="-1" data-bs-backdrop="static">
+	<div class="modal fade" id="eemtsImplModal" tabindex="-1" data-bs-backdrop="static" aria-labelledby="impl-modal-title">
 		<div class="modal-dialog modal-lg">
 			<div class="modal-content eemts-modal-content">
 				<div class="modal-header">
 					<h5 class="modal-title fw-semibold" id="impl-modal-title">Add Implementation</h5>
-					<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 				</div>
 				<div class="modal-body">
 					<form id="eemtsImplForm">
@@ -1692,62 +1692,62 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 						<input type="hidden" id="impl-code" value="">
 						<div class="row g-3">
 							<div class="col-md-6">
-								<label class="form-label small fw-bold">Training Program *</label>
+								<label for="impl-program" class="form-label small fw-bold">Training Program *</label>
 								<select class="form-select" id="impl-program" required></select>
 							</div>
 							<div class="col-md-6">
-								<label class="form-label small fw-bold">Nation *</label>
+								<label for="impl-nation" class="form-label small fw-bold">Nation *</label>
 								<select class="form-select" id="impl-nation" required></select>
 							</div>
 							<div class="col-md-6">
-								<label class="form-label small fw-bold">Local Church *</label>
+								<label for="impl-church" class="form-label small fw-bold">Local Church *</label>
 								<input type="text" class="form-control" id="impl-church" required>
 							</div>
 							<div class="d-none">
 								<select class="form-select" id="impl-zone"><option value="0">Default</option></select>
 							</div>
 							<div class="col-md-6">
-								<label class="form-label small fw-bold">Location *</label>
+								<label for="impl-location" class="form-label small fw-bold">Location *</label>
 								<input type="text" class="form-control" id="impl-location" required>
 							</div>
 							<div class="col-md-6">
-								<label class="form-label small fw-bold">Source Training Workshop (Funnel Link)</label>
+								<label for="impl-source-ws" class="form-label small fw-bold">Source Training Workshop (Funnel Link)</label>
 								<select class="form-select" id="impl-source-ws"><option value="">— Optional: Link Originating Workshop —</option></select>
 							</div>
 							<div class="col-md-6">
-								<label class="form-label small fw-bold">Curriculum Level / Track</label>
+								<label for="impl-curriculum-level" class="form-label small fw-bold">Curriculum Level / Track</label>
 								<select class="form-select" id="impl-curriculum-level"><option value="0">Standard Program Level</option></select>
 							</div>
 							<div class="col-md-4">
-								<label class="form-label small fw-bold">Local Coordinator</label>
+								<label for="impl-coord-name" class="form-label small fw-bold">Local Coordinator</label>
 								<input type="text" class="form-control" id="impl-coord-name">
 							</div>
 							<div class="col-md-4">
-								<label class="form-label small fw-bold">Coordinator Phone</label>
+								<label for="impl-coord-phone" class="form-label small fw-bold">Coordinator Phone</label>
 								<input type="text" class="form-control" id="impl-coord-phone">
 							</div>
 							<div class="col-md-4">
-								<label class="form-label small fw-bold">Coordinator Email</label>
+								<label for="impl-coord-email" class="form-label small fw-bold">Coordinator Email</label>
 								<input type="email" class="form-control" id="impl-coord-email">
 							</div>
 							<div class="col-md-3">
-								<label class="form-label small fw-bold">Semester *</label>
+								<label for="impl-semester" class="form-label small fw-bold">Semester *</label>
 								<input type="text" class="form-control" id="impl-semester" value="1" required>
 							</div>
 							<div class="col-md-3">
-								<label class="form-label small fw-bold">Language *</label>
+								<label for="impl-language" class="form-label small fw-bold">Language *</label>
 								<select class="form-select eemts-language-select" id="impl-language" required><option value="English (US)">English (US)</option></select>
 							</div>
 							<div class="col-md-3">
-								<label class="form-label small fw-bold">Start Date *</label>
+								<label for="impl-start" class="form-label small fw-bold">Start Date *</label>
 								<input type="date" class="form-control" id="impl-start" required>
 							</div>
 							<div class="col-md-3">
-								<label class="form-label small fw-bold">Graduation Date *</label>
+								<label for="impl-grad-date" class="form-label small fw-bold">Graduation Date *</label>
 								<input type="date" class="form-control" id="impl-grad-date" required>
 							</div>
 							<div class="col-md-4">
-								<label class="form-label small fw-bold">Status *</label>
+								<label for="impl-status" class="form-label small fw-bold">Status *</label>
 								<select class="form-select fw-bold" id="impl-status" required>
 									<option value="Scheduled">Scheduled</option>
 									<option value="Currently Ongoing">Currently Ongoing</option>
@@ -1756,38 +1756,38 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 								</select>
 							</div>
 							<div class="col-md-4">
-								<label class="form-label small fw-bold" id="impl-lbl-target">Target Participants *</label>
+								<label for="impl-target" class="form-label small fw-bold" id="impl-lbl-target">Target Participants *</label>
 								<input type="number" class="form-control" id="impl-target" min="0" value="0" required>
 							</div>
 							<div class="col-md-4">
-								<label class="form-label small fw-bold" id="impl-lbl-enrolled">Actual Enrolled</label>
+								<label for="impl-enrolled" class="form-label small fw-bold" id="impl-lbl-enrolled">Actual Enrolled</label>
 								<input type="number" class="form-control" id="impl-enrolled" min="0" value="0">
 							</div>
 							<div class="col-md-4">
-								<label class="form-label small fw-bold" id="impl-lbl-grad">Actually Graduated</label>
+								<label for="impl-grad" class="form-label small fw-bold" id="impl-lbl-grad">Actually Graduated</label>
 								<input type="number" class="form-control" id="impl-grad" min="0" value="0">
 							</div>
 							<div class="col-md-4" id="impl-nat-issued-flag-col" style="display:none;">
-								<label class="form-label small fw-bold">Issued by National Ministry?</label>
+								<label for="impl-nat-issued-flag" class="form-label small fw-bold">Issued by National Ministry?</label>
 								<select class="form-select" id="impl-nat-issued-flag">
 									<option value="No">No (Self-Funded / Church Supplied)</option>
 									<option value="Yes">Yes (National Ministry Supplied)</option>
 								</select>
 							</div>
 							<div class="col-md-4" id="impl-ab-issued-col">
-								<label class="form-label small fw-bold" id="impl-lbl-ab-issued">Materials Issued</label>
+								<label for="impl-ab-issued" class="form-label small fw-bold" id="impl-lbl-ab-issued">Materials Issued</label>
 								<input type="number" class="form-control" id="impl-ab-issued" min="0" value="0">
 							</div>
 							<div class="col-md-4" id="impl-ab-used-col">
-								<label class="form-label small fw-bold" id="impl-lbl-ab-used">Materials Used</label>
+								<label for="impl-ab-used" class="form-label small fw-bold" id="impl-lbl-ab-used">Materials Used</label>
 								<input type="number" class="form-control" id="impl-ab-used" min="0" value="0">
 							</div>
 							<div class="col-12" id="impl-stock-check-hint" style="display:none;"></div>
 						</div>
 
 						<div id="impl-grad-box" class="eemts-card p-3 mt-3" style="display:none;">
-							<label class="form-label small fw-bold eemts-text-blue">Continuing to Next Semester?</label>
-							<div class="d-flex flex-wrap gap-3 mb-2">
+							<label class="form-label small fw-bold eemts-text-blue" id="impl-cont-lbl">Continuing to Next Semester?</label>
+							<div class="d-flex flex-wrap gap-3 mb-2" role="radiogroup" aria-labelledby="impl-cont-lbl">
 								<div class="form-check">
 									<input class="form-check-input" type="radio" name="implContinuing" id="impl-cont-yes" value="Yes">
 									<label class="form-check-label small fw-bold" for="impl-cont-yes">Yes &mdash; Auto-schedule Next Semester</label>
@@ -1801,11 +1801,11 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 								<i data-lucide="check-circle-2" class="eemts-icon-xs me-1"></i> <span id="impl-next-sem-already-text">Next semester implementation already scheduled.</span>
 							</div>
 							<div id="impl-next-sem-box" class="row g-2 mt-1" style="display:none;">
-								<div class="col-6 col-md-2"><label class="form-label small">Next Sem # *</label><input type="text" class="form-control form-control-sm" id="impl-next-sem" value="2"></div>
-								<div class="col-6 col-md-3"><label class="form-label small">Next Start *</label><input type="date" class="form-control form-control-sm" id="impl-next-start"></div>
-								<div class="col-6 col-md-3"><label class="form-label small">Next Grad Date</label><input type="date" class="form-control form-control-sm" id="impl-next-dist"></div>
-								<div class="col-6 col-md-2"><label class="form-label small">Next Target</label><input type="number" class="form-control form-control-sm" id="impl-next-target" min="0" value="0"></div>
-								<div class="col-6 col-md-2"><label class="form-label small">Next Books</label><input type="number" class="form-control form-control-sm" id="impl-next-ab" min="0" value="0"></div>
+								<div class="col-6 col-md-2"><label for="impl-next-sem" class="form-label small">Next Sem # *</label><input type="text" class="form-control form-control-sm" id="impl-next-sem" value="2"></div>
+								<div class="col-6 col-md-3"><label for="impl-next-start" class="form-label small">Next Start *</label><input type="date" class="form-control form-control-sm" id="impl-next-start"></div>
+								<div class="col-6 col-md-3"><label for="impl-next-dist" class="form-label small">Next Grad Date</label><input type="date" class="form-control form-control-sm" id="impl-next-dist"></div>
+								<div class="col-6 col-md-2"><label for="impl-next-target" class="form-label small">Next Target</label><input type="number" class="form-control form-control-sm" id="impl-next-target" min="0" value="0"></div>
+								<div class="col-6 col-md-2"><label for="impl-next-ab" class="form-label small">Next Books</label><input type="number" class="form-control form-control-sm" id="impl-next-ab" min="0" value="0"></div>
 							</div>
 						</div>
 
@@ -1825,21 +1825,21 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 								</div>
 								<div class="row g-2 mb-2">
 									<div class="col-md-7">
-										<label class="form-label small fw-bold mb-1">Story Archetype <span class="text-danger">*</span></label>
+										<label for="impl-story-type" class="form-label small fw-bold mb-1">Story Archetype <span class="text-danger">*</span></label>
 										<select class="form-select eemts-studio-select" id="impl-story-type"></select>
 									</div>
 									<div class="col-md-5">
-										<label class="form-label small fw-bold mb-1">Main Subject</label>
+										<label for="impl-story-role" class="form-label small fw-bold mb-1">Main Subject</label>
 										<select class="form-select eemts-studio-select" id="impl-story-role"></select>
 									</div>
 								</div>
 								<div class="row g-2 mb-2">
 									<div class="col-md-6">
-										<label class="form-label small fw-bold mb-1">Story Headline <span class="text-muted fw-normal">(Optional)</span></label>
+										<label for="impl-story-title" class="form-label small fw-bold mb-1">Story Headline <span class="text-muted fw-normal">(Optional)</span></label>
 										<input type="text" class="form-control eemts-studio-input" id="impl-story-title" placeholder="Short memorable headline...">
 									</div>
 									<div class="col-md-6">
-										<label class="form-label small fw-bold mb-1">Direct Pull-Quote <span class="text-muted fw-normal">(Optional)</span></label>
+										<label for="impl-story-quote" class="form-label small fw-bold mb-1">Direct Pull-Quote <span class="text-muted fw-normal">(Optional)</span></label>
 										<input type="text" class="form-control eemts-studio-input" id="impl-story-quote" placeholder="Exact memorable sentence spoken...">
 									</div>
 								</div>
@@ -1861,7 +1861,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 								</div>
 								<div class="mb-2">
 									<div class="d-flex justify-content-between align-items-center mb-1">
-										<label class="form-label small fw-bold mb-0">Authentic Written Story (min. 30 words) <span class="text-danger">*</span></label>
+										<label for="impl-story-caption" class="form-label small fw-bold mb-0">Authentic Written Story (min. 30 words) <span class="text-danger">*</span></label>
 										<button type="button" class="eemts-mic-btn" id="impl-story-mic" title="Speak your story"><i data-lucide="mic" class="eemts-icon-xs"></i></button>
 									</div>
 									<textarea class="form-control" id="impl-story-caption" rows="3" placeholder="Tell us in your own words what God did..."></textarea>
@@ -1875,12 +1875,12 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 								</div>
 								<div class="row g-2 mb-2">
 									<div class="col-md-6">
-										<label class="form-label small fw-bold">Step 2: Photos / Pictures <span class="text-danger">*</span></label>
+										<label for="impl-story-photos" class="form-label small fw-bold">Step 2: Photos / Pictures <span class="text-danger">*</span></label>
 										<input type="file" class="form-control form-control-sm" id="impl-story-photos" multiple accept="image/jpeg,image/png,image/webp,image/gif">
 										<div id="impl-story-photo-prev" class="d-flex flex-wrap gap-1 mt-1"></div>
 									</div>
 									<div class="col-md-6">
-										<label class="form-label small fw-bold">Step 3: Video Upload <span class="eemts-badge-gray">Optional</span></label>
+										<label for="impl-story-videos" class="form-label small fw-bold">Step 3: Video Upload <span class="eemts-badge-gray">Optional</span></label>
 										<input type="file" class="form-control form-control-sm" id="impl-story-videos" multiple accept="video/mp4,video/quicktime,video/webm">
 										<div class="small text-muted mt-1" id="impl-story-video-info">Separate optional video field (max 40MB total)</div>
 									</div>
@@ -1907,7 +1907,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 						</div>
 
 						<div id="impl-reason-box" class="mt-3" style="display:none;">
-							<label class="form-label small fw-bold text-danger">Obstacle / Halt Reason *</label>
+							<label for="impl-reason" class="form-label small fw-bold text-danger">Obstacle / Halt Reason *</label>
 							<textarea class="form-control" id="impl-reason" rows="2"></textarea>
 						</div>
 					</form>
@@ -1921,7 +1921,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</div>
 
 	<!-- MODAL 3: EE STORY STUDIO & EDITORIAL STORY READER -->
-	<div class="modal fade" id="eemtsStoryModal" tabindex="-1">
+	<div class="modal fade" id="eemtsStoryModal" tabindex="-1" aria-labelledby="eemts-story-modal-title">
 		<div class="modal-dialog modal-xl modal-dialog-scrollable">
 			<div class="modal-content eemts-modal-content">
 				<div class="modal-header">
@@ -1938,11 +1938,11 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</div>
 
 	<!-- MODAL 3B: EE STORY COACHING FULL PLAYBOOK (22 ILLUSTRATED GUIDES) -->
-	<div class="modal fade" id="eemtsCoachPlaybookModal" tabindex="-1" aria-hidden="true">
+	<div class="modal fade" id="eemtsCoachPlaybookModal" tabindex="-1" aria-hidden="true" aria-labelledby="eemtsCoachPlaybookModal-title">
 		<div class="modal-dialog modal-xl modal-dialog-scrollable">
 			<div class="modal-content eemts-modal-content">
 				<div class="modal-header">
-					<h5 class="modal-title fw-semibold d-flex align-items-center gap-2">
+					<h5 id="eemtsCoachPlaybookModal-title" class="modal-title fw-semibold d-flex align-items-center gap-2">
 						<i data-lucide="book-open" class="eemts-icon-sm"></i>
 						<span>EE Story Coaching — Complete Field Playbook (30 Guides)</span>
 					</h5>
@@ -1960,12 +1960,12 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</div>
 
 	<!-- MODAL 4: REQUEST HOPE FOR KIDS EXTERNAL RESTOCK -->
-	<div class="modal fade" id="eemtsRestockModal" tabindex="-1">
+	<div class="modal fade" id="eemtsRestockModal" tabindex="-1" aria-labelledby="eemtsRestockModal-title">
 		<div class="modal-dialog">
 			<div class="modal-content eemts-modal-content">
 				<div class="modal-header">
-					<h5 class="modal-title fw-semibold">Request Hope for Kids Material Restock</h5>
-					<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+					<h5 id="eemtsRestockModal-title" class="modal-title fw-semibold">Request Hope for Kids Material Restock</h5>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 				</div>
 				<div class="modal-body">
 					<div class="eemts-tan-callout p-2 px-3 small mb-3">
@@ -1973,15 +1973,15 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 					</div>
 					<form id="eemtsRestockForm">
 						<div class="mb-2">
-							<label class="form-label small fw-bold">Nation *</label>
+							<label for="rs-nation" class="form-label small fw-bold">Nation *</label>
 							<select class="form-select" id="rs-nation" required></select>
 						</div>
 						<div class="mb-2">
-							<label class="form-label small fw-bold">Training Program (Hope for Kids Only) *</label>
+							<label for="rs-program" class="form-label small fw-bold">Training Program (Hope for Kids Only) *</label>
 							<select class="form-select" id="rs-program" required></select>
 						</div>
 						<div class="mb-2">
-							<label class="form-label small fw-bold">Material Type *</label>
+							<label for="rs-mat-type" class="form-label small fw-bold">Material Type *</label>
 							<select class="form-select" id="rs-mat-type" required>
 								<option value="TB">Teacher's Book (TB)</option>
 								<option value="AB" selected>Activity Book (AB)</option>
@@ -1989,16 +1989,16 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 						</div>
 						<div class="row g-2 mb-2">
 							<div class="col-6">
-								<label class="form-label small fw-bold">Language *</label>
+								<label for="rs-language" class="form-label small fw-bold">Language *</label>
 								<select class="form-select eemts-language-select" id="rs-language" required><option value="English (US)">English (US)</option></select>
 							</div>
 							<div class="col-6">
-								<label class="form-label small fw-bold">Quantity *</label>
+								<label for="rs-qty" class="form-label small fw-bold">Quantity *</label>
 								<input type="number" class="form-control" id="rs-qty" min="1" value="500" required>
 							</div>
 						</div>
 						<div class="mb-2">
-							<label class="form-label small fw-bold">Justification / Distribution Plan *</label>
+							<label for="rs-notes" class="form-label small fw-bold">Justification / Distribution Plan *</label>
 							<textarea class="form-control" id="rs-notes" rows="2" placeholder="Specify upcoming Hope for Kids workshops or church implementations..." required></textarea>
 						</div>
 					</form>
@@ -2012,12 +2012,12 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</div>
 
 	<!-- MODAL 10: ADD BOOKS TO LOCAL NATION INVENTORY (ND DIRECT / IFW APPROVAL-GATED) -->
-	<div class="modal fade" id="eemtsAddBooksModal" tabindex="-1">
+	<div class="modal fade" id="eemtsAddBooksModal" tabindex="-1" aria-labelledby="eemtsAddBooksModal-title">
 		<div class="modal-dialog">
 			<div class="modal-content eemts-modal-content">
 				<div class="modal-header">
-					<h5 class="modal-title fw-semibold">Add Books to Nation Inventory</h5>
-					<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+					<h5 id="eemtsAddBooksModal-title" class="modal-title fw-semibold">Add Books to Nation Inventory</h5>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 				</div>
 				<div class="modal-body">
 					<div class="eemts-tan-callout p-2 px-3 small mb-3" id="add-books-role-notice">
@@ -2025,15 +2025,15 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 					</div>
 					<form id="eemtsAddBooksForm">
 						<div class="mb-2">
-							<label class="form-label small fw-bold">Nation *</label>
+							<label for="ab-nation" class="form-label small fw-bold">Nation *</label>
 							<select class="form-select" id="ab-nation" required></select>
 						</div>
 						<div class="mb-2">
-							<label class="form-label small fw-bold">Training Program *</label>
+							<label for="ab-program" class="form-label small fw-bold">Training Program *</label>
 							<select class="form-select" id="ab-program" required></select>
 						</div>
 						<div class="mb-2">
-							<label class="form-label small fw-bold">Book / Material Type *</label>
+							<label for="ab-mat-type" class="form-label small fw-bold">Book / Material Type *</label>
 							<select class="form-select" id="ab-mat-type" required>
 								<option value="TB">Primary Material (TB)</option>
 								<option value="AB" selected>Secondary Material (AB)</option>
@@ -2041,16 +2041,16 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 						</div>
 						<div class="row g-2 mb-2">
 							<div class="col-6">
-								<label class="form-label small fw-bold">Language *</label>
+								<label for="ab-language" class="form-label small fw-bold">Language *</label>
 								<select class="form-select eemts-language-select" id="ab-language" required><option value="English (US)">English (US)</option></select>
 							</div>
 							<div class="col-6">
-								<label class="form-label small fw-bold">Quantity of Books *</label>
+								<label for="ab-qty" class="form-label small fw-bold">Quantity of Books *</label>
 								<input type="number" class="form-control" id="ab-qty" min="1" value="100" required>
 							</div>
 						</div>
 						<div class="mb-2">
-							<label class="form-label small fw-bold">Source / Justification Note *</label>
+							<label for="ab-notes" class="form-label small fw-bold">Source / Justification Note *</label>
 							<textarea class="form-control" id="ab-notes" rows="2" placeholder="e.g., Local print run batch #2, National office stock intake..." required></textarea>
 						</div>
 					</form>
@@ -2064,17 +2064,17 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</div>
 
 	<!-- MODAL 11: MANAGE OFFERED PROGRAMS MID-YEAR (NATIONAL DIRECTOR) -->
-	<div class="modal fade" id="eemtsManageProgramsModal" tabindex="-1">
+	<div class="modal fade" id="eemtsManageProgramsModal" tabindex="-1" aria-labelledby="eemtsManageProgramsModal-title">
 		<div class="modal-dialog modal-dialog-scrollable">
 			<div class="modal-content eemts-modal-content">
 				<div class="modal-header">
-					<h5 class="modal-title fw-semibold">Manage Nation's Offered Training Programs</h5>
-					<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+					<h5 id="eemtsManageProgramsModal-title" class="modal-title fw-semibold">Manage Nation's Offered Training Programs</h5>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 				</div>
 				<div class="modal-body">
 					<p class="small text-muted mb-2">Add newly launched training programs to your nation mid-year. Programs with existing workshops or implementations are protected from removal.</p>
 					<div class="mb-3">
-						<label class="form-label small fw-bold">Nation *</label>
+						<label for="mp-nation" class="form-label small fw-bold">Nation *</label>
 						<select class="form-select" id="mp-nation"></select>
 					</div>
 					<div id="mp-programs-list" class="d-flex flex-column gap-2"></div>
@@ -2088,12 +2088,12 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</div>
 
 	<!-- MODAL 12: CONTINENTAL HOPE FOR KIDS PROJECT MANAGER — NEXT-STEPS GUIDANCE TOOL -->
-	<div class="modal fade" id="eemtsHfkGuidanceModal" tabindex="-1">
+	<div class="modal fade" id="eemtsHfkGuidanceModal" tabindex="-1" aria-labelledby="eemtsHfkGuidanceModal-title">
 		<div class="modal-dialog modal-lg modal-dialog-centered">
 			<div class="modal-content eemts-modal-content">
 				<div class="modal-header">
-					<h5 class="modal-title fw-semibold">Continental Hope for Kids &mdash; Approval &amp; Next-Steps Guidance Tool</h5>
-					<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+					<h5 id="eemtsHfkGuidanceModal-title" class="modal-title fw-semibold">Continental Hope for Kids &mdash; Approval &amp; Next-Steps Guidance Tool</h5>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 				</div>
 				<div class="modal-body">
 					<div class="bg-white border rounded-3 p-3 mb-3 small" id="hfk-guid-summary"></div>
@@ -2101,7 +2101,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 						<input type="hidden" id="hfk-guid-code">
 						<div class="row g-3 mb-3">
 							<div class="col-md-6">
-								<label class="form-label small fw-bold">Approval Decision / Stage *</label>
+								<label for="hfk-guid-action" class="form-label small fw-bold">Approval Decision / Stage *</label>
 								<select class="form-select" id="hfk-guid-action" required>
 									<option value="Approved - Guidance Sent">Approve &amp; Issue Next-Steps Guidance</option>
 									<option value="In Production">Approve &amp; Mark In Production / Printing</option>
@@ -2110,7 +2110,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 								</select>
 							</div>
 							<div class="col-md-6">
-								<label class="form-label small fw-bold">Fulfillment Pathway Template</label>
+								<label for="hfk-guid-pathway" class="form-label small fw-bold">Fulfillment Pathway Template</label>
 								<select class="form-select" id="hfk-guid-pathway">
 									<option value="Continental Hub Shipment & Waybill">1. Continental Hub Shipment &amp; Waybill</option>
 									<option value="Local Print Authorization & Print Files">2. Local Print Authorization &amp; Print Files</option>
@@ -2121,17 +2121,17 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 						</div>
 						<div class="row g-3 mb-3">
 							<div class="col-md-6">
-								<label class="form-label small fw-bold">Expected Delivery / Fulfillment Window</label>
+								<label for="hfk-guid-window" class="form-label small fw-bold">Expected Delivery / Fulfillment Window</label>
 								<input type="text" class="form-control" id="hfk-guid-window" placeholder="e.g., 2–3 weeks (By 20 Dec 2026)">
 							</div>
 							<div class="col-md-6">
-								<label class="form-label small fw-bold">Waybill / Print Batch / Reference Code</label>
+								<label for="hfk-guid-tracking" class="form-label small fw-bold">Waybill / Print Batch / Reference Code</label>
 								<input type="text" class="form-control" id="hfk-guid-tracking" placeholder="e.g., DHL-88412 or HFK-PRINT-UG04">
 							</div>
 						</div>
 						<div class="mb-2">
 							<div class="d-flex justify-content-between align-items-center mb-1">
-								<label class="form-label small fw-bold mb-0">Next-Steps Guidance for the Nation *</label>
+								<label for="hfk-guid-steps" class="form-label small fw-bold mb-0">Next-Steps Guidance for the Nation *</label>
 								<button type="button" class="btn btn-sm eemts-btn-outline py-0 px-2" id="hfk-guid-fill-preset">Insert Pathway Template</button>
 							</div>
 							<textarea class="form-control" id="hfk-guid-steps" rows="4" required placeholder="Provide clear action steps for the National Director and Fieldworker (customs clearance, local printer contact, pickup coordinator, accountability report)..."></textarea>
@@ -2147,12 +2147,12 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</div>
 
 	<!-- Branded Confirmation Modal -->
-	<div class="modal fade" id="eemtsConfirmModal" tabindex="-1" aria-hidden="true">
+	<div class="modal fade" id="eemtsConfirmModal" tabindex="-1" aria-hidden="true" aria-labelledby="eemts-confirm-title">
 		<div class="modal-dialog modal-dialog-centered">
 			<div class="modal-content eemts-modal-content">
 				<div class="modal-header">
 					<h6 class="modal-title fw-semibold" id="eemts-confirm-title">Please Confirm</h6>
-					<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 				</div>
 				<div class="modal-body small" id="eemts-confirm-body"></div>
 				<div class="modal-footer py-2">
@@ -2167,7 +2167,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	<div id="eemts-toast-container" class="eemts-toast-host position-fixed bottom-0 end-0 p-3" style="z-index:1090;"></div>
 
 	<!-- MODAL 5: USER PROFILE (Photo, First/Last Name, Nation w/ Flag, Role, Email, Phone w/ Country Code) -->
-	<div class="modal fade" id="eemtsProfileModal" tabindex="-1" aria-hidden="true">
+	<div class="modal fade" id="eemtsProfileModal" tabindex="-1" aria-hidden="true" aria-labelledby="eemts-prof-modal-heading">
 		<div class="modal-dialog modal-dialog-centered modal-lg">
 			<div class="modal-content eemts-modal-content">
 				<div class="modal-header">
@@ -2207,31 +2207,31 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 								</div>
 								<div class="row g-3">
 									<div class="col-6">
-										<label class="form-label small fw-bold">First Name *</label>
+										<label for="prof-first-name" class="form-label small fw-bold">First Name *</label>
 										<input type="text" class="form-control" id="prof-first-name" required>
 									</div>
 									<div class="col-6">
-										<label class="form-label small fw-bold">Last Name *</label>
+										<label for="prof-last-name" class="form-label small fw-bold">Last Name *</label>
 										<input type="text" class="form-control" id="prof-last-name" required>
 									</div>
 									<div class="col-12">
-										<label class="form-label small fw-bold">Nation</label>
+										<label for="prof-nation" class="form-label small fw-bold">Nation</label>
 										<select class="form-select" id="prof-nation"></select>
 									</div>
 									<div class="col-6">
-										<label class="form-label small fw-bold">Leadership Role</label>
+										<label for="prof-role" class="form-label small fw-bold">Leadership Role</label>
 										<input type="text" class="form-control bg-white" id="prof-role" readonly>
 									</div>
 									<div class="col-6">
-										<label class="form-label small fw-bold">Email Address</label>
+										<label for="prof-email" class="form-label small fw-bold">Email Address</label>
 										<input type="email" class="form-control bg-white" id="prof-email" readonly>
 									</div>
 									<div class="col-5">
-										<label class="form-label small fw-bold">Country Code</label>
+										<label for="prof-phone-code" class="form-label small fw-bold">Country Code</label>
 										<select class="form-select" id="prof-phone-code"></select>
 									</div>
 									<div class="col-7">
-										<label class="form-label small fw-bold">Phone Number</label>
+										<label for="prof-phone-number" class="form-label small fw-bold">Phone Number</label>
 										<input type="tel" class="form-control" id="prof-phone-number" placeholder="700 123 456">
 									</div>
 								</div>
@@ -2248,11 +2248,11 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 								<div class="text-muted small mb-2">Update your personal 4-digit PIN used on every sign-in.</div>
 								<div class="row g-2 align-items-end">
 									<div class="col-4">
-										<label class="form-label small fw-semibold mb-1">Current PIN</label>
+										<label for="eemts-set-cur-pin" class="form-label small fw-semibold mb-1">Current PIN</label>
 										<input type="password" id="eemts-set-cur-pin" class="form-control form-control-sm text-center eemts-tabular" maxlength="4" inputmode="numeric" placeholder="••••">
 									</div>
 									<div class="col-4">
-										<label class="form-label small fw-semibold mb-1">New 4-Digit PIN</label>
+										<label for="eemts-set-new-pin" class="form-label small fw-semibold mb-1">New 4-Digit PIN</label>
 										<input type="password" id="eemts-set-new-pin" class="form-control form-control-sm text-center eemts-tabular" maxlength="4" inputmode="numeric" placeholder="••••">
 									</div>
 									<div class="col-4">
@@ -2330,15 +2330,15 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 								<div class="fw-bold small text-dark mb-2">Workspace &amp; Display</div>
 								<div class="row g-2">
 									<div class="col-md-6">
-										<label class="form-label small fw-semibold mb-1">Default Landing Scope</label>
+										<label for="eemts-set-landing-scope" class="form-label small fw-semibold mb-1">Default Landing Scope</label>
 										<select id="eemts-set-landing-scope" class="form-select form-select-sm">
 											<option value="remember">Remember Last Selected Jurisdiction</option>
 											<option value="highest">Always Open at Highest Assigned Jurisdiction</option>
 										</select>
 									</div>
 									<div class="col-md-6">
-										<label class="form-label small fw-semibold mb-1">Appearance Theme</label>
-										<div class="d-flex gap-2">
+										<label class="form-label small fw-semibold mb-1" id="eemts-set-theme-lbl">Appearance Theme</label>
+										<div class="d-flex gap-2" role="group" aria-labelledby="eemts-set-theme-lbl">
 											<button type="button" class="btn btn-sm eemts-btn-outline fw-semibold flex-fill" id="eemts-set-theme-light">Light Mode</button>
 											<button type="button" class="btn btn-sm eemts-btn-outline fw-semibold flex-fill" id="eemts-set-theme-dark">Dark Mode</button>
 										</div>
@@ -2382,22 +2382,22 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</div>
 
 	<!-- MODAL 6: NATIONAL DIRECTOR ANNUAL STRATEGIC PLAN -->
-	<div class="modal fade" id="eemtsStrategicPlanModal" tabindex="-1" data-bs-backdrop="static">
+	<div class="modal fade" id="eemtsStrategicPlanModal" tabindex="-1" data-bs-backdrop="static" aria-labelledby="sp-modal-title">
 		<div class="modal-dialog modal-lg modal-dialog-centered">
 			<div class="modal-content eemts-modal-content">
 				<div class="modal-header">
 					<h5 class="modal-title fw-semibold" id="sp-modal-title">Annual Strategic Plan — Planned Training Events</h5>
-					<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 				</div>
 				<div class="modal-body">
 					<p class="small text-muted mb-3">National Directors are required to enter the intended number of training events for the current year across <strong>all active training programs</strong> in their nation (enter <code>0</code> if a program is not scheduled this year).</p>
 					<div class="row g-2 mb-3">
 						<div class="col-md-6">
-							<label class="form-label small fw-bold">Nation *</label>
+							<label for="sp-modal-nation" class="form-label small fw-bold">Nation *</label>
 							<select class="form-select" id="sp-modal-nation" required></select>
 						</div>
 						<div class="col-md-6">
-							<label class="form-label small fw-bold">Plan Year *</label>
+							<label for="sp-modal-year" class="form-label small fw-bold">Plan Year *</label>
 							<input type="number" class="form-control" id="sp-modal-year" min="2024" max="2040" required>
 						</div>
 					</div>
@@ -2412,11 +2412,11 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</div>
 
 	<!-- MODAL 7: CLEAN STEP-BY-STEP INSTALL EEMTS APP GUIDE -->
-	<div class="modal fade" id="eemtsInstallModal" tabindex="-1" aria-hidden="true">
+	<div class="modal fade" id="eemtsInstallModal" tabindex="-1" aria-hidden="true" aria-labelledby="eemtsInstallModal-title">
 		<div class="modal-dialog modal-dialog-centered">
 			<div class="modal-content eemts-modal-content">
 				<div class="modal-header">
-					<h5 class="modal-title fw-semibold d-flex align-items-center gap-2">
+					<h5 id="eemtsInstallModal-title" class="modal-title fw-semibold d-flex align-items-center gap-2">
 						<i data-lucide="smartphone" class="eemts-icon-sm"></i>
 						<span>Install EEMTS App</span>
 					</h5>
@@ -2450,12 +2450,12 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</div>
 
 	<!-- MODAL 8: EEI INTERNAL TERMS, PRIVACY & CHILD SAFEGUARDING POLICY -->
-	<div class="modal fade" id="eemtsPolicyModal" tabindex="-1" aria-hidden="true">
+	<div class="modal fade" id="eemtsPolicyModal" tabindex="-1" aria-hidden="true" aria-labelledby="eemtsPolicyModal-title">
 		<div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
 			<div class="modal-content eemts-modal-content">
 				<div class="modal-header">
-					<h5 class="modal-title fw-semibold">Evangelism Explosion International &mdash; Internal Policies</h5>
-					<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+					<h5 id="eemtsPolicyModal-title" class="modal-title fw-semibold">Evangelism Explosion International &mdash; Internal Policies</h5>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 				</div>
 				<div class="modal-body">
 					<ul class="nav nav-pills mb-3 gap-2" id="eemtsPolicyTabs" role="tablist">
@@ -2502,7 +2502,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</div>
 
 	<!-- MODAL 9: 30-MINUTE INACTIVITY SESSION CONTINUATION PROMPT (Light-First EEI Executive Card) -->
-	<div class="modal fade" id="eemtsSessionModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-hidden="true">
+	<div class="modal fade" id="eemtsSessionModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-hidden="true" role="alertdialog" aria-labelledby="eemts-session-title" aria-describedby="eemts-session-desc">
 		<div class="modal-dialog modal-dialog-centered" style="max-width:410px;">
 			<div class="modal-content eemts-session-card border-0">
 				<div class="modal-body p-4 text-center">
@@ -2510,8 +2510,8 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 						<i data-lucide="clock" class="eemts-icon-md"></i>
 					</div>
 					<div class="eemts-session-eyebrow mb-1">30 Minutes Inactive</div>
-					<h5 class="eemts-session-title mb-2">Still working in EEMTS?</h5>
-					<p class="eemts-session-desc mb-3">
+					<h5 class="eemts-session-title mb-2" id="eemts-session-title">Still working in EEMTS?</h5>
+					<p class="eemts-session-desc mb-3" id="eemts-session-desc">
 						For ministry data security, you will be signed out in
 						<strong class="eemts-text-blue" id="eemts-idle-countdown">60</strong> seconds unless you continue.
 					</p>
@@ -2572,7 +2572,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/offline-queue.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
 	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/story-coach.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
 	<!-- Governance Status & Registration Modal (Multiplying Status + Gov Registration Only) -->
-<div class="modal fade" id="eemtsGovProfileModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="eemtsGovProfileModal" tabindex="-1" aria-hidden="true" aria-labelledby="gov-modal-title">
 	<div class="modal-dialog modal-lg modal-dialog-centered">
 		<div class="modal-content">
 			<div class="modal-header border-bottom">
@@ -2585,11 +2585,11 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 				<div class="modal-body">
 					<div class="row g-3">
 						<div class="col-md-4 gov-nation-only">
-							<label class="form-label small fw-semibold">Year EE Started</label>
+							<label for="gov-ee-started" class="form-label small fw-semibold">Year EE Started</label>
 							<input type="number" class="form-control eemts-studio-input" id="gov-ee-started" min="1962" max="2035" placeholder="e.g., 1988">
 						</div>
 						<div class="col-md-4 gov-nation-only">
-							<label class="form-label small fw-semibold">Multiplying Status</label>
+							<label for="gov-mult-status" class="form-label small fw-semibold">Multiplying Status</label>
 							<select class="form-select eemts-studio-select" id="gov-mult-status">
 								<option value="Associate Nation">Associate Nation</option>
 								<option value="Guardian Nation">Guardian Nation</option>
@@ -2599,11 +2599,11 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 							</select>
 						</div>
 						<div class="col-md-4 gov-nation-only">
-							<label class="form-label small fw-semibold">Year Status Achieved</label>
+							<label for="gov-mult-year" class="form-label small fw-semibold">Year Status Achieved</label>
 							<input type="number" class="form-control eemts-studio-input" id="gov-mult-year" min="1962" max="2035" placeholder="e.g., 2018">
 						</div>
 						<div class="col-md-4 gov-nation-only">
-							<label class="form-label small fw-semibold">Government Registration</label>
+							<label for="gov-reg-status" class="form-label small fw-semibold">Government Registration</label>
 							<select class="form-select eemts-studio-select" id="gov-reg-status">
 								<option value="Registered NGO / FBO">Registered NGO / FBO</option>
 								<option value="Registered Trust / Society">Registered Trust / Society</option>
@@ -2612,11 +2612,11 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 							</select>
 						</div>
 						<div class="col-md-4 gov-nation-only">
-							<label class="form-label small fw-semibold">Registration Year</label>
+							<label for="gov-reg-year" class="form-label small fw-semibold">Registration Year</label>
 							<input type="number" class="form-control eemts-studio-input" id="gov-reg-year" min="1962" max="2035" placeholder="e.g., 2004">
 						</div>
 						<div class="col-md-4 gov-nation-only">
-							<label class="form-label small fw-semibold">Registration Ref.</label>
+							<label for="gov-reg-number" class="form-label small fw-semibold">Registration Ref.</label>
 							<input type="text" class="form-control eemts-studio-input" id="gov-reg-number" placeholder="e.g., NGO-2004-812">
 						</div>
 					</div>
@@ -2631,12 +2631,12 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 </div>
 
 <!-- National Director Profile Modal (Reveals ND Photo & Profile Details) -->
-<div class="modal fade" id="eemtsNatDirectorModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="eemtsNatDirectorModal" tabindex="-1" aria-hidden="true" aria-labelledby="eemtsNatDirectorModal-title">
 	<div class="modal-dialog modal-dialog-centered">
 		<div class="modal-content">
 			<div class="modal-header border-bottom">
 				<div>
-					<h5 class="modal-title fw-semibold mb-0">National Director Profile</h5>
+					<h5 id="eemtsNatDirectorModal-title" class="modal-title fw-semibold mb-0">National Director Profile</h5>
 				</div>
 				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 			</div>
@@ -2649,7 +2649,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 </div>
 
 <!-- National Team Add/Edit Modal (Name, Role, Phone Number, Year Joined, Area of Expertise, Current/Left Status) -->
-<div class="modal fade" id="eemtsGovTeamModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="eemtsGovTeamModal" tabindex="-1" aria-hidden="true" aria-labelledby="gov-team-modal-title">
 	<div class="modal-dialog modal-dialog-centered">
 		<div class="modal-content">
 			<div class="modal-header border-bottom">
@@ -2663,41 +2663,41 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 				<div class="modal-body">
 					<div class="row g-3">
 						<div class="col-md-6">
-							<label class="form-label small fw-semibold">Team Group *</label>
+							<label for="gov-team-group" class="form-label small fw-semibold">Team Group *</label>
 							<select class="form-select eemts-studio-select" id="gov-team-group">
 								<option value="board">National Board</option>
 								<option value="staff">National Staff</option>
 							</select>
 						</div>
 						<div class="col-md-6">
-							<label class="form-label small fw-semibold">Status *</label>
+							<label for="gov-team-status" class="form-label small fw-semibold">Status *</label>
 							<select class="form-select eemts-studio-select" id="gov-team-status">
 								<option value="Current">Current</option>
 								<option value="Left">Left</option>
 							</select>
 						</div>
 						<div class="col-12">
-							<label class="form-label small fw-semibold">Name *</label>
+							<label for="gov-team-name" class="form-label small fw-semibold">Name *</label>
 							<input type="text" class="form-control eemts-studio-input" id="gov-team-name" placeholder="Full name" required>
 						</div>
 						<div class="col-md-6">
-							<label class="form-label small fw-semibold">Role *</label>
+							<label for="gov-team-role" class="form-label small fw-semibold">Role *</label>
 							<input type="text" class="form-control eemts-studio-input" id="gov-team-role" placeholder="e.g., Board Chair, National Trainer" required>
 						</div>
 						<div class="col-md-6">
-							<label class="form-label small fw-semibold">Phone Number</label>
+							<label for="gov-team-phone" class="form-label small fw-semibold">Phone Number</label>
 							<input type="text" class="form-control eemts-studio-input" id="gov-team-phone" placeholder="e.g., +256 700 000 000">
 						</div>
 						<div class="col-md-6">
-							<label class="form-label small fw-semibold">Year Joined</label>
+							<label for="gov-team-year" class="form-label small fw-semibold">Year Joined</label>
 							<input type="number" class="form-control eemts-studio-input" id="gov-team-year" min="1962" max="2035" placeholder="e.g., 2019">
 						</div>
 						<div class="col-md-6" id="gov-team-year-left-wrap" style="display:none;">
-							<label class="form-label small fw-semibold">Year Left</label>
+							<label for="gov-team-year-left" class="form-label small fw-semibold">Year Left</label>
 							<input type="number" class="form-control eemts-studio-input" id="gov-team-year-left" min="1962" max="2035" placeholder="e.g., 2025">
 						</div>
 						<div class="col-12">
-							<label class="form-label small fw-semibold">Area of Expertise</label>
+							<label for="gov-team-expertise" class="form-label small fw-semibold">Area of Expertise</label>
 							<input type="text" class="form-control eemts-studio-input" id="gov-team-expertise" placeholder="e.g., Evangelism Training, Youth Ministry, Finance">
 						</div>
 					</div>
@@ -2712,7 +2712,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 </div>
 
 <!-- Team Member Record Inspector Modal -->
-<div class="modal fade" id="eemtsGovMemberDetailModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="eemtsGovMemberDetailModal" tabindex="-1" aria-hidden="true" aria-labelledby="gov-detail-name">
 	<div class="modal-dialog modal-dialog-centered">
 		<div class="modal-content">
 			<div class="modal-header border-bottom">
@@ -2729,34 +2729,34 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 </div>
 
 <!-- Pin Upcoming Event Modal -->
-<div class="modal fade" id="eemtsGovPinEventModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="eemtsGovPinEventModal" tabindex="-1" aria-hidden="true" aria-labelledby="eemtsGovPinEventModal-title">
 	<div class="modal-dialog modal-dialog-centered">
 		<div class="modal-content">
 			<div class="modal-header border-bottom">
-				<h5 class="modal-title fw-semibold">Pin Upcoming Event</h5>
+				<h5 id="eemtsGovPinEventModal-title" class="modal-title fw-semibold">Pin Upcoming Event</h5>
 				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 			</div>
 			<form id="eemts-gov-pin-form">
 				<div class="modal-body">
 					<div class="row g-3">
 						<div class="col-12">
-							<label class="form-label small fw-semibold">Event Title *</label>
+							<label for="gov-pin-title" class="form-label small fw-semibold">Event Title *</label>
 							<input type="text" class="form-control eemts-studio-input" id="gov-pin-title" required>
 						</div>
 						<div class="col-md-6">
-							<label class="form-label small fw-semibold">Start Date *</label>
+							<label for="gov-pin-start" class="form-label small fw-semibold">Start Date *</label>
 							<input type="date" class="form-control eemts-studio-input" id="gov-pin-start" required>
 						</div>
 						<div class="col-md-6">
-							<label class="form-label small fw-semibold">End Date</label>
+							<label for="gov-pin-end" class="form-label small fw-semibold">End Date</label>
 							<input type="date" class="form-control eemts-studio-input" id="gov-pin-end">
 						</div>
 						<div class="col-md-6">
-							<label class="form-label small fw-semibold">Venue / City</label>
+							<label for="gov-pin-location" class="form-label small fw-semibold">Venue / City</label>
 							<input type="text" class="form-control eemts-studio-input" id="gov-pin-location">
 						</div>
 						<div class="col-md-6">
-							<label class="form-label small fw-semibold">Training Program</label>
+							<label for="gov-pin-program" class="form-label small fw-semibold">Training Program</label>
 							<input type="text" class="form-control eemts-studio-input" id="gov-pin-program" value="Hope for Kids">
 						</div>
 					</div>
@@ -2771,7 +2771,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 </div>
 
 <!-- Upcoming Event Details Modal -->
-<div class="modal fade" id="eemtsGovEventDetailModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="eemtsGovEventDetailModal" tabindex="-1" aria-hidden="true" aria-labelledby="gov-ev-detail-title">
 	<div class="modal-dialog modal-dialog-centered">
 		<div class="modal-content">
 			<div class="modal-header border-bottom">
@@ -2790,12 +2790,12 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 </div>
 
 <!-- Role-Gated Hope for Kids Restock Approvals Modal (Nation Page) -->
-<div class="modal fade" id="eemtsHfkApprovalsModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="eemtsHfkApprovalsModal" tabindex="-1" aria-hidden="true" aria-labelledby="eemtsHfkApprovalsModal-title">
 	<div class="modal-dialog modal-lg modal-dialog-centered">
 		<div class="modal-content">
 			<div class="modal-header border-bottom">
 				<div>
-					<h5 class="modal-title fw-semibold mb-0">Hope for Kids Restock Approvals</h5>
+					<h5 id="eemtsHfkApprovalsModal-title" class="modal-title fw-semibold mb-0">Hope for Kids Restock Approvals</h5>
 				</div>
 				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 			</div>
@@ -2808,12 +2808,12 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 </div>
 
 <!-- Report a Bug Modal (Launched from My Profile) -->
-<div class="modal fade" id="eemtsBugReportModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="eemtsBugReportModal" tabindex="-1" aria-hidden="true" aria-labelledby="eemtsBugReportModal-title">
 	<div class="modal-dialog modal-dialog-centered">
 		<div class="modal-content eemts-modal-content">
 			<div class="modal-header">
 				<div>
-					<h5 class="modal-title fw-semibold mb-0">Report a Bug</h5>
+					<h5 id="eemtsBugReportModal-title" class="modal-title fw-semibold mb-0">Report a Bug</h5>
 				</div>
 				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 			</div>
@@ -2821,7 +2821,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 				<div class="modal-body">
 					<div class="row g-3">
 						<div class="col-md-7">
-							<label class="form-label">Affected Area *</label>
+							<label for="bug-area" class="form-label">Affected Area *</label>
 							<select class="form-select" id="bug-area">
 								<option value="Dashboard & Analytics">Dashboard &amp; Analytics</option>
 								<option value="Workshops">Workshops</option>
@@ -2835,7 +2835,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 							</select>
 						</div>
 						<div class="col-md-5">
-							<label class="form-label">Severity *</label>
+							<label for="bug-severity" class="form-label">Severity *</label>
 							<select class="form-select" id="bug-severity">
 								<option value="Low">Low — Minor UI issue</option>
 								<option value="Medium" selected>Medium — Feature impaired</option>
@@ -2843,7 +2843,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 							</select>
 						</div>
 						<div class="col-12">
-							<label class="form-label">Describe what happened *</label>
+							<label for="bug-description" class="form-label">Describe what happened *</label>
 							<textarea class="form-control" id="bug-description" rows="4" placeholder="Explain what you were doing, what happened, and what you expected..." required></textarea>
 						</div>
 						<div class="col-12">
@@ -2861,7 +2861,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 </div>
 
 <!-- Calendar Day & Event Inspector Modal -->
-<div class="modal fade" id="eemtsCalendarEventModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="eemtsCalendarEventModal" tabindex="-1" aria-hidden="true" aria-labelledby="eemts-cal-modal-title">
 	<div class="modal-dialog modal-dialog-centered">
 		<div class="modal-content eemts-modal-content">
 			<div class="modal-header">
@@ -2880,13 +2880,13 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 </div>
 
 <!-- Command Search Modal (Ctrl/Cmd + K) -->
-<div class="modal fade" id="eemtsCommandSearchModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="eemtsCommandSearchModal" tabindex="-1" aria-hidden="true" aria-label="Search EEMTS">
 	<div class="modal-dialog modal-dialog-centered">
 		<div class="modal-content eemts-modal-content">
 			<div class="modal-header py-3 px-3 px-md-4 gap-2">
 				<div class="eemts-cmd-search-box flex-grow-1">
 					<i data-lucide="search" class="eemts-icon-sm eemts-text-blue flex-shrink-0"></i>
-					<input type="text" class="eemts-cmd-search-field" id="eemts-cmd-search-input" placeholder="Search nations, regions, workshops, implementations, or programs..." autocomplete="off" spellcheck="false">
+					<input type="text" class="eemts-cmd-search-field" id="eemts-cmd-search-input" aria-label="Search nations, regions, workshops, implementations or programs" placeholder="Search nations, regions, workshops, implementations, or programs..." autocomplete="off" spellcheck="false">
 					<button type="button" class="eemts-cmd-clear-btn" id="eemts-cmd-search-clear" style="display:none;" title="Clear search" aria-label="Clear search">
 						<i data-lucide="x" class="eemts-icon-xs"></i>
 					</button>
@@ -2924,7 +2924,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/state.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
 	<?php echo \EEMTS\Frontend\ReactScreens::script_tag(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_url(); must follow state.min.js. ?>
 	<!-- 360° LOCAL CHURCH MINISTRY PROFILE MODAL (Phase 1 & 2 Deep Hierarchy) -->
-	<div class="modal fade" id="eemtsChurchProfileModal" tabindex="-1" aria-hidden="true">
+	<div class="modal fade" id="eemtsChurchProfileModal" tabindex="-1" aria-hidden="true" aria-labelledby="eemts-cp-title">
 		<div class="modal-dialog modal-lg modal-dialog-scrollable">
 			<div class="modal-content eemts-modal-content">
 				<div class="modal-header">

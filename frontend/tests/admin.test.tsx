@@ -139,12 +139,24 @@ describe('AdminScreen', () => {
 		expect(screen.queryByText('Enter the person’s full name.')).toBeNull();
 	});
 
+	it('shows one role picker per screen size: the list from 768px, tap chips on phones, both named', async () => {
+		setup({ context: { canManageUsers: true } });
+		await screen.findByText('grace@ee.org');
+		const list = screen.getByRole('listbox', { name: /Assign Role/ });
+		const chips = screen.getByRole('group', { name: /Assign Role/ });
+		expect(list.className).toContain('d-none d-md-block');
+		expect(chips.className).toContain('d-md-none');
+		fireEvent.click(screen.getByRole('button', { name: 'Data Clerk' }));
+		expect(screen.getByRole('button', { name: 'Data Clerk' }).getAttribute('aria-pressed')).toBe('true');
+		expect((list as HTMLSelectElement).selectedOptions[0]?.value).toBe('Data Clerk');
+	});
+
 	it('saves a user with a loading state, resets the form and reloads the table', async () => {
 		setup({ context: { canManageUsers: true } });
 		await screen.findByText('grace@ee.org');
 		fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Ann Wanjiru' } });
 		fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'ann@ee.org' } });
-		const roles = screen.getByLabelText(/Assign Role/) as HTMLSelectElement;
+		const roles = screen.getByRole('listbox', { name: /Assign Role/ }) as HTMLSelectElement;
 		roles.options[1]!.selected = true;
 		fireEvent.change(roles);
 		fireEvent.change(screen.getByLabelText('Scope'), { target: { value: 'Kenya' } });
@@ -166,7 +178,7 @@ describe('AdminScreen', () => {
 		await screen.findByText('grace@ee.org');
 		fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Ann' } });
 		fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'ann@ee.org' } });
-		const roles = screen.getByLabelText(/Assign Role/) as HTMLSelectElement;
+		const roles = screen.getByRole('listbox', { name: /Assign Role/ }) as HTMLSelectElement;
 		roles.options[0]!.selected = true;
 		fireEvent.change(roles);
 		fireEvent.change(screen.getByLabelText('Scope'), { target: { value: 'Europe' } });
@@ -184,7 +196,7 @@ describe('AdminScreen', () => {
 		await screen.findByText('grace@ee.org');
 		fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Ann' } });
 		fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'ann@ee.org' } });
-		const roles = screen.getByLabelText(/Assign Role/) as HTMLSelectElement;
+		const roles = screen.getByRole('listbox', { name: /Assign Role/ }) as HTMLSelectElement;
 		roles.options[0]!.selected = true;
 		fireEvent.change(roles);
 		fireEvent.change(screen.getByLabelText('Scope'), { target: { value: 'Kenya' } });

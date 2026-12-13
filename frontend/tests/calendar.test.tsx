@@ -227,6 +227,22 @@ describe('CalendarScreen', () => {
 		expect(screen.queryByText('Grace Church')).toBeNull();
 	});
 
+	it('type tabs use a roving tab stop and arrow keys move selection and focus', () => {
+		setup({ workshops: [WS()], implementations: [IM()] });
+		const tabs = screen.getAllByRole('tab');
+		expect(tabs.map((t) => t.tabIndex)).toEqual(tabs.map((_, i) => (i === 0 ? 0 : -1)));
+		tabs[0]!.focus();
+		fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight' });
+		const after = screen.getAllByRole('tab');
+		expect(after[1]!.getAttribute('aria-selected')).toBe('true');
+		expect(after[1]!.tabIndex).toBe(0);
+		expect(document.activeElement).toBe(after[1]);
+		fireEvent.keyDown(after[1]!, { key: 'End' });
+		expect(document.activeElement).toBe(screen.getAllByRole('tab').at(-1));
+		fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
+		expect(document.activeElement).toBe(screen.getAllByRole('tab')[0]);
+	});
+
 	it('shows the agenda with pin toggles (default on narrow screens)', async () => {
 		Object.defineProperty(window, 'innerWidth', { configurable: true, value: 500 });
 		setup({ workshops: [WS({ startDate: '2026-06-01', endDate: '2026-06-02' }), WS({ code: 'B', host: 'Bethel', startDate: '2026-06-20', endDate: '2026-06-20' })] });
