@@ -47,10 +47,10 @@ function ImplementationRow({ i, ctx, show, isHfk, today }: { i: Implementation; 
 
 	return (
 		<tr {...inspectableRow('implementation', i.code, rowClass(i, today))}>
-			<td className="fw-bold eemts-text-blue text-nowrap">
+			<td className="tw-font-bold eemts-text-blue tw-whitespace-nowrap">
 				<button
 					type="button"
-					className="eemts-rx-row-trigger fw-bold eemts-text-blue"
+					className="eemts-rx-row-trigger tw-font-bold eemts-text-blue"
 					aria-label={`Inspect implementation ${i.code}`}
 					onClick={() => getLegacy().actions.inspectRecord('implementation', i.code)}
 				>
@@ -58,41 +58,41 @@ function ImplementationRow({ i, ctx, show, isHfk, today }: { i: Implementation; 
 				</button>
 			</td>
 			{show('col-program') && <td className="col-program">{tr(i.programName)}</td>}
-			<td className="col-nation text-nowrap">
+			<td className="col-nation tw-whitespace-nowrap">
 				<NationBadge nation={i.nation} />
 			</td>
-			{show('col-semester') && <td className="col-semester eemts-tabular small">{`Sem ${i.semester || '1'}`}</td>}
+			{show('col-semester') && <td className="col-semester eemts-tabular eemts-ui-small">{`Sem ${i.semester || '1'}`}</td>}
 			{show('col-dates') && (
-				<td className="small col-dates eemts-tabular text-nowrap">
+				<td className="eemts-ui-small col-dates eemts-tabular tw-whitespace-nowrap">
 					{i.startDate || '—'}
 					<br />
-					<span className="text-muted">{i.distDate || ''}</span>
+					<span className="tw-text-eemts-muted">{i.distDate || ''}</span>
 				</td>
 			)}
 			<td>
-				<div className="fw-semibold text-dark">{tr(i.church || '—')}</div>
-				<div className="small text-muted">{tr(i.location || '—')}</div>
+				<div className="tw-font-semibold tw-text-eemts-text">{tr(i.church || '—')}</div>
+				<div className="eemts-ui-small tw-text-eemts-muted">{tr(i.location || '—')}</div>
 			</td>
 			{show('col-coordinator') && (
 				<td className="col-coordinator">
 					{i.coordName || coordSub ? (
 						<>
-							<div className="small fw-semibold text-dark">{i.coordName || 'Coordinator'}</div>
+							<div className="eemts-ui-small tw-font-semibold tw-text-eemts-text">{i.coordName || 'Coordinator'}</div>
 							{coordSub && (
-								<div className="text-muted" style={{ fontSize: '0.72rem' }}>
+								<div className="tw-text-eemts-muted" style={{ fontSize: '0.72rem' }}>
 									{coordSub}
 								</div>
 							)}
 						</>
 					) : (
-						<span className="text-muted small">—</span>
+						<span className="tw-text-eemts-muted eemts-ui-small">—</span>
 					)}
 				</td>
 			)}
-			{show('col-language') && <td className="col-language small">{i.language || 'English (US)'}</td>}
+			{show('col-language') && <td className="col-language eemts-ui-small">{i.language || 'English (US)'}</td>}
 			<td className="eemts-tabular">
-				<div className="small fw-semibold text-dark">{fmt(count.value)}</div>
-				<div className="text-muted" style={{ fontSize: '0.71rem' }}>
+				<div className="eemts-ui-small tw-font-semibold tw-text-eemts-text">{fmt(count.value)}</div>
+				<div className="tw-text-eemts-muted" style={{ fontSize: '0.71rem' }}>
 					{count.stage}
 				</div>
 			</td>
@@ -100,10 +100,10 @@ function ImplementationRow({ i, ctx, show, isHfk, today }: { i: Implementation; 
 				<td className="col-materials">
 					{isHfk ? (
 						<>
-							<div className="small eemts-tabular">
+							<div className="eemts-ui-small eemts-tabular">
 								<strong>Issued:</strong> {num(i.abIssued)}
 							</div>
-							<div className="text-muted eemts-tabular" style={{ fontSize: '0.72rem' }}>{`Used: ${num(i.abUsed)}`}</div>
+							<div className="tw-text-eemts-muted eemts-tabular" style={{ fontSize: '0.72rem' }}>{`Used: ${num(i.abUsed)}`}</div>
 						</>
 					) : materialsIssued(i) ? (
 						<span className="eemts-badge-green-soft">{`Yes (${num(i.abIssued)})`}</span>
@@ -148,7 +148,7 @@ export function ImplementationsScreen() {
 	const loadError = useLegacyState((s) => (s.hasLoadedData ? '' : s.loadError || ''));
 	if (loadError) return <LoadErrorAlert message={loadError} />;
 	return (
-		<div className="eemts-card p-3 p-md-4 eemts-rx-records eemts-rx-implementations">
+		<div className="eemts-card tw-p-4 md:tw-p-6 eemts-rx-records eemts-rx-implementations">
 			<RecordToolbar
 				title="Implementations"
 				searchPlaceholder="Search code, church, coordinator..."
@@ -187,8 +187,8 @@ export function ImplementationsScreen() {
 						]}
 					/>
 
-					<div className="table-responsive">
-						<table className="table eemts-airy-table align-middle">
+					<div className="eemts-ui-table-wrap">
+						<table className="eemts-ui-table eemts-airy-table tw-align-middle">
 							<thead>
 								<tr>
 									<th>{tr('Code')}</th>

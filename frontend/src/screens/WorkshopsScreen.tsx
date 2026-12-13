@@ -48,10 +48,10 @@ function WorkshopRow({ w, ctx, show, isHfk, today }: { w: Workshop; ctx: RecordC
 
 	return (
 		<tr {...inspectableRow('workshop', w.code, rowClass)}>
-			<td className="fw-bold eemts-text-blue text-nowrap">
+			<td className="tw-font-bold eemts-text-blue tw-whitespace-nowrap">
 				<button
 					type="button"
-					className="eemts-rx-row-trigger fw-bold eemts-text-blue"
+					className="eemts-rx-row-trigger tw-font-bold eemts-text-blue"
 					aria-label={`Inspect workshop ${w.code}`}
 					onClick={() => getLegacy().actions.inspectRecord('workshop', w.code)}
 				>
@@ -59,38 +59,38 @@ function WorkshopRow({ w, ctx, show, isHfk, today }: { w: Workshop; ctx: RecordC
 				</button>
 			</td>
 			{show('col-program') && <td className="col-program">{tr(w.programName)}</td>}
-			<td className="col-nation text-nowrap">
+			<td className="col-nation tw-whitespace-nowrap">
 				<NationBadge nation={w.nation} />
 			</td>
 			{show('col-dates') && (
-				<td className="small col-dates eemts-tabular text-nowrap">
+				<td className="eemts-ui-small col-dates eemts-tabular tw-whitespace-nowrap">
 					{w.startDate || '—'}
 					<br />
-					<span className="text-muted">{w.endDate || ''}</span>
+					<span className="tw-text-eemts-muted">{w.endDate || ''}</span>
 				</td>
 			)}
 			<td>
-				<div className="fw-semibold text-dark">{tr(w.host || '—')}</div>
-				<div className="small text-muted">{tr(w.location || '—')}</div>
+				<div className="tw-font-semibold tw-text-eemts-text">{tr(w.host || '—')}</div>
+				<div className="eemts-ui-small tw-text-eemts-muted">{tr(w.location || '—')}</div>
 			</td>
-			{show('col-language') && <td className="col-language small">{w.language || 'English (US)'}</td>}
+			{show('col-language') && <td className="col-language eemts-ui-small">{w.language || 'English (US)'}</td>}
 			<td className="eemts-tabular">{fmt(Number(w.churches) || 0)}</td>
-			<td className="eemts-tabular fw-semibold">{fmt(Number(w.participants) || 0)}</td>
+			<td className="eemts-tabular tw-font-semibold">{fmt(Number(w.participants) || 0)}</td>
 			{show('col-materials') && (
 				<td className="col-materials">
 					{isHfk ? (
 						<>
-							<div className="small eemts-tabular">
+							<div className="eemts-ui-small eemts-tabular">
 								<strong>TB:</strong> {Number(w.tbUsed) || 0} · <strong>AB:</strong> {Number(w.abUsed) || 0}
 							</div>
-							<div className="text-muted eemts-tabular" style={{ fontSize: '0.72rem' }}>{`AB Impl: ${Number(w.abImpl) || 0}`}</div>
+							<div className="tw-text-eemts-muted eemts-tabular" style={{ fontSize: '0.72rem' }}>{`AB Impl: ${Number(w.abImpl) || 0}`}</div>
 						</>
 					) : (
 						<>
-							<div className="small eemts-tabular">
+							<div className="eemts-ui-small eemts-tabular">
 								<strong>Nat:</strong> {(Number(w.tbUsed) || 0) + (Number(w.abUsed) || 0)}
 							</div>
-							<div className="text-muted eemts-tabular" style={{ fontSize: '0.72rem' }}>{`Trainee Paid: ${Number(w.traineePaidBooks) || 0}`}</div>
+							<div className="tw-text-eemts-muted eemts-tabular" style={{ fontSize: '0.72rem' }}>{`Trainee Paid: ${Number(w.traineePaidBooks) || 0}`}</div>
 						</>
 					)}
 				</td>
@@ -130,7 +130,7 @@ export function WorkshopsScreen() {
 	const loadError = useLegacyState((s) => (s.hasLoadedData ? '' : s.loadError || ''));
 	if (loadError) return <LoadErrorAlert message={loadError} />;
 	return (
-		<div className="eemts-card p-3 p-md-4 eemts-rx-records eemts-rx-workshops">
+		<div className="eemts-card tw-p-4 md:tw-p-6 eemts-rx-records eemts-rx-workshops">
 			<RecordToolbar
 				title="Workshops"
 				searchPlaceholder="Search code, host, location, language..."
@@ -168,8 +168,8 @@ export function WorkshopsScreen() {
 						]}
 					/>
 
-					<div className="table-responsive">
-						<table className="table eemts-airy-table align-middle">
+					<div className="eemts-ui-table-wrap">
+						<table className="eemts-ui-table eemts-airy-table tw-align-middle">
 							<thead>
 								<tr>
 									<th>{tr('Code')}</th>

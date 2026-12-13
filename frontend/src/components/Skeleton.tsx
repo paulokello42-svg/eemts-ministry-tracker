@@ -18,8 +18,8 @@ export function KpiSkeletonStrip({ count = 4 }: { count?: number }) {
 
 export function TableSkeleton({ rows = 5, cols = 5, label = 'Loading records' }: { rows?: number; cols?: number; label?: string }) {
 	return (
-		<div className="table-responsive" aria-busy="true" aria-label={label}>
-			<table className="table eemts-airy-table align-middle mb-0">
+		<div className="eemts-ui-table-wrap" aria-busy="true" aria-label={label}>
+			<table className="eemts-ui-table eemts-airy-table tw-align-middle tw-mb-0">
 				<tbody>
 					{Array.from({ length: rows }, (_, r) => (
 						<tr key={r}>

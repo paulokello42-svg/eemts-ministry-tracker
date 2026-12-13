@@ -29,6 +29,15 @@ describe('UI primitives (React moving off Bootstrap)', () => {
 		expect(buttonClass()).toBe('eemts-ui-btn eemts-btn-outline');
 		expect(buttonClass('green')).toBe('eemts-ui-btn eemts-btn-green');
 		expect(buttonClass('light-blue', 'md', 'tw-w-full')).toBe('eemts-ui-btn eemts-btn-light-blue tw-w-full');
+		expect(buttonClass('danger', 'sm')).toBe('eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-danger');
+		expect(buttonClass('danger-outline')).toBe('eemts-ui-btn eemts-ui-btn-danger-outline');
+		expect(buttonClass('link')).toBe('eemts-ui-btn eemts-ui-btn-link');
+		// The class-only primitives each have a rule (tables, menus, checkboxes, badges, joined buttons, small text).
+		for (const cls of ['eemts-ui-table-wrap', 'eemts-ui-table', 'eemts-ui-menu', 'eemts-ui-menu-item', 'eemts-ui-caret', 'eemts-ui-check', 'eemts-ui-badge', 'eemts-ui-btn-group', 'eemts-ui-small']) {
+			expect(styles, cls).toMatch(new RegExp(`\\.${cls}[\\s:{.>]`));
+		}
+		// Phones keep the first table column in view, mirrored in RTL.
+		expect(styles).toMatch(/\.eemts-ui-table-wrap \.eemts-airy-table td:first-child \{\s*position: sticky;\s*inset-inline-start: 0;/);
 	});
 
 	it('keeps a disabled button disabled and a submit type when asked', () => {
@@ -90,6 +99,19 @@ describe('UI primitives (React moving off Bootstrap)', () => {
 		// The base button sets no colours, so it never competes with the brand variant class.
 		const base = /\.eemts-portal-body \.eemts-ui-btn \{([^}]*)\}/.exec(styles)?.[1] ?? '';
 		expect(base).not.toMatch(/(?:^|[\s;])(?:color|background|border-color|border):/);
+		// Primitives live in the eemts-ui layer, so any unlayered portal class on the same element wins
+		// (as it did over Bootstrap's base rules), and the layer holds no !important.
+		const start = styles.indexOf('@layer eemts-ui {');
+		expect(start).toBeGreaterThan(-1);
+		let depth = 0;
+		let end = styles.indexOf('{', start);
+		for (; end < styles.length; end++) {
+			if (styles[end] === '{') depth++;
+			else if (styles[end] === '}' && --depth === 0) break;
+		}
+		const layer = styles.slice(start, end);
+		for (const sel of ['.eemts-ui-btn {', '.eemts-ui-alert {', '.eemts-ui-control {', '.eemts-ui-label {', '.eemts-ui-modal {']) expect(layer, sel).toContain(sel);
+		expect(layer).not.toContain('!important');
 		// No physical left/right in the primitives (RTL).
 		const ui = styles.slice(styles.indexOf('/* ---- UI primitives'));
 		expect(ui).not.toMatch(/(?:padding|margin)-(?:left|right)\s*:/);

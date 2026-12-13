@@ -240,7 +240,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 				}}
 			>
 				{formError ? (
-					<div className="eemts-ui-alert eemts-ui-alert-danger tw-py-2 tw-px-4 tw-text-eemts-sm" role="alert" tabIndex={-1}>
+					<div className="eemts-ui-alert eemts-ui-alert-danger tw-py-2 tw-px-4 eemts-ui-small" role="alert" tabIndex={-1}>
 						{formError}
 					</div>
 				) : null}
@@ -343,11 +343,11 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 						{hint ? (
 							<div className="tw-col-span-12" aria-live="polite">
 								{hint.over ? (
-									<div className="tw-text-eemts-sm tw-font-semibold eemts-rx-danger-text">
+									<div className="eemts-ui-small tw-font-semibold eemts-rx-danger-text">
 										Warning: Manually entered issued quantity ({Number(values.abIssued || 0).toLocaleString()}) exceeds available national stock ({hint.available.toLocaleString()} {hint.material}).
 									</div>
 								) : (
-									<div className="tw-text-eemts-sm tw-text-eemts-muted">
+									<div className="eemts-ui-small tw-text-eemts-muted">
 										Available national stock: <strong className="eemts-tabular">{hint.available.toLocaleString()}</strong> {hint.material}
 									</div>
 								)}
@@ -370,7 +370,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 									).map(([val, text]) => (
 										<div key={val} className="form-check">
 											<input className={`form-check-input${errors.continuing ? ' is-invalid' : ''}`} type="radio" id={id(`cont-${val}`)} name={id('continuing')} checked={values.continuing === val} onChange={() => set('continuing', val)} />
-											<label className="form-check-label tw-text-eemts-sm tw-font-bold" htmlFor={id(`cont-${val}`)}>
+											<label className="form-check-label eemts-ui-small tw-font-bold" htmlFor={id(`cont-${val}`)}>
 												{text}
 											</label>
 										</div>
@@ -379,7 +379,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 								{err('continuing')}
 							</div>
 							{grad.alreadyScheduled ? (
-								<div className="eemts-ui-alert eemts-ui-alert-success tw-py-2 tw-px-4 tw-text-eemts-sm tw-mb-0 tw-mt-1">Next semester already auto-scheduled ({ctx.nextSemesterCode}). Re-saving will not create a duplicate.</div>
+								<div className="eemts-ui-alert eemts-ui-alert-success tw-py-2 tw-px-4 eemts-ui-small tw-mb-0 tw-mt-1">Next semester already auto-scheduled ({ctx.nextSemesterCode}). Re-saving will not create a duplicate.</div>
 							) : null}
 							{grad.showNextSemester ? (
 								<div className="tw-grid tw-grid-cols-12 tw-gap-2 tw-mt-1">

@@ -95,8 +95,6 @@ export default {
 			'eemts-circle': '50%',
 		},
 		extend: {
-			// Bootstrap's .small: relative to the parent (tw-text-eemts-sm).
-			fontSize: { 'eemts-sm': '0.875em' },
 			height: { 'eemts-control': '38px' },
 			minHeight: { 'eemts-control': '38px', 'eemts-touch': '44px' },
 			boxShadow: {

@@ -188,7 +188,7 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 					void submit();
 				}}
 			>
-				<div className="eemts-tan-callout tw-p-2 tw-px-4 tw-text-eemts-sm tw-mb-4">
+				<div className="eemts-tan-callout tw-p-2 tw-px-4 eemts-ui-small tw-mb-4">
 					{kind === 'restock' ? (
 						<>
 							<strong>Policy:</strong> Only <strong>Hope for Kids</strong> is restocked outside the national level. If requested by an IFW, your <strong>National Director</strong> must approve it first before it reaches the{' '}
@@ -205,7 +205,7 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 					)}
 				</div>
 				{formError ? (
-					<div className="eemts-ui-alert eemts-ui-alert-danger tw-py-2 tw-px-4 tw-text-eemts-sm" role="alert" tabIndex={-1}>
+					<div className="eemts-ui-alert eemts-ui-alert-danger tw-py-2 tw-px-4 eemts-ui-small" role="alert" tabIndex={-1}>
 						{formError}
 					</div>
 				) : null}

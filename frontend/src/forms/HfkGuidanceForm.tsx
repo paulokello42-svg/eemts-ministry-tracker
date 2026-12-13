@@ -170,7 +170,7 @@ export function HfkGuidanceForm({ request, onClose }: { request: GuidanceRequest
 					void submit();
 				}}
 			>
-				<div className="eemts-rx-guidance-summary tw-border tw-border-solid tw-border-eemts-border tw-rounded-eemts-seg tw-p-4 tw-mb-4 tw-text-eemts-sm">
+				<div className="eemts-rx-guidance-summary tw-border tw-border-solid tw-border-eemts-border tw-rounded-eemts-seg tw-p-4 tw-mb-4 eemts-ui-small">
 					<div className="tw-flex tw-justify-between tw-flex-wrap tw-gap-2 tw-mb-1">
 						<strong>
 							{reqCode} • {nation}
@@ -192,7 +192,7 @@ export function HfkGuidanceForm({ request, onClose }: { request: GuidanceRequest
 				</div>
 				<StockDeltaCard stock={stock} delta={delta} nation={nation} projectedLabel={projectedLabel} note={cardNote} />
 				{formError ? (
-					<div className="eemts-ui-alert eemts-ui-alert-danger tw-py-2 tw-px-4 tw-text-eemts-sm" role="alert" tabIndex={-1}>
+					<div className="eemts-ui-alert eemts-ui-alert-danger tw-py-2 tw-px-4 eemts-ui-small" role="alert" tabIndex={-1}>
 						{formError}
 					</div>
 				) : null}

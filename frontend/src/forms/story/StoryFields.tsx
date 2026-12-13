@@ -94,7 +94,7 @@ export function StoryFields({
 
 	if (existingCount > 0) {
 		return (
-			<div className="eemts-ui-alert eemts-ui-alert-success tw-py-2 tw-px-4 tw-text-eemts-sm tw-mb-0">
+			<div className="eemts-ui-alert eemts-ui-alert-success tw-py-2 tw-px-4 eemts-ui-small tw-mb-0">
 				<Icon name="check" className="eemts-icon-xs tw-me-1" />
 				Story already submitted ({existingCount} story/stories on file). Use the Stories button on the table to review or add Story 02+ in EE Story Studio.
 			</div>
@@ -129,7 +129,7 @@ export function StoryFields({
 	return (
 		<fieldset className="eemts-rx-story" disabled={disabled}>
 			<div className="eemts-studio-authentic-banner tw-mb-2 tw-py-2 tw-px-4">
-				<span className="tw-text-eemts-sm">
+				<span className="eemts-ui-small">
 					Write in <strong>your own voice</strong> — share honestly what happened in the field (min. {MIN_STORY_WORDS} words + at least 1 photo).
 				</span>
 			</div>
@@ -176,7 +176,7 @@ export function StoryFields({
 			{arch.beats.length ? (
 				<div className="tw-p-4 eemts-tan-callout tw-mb-2">
 					<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-1 tw-mb-2">
-						<span className="tw-text-eemts-sm tw-font-semibold eemts-text-blue">{arch.isMultiplication ? 'Step 1: 2 Timothy 2:2 Spiritual Multiplication Chain (Gen 1 → Gen 4)' : `Step 1: Guided Beats — ${arch.title}`}</span>
+						<span className="eemts-ui-small tw-font-semibold eemts-text-blue">{arch.isMultiplication ? 'Step 1: 2 Timothy 2:2 Spiritual Multiplication Chain (Gen 1 → Gen 4)' : `Step 1: Guided Beats — ${arch.title}`}</span>
 						<div className="tw-flex tw-items-center tw-gap-1">
 							<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-py-0 tw-px-2" aria-expanded={showExample} onClick={() => setShowExample((v) => !v)}>
 								See Vivid Example
@@ -188,7 +188,7 @@ export function StoryFields({
 					</div>
 					{showExample ? (
 						<div className="eemts-example-drawer tw-mb-2">
-							<div className="tw-text-eemts-sm tw-font-bold eemts-text-blue tw-mb-2">How to bring a “{arch.title}” story to life:</div>
+							<div className="eemts-ui-small tw-font-bold eemts-text-blue tw-mb-2">How to bring a “{arch.title}” story to life:</div>
 							<div className="eemts-ex-dry tw-mb-2">
 								<span className="eemts-coach-badge-avoid">DRY REPORT</span> <span>{arch.dryExample}</span>
 							</div>
@@ -293,7 +293,7 @@ export function StoryFields({
 						aria-describedby={errors.media ? `${uid}-media-err` : undefined}
 						onChange={(e) => set({ videos: Array.from(e.target.files ?? []) })}
 					/>
-					<div className="tw-text-eemts-sm tw-text-eemts-muted tw-mt-1">
+					<div className="eemts-ui-small tw-text-eemts-muted tw-mt-1">
 						{draft.videos.length ? `${draft.videos.length} video(s) selected (${(draft.videos.reduce((s, f) => s + (f.size || 0), 0) / (1024 * 1024)).toFixed(2)} MB)` : 'Separate optional video field (max 40MB total)'}
 					</div>
 					<FieldError id={`${uid}-media-err`} msg={errors.media} />
@@ -306,10 +306,10 @@ export function StoryFields({
 				aria-describedby={errors.consent ? `${uid}-consent-err` : undefined}
 				aria-invalid={Boolean(errors.consent)}
 			>
-				<div id={`${uid}-consent-h`} className="tw-font-bold tw-text-eemts-sm tw-text-eemts-text tw-mb-1">
+				<div id={`${uid}-consent-h`} className="tw-font-bold eemts-ui-small tw-text-eemts-text tw-mb-1">
 					Photo, Video &amp; Name Permission / Child Safeguarding <span className="eemts-rx-danger-text">*</span>
 				</div>
-				<div className="tw-text-eemts-sm tw-text-eemts-muted tw-mb-2">Is there permission to share the photo/video and/or name of the person(s) featured (including parent/guardian consent if a child is pictured)?</div>
+				<div className="eemts-ui-small tw-text-eemts-muted tw-mb-2">Is there permission to share the photo/video and/or name of the person(s) featured (including parent/guardian consent if a child is pictured)?</div>
 				<div className="tw-flex tw-flex-wrap tw-gap-2">
 					{CONSENTS.map((c) => (
 						<label key={c.value} className="eemts-inline-consent-pill">

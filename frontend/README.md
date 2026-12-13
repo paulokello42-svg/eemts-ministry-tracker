@@ -138,7 +138,8 @@ Converting classes:
 * `d-flex` → `tw-flex`, `d-none` → `tw-hidden`, `flex-column` → `tw-flex-col`, `flex-wrap` → `tw-flex-wrap`,
   `flex-shrink-0` → `tw-shrink-0`, `align-items-center` → `tw-items-center`, `justify-content-between` →
   `tw-justify-between`, `w-100` → `tw-w-full`, `text-nowrap` → `tw-whitespace-nowrap`, `text-truncate` → `tw-truncate`.
-* `small` → `tw-text-eemts-sm` (0.875em, like Bootstrap), `fw-semibold` → `tw-font-semibold`, `text-muted` →
+* `small` → `eemts-ui-small` (0.875em in the primitives layer: Bootstrap's `.small` is a plain class, not an `!important`
+  utility, so the portal's own font sizes must keep winning over it), `fw-semibold` → `tw-font-semibold`, `text-muted` →
   `tw-text-eemts-muted`, `text-danger` → `tw-text-eemts-danger`.
 * `row` + `col-*` → a 12-column grid: `row g-2` → `tw-grid tw-grid-cols-12 tw-gap-2`, `col-6` → `tw-col-span-6`,
   `col-md-4` → `tw-col-span-12 md:tw-col-span-4` (a row without `g-*` → `tw-gap-x-6`). Every direct child needs a span:
@@ -150,9 +151,22 @@ Converting classes:
   anyway. Radios and checkboxes (`form-check`) are not converted yet.
 * `text-danger` → `eemts-rx-danger-text` (it has the dark-mode colour); `border` → `tw-border tw-border-solid
   tw-border-eemts-border` (no preflight, so the style must be set); `rounded-3` → `tw-rounded-eemts-seg`.
+* Tables: `table-responsive` → `eemts-ui-table-wrap` (keeps the phone sticky first column and 44px row buttons),
+  `table` → `eemts-ui-table`, `align-middle` → `tw-align-middle`. Menus: `dropdown` → `eemts-ui-menu-anchor`,
+  `dropdown-toggle` → `eemts-ui-caret`, `dropdown-menu` → `eemts-ui-menu` (`is-open` instead of `show`, `is-end` for
+  `dropdown-menu-end`), `dropdown-item` → `eemts-ui-menu-item`. `form-check-input` (checkbox) → `eemts-ui-check`,
+  `badge` → `eemts-ui-badge`, `btn-group` → `eemts-ui-btn-group` (put `eemts-ui-btn-sm` on each button for `btn-group-sm`).
+* `btn-outline-secondary` and `btn-light` → `eemts-btn-outline` (the portal styles all three the same);
+  `btn-outline-danger` → `danger-outline`, `btn-danger` → `danger`, `btn-link` → `link` (`<Button variant>` or
+  `eemts-ui-btn-*`). `text-nowrap` → `tw-whitespace-nowrap`, `text-center` → `tw-text-center`, `w-auto` → `tw-w-auto`,
+  `text-decoration-none` → `tw-no-underline`.
 * `btn btn-sm eemts-btn-primary` → `<Button variant="primary" size="sm">` (or `eemts-ui-btn eemts-ui-btn-sm
   eemts-btn-primary`); `alert alert-danger` → `<Alert tone="danger">` (or `eemts-ui-alert eemts-ui-alert-danger`; tones:
   danger, success).
+
+The primitives' CSS sits in the `eemts-ui` cascade layer, so any unlayered rule (a portal class such as
+`.eemts-pill-input` or `.eemts-studio-input` on the same element, component CSS, `tw-` utilities) beats it, the way the
+portal's classes beat Bootstrap's base rules. Keep `!important` out of the layer.
 
 Watch the specificity: Bootstrap's utilities are `!important`, `tw-` utilities are not. A utility beats a component
 rule of the same specificity (`@tailwind utilities` is emitted last in `styles.css`) but loses to a more specific one

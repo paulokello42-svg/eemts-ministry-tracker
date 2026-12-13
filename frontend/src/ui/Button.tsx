@@ -6,13 +6,16 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { cx } from './cx';
 
-export type ButtonVariant = 'primary' | 'outline' | 'green' | 'light-blue';
+export type ButtonVariant = 'primary' | 'outline' | 'green' | 'light-blue' | 'danger' | 'danger-outline' | 'link';
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
 	primary: 'eemts-btn-primary',
 	outline: 'eemts-btn-outline',
 	green: 'eemts-btn-green',
 	'light-blue': 'eemts-btn-light-blue',
+	danger: 'eemts-ui-btn-danger',
+	'danger-outline': 'eemts-ui-btn-danger-outline',
+	link: 'eemts-ui-btn-link',
 };
 
 export function buttonClass(variant: ButtonVariant = 'outline', size: 'md' | 'sm' = 'md', extra?: string): string {

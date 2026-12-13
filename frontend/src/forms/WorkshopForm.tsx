@@ -202,7 +202,7 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 				}}
 			>
 				{formError ? (
-					<div className="eemts-ui-alert eemts-ui-alert-danger tw-py-2 tw-px-4 tw-text-eemts-sm" role="alert" tabIndex={-1}>
+					<div className="eemts-ui-alert eemts-ui-alert-danger tw-py-2 tw-px-4 eemts-ui-small" role="alert" tabIndex={-1}>
 						{formError}
 					</div>
 				) : null}
@@ -290,7 +290,7 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 					{completed ? (
 						<div className="eemts-card tw-p-4 tw-mt-4">
 							<h6 className="tw-font-bold eemts-text-blue tw-mb-1">{labels.heading}</h6>
-							<div className="tw-text-eemts-sm tw-text-eemts-muted tw-mb-2">{labels.sub}</div>
+							<div className="eemts-ui-small tw-text-eemts-muted tw-mb-2">{labels.sub}</div>
 							<div className="tw-grid tw-grid-cols-12 tw-gap-2">
 								{numberCol('tbUsed', labels.primary)}
 								{labels.showSecondary ? numberCol('abUsed', labels.secondary) : null}

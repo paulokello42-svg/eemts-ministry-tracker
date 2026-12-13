@@ -183,6 +183,10 @@
   - Invalid fields still show a red border, warning icon and message under the field. In Arabic, dropdown arrows and warning icons now sit on the left, where the text ends, instead of overlapping it.
   - Radio buttons in the Implementation and story consent sections are unchanged for now.
 
+- **40. Workshops and Implementations tables no longer use Bootstrap (step 4; `assets/react/`):**
+  - The two record screens, their shared table, column chooser, status filters, pager and row actions use EEMTS's own tables, menus, checkboxes, badges and buttons, styled like before in light and dark mode. On phones the first column still stays in view while the table scrolls, in Arabic too.
+  - Story fields in the record forms look as they did before step 3 again: their inputs had picked up the general field padding, corner and text size instead of the Story Studio ones.
+
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11

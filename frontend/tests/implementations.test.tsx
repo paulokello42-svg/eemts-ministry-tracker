@@ -16,6 +16,7 @@ import {
 } from '../src/screens/implementations/model';
 import { __resetLegacyStoreForTests } from '../src/useLegacyState';
 import { makeLegacy, makeUi } from './fakeLegacy';
+import { expectGridChildrenSpanned } from './layoutChecks';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -106,6 +107,7 @@ describe('ImplementationsScreen', () => {
 	});
 
 	afterEach(() => {
+		expectGridChildrenSpanned();
 		cleanup();
 		vi.useRealTimers();
 		delete window.EEMTS_Legacy;

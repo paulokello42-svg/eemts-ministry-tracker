@@ -1,14 +1,10 @@
 {
-	"components/Skeleton.tsx": 3,
 	"forms/HfkGuidanceForm.tsx": 2,
 	"forms/ImplementationForm.tsx": 4,
 	"forms/story/StoryFields.tsx": 1,
-	"records/RecordTable.tsx": 118,
 	"screens/AdminScreen.tsx": 147,
 	"screens/AnalyticsScreen.tsx": 271,
 	"screens/CalendarScreen.tsx": 130,
-	"screens/ImplementationsScreen.tsx": 29,
 	"screens/RestocksScreen.tsx": 365,
-	"screens/StoriesScreen.tsx": 118,
-	"screens/WorkshopsScreen.tsx": 21
+	"screens/StoriesScreen.tsx": 118
 }

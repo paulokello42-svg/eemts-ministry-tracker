@@ -6,6 +6,7 @@ import { WorkshopsScreen } from '../src/screens/WorkshopsScreen';
 import { HIDDEN_COLS_KEY, type Workshop } from '../src/screens/workshops/model';
 import { __resetLegacyStoreForTests } from '../src/useLegacyState';
 import { makeLegacy, makeUi } from './fakeLegacy';
+import { expectGridChildrenSpanned } from './layoutChecks';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -47,6 +48,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	expectGridChildrenSpanned();
 	cleanup();
 	vi.useRealTimers();
 	delete window.EEMTS_Legacy;

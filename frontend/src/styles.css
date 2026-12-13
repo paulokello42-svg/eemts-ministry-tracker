@@ -84,17 +84,17 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-records .eemts-rx-del
 	color: #f5a3a7;
 	border-color: #5c2328;
 }
-.eemts-portal-body .eemts-rx-records .dropdown-menu.show {
+.eemts-portal-body .eemts-rx-records .eemts-ui-menu.is-open {
 	position: absolute;
 	inset: 100% 0 auto auto;
 	margin-top: 4px;
 	z-index: 1050;
 }
-html[dir="rtl"] .eemts-portal-body .eemts-rx-records .dropdown-menu.show {
+html[dir="rtl"] .eemts-portal-body .eemts-rx-records .eemts-ui-menu.is-open {
 	inset: 100% auto auto 0;
 }
 @media (pointer: coarse) {
-	.eemts-portal-body .eemts-rx-records .table-responsive .btn-sm,
+	.eemts-portal-body .eemts-rx-records .eemts-ui-table-wrap .eemts-ui-btn-sm,
 	.eemts-portal-body .eemts-rx-admin .table-responsive .btn-sm {
 		min-height: 44px;
 		min-width: 44px;
@@ -260,8 +260,15 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-guidance-summary {
 /* ---- UI primitives (src/ui/) ---------------------------------------------------------------------
    They reproduce Bootstrap 5.3's base box plus the portal's overrides of it (eemts-portal.css), so a
    React control looks the same as the legacy one. Colours come from the portal's brand classes
-   (eemts-btn-primary, ...) or from the tones below; logical properties keep them right in RTL. */
+   (eemts-btn-primary, ...) or from the tones below; logical properties keep them right in RTL.
 
+   They sit in the `eemts-ui` cascade layer, so ANY unlayered rule beats them whatever its specificity:
+   the portal's own classes (.eemts-studio-input, .eemts-pill-input, .eemts-airy-table td, ...), component
+   CSS below and tw- utilities. That is how Bootstrap's base rules behaved (loaded before the portal, low
+   specificity), so a portal class on the same element keeps winning. Inside the layer, write
+   .eemts-portal-body .eemts-ui-x as usual. Do not put !important in the layer: a layered !important
+   beats every unlayered one, including the portal's dark-mode rules. */
+@layer eemts-ui {
 /* Button (ui/Button.tsx). No colour or border colour here: the brand variant class sets them, and
    this rule is more specific, so it must not compete with it. */
 .eemts-portal-body .eemts-ui-btn {
@@ -293,6 +300,91 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-guidance-summary {
 	padding-inline: 0.5rem;
 	font-size: 0.875rem;
 }
+.eemts-portal-body .eemts-ui-btn:active {
+	transform: translateY(1px);
+}
+/* Variants the portal styles on Bootstrap's own classes (.btn-danger, .btn-outline-danger, .btn-link). */
+.eemts-portal-body .eemts-ui-btn-danger {
+	background: linear-gradient(180deg, #c22026 0%, #c22026 100%);
+	border-color: #c22026;
+	color: #ffffff;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 1px 2px rgba(194, 32, 38, 0.22);
+}
+.eemts-portal-body .eemts-ui-btn-danger:hover,
+.eemts-portal-body .eemts-ui-btn-danger:focus {
+	color: #ffffff;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 3px 8px rgba(194, 32, 38, 0.26);
+}
+.eemts-portal-body .eemts-ui-btn-danger-outline {
+	background: linear-gradient(180deg, #ffffff 0%, #fdf6f6 100%);
+	border-color: #f2c2c4;
+	color: var(--ee-danger, #c22026);
+}
+.eemts-portal-body .eemts-ui-btn-danger-outline:hover {
+	background: linear-gradient(180deg, #c22026 0%, #c22026 100%);
+	border-color: #c22026;
+	color: #ffffff;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-btn-danger-outline {
+	background: #2a1518;
+	border-color: #5c2328;
+	color: #f5a3a7;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-btn-danger-outline:hover {
+	background: linear-gradient(180deg, #c22026 0%, #c22026 100%);
+	border-color: #c22026;
+	color: #ffffff;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-btn-danger-outline:focus-visible {
+	color: #ffffff;
+}
+.eemts-portal-body .eemts-ui-btn-link {
+	color: var(--ee-blue, #003595);
+	background: transparent;
+	border-color: transparent;
+	text-decoration: underline;
+	box-shadow: none;
+}
+.eemts-portal-body .eemts-ui-btn-link:hover {
+	color: var(--ee-blue-hover, #002770);
+}
+/* Joined buttons (Bootstrap's .btn-group). */
+.eemts-portal-body .eemts-ui-btn-group {
+	position: relative;
+	display: inline-flex;
+	vertical-align: middle;
+	border-radius: 0.375rem;
+}
+.eemts-portal-body .eemts-ui-btn-group > .eemts-ui-btn {
+	position: relative;
+	flex: 1 1 auto;
+}
+.eemts-portal-body .eemts-ui-btn-group > .eemts-ui-btn:hover,
+.eemts-portal-body .eemts-ui-btn-group > .eemts-ui-btn:focus,
+.eemts-portal-body .eemts-ui-btn-group > .eemts-ui-btn:active {
+	z-index: 1;
+}
+.eemts-portal-body .eemts-ui-btn-group > .eemts-ui-btn + .eemts-ui-btn {
+	margin-inline-start: -1px;
+}
+.eemts-portal-body .eemts-ui-btn-group > .eemts-ui-btn:not(:last-child) {
+	border-start-end-radius: 0;
+	border-end-end-radius: 0;
+}
+.eemts-portal-body .eemts-ui-btn-group > .eemts-ui-btn:not(:first-child) {
+	border-start-start-radius: 0;
+	border-end-start-radius: 0;
+}
+/* The portal's table-row button motion (.eemts-airy-table td .btn). */
+.eemts-portal-body .eemts-airy-table tbody tr td .eemts-ui-btn {
+	transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease, border-color 0.14s ease;
+}
+.eemts-portal-body .eemts-airy-table tbody tr td .eemts-ui-btn:hover {
+	transform: translateY(-1px);
+}
+.eemts-portal-body .eemts-airy-table tbody tr td .eemts-ui-btn:active {
+	transform: scale(0.96);
+}
 .eemts-portal-body .eemts-ui-btn:disabled {
 	opacity: 0.65;
 	pointer-events: none;
@@ -302,7 +394,8 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-guidance-summary {
 	.eemts-portal-body .eemts-airy-table .eemts-ui-btn-sm {
 		min-height: 42px;
 	}
-	.eemts-portal-body .table-responsive .eemts-ui-btn-sm {
+	.eemts-portal-body .table-responsive .eemts-ui-btn-sm,
+	.eemts-portal-body .eemts-ui-table-wrap .eemts-ui-btn-sm {
 		min-height: 44px;
 	}
 }
@@ -339,6 +432,187 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-alert-danger {
 	background-color: #2a1518;
 	border-color: #5c2328;
 	color: #f5a3a7;
+}
+
+/* Table (Bootstrap's .table-responsive + .table): the scroll wrapper and the base cell box. The portal's
+   .eemts-airy-table look sits on top, unlayered. Cells paint --ee-bg like Bootstrap's --bs-table-bg did. */
+.eemts-portal-body .eemts-ui-table-wrap {
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+}
+.eemts-portal-body .eemts-ui-table {
+	width: 100%;
+	margin-bottom: 1rem;
+	vertical-align: top;
+	border-color: var(--ee-border, #e4e8ec);
+	caption-side: bottom;
+}
+.eemts-portal-body .eemts-ui-table > thead {
+	vertical-align: bottom;
+}
+.eemts-portal-body .eemts-ui-table > tbody {
+	vertical-align: inherit;
+}
+.eemts-portal-body .eemts-ui-table > :not(caption) > * > * {
+	padding: 0.5rem;
+	color: var(--ee-text, #231f20);
+	background-color: var(--ee-bg, #f3f5f7);
+	border-bottom-width: 1px;
+}
+/* Phones: the first column stays put while the table scrolls (the portal's .table-responsive rule). */
+@media (max-width: 767.98px) {
+	.eemts-portal-body .eemts-ui-table-wrap .eemts-airy-table th:first-child,
+	.eemts-portal-body .eemts-ui-table-wrap .eemts-airy-table td:first-child {
+		position: sticky;
+		inset-inline-start: 0;
+		z-index: 2;
+		background: var(--ee-surface, #ffffff);
+		box-shadow: 2px 0 6px rgba(16, 24, 40, 0.04);
+	}
+	html[dir="rtl"] .eemts-portal-body .eemts-ui-table-wrap .eemts-airy-table th:first-child,
+	html[dir="rtl"] .eemts-portal-body .eemts-ui-table-wrap .eemts-airy-table td:first-child {
+		box-shadow: -2px 0 6px rgba(16, 24, 40, 0.04);
+	}
+	html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-table-wrap .eemts-airy-table th:first-child,
+	html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-table-wrap .eemts-airy-table td:first-child {
+		background: #131c31;
+	}
+	.eemts-portal-body .eemts-rx-analytics .eemts-ui-table-wrap .eemts-airy-table th:first-child,
+	.eemts-portal-body .eemts-rx-analytics .eemts-ui-table-wrap .eemts-airy-table td:first-child,
+	.eemts-portal-body .eemts-rx-admin .eemts-ui-table-wrap .eemts-airy-table th:first-child,
+	.eemts-portal-body .eemts-rx-admin .eemts-ui-table-wrap .eemts-airy-table td:first-child {
+		position: static;
+		box-shadow: none;
+	}
+}
+
+/* Bootstrap's .small: a plain type class (unlike its utilities, not important), so the portal's own font sizes
+   keep winning over it. A tw- font-size utility would beat them. */
+.eemts-portal-body .eemts-ui-small {
+	font-size: 0.875em;
+}
+
+/* Badge (Bootstrap's .badge box; colour comes from the tone class next to it). */
+.eemts-portal-body .eemts-ui-badge {
+	display: inline-block;
+	padding: 0.35em 0.65em;
+	font-size: 0.75em;
+	font-weight: 700;
+	line-height: 1;
+	color: #ffffff;
+	text-align: center;
+	white-space: nowrap;
+	vertical-align: baseline;
+	border-radius: 0.375rem;
+}
+
+/* Checkbox (Bootstrap's .form-check-input with the portal's brand colours). */
+.eemts-portal-body .eemts-ui-check {
+	flex-shrink: 0;
+	width: 1em;
+	height: 1em;
+	margin-top: 0.25em;
+	vertical-align: top;
+	-webkit-appearance: none;
+	appearance: none;
+	background-color: var(--ee-bg, #f3f5f7);
+	background-repeat: no-repeat;
+	background-position: center;
+	background-size: contain;
+	border: 1px solid #c7c8ca;
+	border-radius: 0.25em;
+	accent-color: var(--ee-blue, #003595);
+	cursor: pointer;
+	print-color-adjust: exact;
+}
+.eemts-portal-body .eemts-ui-check:checked {
+	background-color: var(--ee-blue, #003595);
+	border-color: var(--ee-blue, #003595);
+	background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e");
+}
+.eemts-portal-body .eemts-ui-check:focus,
+.eemts-portal-body .eemts-ui-check:focus-visible {
+	border-color: var(--ee-border, #e4e8ec);
+	box-shadow: none;
+	outline: none;
+}
+.eemts-portal-body .eemts-ui-check:disabled {
+	pointer-events: none;
+	opacity: 0.5;
+}
+
+/* Menu (Bootstrap's .dropdown / .dropdown-menu / .dropdown-item, opened by React, not Popper). */
+.eemts-portal-body .eemts-ui-menu-anchor {
+	position: relative;
+}
+.eemts-portal-body .eemts-ui-caret::after {
+	display: inline-block;
+	margin-inline-start: 0.255em;
+	vertical-align: 0.255em;
+	content: "";
+	border-top: 0.3em solid;
+	border-inline-end: 0.3em solid transparent;
+	border-bottom: 0;
+	border-inline-start: 0.3em solid transparent;
+}
+.eemts-portal-body .eemts-ui-menu {
+	position: absolute;
+	top: 100%;
+	inset-inline-start: 0;
+	z-index: 1000;
+	display: none;
+	min-width: 10rem;
+	margin: 0.125rem 0 0;
+	padding: 0.5rem 0;
+	font-size: 1rem;
+	color: var(--ee-text, #231f20);
+	text-align: start;
+	list-style: none;
+	background-color: var(--ee-bg, #f3f5f7);
+	background-clip: padding-box;
+	border: 1px solid rgba(0, 0, 0, 0.175);
+	border-radius: 0.375rem;
+}
+.eemts-portal-body .eemts-ui-menu.is-end {
+	inset-inline-start: auto;
+	inset-inline-end: 0;
+}
+.eemts-portal-body .eemts-ui-menu.is-open {
+	display: block;
+	animation: eemtsDropdownSpring 0.2s var(--ee-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
+	transform-origin: top right;
+}
+.eemts-portal-body .eemts-ui-menu-item {
+	display: block;
+	width: 100%;
+	padding: 0.25rem 1rem;
+	clear: both;
+	font-family: var(--ee-font-sans, inherit);
+	font-weight: 400;
+	color: var(--ee-text, #231f20);
+	text-align: inherit;
+	text-decoration: none;
+	white-space: nowrap;
+	background-color: transparent;
+	border: 0;
+	border-radius: 8px;
+}
+.eemts-portal-body .eemts-ui-menu-item:hover,
+.eemts-portal-body .eemts-ui-menu-item:focus-within {
+	background-color: var(--ee-blue-soft, #ebf0f9);
+	color: var(--ee-blue, #003595);
+}
+@media (max-width: 767.98px) {
+	.eemts-portal-body .eemts-ui-menu-item {
+		display: flex;
+		align-items: center;
+		min-height: 42px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.eemts-portal-body .eemts-ui-menu.is-open {
+		animation: none;
+	}
 }
 
 /* Fields (ui/Field.tsx): Bootstrap 5.3's .form-control / .form-select box; inside a modal frame
@@ -510,10 +784,6 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-field-error {
 /* Modal (ui/Modal.tsx): Bootstrap 5.3's modal geometry with the portal's legacy-modal look
    (.eemts-modal-content in eemts-portal.css still styles the frame and the form fields inside).
    One step under Bootstrap's dialog layer (1055), so the legacy confirm dialog opens on top. */
-body.eemts-portal-body.eemts-ui-scroll-lock {
-	overflow: hidden;
-	padding-inline-end: var(--eemts-ui-scrollbar, 0px);
-}
 .eemts-portal-body .eemts-ui-modal {
 	position: fixed;
 	inset: 0;
@@ -624,23 +894,6 @@ body.eemts-portal-body.eemts-ui-scroll-lock {
 .eemts-portal-body .eemts-ui-modal-footer > * {
 	margin: 0.25rem;
 }
-/* The portal styles these inside Bootstrap's .modal-content; React modal content gets the same. */
-.eemts-portal-body .eemts-ui-modal-content .eemts-mini-kpi,
-.eemts-portal-body .eemts-ui-modal-content .eemts-consent-box,
-.eemts-portal-body .eemts-ui-modal-content .eemts-beat-card {
-	background: var(--ee-bg) !important;
-	border: 1px solid var(--ee-border) !important;
-	border-radius: 12px !important;
-	box-shadow: none !important;
-}
-.eemts-portal-body .eemts-ui-modal-content .eemts-mini-kpi {
-	padding: 14px 16px !important;
-	transform: none !important;
-}
-.eemts-portal-body .eemts-ui-modal-content .eemts-mini-kpi:hover {
-	transform: none !important;
-	box-shadow: none !important;
-}
 @media (min-width: 576px) {
 	.eemts-portal-body .eemts-ui-modal-dialog {
 		max-width: 500px;
@@ -670,15 +923,6 @@ body.eemts-portal-body.eemts-ui-scroll-lock {
 		max-width: 1140px;
 	}
 }
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-modal-content,
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-modal-header,
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-modal-body,
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-modal-footer {
-	background-color: #131c31 !important;
-	background-image: none !important;
-	border-color: #253452 !important;
-	color: #f1f5f9 !important;
-}
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-modal-title,
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-modal-close {
 	color: #f1f5f9;
@@ -699,6 +943,40 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-modal-close {
 	.eemts-portal-body .eemts-ui-modal-backdrop {
 		animation: none;
 	}
+}
+}
+
+/* Outside the layer: rules that need !important against the portal (its .eemts-modal-content frame and
+   dark mode), and helpers that are not primitives. */
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-modal-content,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-modal-header,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-modal-body,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-modal-footer {
+	background-color: #131c31 !important;
+	background-image: none !important;
+	border-color: #253452 !important;
+	color: #f1f5f9 !important;
+}
+body.eemts-portal-body.eemts-ui-scroll-lock {
+	overflow: hidden;
+	padding-inline-end: var(--eemts-ui-scrollbar, 0px);
+}
+/* The portal styles these inside Bootstrap's .modal-content; React modal content gets the same. */
+.eemts-portal-body .eemts-ui-modal-content .eemts-mini-kpi,
+.eemts-portal-body .eemts-ui-modal-content .eemts-consent-box,
+.eemts-portal-body .eemts-ui-modal-content .eemts-beat-card {
+	background: var(--ee-bg) !important;
+	border: 1px solid var(--ee-border) !important;
+	border-radius: 12px !important;
+	box-shadow: none !important;
+}
+.eemts-portal-body .eemts-ui-modal-content .eemts-mini-kpi {
+	padding: 14px 16px !important;
+	transform: none !important;
+}
+.eemts-portal-body .eemts-ui-modal-content .eemts-mini-kpi:hover {
+	transform: none !important;
+	box-shadow: none !important;
 }
 
 /* Stock approval card value states (forms/stock/StockDeltaCard.tsx). They live here, not as tw-
