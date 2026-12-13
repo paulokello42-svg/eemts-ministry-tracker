@@ -1670,6 +1670,10 @@ class RestRoutes {
 			$filtered = array_values( array_intersect( $allowed_nations, array_map( 'sanitize_text_field', $req_nations ) ) );
 			if ( ! empty( $filtered ) ) {
 				$allowed_nations = $filtered;
+			} elseif ( ! empty( $request->get_param( 'exact' ) ) ) {
+				// exact=1 (the stock approval cards): answer for the requested nations only, never
+				// fall back to every nation in scope.
+				$allowed_nations = [];
 			}
 		}
 
@@ -2217,11 +2221,14 @@ class RestRoutes {
 		if ( $is_direct_nd ) {
 			self::credit_inventory_qty( $nation_id, $program_id, $language, $mat_type, $qty );
 			RbacGuard::log_audit( $ctx['email'], $ctx['name'], $ctx['role'], 'ADD_INVENTORY_BOOKS', "Directly added {$qty} {$mat_type} ({$language}) to {$nation_name} inventory. Note: {$notes}" );
-			return new \WP_REST_Response( [
+			$direct_out = [
 				'success'       => true,
 				'directApplied' => true,
 				'message'       => "Added {$qty} {$mat_type} book(s) directly to {$nation_name} inventory.",
-			], 200 );
+			];
+			// A retried or replayed submit (offline queue, double click) must not credit the stock twice.
+			self::store_idempotency_response( $request, 'add_books', $direct_out );
+			return new \WP_REST_Response( $direct_out, 200 );
 		}
 
 		$req_code = 'BOOK-' . strtoupper( substr( md5( uniqid( '', true ) ), 0, 6 ) );

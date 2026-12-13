@@ -85,6 +85,12 @@ declare global {
 		openWorkshop(row: Record<string, unknown> | null, defaultProgramId?: number | string, defaultNation?: string, opts?: { startDate?: string }): boolean;
 		/** opts.forceStatus: 'Graduated' from the table's Graduate button; opts.startDate from Calendar. */
 		openImplementation(row: Record<string, unknown> | null, defaultProgramId?: number | string, defaultNation?: string, opts?: { forceStatus?: string; startDate?: string }): boolean;
+		/** Request Hope for Kids Material Restock (openRestockModal). */
+		openRestock(defaultProgramId?: number | string, defaultNation?: string): boolean;
+		/** Add Books to Nation Inventory (openAddBooksModal). */
+		openAddBooks(defaultProgramId?: number | string, defaultNation?: string): boolean;
+		/** Continental HFK decision & next-steps guidance for one restock request row (openHfkGuidanceModal). */
+		openHfkGuidance(row: Record<string, unknown>): boolean;
 	}
 
 	interface EemtsI18n {

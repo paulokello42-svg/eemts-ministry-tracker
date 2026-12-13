@@ -40,6 +40,19 @@ describe('React ↔ PHP ↔ legacy contract', () => {
 		expect(plugin('assets/js/ui.min.js')).toMatch(/getLanguageCatalog/);
 	});
 
+	it('modals.js hands the stock forms to React first and keeps their legacy openers for the fallback', () => {
+		for (const file of ['assets/js/modals.js', 'assets/js/modals.min.js']) {
+			const js = plugin(file);
+			for (const method of ['openRestock', 'openAddBooks', 'openHfkGuidance']) {
+				expect(js, `${file} ${method}`).toMatch(new RegExp(`openInReact\\(\\s*["']${method}["']`));
+				expect(js, `${file} ${method}Modal export`).toMatch(new RegExp(`${method}Modal[,:}\\s]`));
+			}
+		}
+		const routes = plugin('includes/Api/RestRoutes.php');
+		expect(routes, 'GET /inventory must honour exact=1 (the approval cards rely on it)').toMatch(/get_param\(\s*'exact'\s*\)/);
+		expect(routes, 'direct add-books must store its idempotent response').toMatch(/store_idempotency_response\(\s*\$request,\s*'add_books',\s*\$direct_out\s*\)/);
+	});
+
 	it('every screen id has a #pane-<id> in the portal shell', () => {
 		const shell = plugin('templates/portal-shell.php');
 		for (const id of SCREEN_IDS) {

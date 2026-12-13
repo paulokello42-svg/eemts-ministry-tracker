@@ -7,11 +7,20 @@
  */
 import { Component, StrictMode, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { getLegacy } from '../legacy';
 import { editableNations } from './common';
+import { HfkGuidanceForm, type GuidanceRequest } from './HfkGuidanceForm';
 import { ImplementationForm, type ImplementationRequest } from './ImplementationForm';
+import { StockForm, type StockRequest } from './StockForm';
 import { WorkshopForm, type WorkshopRequest } from './WorkshopForm';
+import { stockAccess, type StockContext } from './stock/model';
+import type { FormProgram } from './workshop/model';
 
-type FormRequest = { kind: 'workshop'; seq: number; data: WorkshopRequest } | { kind: 'implementation'; seq: number; data: ImplementationRequest };
+type FormRequest =
+	| { kind: 'workshop'; seq: number; data: WorkshopRequest }
+	| { kind: 'implementation'; seq: number; data: ImplementationRequest }
+	| { kind: 'stock'; seq: number; data: StockRequest }
+	| { kind: 'guidance'; seq: number; data: GuidanceRequest };
 
 let lastRequest: FormRequest | null = null;
 
@@ -19,6 +28,8 @@ let lastRequest: FormRequest | null = null;
 const LEGACY_OPENERS: Record<FormRequest['kind'], string> = {
 	workshop: 'openWorkshopModal',
 	implementation: 'openImplementationModal',
+	stock: 'openRestockModal',
+	guidance: 'openHfkGuidanceModal',
 };
 
 const READ_ONLY = 'Your role has read-only access for the selected jurisdiction.';
@@ -28,14 +39,29 @@ export function FormsHost() {
 
 	useEffect(() => {
 		let seq = 0;
+		const open = (next: FormRequest): boolean => {
+			lastRequest = next;
+			setRequest(next);
+			return true;
+		};
+		// Record forms need an editable nation.
 		const show = (next: FormRequest): boolean => {
 			if (!editableNations().length) {
 				window.EEMTS_UI?.toast(READ_ONLY, 'warning');
 				return true;
 			}
-			lastRequest = next;
-			setRequest(next);
-			return true;
+			return open(next);
+		};
+		// Stock forms have their own rules (same checks and messages as modals.js).
+		const showStock = (data: StockRequest): boolean => {
+			const st = getLegacy().getState();
+			const reason = stockAccess(data.kind, st.context as StockContext | null, st.programs as FormProgram[]);
+			if (reason) {
+				window.EEMTS_UI?.toast(reason, 'warning');
+				return true;
+			}
+			seq += 1;
+			return open({ kind: 'stock', seq, data });
 		};
 		window.EEMTS_ReactForms = {
 			openWorkshop(row, defaultProgramId = 0, defaultNation = '', opts = {}) {
@@ -46,6 +72,18 @@ export function FormsHost() {
 				seq += 1;
 				return show({ kind: 'implementation', seq, data: { row, programId: defaultProgramId, nation: String(defaultNation || ''), forceStatus: opts?.forceStatus, startDate: opts?.startDate } });
 			},
+			openRestock(defaultProgramId = 0, defaultNation = '') {
+				return showStock({ kind: 'restock', programId: defaultProgramId, nation: String(defaultNation || '') });
+			},
+			openAddBooks(defaultProgramId = 0, defaultNation = '') {
+				return showStock({ kind: 'addBooks', programId: defaultProgramId, nation: String(defaultNation || '') });
+			},
+			// The server decides who may process a request (Continental HFK manager or admin).
+			openHfkGuidance(row) {
+				if (!row || typeof row !== 'object') return true;
+				seq += 1;
+				return open({ kind: 'guidance', seq, data: { row } });
+			},
 		};
 		return () => {
 			delete window.EEMTS_ReactForms;
@@ -54,7 +92,16 @@ export function FormsHost() {
 
 	if (!request) return null;
 	const close = () => setRequest(null);
-	return request.kind === 'workshop' ? <WorkshopForm key={request.seq} request={request.data} onClose={close} /> : <ImplementationForm key={request.seq} request={request.data} onClose={close} />;
+	switch (request.kind) {
+		case 'workshop':
+			return <WorkshopForm key={request.seq} request={request.data} onClose={close} />;
+		case 'implementation':
+			return <ImplementationForm key={request.seq} request={request.data} onClose={close} />;
+		case 'stock':
+			return <StockForm key={request.seq} request={request.data} onClose={close} />;
+		case 'guidance':
+			return <HfkGuidanceForm key={request.seq} request={request.data} onClose={close} />;
+	}
 }
 
 /** Hands a failed form back to the legacy modal. */
@@ -63,9 +110,14 @@ export function fallBackToLegacy(): void {
 	const req = lastRequest;
 	lastRequest = null;
 	if (!req) return;
-	const open = window.EEMTS_Modals?.[LEGACY_OPENERS[req.kind]];
+	const openerName = req.kind === 'stock' && req.data.kind === 'addBooks' ? 'openAddBooksModal' : LEGACY_OPENERS[req.kind];
+	const open = window.EEMTS_Modals?.[openerName];
 	if (typeof open !== 'function') return;
-	if (req.kind === 'implementation') {
+	if (req.kind === 'stock') {
+		(open as (progId: unknown, nation: string) => void)(req.data.programId, req.data.nation);
+	} else if (req.kind === 'guidance') {
+		(open as (row: unknown) => void)(req.data.row);
+	} else if (req.kind === 'implementation') {
 		const opts: { forceStatus?: string; startDate?: string } = {};
 		if (req.data.forceStatus) opts.forceStatus = req.data.forceStatus;
 		if (req.data.startDate) opts.startDate = req.data.startDate;

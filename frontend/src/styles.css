@@ -202,3 +202,55 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-analytics .eemts-gaug
 .eemts-portal-body .eemts-rx-chain li.is-filled {
 	color: var(--ee-text, #231f20);
 }
+
+/* Stock approval card (forms/stock/StockDeltaCard.tsx): Current → +Requested → Projected. */
+.eemts-portal-body .eemts-rx-delta-card {
+	background: var(--ee-bg, #f3f5f7);
+	border: 1px solid var(--ee-border, #e4e8ec);
+	border-radius: 12px;
+	padding: 12px 14px;
+}
+.eemts-portal-body .eemts-rx-delta-title {
+	color: var(--ee-text, #231f20);
+}
+.eemts-portal-body .eemts-rx-delta-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+.eemts-portal-body .eemts-rx-delta-row > div {
+	min-width: 0;
+}
+.eemts-portal-body .eemts-rx-delta-row dt {
+	font-size: 0.72rem;
+	font-weight: 500;
+	color: var(--ee-muted, #7b858b);
+	margin: 0;
+}
+.eemts-portal-body .eemts-rx-delta-row dd {
+	font-size: 1.15rem;
+	font-weight: 600;
+	margin: 0;
+	color: var(--ee-text, #231f20);
+}
+.eemts-portal-body .eemts-rx-delta-arrow {
+	color: var(--ee-muted, #7b858b);
+	font-size: 1.1rem;
+}
+.eemts-portal-body .eemts-rx-guidance-summary {
+	background: var(--ee-surface, #ffffff);
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-delta-card {
+	background: #0f172a;
+	border-color: #253452;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-guidance-summary {
+	background: #131c31;
+	border-color: #253452 !important;
+}
+@media (max-width: 420px) {
+	.eemts-portal-body .eemts-rx-delta-row dd {
+		font-size: 1rem;
+	}
+}

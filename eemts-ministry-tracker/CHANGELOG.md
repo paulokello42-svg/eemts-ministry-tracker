@@ -139,6 +139,12 @@
   - Phones: the label / value detail rows stack under each other on narrow screens (320–480 px) instead of squeezing into two columns, and the action button spans the width.
   - Inbox preview: the line shown under the subject in the inbox is now the email's opening sentence, not the header timestamp. The sign-in code email never shows the code there.
   - WP Admin → Email Templates: the preview keeps the real email (detail rows, plain text and notes) until you edit a field, a custom callout is previewed with the request's own notes exactly as it will be sent, the Plain Text view matches the text part that is sent, and Light / Dark preview uses the email's own dark-mode styles, so what you see is what mail apps show.
+- **31. Restock, Add Books and HFK Guidance forms in the new interface (`frontend/src/forms/`, `assets/js/modals.js` + `.min.js`, `includes/Api/RestRoutes.php`):**
+  - Request HFK Restock, Add Books to Inventory and the HFK Guidance tool now open in the new interface, like the Workshop and Implementation forms. If the new form cannot load, the previous window opens instead with the same request.
+  - Each form shows the nation's current stock of the chosen book and what it will be after the request or decision, so approvers see the effect before they decide. A declined request shows that stock stays the same. If the stock figure cannot be loaded, the form says so instead of showing another nation's numbers.
+  - Forms show errors next to the field, move the cursor to the first field that needs attention, warn before closing with unsaved changes, and submit with Ctrl/Cmd + Enter.
+  - HFK Guidance: changing the fulfillment pathway replaces the next-steps text only if you have not edited it. Confirm Delivered (which adds stock) and Decline now ask for confirmation first.
+  - Fix: when a National Director added books to their own nation and the connection dropped, sending again could add the books twice. A repeated request is now recognised and the books are added once.
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11

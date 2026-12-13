@@ -978,6 +978,7 @@ window.EEMTS_Modals = (() => {
 	}
 
 	function openRestockModal(defaultProgId = 0, defaultNation = '') {
+		if (openInReact('openRestock', [defaultProgId, defaultNation])) return;
 		const ctx = getContextFn() || {};
 		if (!ctx.canRequestHfkRestock && !ctx.isAdmin) {
 			window.EEMTS_UI.toast('Only National Directors or Fieldworkers can request Hope for Kids material restocks.', 'warning');
@@ -1057,6 +1058,7 @@ window.EEMTS_Modals = (() => {
 	}
 
 	function openAddBooksModal(defaultProgId = 0, defaultNation = '') {
+		if (openInReact('openAddBooks', [defaultProgId, defaultNation])) return;
 		const ctx = getContextFn() || {};
 		if (!ctx.canRequestBooks && !ctx.isAdmin) {
 			window.EEMTS_UI.toast('You do not have permission to add books to inventory.', 'warning');
@@ -1163,6 +1165,7 @@ window.EEMTS_Modals = (() => {
 
 	function openHfkGuidanceModal(reqRow) {
 		if (!reqRow) return;
+		if (openInReact('openHfkGuidance', [reqRow])) return;
 		const esc = window.EEMTS_UI.escapeHtml;
 		document.getElementById('eemtsHfkGuidanceForm')?.reset();
 		document.getElementById('hfk-guid-code').value = reqRow.req_code;
