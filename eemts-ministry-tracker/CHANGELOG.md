@@ -150,6 +150,12 @@
   - Each request shows who asked and their note. Open requests are listed first, and finished ones no longer show a projected stock change.
   - Approve and Deny ask for confirmation, show Saving... while they run, and refresh the list when done. If the server refuses, the buttons come back with the reason.
   - On phones the action buttons are at least 44 px tall.
+- **33. Offline submissions are no longer lost on a bad connection (`assets/js/offline-queue.js` + `.min.js`, `assets/js/state.js` + `.min.js`):**
+  - Fix: a workshop, implementation, story or restock saved offline was deleted from the device after three failed sync attempts, even when the only problem was a weak connection or a busy server. It now stays on the device until the server accepts it or refuses it for good, however many tries that takes.
+  - Fix: if the connection dropped while queued items were syncing, an item could be sent again under a new request id, so the server could save it twice. It now keeps the same id, and the server recognises the repeat.
+  - When the server cannot be reached, sync stops at the first item instead of trying every other item the same way. A server error on one item no longer holds up the others.
+  - The sync bar shows why the last attempt failed. A message says how many items stay on the device when some could not be sent.
+  - Settings → Sync Now no longer says "Offline queue synchronized" when nothing was sent: it reports the result, says when nothing is waiting, or that you are offline.
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11

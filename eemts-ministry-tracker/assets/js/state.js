@@ -2783,13 +2783,19 @@
 		const syncNowBtn = document.getElementById('eemts-set-sync-now-btn');
 		if (syncNowBtn) {
 			syncNowBtn.onclick = async () => {
+				let summary = null;
 				if (window.EEMTS_Offline && typeof window.EEMTS_Offline.flushQueue === 'function') {
-					await window.EEMTS_Offline.flushQueue(
+					summary = await window.EEMTS_Offline.flushQueue(
 						(endpoint, payload) => apiFetch(endpoint, { method: 'POST', body: JSON.stringify(payload) }),
 						() => refreshWorkspace()
 					);
 				}
-				window.EEMTS_UI.toast('Offline queue synchronized.', 'success');
+				// flushQueue reports what it sent, cleared or kept; only the two silent outcomes need a message here.
+				if (summary && summary.offline && !summary.synced) {
+					window.EEMTS_UI.toast('You are offline. Queued items stay on this device and sync when the connection returns.', 'warning');
+				} else if (!summary || (!summary.synced && !summary.dropped && !summary.failed && !summary.pausedForAuth)) {
+					window.EEMTS_UI.toast('Nothing is waiting to sync.', 'success');
+				}
 			};
 		}
 

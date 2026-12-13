@@ -137,7 +137,10 @@ window.EEMTS_Offline = (() => {
 
 	async function enqueue(endpoint, payload) {
 		const db = await openDb();
-		const idempotencyKey = generateIdempotencyKey();
+		// Keep a key the caller already sent (React forms, or a replay re-queued mid-flight) so the
+		// server can recognise a repeat of a request that may already have reached it.
+		const given = payload && typeof payload.idempotencyKey === 'string' ? payload.idempotencyKey.trim() : '';
+		const idempotencyKey = given || generateIdempotencyKey();
 		const enriched = Object.assign({}, payload || {}, { idempotencyKey });
 		return new Promise((resolve, reject) => {
 			const tx = db.transaction(STORE_PENDING, 'readwrite');
@@ -199,6 +202,33 @@ window.EEMTS_Offline = (() => {
 		return status === 403 && (code === 'eemts_csrf_invalid' || code === 'rest_cookie_invalid_nonce');
 	}
 
+	// The server refused this request for good (validation, permission, not found, conflict).
+	// Timeouts (408), rate limits (429), server errors (5xx) and lost connections are worth retrying.
+	function isPermanentRejection(status) {
+		return status >= 400 && status < 500 && status !== 408 && status !== 429;
+	}
+
+	async function markAttempt(item, err) {
+		try {
+			const db = await openDb();
+			await new Promise((resolve, reject) => {
+				const tx = db.transaction(STORE_PENDING, 'readwrite');
+				tx.objectStore(STORE_PENDING).put(Object.assign({}, item, {
+					attempts: (Number(item.attempts) || 0) + 1,
+					lastError: String((err && err.message) || 'Network error'),
+					lastAttemptAt: Date.now(),
+				}));
+				tx.oncomplete = () => resolve();
+				tx.onerror = () => reject(tx.error);
+			});
+		} catch (dbErr) {}
+	}
+
+	function escText(str) {
+		if (window.EEMTS_UI && typeof window.EEMTS_UI.escapeHtml === 'function') return window.EEMTS_UI.escapeHtml(str);
+		return String(str == null ? '' : str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+	}
+
 	let flushInFlight = null;
 
 	function flushQueue(postFn, onSynced) {
@@ -208,49 +238,58 @@ window.EEMTS_Offline = (() => {
 		return flushInFlight;
 	}
 
+	// Returns { synced, dropped, failed, remaining, pausedForAuth, offline }. A submission is deleted
+	// only once the server accepted it or refused it for good: a lost connection or a server error
+	// never deletes it, however often it happens.
 	async function runFlush(postFn, onSynced) {
-		if (!navigator.onLine) return;
+		const summary = { synced: 0, dropped: 0, failed: 0, remaining: 0, pausedForAuth: false, offline: false };
+		if (!navigator.onLine) {
+			summary.offline = true;
+			return summary;
+		}
 		const items = await getAll();
-		if (!items.length) return;
+		if (!items.length) return summary;
 
 		let synced = 0;
 		let dropped = 0;
+		let failed = 0;
 		let pausedForAuth = false;
 		for (const item of items) {
+			let res;
 			try {
-				await postFn(item.endpoint, item.payload);
-				await removeById(item.id);
-				synced++;
+				res = await postFn(item.endpoint, item.payload);
 			} catch (err) {
 				if (isSessionFailure(err)) {
 					pausedForAuth = true;
 					break;
 				}
 				const status = Number(err && (err.status || err.statusCode)) || 0;
-				const attempts = (Number(item.attempts) || 0) + 1;
-				const permanent = (status >= 400 && status < 500 && status !== 408 && status !== 429) || attempts >= 3;
-				if (permanent) {
+				if (isPermanentRejection(status)) {
 					await removeById(item.id);
 					dropped++;
 					continue;
 				}
-				try {
-					const db = await openDb();
-					await new Promise((resolve, reject) => {
-						const tx = db.transaction(STORE_PENDING, 'readwrite');
-						tx.objectStore(STORE_PENDING).put(Object.assign({}, item, { attempts, lastError: String(err?.message || 'Network error') }));
-						tx.oncomplete = () => resolve();
-						tx.onerror = () => reject(tx.error);
-					});
-				} catch (dbErr) {}
-				// Keep transient network failures queued without blocking unrelated entries when online.
-				if (!navigator.onLine) break;
+				await markAttempt(item, err);
+				failed++;
+				// No HTTP answer at all: the server is out of reach, so the rest would fail the same way.
+				if (!navigator.onLine || status === 0) break;
+				continue;
 			}
+			if (res && res.queued === true) {
+				// The connection dropped mid-replay and apiFetch queued a copy (same idempotency key): keep only the copy.
+				await removeById(item.id);
+				summary.offline = true;
+				break;
+			}
+			await removeById(item.id);
+			synced++;
 		}
+		try { summary.remaining = (await getAll()).length; } catch (e) {}
 		try { await renderStatus(); } catch (e) {}
 		if (pausedForAuth && window.EEMTS_UI) {
-			const left = Math.max(0, items.length - synced - dropped);
-			window.EEMTS_UI.toast(`Sign in again to sync ${left} queued offline item(s). They are kept on this device.`, 'warning');
+			window.EEMTS_UI.toast(`Sign in again to sync ${summary.remaining} queued offline item(s). They are kept on this device.`, 'warning');
+		} else if (failed > 0 && window.EEMTS_UI) {
+			window.EEMTS_UI.toast(`${summary.remaining} offline item(s) could not be sent yet. They are kept on this device and will be sent when the connection allows.`, 'warning');
 		}
 		if (synced > 0 && window.EEMTS_UI) {
 			window.EEMTS_UI.toast(`Synced ${synced} offline submission(s) to server.`, 'success');
@@ -261,6 +300,8 @@ window.EEMTS_Offline = (() => {
 		if (typeof onSynced === 'function') {
 			onSynced();
 		}
+		Object.assign(summary, { synced, dropped, failed, pausedForAuth });
+		return summary;
 	}
 
 	async function renderStatus() {
@@ -290,7 +331,9 @@ window.EEMTS_Offline = (() => {
 				topBanner.innerHTML = `<span><i data-lucide="wifi-off" class="eemts-icon-xs me-2"></i><strong>Offline Mode:</strong> Viewing cached data. Any new workshops, implementations, or stories will queue safely and auto-sync when connection returns (${items.length} pending).</span>`;
 			} else if (items.length > 0) {
 				topBanner.style.display = 'flex';
-				topBanner.innerHTML = `<span><i data-lucide="cloud-upload" class="eemts-icon-xs me-2"></i><strong>${items.length} offline item(s) waiting to sync.</strong></span><button type="button" class="btn btn-sm eemts-btn-outline fw-semibold py-0 px-2" id="btn-manual-sync-now">Sync Now</button>`;
+				const lastFailed = items.filter((it) => it.lastError).sort((a, b) => (Number(b.lastAttemptAt) || 0) - (Number(a.lastAttemptAt) || 0))[0];
+				const lastNote = lastFailed ? ` <span class="eemts-offline-last-error">Last try: ${escText(lastFailed.lastError)}</span>` : '';
+				topBanner.innerHTML = `<span><i data-lucide="cloud-upload" class="eemts-icon-xs me-2"></i><strong>${items.length} offline item(s) waiting to sync.</strong>${lastNote}</span><button type="button" class="btn btn-sm eemts-btn-outline fw-semibold py-0 px-2" id="btn-manual-sync-now">Sync Now</button>`;
 			} else if (lowBw) {
 				topBanner.style.display = 'flex';
 				topBanner.innerHTML = `<span><i data-lucide="wifi" class="eemts-icon-xs me-2"></i><strong>Low-Connectivity Saver Active:</strong> Photos are automatically compressed before upload so your stories arrive cleanly on slow networks.</span>`;
