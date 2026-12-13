@@ -599,7 +599,8 @@ body.eemts-portal-body .modal {
 	align-items: center;
 	gap: 8px;
 	height: 38px;
-	padding: 3px 12px 3px 4px;
+	padding-block: 3px;
+	padding-inline: 4px 12px;
 	background: #ffffff;
 	border: 1px solid var(--ee-border);
 	border-radius: 12px;
@@ -1714,7 +1715,7 @@ html[data-eemts-theme="dark"] .eemts-mbn-quick-disc {
 	color: var(--ee-text);
 	font-size: 0.92rem;
 	font-weight: 600;
-	text-align: left;
+	text-align: start;
 }
 .eemts-mbn-sheet-item:hover {
 	background: var(--ee-bg);
@@ -1845,7 +1846,7 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	align-items: flex-start;
 	gap: 10px;
 	width: 100%;
-	text-align: left;
+	text-align: start;
 	background: #ffffff;
 	border: none;
 	border-bottom: 1px solid var(--ee-border);
@@ -2268,7 +2269,7 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 
 .eemts-coach-chip-cnt {
 	display: inline-block;
-	margin-left: 3px;
+	margin-inline-start: 3px;
 	font-size: 0.65rem;
 	opacity: 0.82;
 }
@@ -2301,7 +2302,7 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 
 .eemts-coach-explore-link:hover {
 	color: var(--ee-blue-hover);
-	transform: translateX(2px);
+	transform: translateX(calc(2px * var(--ee-dir, 1)));
 }
 
 .eemts-coach-diagram {
@@ -2423,7 +2424,8 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	gap: 9px;
 	max-height: 520px;
 	overflow-y: auto;
-	padding: 2px 4px 4px 2px;
+	padding-block: 2px 4px;
+	padding-inline: 2px 4px;
 }
 
 .eemts-coach-q-item {
@@ -2452,7 +2454,7 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	display: flex;
 	align-items: flex-start;
 	gap: 10px;
-	text-align: left;
+	text-align: start;
 	cursor: pointer;
 	transition: transform 0.12s ease;
 }
@@ -3278,7 +3280,7 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	align-items: center;
 	justify-content: center;
 	vertical-align: -2px;
-	margin-right: 5px;
+	margin-inline-end: 5px;
 }
 
 .eemts-real-flag-hero img,
@@ -3314,7 +3316,7 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	margin-left: -8px;
+	margin-inline-start: -8px;
 }
 
 .eemts-real-flag-ribbon-sm {
@@ -3327,12 +3329,12 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	margin-left: -6px;
+	margin-inline-start: -6px;
 }
 
 .eemts-real-flag-ribbon-item:first-child,
 .eemts-real-flag-ribbon-sm:first-child {
-	margin-left: 0;
+	margin-inline-start: 0;
 }
 
 /* National Director Profile Button & Modal */
@@ -3518,7 +3520,7 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 .eemts-prog-emblem-text {
 	display: flex;
 	flex-direction: column;
-	text-align: left;
+	text-align: start;
 	line-height: 1.15;
 }
 
@@ -3638,7 +3640,7 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 .eemts-gov-record-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--ee-border); font-size: 0.86rem; }
 .eemts-gov-record-row:last-child { border-bottom: 0; }
 .eemts-gov-record-lbl { color: var(--ee-muted); font-weight: 500; }
-.eemts-gov-record-val { color: var(--ee-text); font-weight: 600; text-align: right; }
+.eemts-gov-record-val { color: var(--ee-text); font-weight: 600; text-align: end; }
 
 .eemts-gov-breadcrumb { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 0.82rem; }
 .eemts-gov-crumb-btn { border: 1px solid var(--ee-border); background: #ffffff; color: var(--ee-blue); border-radius: 10px; padding: 4px 12px; font-weight: 600; cursor: pointer; }
@@ -4213,7 +4215,7 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	align-items: center;
 	justify-content: space-between;
 	gap: 12px;
-	text-align: left;
+	text-align: start;
 	cursor: pointer;
 	transition: background-color 0.14s ease, border-color 0.14s ease;
 }
@@ -4264,13 +4266,13 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	justify-content: center;
 	font-size: 0.68rem;
 	font-weight: 700;
-	margin-left: -7px;
+	margin-inline-start: -7px;
 	overflow: hidden;
 	flex: 0 0 auto;
 }
 
 .eemts-cal-avatar-stack > :first-child {
-	margin-left: 0;
+	margin-inline-start: 0;
 }
 
 .eemts-cal-avatar-flag img {
@@ -4370,12 +4372,12 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	font-weight: 600;
 	color: var(--ee-text);
 	cursor: pointer;
-	border-right: 1px solid var(--ee-border);
+	border-inline-end: 1px solid var(--ee-border);
 	transition: background-color 0.14s ease;
 }
 
 .eemts-cal-grp-btn:last-child {
-	border-right: 0;
+	border-inline-end: 0;
 }
 
 .eemts-cal-grp-btn:hover {
@@ -4404,11 +4406,11 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	font-size: 0.76rem;
 	font-weight: 600;
 	color: var(--ee-muted);
-	border-right: 1px solid var(--ee-border);
+	border-inline-end: 1px solid var(--ee-border);
 }
 
 .eemts-cal-wk-cell:last-child {
-	border-right: 0;
+	border-inline-end: 0;
 }
 
 .eemts-cal-month-grid {
@@ -4419,7 +4421,7 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 .eemts-cal-cell {
 	min-height: 124px;
 	padding: 8px;
-	border-right: 1px solid var(--ee-border);
+	border-inline-end: 1px solid var(--ee-border);
 	border-bottom: 1px solid var(--ee-border);
 	background: #ffffff;
 	display: flex;
@@ -4430,7 +4432,7 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 }
 
 .eemts-cal-cell:nth-child(7n) {
-	border-right: 0;
+	border-inline-end: 0;
 }
 
 .eemts-cal-cell:hover {
@@ -4489,7 +4491,7 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	display: flex;
 	align-items: center;
 	gap: 5px;
-	text-align: left;
+	text-align: start;
 	cursor: pointer;
 	overflow: hidden;
 }
@@ -4539,7 +4541,7 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	font-size: 0.71rem;
 	font-weight: 600;
 	color: var(--ee-muted);
-	text-align: left;
+	text-align: start;
 	cursor: pointer;
 }
 
@@ -4554,12 +4556,12 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 }
 
 .eemts-cal-week-col {
-	border-right: 1px solid var(--ee-border);
+	border-inline-end: 1px solid var(--ee-border);
 	background: #ffffff;
 }
 
 .eemts-cal-week-col:last-child {
-	border-right: 0;
+	border-inline-end: 0;
 }
 
 .eemts-cal-week-col-head {
@@ -4722,7 +4724,7 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 
 .eemts-record-drawer {
 	width: min(440px, 94vw) !important;
-	border-left: 1px solid var(--ee-border) !important;
+	border-inline-start: 1px solid var(--ee-border) !important;
 }
 
 
@@ -4736,7 +4738,8 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	background: var(--ee-surface);
 	border: 1px solid var(--ee-border);
 	border-radius: 12px;
-	padding: 4px 11px 4px 7px;
+	padding-block: 4px;
+	padding-inline: 7px 11px;
 	font-size: 0.78rem;
 	font-weight: 600;
 	color: var(--ee-text);
@@ -4745,7 +4748,8 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 }
 
 .eemts-nation-badge.is-podium {
-	padding: 5px 12px 5px 8px;
+	padding-block: 5px;
+	padding-inline: 8px 12px;
 	font-size: 0.84rem;
 	font-weight: 700;
 }
@@ -4883,8 +4887,8 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	text-align: center;
 	font-size: 0.78rem;
 	line-height: 1.25;
-	padding-right: 12px;
-	border-right: 1px solid var(--ee-border);
+	padding-inline-end: 12px;
+	border-inline-end: 1px solid var(--ee-border);
 }
 
 .eemts-cal-list-meta {
@@ -5469,12 +5473,12 @@ body.eemts-portal-body {
    EXECUTIVE MOTION POLISH, DRAWER TRANSITIONS, POPUP SPRINGS & HIG TOUCH (v3.2.5)
    ========================================================================= */
 @keyframes eemtsDrawerForward {
-	0%   { opacity: 0; transform: translateX(16px); }
+	0%   { opacity: 0; transform: translateX(calc(16px * var(--ee-dir, 1))); }
 	100% { opacity: 1; transform: translateX(0); }
 }
 
 @keyframes eemtsDrawerBack {
-	0%   { opacity: 0; transform: translateX(-16px); }
+	0%   { opacity: 0; transform: translateX(calc(-16px * var(--ee-dir, 1))); }
 	100% { opacity: 1; transform: translateX(0); }
 }
 
@@ -6470,7 +6474,7 @@ select.eemts-studio-select,
 select.eemts-cal-month-select,
 .eemts-modal-content select.form-select,
 .eemts-filter-pill select {
-	padding-right: 2.35rem !important;
+	padding-inline-end: 2.35rem !important;
 	background-position: right 0.75rem center !important;
 	text-overflow: ellipsis !important;
 	white-space: nowrap !important;
@@ -6478,8 +6482,8 @@ select.eemts-cal-month-select,
 }
 
 select.eemts-fp-select {
-	padding-left: 4px !important;
-	padding-right: 1.75rem !important;
+	padding-inline-start: 4px !important;
+	padding-inline-end: 1.75rem !important;
 	background-position: right 0.25rem center !important;
 }
 
@@ -6638,7 +6642,7 @@ html[data-eemts-theme="dark"] .eemts-gov-star-btn.is-featured {
 	padding: 6px 12px !important;
 	border-radius: 10px !important;
 	line-height: 1.35 !important;
-	text-align: left;
+	text-align: start;
 }
 
 /* Desktop Avatar Pill Harmonized Corner */
@@ -6811,16 +6815,16 @@ html[data-eemts-theme="dark"] .eemts-gov-star-btn.is-featured {
 	}
 	#eemts-leaderboard-table tbody td:nth-child(1) {
 		width: 48px;
-		padding-left: 8px !important;
-		padding-right: 4px !important;
+		padding-inline-start: 8px !important;
+		padding-inline-end: 4px !important;
 	}
 	#eemts-leaderboard-table tbody td:nth-child(2) {
 		padding-left: 6px !important;
 		padding-right: 6px !important;
 	}
 	#eemts-leaderboard-table tbody td:nth-child(7) {
-		padding-left: 6px !important;
-		padding-right: 10px !important;
+		padding-inline-start: 6px !important;
+		padding-inline-end: 10px !important;
 		white-space: nowrap;
 	}
 }
@@ -7349,7 +7353,7 @@ html[data-eemts-theme="dark"] .eemts-gov-star-btn.is-featured {
 }
 
 .eemts-auth-backlink:hover {
-	transform: translateX(-2px);
+	transform: translateX(calc(-2px * var(--ee-dir, 1)));
 }
 
 @keyframes eemtsShakeError {
@@ -8358,7 +8362,7 @@ html[data-eemts-theme="dark"] .eemts-filter-toggle-btn {
 		border: 0 !important;
 	}
 	#eemts-hero-stationary-actions {
-		margin-left: auto;
+		margin-inline-start: auto;
 	}
 }
 
@@ -8505,7 +8509,7 @@ html.eemts-session-active #eemts-portal-footer {
 	min-width: 18px;
 	height: 18px;
 	padding: 0 5px;
-	margin-left: 6px;
+	margin-inline-start: 6px;
 	border-radius: 8px;
 	font-size: 0.68rem;
 	font-weight: 700;
@@ -8810,4 +8814,68 @@ html[data-eemts-theme="dark"] .eemts-cal-pin-icon-btn.is-pinned {
 html[data-eemts-theme="dark"] .eemts-badge-blue,
 html[data-eemts-theme="dark"] .eemts-portal-body .bg-primary {
 	color: #0f172a !important;
+}
+
+
+/* =========================================================================
+   RIGHT-TO-LEFT (Arabic): html[dir="rtl"]. Bootstrap's RTL build (bootstrap.rtl.min.css, loaded by
+   the portal shell and i18n.js) mirrors its own utilities and components; spacing above uses logical
+   properties. Positioned elements are mirrored here explicitly, so older browsers that ignore
+   inset-inline keep a working left-to-right layout.
+   ========================================================================= */
+:root {
+	--ee-dir: 1;
+}
+html[dir="rtl"] {
+	--ee-dir: -1;
+}
+html[dir="rtl"] .eemts-mobile-bottom-nav .eemts-mbn-badge {
+	right: auto;
+	left: calc(50% - 22px);
+}
+html[dir="rtl"] .eemts-notif-badge {
+	right: auto;
+	left: -3px;
+}
+html[dir="rtl"] .eemts-cover-tag {
+	left: auto;
+	right: 6px;
+}
+html[dir="rtl"] .eemts-skip-link {
+	left: auto;
+	right: 16px;
+}
+html[dir="rtl"] .eemts-clock-menu,
+html[dir="rtl"] .eemts-notif-menu,
+html[dir="rtl"] .eemts-user-menu,
+html[dir="rtl"] .eemts-lang-menu {
+	right: auto !important;
+	left: 0 !important;
+}
+html[dir="rtl"] .eemts-pin-eye-btn {
+	right: auto;
+	left: 10px;
+}
+/* Codes, PINs and numbers read left to right in Arabic too. */
+html[dir="rtl"] .eemts-otp-input,
+html[dir="rtl"] input[type="email"],
+html[dir="rtl"] input[type="tel"],
+html[dir="rtl"] input[inputmode="numeric"] {
+	direction: ltr;
+}
+/* Arrows and chevrons point the way the reader moves. */
+html[dir="rtl"] svg.lucide-chevron-left,
+html[dir="rtl"] svg.lucide-chevron-right,
+html[dir="rtl"] svg.lucide-arrow-left,
+html[dir="rtl"] svg.lucide-arrow-right,
+html[dir="rtl"] svg.lucide-arrow-up-right {
+	transform: scaleX(-1);
+}
+@media (max-width: 767.98px) {
+	html[dir="rtl"] .table-responsive .eemts-airy-table th:first-child,
+	html[dir="rtl"] .table-responsive .eemts-airy-table td:first-child {
+		left: auto;
+		right: 0;
+		box-shadow: -2px 0 6px rgba(16, 24, 40, 0.04);
+	}
 }

@@ -247,6 +247,46 @@ window.EEMTS_I18N = (() => {
 		}
 	}
 
+	// Swap Bootstrap's left-to-right / right-to-left build to match the page direction. The new sheet loads
+	// next to the old one, which is removed only once it has loaded, so the page never shows unstyled; if it
+	// cannot load (offline and not cached yet) the current sheet stays.
+	let pendingBootstrapSheet = null;
+
+	function syncBootstrapDirection(dir) {
+		// A newer change wins over one still loading.
+		if (pendingBootstrapSheet) {
+			if (pendingBootstrapSheet.parentNode) pendingBootstrapSheet.parentNode.removeChild(pendingBootstrapSheet);
+			pendingBootstrapSheet = null;
+		}
+		const link = document.getElementById('eemts-bootstrap-css');
+		if (!link) return;
+		const loaded = link.getAttribute('data-loaded-dir') || link.getAttribute('data-dir');
+		link.setAttribute('data-loaded-dir', loaded);
+		link.setAttribute('data-dir', loaded);
+		if (loaded === dir) return;
+		const href = link.getAttribute('data-href-' + dir);
+		if (!href) return;
+		const next = link.cloneNode(false);
+		next.removeAttribute('id');
+		const sri = link.getAttribute('data-sri-' + dir);
+		if (sri) next.setAttribute('integrity', sri);
+		next.setAttribute('href', href);
+		next.setAttribute('data-dir', dir);
+		next.setAttribute('data-loaded-dir', dir);
+		next.addEventListener('load', () => {
+			if (pendingBootstrapSheet !== next) return;
+			pendingBootstrapSheet = null;
+			if (link.parentNode) link.parentNode.removeChild(link);
+			next.id = 'eemts-bootstrap-css';
+		}, { once: true });
+		next.addEventListener('error', () => {
+			if (pendingBootstrapSheet === next) pendingBootstrapSheet = null;
+			if (next.parentNode) next.parentNode.removeChild(next);
+		}, { once: true });
+		pendingBootstrapSheet = next;
+		link.parentNode.insertBefore(next, link.nextSibling);
+	}
+
 	function applyLocale(locale) {
 		const info = locales[locale] || { dir: 'ltr' };
 		const activeLbl = info.label || locale;
@@ -254,7 +294,9 @@ window.EEMTS_I18N = (() => {
 			const wrap = document.getElementById(id)?.closest('.eemts-lang-icon-btn');
 			if (wrap) wrap.setAttribute('title', `Language: ${activeLbl}`);
 		});
-		document.documentElement.setAttribute('dir', info.dir === 'rtl' ? 'rtl' : 'ltr');
+		const dir = info.dir === 'rtl' ? 'rtl' : 'ltr';
+		document.documentElement.setAttribute('dir', dir);
+		syncBootstrapDirection(dir);
 		document.documentElement.setAttribute('lang', locale);
 		document.querySelectorAll('[data-i18n]').forEach((el) => {
 			const key = el.getAttribute('data-i18n');

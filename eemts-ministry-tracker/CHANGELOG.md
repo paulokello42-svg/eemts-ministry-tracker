@@ -166,6 +166,10 @@
   - **+** opens a sheet with the create actions your role has: Add Workshop, Add Implementation, Request HFK Restock and Add Books. It is hidden for roles that cannot create anything. Closing a sheet returns the cursor to the button that opened it.
   - The scope bar and the filter bar no longer both stick at the top of the screen on phones. When the filter bar sticks, it takes the scope bar's place.
   - On phones with a home indicator, the page and footer now leave room for it, so the last row is not hidden behind the bottom bar.
+- **36. Arabic right-to-left layout (P1-10; `templates/portal-shell.php`, `assets/js/i18n.js` + `.min.js`, `assets/css/eemts-portal.css` + `.min.css`):**
+  - In Arabic the portal now uses Bootstrap's right-to-left build, so menus, drawers, spacing, form controls and dropdowns mirror correctly instead of opening off-screen or overlapping. The right build is chosen before the page first appears, so there is no flash of a left-to-right layout, and changing language switches it without the page losing its styling.
+  - The portal's own styles follow the reading direction too. This covers spacing next to flags and icons, calendar grid dividers, text alignment in lists and menus, the notification, language, clock and user menus, the password eye button, badges, the sticky first column of record tables on phones, and slide animations.
+  - Arrows and chevrons point the way an Arabic reader moves. Email addresses, phone numbers, PINs and codes still read left to right.
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11
