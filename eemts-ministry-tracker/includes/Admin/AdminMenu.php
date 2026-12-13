@@ -2211,6 +2211,9 @@ class AdminMenu {
 						$cur_help_val     = (string) ( $cur_custom['help_line'] ?? ( $tpl_catalog[ $sel_tpl_key ]['help_line'] ?? '' ) );
 						$custom_count     = count( array_intersect_key( $saved_tpls, $tpl_catalog ) );
 						$preview_arr      = EmailTemplate::render_sample( $sel_tpl_key, $current_user->display_name ?: 'Paul Okello', false, true );
+						// Callout text of the sample before custom copy, so the live preview resolves a custom callout like the real email.
+						$preview_runtime_callout = EmailTemplate::last_default_callout();
+						$preview_catalog_callout = (string) ( $tpl_catalog[ $sel_tpl_key ]['callout_body'] ?? '' );
 					?>
 						<!-- DEDICATED EMAIL TEMPLATES CONFIGURATION & LIVE STUDIO -->
 						<div class="eemts-adm-page-head" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
@@ -2332,6 +2335,12 @@ class AdminMenu {
 										var lastFocusedField = leadInp;
 										var currentDark = false;
 										var currentMode = 'html';
+										// The frame starts with the server's real render (HTML and plain text); the editor
+										// fields only take over once one of them is edited.
+										var dirty = false;
+										var runtimeCallout = <?php echo wp_json_encode( $preview_runtime_callout ); ?>;
+										var catalogCallout = <?php echo wp_json_encode( $preview_catalog_callout ); ?>;
+										var schemeRules = null;
 
 										[subInp, leadInp, calloutInp, ctaInp, helpInp].forEach(function(el){
 											if (el) el.addEventListener('focus', function(){ lastFocusedField = el; });
@@ -2379,42 +2388,28 @@ class AdminMenu {
 											if (!frame) return null;
 											return frame.contentDocument || (frame.contentWindow && frame.contentWindow.document) || null;
 										}
+										// Light/Dark preview: switch the email's own @media (prefers-color-scheme:dark)
+										// rules on or off, so the preview always matches what mail apps get.
+										function colorSchemeRules(doc){
+											if (schemeRules) return schemeRules;
+											var found = [];
+											Array.prototype.forEach.call(doc.styleSheets || [], function(sheet){
+												var rules;
+												try { rules = sheet.cssRules; } catch (e) { return; }
+												Array.prototype.forEach.call(rules || [], function(rule){
+													if (rule.media && /prefers-color-scheme\s*:\s*dark/.test(rule.media.mediaText || '')) found.push(rule);
+												});
+											});
+											schemeRules = found;
+											return found;
+										}
 										function applyForcedTheme(dark){
 											currentDark = Boolean(dark);
 											var doc = getFrameDoc();
-											if (doc && doc.head) {
-												var oldSt = doc.getElementById('eemts-preview-forced-theme');
-												if (oldSt) oldSt.remove();
-												var st = doc.createElement('style');
-												st.id = 'eemts-preview-forced-theme';
-												if (currentDark) {
-													st.textContent = ''
-														+ 'body.eemts-mail-body,.eemts-mail-canvas{background-color:#0b1120 !important;color:#f1f5f9 !important;}'
-														+ '.eemts-mail-card{background-color:#131c31 !important;border-color:#253452 !important;box-shadow:0 8px 28px rgba(0,0,0,0.42) !important;}'
-														+ '.eemts-mail-topband{background-color:#18233c !important;border-bottom-color:#253452 !important;}'
-														+ '.eemts-mail-inset,.eemts-mail-footerband{background-color:#0f172a !important;border-color:#253452 !important;}'
-														+ '.eemts-mail-heading,.eemts-mail-val,.eemts-mail-strong{color:#f8fafc !important;}'
-														+ '.eemts-mail-text{color:#cbd5e1 !important;}'
-														+ '.eemts-mail-muted{color:#94a3b8 !important;}'
-														+ '.eemts-mail-divider{border-color:#253452 !important;}'
-														+ '.eemts-mail-callout{background-color:#1e2638 !important;border-color:#334155 !important;}'
-														+ '.eemts-logo-light{display:none !important;max-height:0 !important;}'
-														+ '.eemts-logo-dark{display:block !important;max-height:40px !important;overflow:visible !important;}';
-												} else {
-													st.textContent = ''
-														+ 'body.eemts-mail-body,.eemts-mail-canvas{background-color:#f3f5f7 !important;color:#231f20 !important;}'
-														+ '.eemts-mail-card{background-color:#ffffff !important;border-color:#e4e8ec !important;box-shadow:0 4px 24px rgba(16,24,40,0.04) !important;}'
-														+ '.eemts-mail-topband{background-color:#ebf0f9 !important;border-bottom-color:#dce5f4 !important;}'
-														+ '.eemts-mail-inset,.eemts-mail-footerband{background-color:#f3f5f7 !important;border-color:#e4e8ec !important;}'
-														+ '.eemts-mail-heading,.eemts-mail-val,.eemts-mail-strong{color:#231f20 !important;}'
-														+ '.eemts-mail-text{color:#4b5563 !important;}'
-														+ '.eemts-mail-muted{color:#7b858b !important;}'
-														+ '.eemts-mail-divider{border-color:#e4e8ec !important;}'
-														+ '.eemts-mail-callout{background-color:#f8f6ee !important;border-color:#e6e1cb !important;}'
-														+ '.eemts-logo-light{display:block !important;max-height:40px !important;}'
-														+ '.eemts-logo-dark{display:none !important;max-height:0 !important;overflow:hidden !important;}';
-												}
-												doc.head.appendChild(st);
+											if (doc) {
+												colorSchemeRules(doc).forEach(function(rule){
+													try { rule.media.mediaText = currentDark ? 'all' : 'not all'; } catch (e) {}
+												});
 											}
 											if (stageBox) stageBox.style.backgroundColor = currentDark ? '#0f172a' : '#eef2f6';
 											if (textPre) {
@@ -2424,10 +2419,57 @@ class AdminMenu {
 											if (lightBtn) lightBtn.className = currentDark ? 'eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm' : 'eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm';
 											if (darkBtn) darkBtn.className = currentDark ? 'eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm' : 'eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm';
 										}
+										// Same rules as EmailTemplate::resolve_callout(): runtime text (notes, guidance,
+										// reasons) is never dropped by custom copy.
+										function resolveCallout(custom){
+											custom = String(custom || '');
+											var rt = String(runtimeCallout || '');
+											var isRuntime = rt.trim() !== '' && rt.trim() !== String(catalogCallout || '').trim();
+											if (!isRuntime) return custom.split('{{runtime_callout}}').join(rt);
+											if (custom.trim() === '' || custom.trim() === String(catalogCallout || '').trim()) return rt;
+											if (custom.indexOf('{{runtime_callout}}') !== -1) return custom.split('{{runtime_callout}}').join(rt);
+											return custom.replace(/\s+$/, '') + '\n\n' + rt;
+										}
+										function shown(el){
+											for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+												if (n.style && n.style.display === 'none') return false;
+											}
+											return true;
+										}
+										function txt(el){ return el ? String(el.textContent || '').trim() : ''; }
+										// Plain-text version built from the rendered email, in the same order and format as
+										// the text part EmailTemplate sends (detail rows included).
+										function textFromDoc(doc, subject){
+											var out = [];
+											var content = doc.querySelector('.eemts-mail-content');
+											var badge = content && content.firstElementChild && content.firstElementChild.classList.contains('eemts-mail-muted') ? txt(content.firstElementChild) : '';
+											if (badge) out.push(badge + '\n');
+											out.push(txt(doc.querySelector('.eemts-mail-heading')) + '\n\n');
+											var lead = doc.querySelector('.eemts-mail-heading + .eemts-mail-text');
+											if (lead) out.push(txt(lead) + '\n\n');
+											var rows = '';
+											doc.querySelectorAll('.eemts-mail-row-lbl').forEach(function(lbl){
+												rows += txt(lbl) + ': ' + txt(lbl.nextElementSibling) + '\n';
+											});
+											if (rows) out.push(rows + '\n');
+											var call = doc.querySelector('.eemts-mail-callout');
+											if (call && shown(call)) {
+												var cTitle = call.querySelector('.eemts-mail-muted');
+												var cBody = call.querySelector('.eemts-mail-text');
+												if (txt(cBody)) out.push((txt(cTitle) ? txt(cTitle) + ':\n' : '') + String(cBody.textContent || '') + '\n\n');
+											}
+											var cta = doc.querySelector('a.eemts-mail-cta');
+											if (cta && shown(cta) && txt(cta)) out.push(txt(cta) + ': ' + (cta.getAttribute('href') || '') + '\n\n');
+											var help = doc.querySelector('.eemts-mail-help');
+											if (help && shown(help) && txt(help)) out.push('Need Help?\n' + txt(help) + '\n\n');
+											var foot = doc.querySelectorAll('.eemts-mail-footerband p');
+											if (foot.length) out.push('--\n' + Array.prototype.map.call(foot, txt).join('\n') + '\n');
+											return 'Subject: ' + subject + '\n\n' + out.join('');
+										}
 										function syncLive(){
 											var sVal = subInp ? applyVars(subInp.value) : '';
 											var lVal = leadInp ? applyVars(leadInp.value) : '';
-											var cVal = calloutInp ? applyVars(calloutInp.value) : '';
+											var cVal = calloutInp ? applyVars(resolveCallout(calloutInp.value)) : '';
 											var bVal = ctaInp ? applyVars(ctaInp.value) : '';
 											var hVal = helpInp ? applyVars(helpInp.value) : '';
 
@@ -2456,13 +2498,14 @@ class AdminMenu {
 													callCell.closest('table').style.display = 'none';
 												}
 
-												var ctaEl = doc.querySelector('.eemts-mail-cta');
+												var ctaEl = doc.querySelector('a.eemts-mail-cta');
 												if (ctaEl) {
+													var ctaWrap = ctaEl.closest('.eemts-mail-cta-wrap') || ctaEl.parentElement;
 													if (bVal.trim() !== '') {
-														ctaEl.parentElement.style.display = '';
+														ctaWrap.style.display = '';
 														ctaEl.textContent = bVal;
 													} else {
-														ctaEl.parentElement.style.display = 'none';
+														ctaWrap.style.display = 'none';
 													}
 												}
 
@@ -2488,24 +2531,23 @@ class AdminMenu {
 													helpEl.closest('table').style.display = 'none';
 												}
 											}
-											if (textPre) {
-												textPre.textContent = 'Subject: ' + sVal + '\n\n' + lVal + (cVal.trim() ? '\n\n' + cVal : '') + (bVal.trim() ? '\n\n[' + bVal + ']' : '') + (hVal.trim() ? '\n\nNeed Help?\n' + hVal : '');
+											if (textPre && doc) {
+												textPre.textContent = textFromDoc(doc, sVal);
 											}
 										}
+										function markDirty(){ dirty = true; syncLive(); }
 
 										if (frame) {
 											frame.addEventListener('load', function(){
+												schemeRules = null;
 												applyForcedTheme(currentDark);
-												syncLive();
+												if (dirty) syncLive();
 											});
 										}
-										setTimeout(function(){
-											applyForcedTheme(currentDark);
-											syncLive();
-										}, 60);
+										if (getFrameDoc() && getFrameDoc().readyState === 'complete') applyForcedTheme(currentDark);
 
 										document.querySelectorAll('.eemts-tpl-bind').forEach(function(inp){
-											inp.addEventListener('input', syncLive);
+											inp.addEventListener('input', markDirty);
 										});
 										document.querySelectorAll('.eemts-insert-merge-tag').forEach(function(btn){
 											btn.addEventListener('click', function(){
@@ -2515,7 +2557,7 @@ class AdminMenu {
 												var start = target.selectionStart || target.value.length;
 												target.value = target.value.slice(0, start) + t + target.value.slice(start);
 												target.focus();
-												syncLive();
+												markDirty();
 											});
 										});
 										if (lightBtn) lightBtn.addEventListener('click', function(){ applyForcedTheme(false); });
@@ -2539,14 +2581,14 @@ class AdminMenu {
 										});
 										if (textBtn) textBtn.addEventListener('click', function(){
 											currentMode = 'text';
-											syncLive();
+											if (dirty) syncLive();
 											if (frame) frame.style.display = 'none';
 											if (textPre) textPre.style.display = 'block';
 											textBtn.className = 'eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm';
 											if (htmlBtn) htmlBtn.className = 'eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm';
 										});
 										if (copyBtn) copyBtn.addEventListener('click', function(){
-											syncLive();
+											if (dirty) syncLive();
 											var doc = getFrameDoc();
 											var payload = currentMode === 'text'
 												? (textPre ? textPre.textContent : '')

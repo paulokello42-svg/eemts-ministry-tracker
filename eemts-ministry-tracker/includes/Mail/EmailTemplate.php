@@ -194,6 +194,53 @@ class EmailTemplate {
 			. '<img class="eemts-logo-dark" src="' . esc_attr( $src_dark ) . '" height="40" alt="Evangelism Explosion" style="display:none;max-height:0;max-width:185px;width:auto;border:0;overflow:hidden;' . $margin_rule . '">';
 	}
 
+	/** Callout text a template would show before any saved custom copy (see last_default_callout()). */
+	private static string $last_default_callout = '';
+
+	/**
+	 * The default callout of the last email built (runtime text such as coordinator notes, or the
+	 * catalog text). WP Admin's live preview uses it to show custom callouts exactly as
+	 * resolve_callout() will.
+	 */
+	public static function last_default_callout(): string {
+		return self::$last_default_callout;
+	}
+
+	/**
+	 * <head> additions for classic Windows Outlook (Word engine): 96 DPI so widths are not
+	 * rescaled, and Arial instead of the Times New Roman it falls back to for web fonts.
+	 */
+	private static function mso_head(): string {
+		return '<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>'
+			. '<style>body,table,td,div,p,a,h1,span{font-family:Arial,sans-serif !important;}</style><![endif]-->';
+	}
+
+	/** Outlook ignores max-width: an Outlook-only fixed-width table holds the card at $width px. */
+	private static function mso_width_open( int $width ): string {
+		return '<!--[if mso]><table role="presentation" align="center" width="' . $width . '" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->';
+	}
+
+	private static function mso_width_close(): string {
+		return '<!--[if mso]></td></tr></table><![endif]-->';
+	}
+
+	/**
+	 * Hidden inbox preview line (the "preheader"). Without it inboxes show the first visible
+	 * text, which is the header timestamp. Trailing zero-width spacers keep body text out of
+	 * the preview.
+	 */
+	private static function preheader_html( string $text ): string {
+		$text = trim( preg_replace( '/\s+/', ' ', $text ) ?? '' );
+		if ( '' === $text ) {
+			return '';
+		}
+		if ( function_exists( 'mb_strlen' ) && mb_strlen( $text ) > 140 ) {
+			$text = rtrim( mb_substr( $text, 0, 139 ) ) . '…';
+		}
+		return '<div class="eemts-mail-preheader" style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">'
+			. esc_html( $text ) . str_repeat( '&#847;&zwnj;&nbsp;', 30 ) . '</div>';
+	}
+
 	/**
 	 * Shared Light/Dark Mode CSS for all EEMTS email templates.
 	 */
@@ -212,7 +259,7 @@ class EmailTemplate {
 			. '.eemts-mail-digit{background-color:#0f172a !important;border-color:#334155 !important;color:#79b8ff !important;}'
 			. '.eemts-mail-callout{background-color:#232018 !important;border-color:#443d26 !important;}'
 			. '.eemts-mail-divider{border-top-color:#253452 !important;}'
-			. '.eemts-mail-cta{background-color:#2563eb !important;border-color:#3b82f6 !important;color:#ffffff !important;}'
+			. '.eemts-mail-cta,.eemts-mail-cta-cell{background-color:#2563eb !important;border-color:#3b82f6 !important;color:#ffffff !important;}'
 			. '.eemts-logo-light{display:none !important;max-height:0 !important;overflow:hidden !important;}'
 			. '.eemts-logo-dark{display:block !important;max-height:40px !important;overflow:visible !important;}'
 			. '}'
@@ -226,7 +273,7 @@ class EmailTemplate {
 			. '[data-ogsc] .eemts-mail-pill{background-color:#1e2f52 !important;color:#93c5fd !important;border-color:#2d4373 !important;}'
 			. '[data-ogsc] .eemts-mail-callout{background-color:#232018 !important;border-color:#443d26 !important;}'
 			. '[data-ogsc] .eemts-mail-divider{border-top-color:#253452 !important;}'
-			. '[data-ogsc] .eemts-mail-cta{background-color:#2563eb !important;border-color:#3b82f6 !important;color:#ffffff !important;}'
+			. '[data-ogsc] .eemts-mail-cta,[data-ogsc] .eemts-mail-cta-cell{background-color:#2563eb !important;border-color:#3b82f6 !important;color:#ffffff !important;}'
 			. '[data-ogsc] .eemts-mail-digit{background-color:#0f172a !important;border-color:#334155 !important;color:#79b8ff !important;}'
 			. '[data-ogsc] .eemts-logo-light{display:none !important;max-height:0 !important;overflow:hidden !important;}'
 			. '[data-ogsc] .eemts-logo-dark{display:block !important;max-height:40px !important;overflow:visible !important;}'
@@ -236,6 +283,13 @@ class EmailTemplate {
 			. '.eemts-mail-content{padding:22px 18px 20px !important;}'
 			. '.eemts-mail-digit-td{padding-left:4px !important;}'
 			. '.eemts-mail-digit{width:36px !important;height:44px !important;line-height:44px !important;font-size:20px !important;}'
+			. '}'
+			. '@media only screen and (max-width:480px){'
+			. '.eemts-mail-row-lbl,.eemts-mail-row-val{display:block !important;width:auto !important;text-align:left !important;}'
+			. '.eemts-mail-row-lbl{padding-bottom:0 !important;}'
+			. '.eemts-mail-row-val{padding-top:2px !important;border-top:0 !important;}'
+			. '.eemts-mail-cta-table{width:100% !important;}'
+			. '.eemts-mail-cta{display:block !important;}'
 			. '}'
 			. '</style>';
 	}
@@ -288,6 +342,7 @@ class EmailTemplate {
 		$saved  = get_option( self::OPTION_CUSTOM_TEMPLATES, [] );
 		$custom = ( is_array( $saved ) && isset( $saved[ $template_key ] ) && is_array( $saved[ $template_key ] ) ) ? $saved[ $template_key ] : [];
 
+		self::$last_default_callout = $default_callout;
 		$sub  = trim( (string) ( $custom['subject'] ?? '' ) ) !== '' ? (string) $custom['subject'] : $default_subject;
 		$lead = trim( (string) ( $custom['lead'] ?? '' ) ) !== '' ? (string) $custom['lead'] : $default_lead;
 		$call = self::resolve_callout( $template_key, $custom, $default_callout );
@@ -347,8 +402,8 @@ class EmailTemplate {
 			foreach ( $rows as $idx => $r ) {
 				$border_top = $idx > 0 ? 'border-top:1px solid #e4e8ec;' : '';
 				$tr_parts[] = '<tr>'
-					. '<td class="eemts-mail-muted eemts-mail-divider" style="padding:8px 0;font-size:12px;font-weight:600;color:#7b858b;width:38%;vertical-align:top;' . $border_top . '">' . esc_html( $r['label'] ) . '</td>'
-					. '<td class="eemts-mail-val eemts-mail-divider" style="padding:8px 0;font-size:13px;font-weight:600;color:#231f20;text-align:right;vertical-align:top;' . $border_top . '">' . esc_html( $r['value'] ) . '</td>'
+					. '<td class="eemts-mail-muted eemts-mail-divider eemts-mail-row-lbl" style="padding:8px 0;font-size:12px;font-weight:600;color:#7b858b;width:38%;vertical-align:top;' . $border_top . '">' . esc_html( $r['label'] ) . '</td>'
+					. '<td class="eemts-mail-val eemts-mail-divider eemts-mail-row-val" style="padding:8px 0;font-size:13px;font-weight:600;color:#231f20;text-align:right;vertical-align:top;' . $border_top . '">' . esc_html( $r['value'] ) . '</td>'
 					. '</tr>';
 				$rows_txt .= $r['label'] . ': ' . $r['value'] . "\n";
 			}
@@ -373,9 +428,12 @@ class EmailTemplate {
 		$cta_html = '';
 		$cta_txt  = '';
 		if ( '' !== $cta_label && '' !== $cta_url ) {
-			$cta_html = '<div style="margin:0 0 18px;text-align:center;">'
-				. '<a class="eemts-mail-cta" href="' . esc_url( $cta_url ) . '" style="display:inline-block;padding:12px 28px;background-color:#003595;border:1px solid #00246b;color:#ffffff;text-decoration:none;border-radius:10px;font-size:14px;font-weight:600;letter-spacing:-0.005em;">' . esc_html( $cta_label ) . '</a>'
-				. '</div>';
+			// Outlook drops padding on links: the table cell carries the colour and (mso-padding-alt)
+			// the padding there, while other clients pad the link so the whole button is clickable.
+			$cta_html = '<table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" class="eemts-mail-cta-wrap eemts-mail-cta-table" style="margin:0 auto 18px;">'
+				. '<tr><td align="center" bgcolor="#003595" class="eemts-mail-cta-cell" style="background-color:#003595;border-radius:10px;mso-padding-alt:12px 28px;">'
+				. '<a class="eemts-mail-cta" href="' . esc_url( $cta_url ) . '" style="display:inline-block;padding:12px 28px;mso-padding-alt:0;background-color:#003595;border:1px solid #00246b;color:#ffffff;text-decoration:none;border-radius:10px;font-family:\'Open Sans\',Arial,sans-serif;font-size:14px;font-weight:600;letter-spacing:-0.005em;">' . esc_html( $cta_label ) . '</a>'
+				. '</td></tr></table>';
 			$cta_txt = $cta_label . ': ' . $cta_url . "\n\n";
 		}
 
@@ -391,17 +449,20 @@ class EmailTemplate {
 		}
 
 		$html = '<!DOCTYPE html>'
-			. '<html lang="en"><head>'
+			. '<html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><head>'
 			. '<meta charset="UTF-8">'
 			. '<meta name="viewport" content="width=device-width,initial-scale=1.0">'
 			. '<meta name="color-scheme" content="light dark">'
 			. '<meta name="supported-color-schemes" content="light dark">'
 			. '<title>' . esc_html( $subject ) . '</title>'
 			. self::get_adaptive_dark_css()
+			. self::mso_head()
 			. '</head>'
 			. '<body class="eemts-mail-body" style="margin:0;padding:0;background-color:#f3f5f7;font-family:\'Open Sans\',Arial,sans-serif;color:#231f20;-webkit-font-smoothing:antialiased;">'
+			. self::preheader_html( $lead_line )
 			. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="eemts-mail-canvas" style="background-color:#f3f5f7;width:100%;margin:0;padding:36px 16px;">'
 			. '<tr><td align="center">'
+			. self::mso_width_open( 540 )
 			. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="eemts-mail-card" style="max-width:540px;background-color:#ffffff;border:1px solid #e4e8ec;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(16,24,40,0.04);">'
 			// Tinted Top Header Band with EE Logo & Timestamp
 			. '<tr><td class="eemts-mail-topband" style="background-color:#ebf0f9;padding:18px 28px;border-bottom:1px solid #dce5f4;">'
@@ -426,6 +487,7 @@ class EmailTemplate {
 			. '<p class="eemts-mail-muted" style="margin:0;font-size:11px;color:#7b858b;">&copy; ' . esc_html( $year ) . ' ' . esc_html( $org_name ) . '. All rights reserved.</p>'
 			. '</td></tr>'
 			. '</table>'
+			. self::mso_width_close()
 			. '</td></tr></table>'
 			. '</body></html>';
 
@@ -526,17 +588,20 @@ class EmailTemplate {
 			. '</tr></table>';
 
 		$html = '<!DOCTYPE html>'
-			. '<html lang="en"><head>'
+			. '<html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><head>'
 			. '<meta charset="UTF-8">'
 			. '<meta name="viewport" content="width=device-width,initial-scale=1.0">'
 			. '<meta name="color-scheme" content="light dark">'
 			. '<meta name="supported-color-schemes" content="light dark">'
 			. '<title>' . esc_html( $subject ) . '</title>'
 			. self::get_adaptive_dark_css()
+			. self::mso_head()
 			. '</head>'
 			. '<body class="eemts-mail-body" style="margin:0;padding:0;background-color:#f3f5f7;font-family:\'Open Sans\',Arial,sans-serif;color:#231f20;-webkit-font-smoothing:antialiased;">'
+			. self::preheader_html( $lead_final )
 			. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="eemts-mail-canvas" style="background-color:#f3f5f7;width:100%;margin:0;padding:40px 16px;">'
 			. '<tr><td align="center">'
+			. self::mso_width_open( 460 )
 			. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="eemts-mail-card" style="max-width:460px;background-color:#ffffff;border:1px solid #e4e8ec;border-radius:18px;box-shadow:0 4px 24px rgba(16,24,40,0.04);">'
 			. '<tr><td align="center" class="eemts-mail-content" style="padding:38px 28px 32px;">'
 			// 1. EE Logo
@@ -553,6 +618,7 @@ class EmailTemplate {
 			. '<p class="eemts-mail-muted" style="margin:0;font-size:11px;color:#7b858b;">&copy; ' . esc_html( $year ) . ' ' . esc_html( $portal_title ) . ' &middot; ' . esc_html( $org_name ) . '</p>'
 			. '</td></tr></table>'
 			. '</td></tr></table>'
+			. self::mso_width_close()
 			. '</td></tr></table>'
 			. '</body></html>';
 

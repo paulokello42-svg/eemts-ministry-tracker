@@ -98,4 +98,55 @@ final class EmailTemplateTest extends TestCase {
 		$this->assertStringContainsString( 'Ignore this if it was not you.', $html );
 		$this->assertStringNotContainsString( 'no action is needed', $html );
 	}
+
+	public function test_layout_holds_its_width_and_fonts_in_classic_outlook(): void {
+		$html = $this->guidance( 'Collect at the depot.' )['html'];
+
+		$this->assertStringContainsString( 'xmlns:o="urn:schemas-microsoft-com:office:office"', $html );
+		$this->assertStringContainsString( '<o:PixelsPerInch>96</o:PixelsPerInch>', $html );
+		$this->assertMatchesRegularExpression( '~<!--\[if mso\]><noscript>.*?</noscript><style>body,table,td,div,p,a,h1,span\{font-family:Arial,sans-serif !important;\}</style>\s*<!\[endif\]-->~s', $html );
+		$this->assertMatchesRegularExpression( '~<!--\[if mso\]><table role="presentation" align="center" width="540"~', $html );
+		// Every Outlook-only opening table is closed (line breaks are added after </tr> and </table>).
+		$this->assertSame( 1, preg_match_all( '~<!--\[if mso\]><table~', $html ) );
+		$this->assertSame( 1, preg_match_all( '~<!--\[if mso\]></td></tr>\s*</table>\s*<!\[endif\]-->~', $html ) );
+	}
+
+	public function test_cta_is_a_table_button_outlook_can_pad(): void {
+		$html = $this->guidance( 'Collect at the depot.' )['html'];
+
+		$this->assertMatchesRegularExpression( '~<td align="center" bgcolor="#003595" class="eemts-mail-cta-cell" style="[^"]*mso-padding-alt:12px 28px;~', $html );
+		$this->assertMatchesRegularExpression( '~<a class="eemts-mail-cta" href="https://portal\.example\.org/" style="display:inline-block;padding:12px 28px;mso-padding-alt:0;~', $html );
+	}
+
+	public function test_detail_rows_stack_on_small_phones(): void {
+		$html = $this->guidance( 'Collect at the depot.' )['html'];
+
+		$this->assertStringContainsString( 'class="eemts-mail-muted eemts-mail-divider eemts-mail-row-lbl"', $html );
+		$this->assertStringContainsString( 'class="eemts-mail-val eemts-mail-divider eemts-mail-row-val"', $html );
+		$this->assertMatchesRegularExpression( '~@media only screen and \(max-width:480px\)\{\.eemts-mail-row-lbl,\.eemts-mail-row-val\{display:block !important;~', $html );
+	}
+
+	public function test_inbox_preview_shows_the_lead_not_the_timestamp(): void {
+		$html = EmailTemplate::build_pin_reset_email( 'Grace', 'https://portal.example.org/?reset=abc' )['html'];
+
+		$pre = strpos( $html, 'class="eemts-mail-preheader"' );
+		$this->assertNotFalse( $pre );
+		$this->assertLessThan( strpos( $html, 'class="eemts-mail-topband"' ), $pre, 'The preheader must be the first text in the body.' );
+		$this->assertMatchesRegularExpression( '~class="eemts-mail-preheader" style="display:none;[^"]*mso-hide:all;">[^<&]{10,}~', $html );
+	}
+
+	public function test_sign_in_code_preheader_keeps_the_code_off_the_lock_screen(): void {
+		$html = EmailTemplate::build_otp_email( 'Grace Achieng', '482913' )['html'];
+
+		$this->assertMatchesRegularExpression( '~class="eemts-mail-preheader"[^>]*>([^<]*)<~', $html );
+		preg_match( '~class="eemts-mail-preheader"[^>]*>([^<]*)<~', $html, $m );
+		$this->assertStringNotContainsString( '482913', $m[1] );
+		$this->assertStringContainsString( '6-digit code', $m[1] );
+		$this->assertMatchesRegularExpression( '~<!--\[if mso\]><table role="presentation" align="center" width="460"~', $html );
+	}
+
+	public function test_preview_can_read_the_runtime_callout_of_the_last_email(): void {
+		$this->guidance( 'Collect at the depot.' );
+		$this->assertStringContainsString( 'Collect at the depot.', EmailTemplate::last_default_callout() );
+	}
 }

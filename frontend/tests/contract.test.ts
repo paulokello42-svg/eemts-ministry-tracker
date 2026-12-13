@@ -273,3 +273,17 @@ describe('UI audit P1-14 accessibility guards (command palette and record drawer
 		expect(plugin('templates/portal-shell.php')).toMatch(/id="eemtsRecordDrawerBackBtn"[^>]*aria-label=/);
 	});
 });
+
+describe('UI audit P1-15 guard (WP Admin email preview)', () => {
+	it('keeps the server render until an edit, follows resolve_callout, and themes with the email\'s own CSS', () => {
+		const php = plugin('includes/Admin/AdminMenu.php');
+		expect(php).not.toMatch(/\}, 60\);/);
+		expect(php).not.toContain('eemts-preview-forced-theme');
+		expect(php).toMatch(/rule\.media\.mediaText = currentDark \? 'all' : 'not all'/);
+		expect(php).toMatch(/inp\.addEventListener\('input', markDirty\)/);
+		expect(php).toMatch(/if \(dirty\) syncLive\(\)/);
+		expect(php).toContain('EmailTemplate::last_default_callout()');
+		expect(php).toMatch(/applyVars\(resolveCallout\(calloutInp\.value\)\)/);
+		expect(php).toMatch(/textPre\.textContent = textFromDoc\(doc, sVal\)/);
+	});
+});

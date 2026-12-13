@@ -134,6 +134,11 @@
 - **29. Accessibility fixes from the UI audit (P1-14, second part; `templates/portal-shell.php`, `assets/js/state.js` + `.min.js`):**
   - Search (Ctrl/Cmd + K): screen readers now hear how many results match and which result is highlighted as you move with the arrow keys. Tab goes from the search box straight to Close instead of through every result.
   - Record details panel: closing it returns the cursor to the row or card that opened it, even after the table has refreshed, so keyboard users keep their place. If the panel opened an edit window, the cursor stays in that window. The panel's Back button is now labelled for screen readers.
+- **30. Email fixes from the UI audit (P1-15; `includes/Mail/EmailTemplate.php`, `includes/Admin/AdminMenu.php`):**
+  - Classic Windows Outlook: emails keep their designed width instead of stretching across the window, text uses Arial instead of Times New Roman, and action buttons show as solid blue buttons rather than plain links.
+  - Phones: the label / value detail rows stack under each other on narrow screens (320–480 px) instead of squeezing into two columns, and the action button spans the width.
+  - Inbox preview: the line shown under the subject in the inbox is now the email's opening sentence, not the header timestamp. The sign-in code email never shows the code there.
+  - WP Admin → Email Templates: the preview keeps the real email (detail rows, plain text and notes) until you edit a field, a custom callout is previewed with the request's own notes exactly as it will be sent, the Plain Text view matches the text part that is sent, and Light / Dark preview uses the email's own dark-mode styles, so what you see is what mail apps show.
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11
