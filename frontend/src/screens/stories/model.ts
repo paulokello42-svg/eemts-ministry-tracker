@@ -44,7 +44,7 @@ export function filterStories(stories: GovernanceStory[], f: StoryFilters): Gove
 		.filter((s) => {
 			if (f.nation !== 'ALL' && str(s.nationName) !== f.nation) return false;
 			if (progFilter > 0 && Number(s.programId || 0) !== progFilter) return false;
-			if (f.consent !== 'all' && s.consentStatus !== f.consent) return false;
+			if (f.consent === 'conditional' ? !isConditionalConsent(s.consentStatus) : f.consent !== 'all' && s.consentStatus !== f.consent) return false;
 			const isVid = isVideoCover(s);
 			if (f.media === 'photo') return Boolean(s.coverUrl) && !isVid;
 			if (f.media === 'video') return Boolean(s.coverUrl) && isVid;
@@ -94,9 +94,14 @@ export function typeBadge(st: GovernanceStory): { cls: string; label: string } {
 	return st.recordType === 'workshop' ? { cls: 'eemts-badge-blue', label: 'Workshop Story' } : { cls: 'eemts-badge-green-soft', label: 'Implementation Story' };
 }
 
+/** Story forms and the database store conditional consent as 'context'; older payloads used 'conditional'. */
+export function isConditionalConsent(status: unknown): boolean {
+	return status === 'context' || status === 'conditional';
+}
+
 export function consentBadge(st: GovernanceStory): { cls: string; label: string } {
 	if (st.consentStatus === 'no') return { cls: 'eemts-badge-red', label: 'Internal Only' };
-	if (st.consentStatus === 'conditional') return { cls: 'eemts-badge-gold', label: 'Conditional' };
+	if (isConditionalConsent(st.consentStatus)) return { cls: 'eemts-badge-gold', label: 'Conditional' };
 	return { cls: 'eemts-badge-green-soft', label: 'Consent Granted' };
 }
 

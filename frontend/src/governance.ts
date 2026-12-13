@@ -29,7 +29,7 @@ export interface GovernanceStory {
 	captionText?: string;
 	coverUrl?: string;
 	coverMime?: string;
-	consentStatus?: 'yes' | 'conditional' | 'no' | string;
+	consentStatus?: 'yes' | 'context' | 'conditional' | 'no' | string;
 	isFeatured?: boolean | number;
 	[key: string]: unknown;
 }

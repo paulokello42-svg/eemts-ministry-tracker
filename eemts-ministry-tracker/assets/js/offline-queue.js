@@ -190,19 +190,42 @@ window.EEMTS_Offline = (() => {
 		await renderStatus();
 	}
 
-	async function flushQueue(postFn, onSynced) {
+	// A 401, or a 403 from an expired CSRF token or nonce, means the session ended while
+	// offline: the item is still valid, so the queue pauses until the user signs in again.
+	function isSessionFailure(err) {
+		const status = Number(err && (err.status || err.statusCode)) || 0;
+		if (status === 401) return true;
+		const code = String((err && err.code) || '');
+		return status === 403 && (code === 'eemts_csrf_invalid' || code === 'rest_cookie_invalid_nonce');
+	}
+
+	let flushInFlight = null;
+
+	function flushQueue(postFn, onSynced) {
+		// One replay at a time: online events, the manual button and boot can overlap.
+		if (flushInFlight) return flushInFlight;
+		flushInFlight = runFlush(postFn, onSynced).finally(() => { flushInFlight = null; });
+		return flushInFlight;
+	}
+
+	async function runFlush(postFn, onSynced) {
 		if (!navigator.onLine) return;
 		const items = await getAll();
 		if (!items.length) return;
 
 		let synced = 0;
 		let dropped = 0;
+		let pausedForAuth = false;
 		for (const item of items) {
 			try {
 				await postFn(item.endpoint, item.payload);
 				await removeById(item.id);
 				synced++;
 			} catch (err) {
+				if (isSessionFailure(err)) {
+					pausedForAuth = true;
+					break;
+				}
 				const status = Number(err && (err.status || err.statusCode)) || 0;
 				const attempts = (Number(item.attempts) || 0) + 1;
 				const permanent = (status >= 400 && status < 500 && status !== 408 && status !== 429) || attempts >= 3;
@@ -224,7 +247,11 @@ window.EEMTS_Offline = (() => {
 				if (!navigator.onLine) break;
 			}
 		}
-		await renderStatus();
+		try { await renderStatus(); } catch (e) {}
+		if (pausedForAuth && window.EEMTS_UI) {
+			const left = Math.max(0, items.length - synced - dropped);
+			window.EEMTS_UI.toast(`Sign in again to sync ${left} queued offline item(s). They are kept on this device.`, 'warning');
+		}
 		if (synced > 0 && window.EEMTS_UI) {
 			window.EEMTS_UI.toast(`Synced ${synced} offline submission(s) to server.`, 'success');
 		}

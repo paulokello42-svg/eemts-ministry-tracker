@@ -78,6 +78,11 @@ describe('stories model (same rules as renderStoriesWall)', () => {
 		expect(hasActiveFilters(f({ search: ' a ' }))).toBe(true);
 		expect(consentBadge(STORIES[1]!)).toEqual({ cls: 'eemts-badge-gold', label: 'Conditional' });
 		expect(consentBadge(STORIES[2]!).label).toBe('Internal Only');
+		// Safeguarding: the forms and database store conditional consent as 'context'.
+		expect(consentBadge(ST({ consentStatus: 'context' }))).toEqual({ cls: 'eemts-badge-gold', label: 'Conditional' });
+		const stored = [ST({ id: 9, consentStatus: 'context' }), ST({ id: 10, consentStatus: 'yes' })];
+		expect(ids(filterStories(stored, f({ consent: 'conditional' })))).toEqual([9]);
+		expect(ids(filterStories(stored, f({ consent: 'yes' })))).toEqual([10]);
 		expect(fmtStoryDate('2026-03-04')).toBe('Mar 4, 2026');
 		expect(fmtStoryDate('soon')).toBe('soon');
 		expect(excerpt('x'.repeat(220))).toHaveLength(213);

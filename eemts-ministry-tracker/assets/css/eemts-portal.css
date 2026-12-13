@@ -1638,7 +1638,7 @@ body.eemts-portal-body .modal {
 	background: var(--ee-blue-soft);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	.eemts-pill-nav-wrap { display: none !important; }
 	.eemts-workspace-main { padding-bottom: 84px; }
 	.eemts-footer { margin-bottom: 64px; }
@@ -7904,6 +7904,13 @@ html[data-eemts-theme="dark"] .eemts-cal-list-row {
 	box-shadow: 0 10px 26px rgba(16, 24, 40, 0.08) !important;
 }
 
+html[data-eemts-theme="dark"] .eemts-cal-event-card:hover,
+html[data-eemts-theme="dark"] .eemts-cal-list-row:hover,
+html[data-eemts-theme="dark"] .eemts-cal-agenda-row:hover,
+html[data-eemts-theme="dark"] .eemts-cal-cell:hover {
+	background: #18233c !important;
+}
+
 .eemts-cal-event-card:active,
 .eemts-cal-list-row:active,
 .eemts-cal-agenda-row:active {
@@ -8605,5 +8612,95 @@ html[data-eemts-theme="dark"] .eemts-filter-pill-accent {
 @media (max-width: 420px) {
 	.eemts-filter-pill-range {
 		grid-column: 1 / -1;
+	}
+}
+
+/* Dark-mode contrast (UI audit P0-11): links, text-only danger/success colours, alerts,
+   shimmers, the tan callout and the pinned calendar button. Values from BRAND_TOKENS.md
+   (dark --ee-blue and the dark tint table); filled badges and buttons keep their colours. */
+html[data-eemts-theme="dark"] {
+	--bs-link-color: #5896ff;
+	--bs-link-color-rgb: 88, 150, 255;
+	--bs-link-hover-color: #7aabff;
+	--bs-link-hover-color-rgb: 122, 171, 255;
+	--bs-secondary-color: #94a3b8;
+}
+
+html[data-eemts-theme="dark"] .text-danger,
+html[data-eemts-theme="dark"] .invalid-feedback {
+	color: #f5a3a7 !important;
+}
+
+html[data-eemts-theme="dark"] .text-success {
+	color: #9fd0c7 !important;
+}
+
+html[data-eemts-theme="dark"] .btn-outline-danger {
+	background: #2a1518;
+	border-color: #5c2328 !important;
+	color: #f5a3a7 !important;
+}
+
+html[data-eemts-theme="dark"] .btn-outline-danger:hover,
+html[data-eemts-theme="dark"] .btn-outline-danger:focus-visible {
+	color: #ffffff !important;
+}
+
+html[data-eemts-theme="dark"] .alert-danger {
+	background-color: #2a1518 !important;
+	border-color: #5c2328 !important;
+	color: #f5a3a7 !important;
+}
+
+html[data-eemts-theme="dark"] .alert-warning {
+	background-color: #2b2614 !important;
+	border-color: #3a4663 !important;
+	color: #f0dc8a !important;
+}
+
+html[data-eemts-theme="dark"] .alert-success {
+	background-color: #14272a !important;
+	border-color: #253452 !important;
+	color: #9fd0c7 !important;
+}
+
+html[data-eemts-theme="dark"] .alert-info,
+html[data-eemts-theme="dark"] .alert-primary,
+html[data-eemts-theme="dark"] .alert-secondary,
+html[data-eemts-theme="dark"] .alert-light {
+	background-color: #16223d !important;
+	border-color: #253452 !important;
+	color: #9db8ec !important;
+}
+
+html[data-eemts-theme="dark"] .eemts-skel,
+html[data-eemts-theme="dark"] .eemts-shimmer {
+	background: linear-gradient(90deg, #18233c 25%, #253452 50%, #18233c 75%);
+	background-size: 200% 100%;
+}
+
+html[data-eemts-theme="dark"] .eemts-tan-callout {
+	background-color: #172036 !important;
+	border-color: #3a4663 !important;
+	color: #f1f5f9;
+}
+
+html[data-eemts-theme="dark"] .eemts-cal-pin-icon-btn.is-pinned {
+	background-color: #2b2614 !important;
+	border-color: #e6c64c !important;
+	color: #f0dc8a !important;
+}
+
+/* Small touch phones (UI audit P0-12): 44px touch targets cannot fit every topbar control
+   in 320-420px, and the avatar was pushed off-screen. The clock, Low-Data and theme toggles
+   step aside; Low-Data and theme stay one tap away in Search (Ctrl/Cmd + K quick actions). */
+@media (max-width: 420px) and (pointer: coarse) {
+	.eemts-topbar-actions .eemts-clock-btn,
+	.eemts-topbar-actions #eemts-low-data-toggle-btn,
+	.eemts-topbar-actions #eemts-theme-toggle-btn {
+		display: none !important;
+	}
+	.eemts-topbar-actions {
+		gap: 4px !important;
 	}
 }

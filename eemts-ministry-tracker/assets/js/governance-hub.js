@@ -188,6 +188,11 @@
 		return cfg.nonce || cfg.restNonce || '';
 	}
 
+	// Story forms and the database store conditional consent as 'context'; older payloads used 'conditional'.
+	function isConditionalConsent(status) {
+		return status === 'context' || status === 'conditional';
+	}
+
 	async function apiGet(path) {
 		const cfg = window.EEMTS_CONFIG || {};
 		const base = cfg.restUrl || '/wp-json/eemts/v1';
@@ -1179,7 +1184,7 @@
 			if (natFilter !== 'ALL' && String(s.nationName || '') !== natFilter) return false;
 			if (progFilter > 0 && Number(s.programId || 0) !== progFilter) return false;
 			if (gState.storyConsentFilter === 'yes' && s.consentStatus !== 'yes') return false;
-			if (gState.storyConsentFilter === 'conditional' && s.consentStatus !== 'conditional') return false;
+			if (gState.storyConsentFilter === 'conditional' && !isConditionalConsent(s.consentStatus)) return false;
 			if (gState.storyConsentFilter === 'no' && s.consentStatus !== 'no') return false;
 			const isVid = String(s.coverMime || '').indexOf('video/') === 0 || /\.(mp4|mov|webm)(\?|$)/i.test(String(s.coverUrl || ''));
 			if (gState.storyMediaFilter === 'photo') return Boolean(s.coverUrl) && !isVid;
@@ -1241,8 +1246,8 @@
 			? '<div class="row g-3">' + visibleSlice.map(function (st, cIdx) {
 				const typeCls = st.recordType === 'workshop' ? 'eemts-badge-blue' : 'eemts-badge-green-soft';
 				const typeLbl = st.recordType === 'workshop' ? 'Workshop Story' : 'Implementation Story';
-				const consentCls = st.consentStatus === 'no' ? 'eemts-badge-red' : (st.consentStatus === 'conditional' ? 'eemts-badge-gold' : 'eemts-badge-green-soft');
-				const consentLbl = st.consentStatus === 'no' ? 'Internal Only' : (st.consentStatus === 'conditional' ? 'Conditional' : 'Consent Granted');
+				const consentCls = st.consentStatus === 'no' ? 'eemts-badge-red' : (isConditionalConsent(st.consentStatus) ? 'eemts-badge-gold' : 'eemts-badge-green-soft');
+				const consentLbl = st.consentStatus === 'no' ? 'Internal Only' : (isConditionalConsent(st.consentStatus) ? 'Conditional' : 'Consent Granted');
 				const isVidCover = String(st.coverMime || '').indexOf('video/') === 0 || /\.(mp4|mov|webm)(\?|$)/i.test(String(st.coverUrl || ''));
 				const lowDataOn = Boolean(window.EEMTS_UI && typeof window.EEMTS_UI.isLowDataMode === 'function' && window.EEMTS_UI.isLowDataMode());
 				const cover = st.coverUrl
@@ -1542,7 +1547,7 @@
 			bootstrap.Modal.getOrCreateInstance(modalEl).show();
 		}
 		try {
-			const data = await apiFetch('/church-profile/' + encodeURIComponent(String(churchId)));
+			const data = await apiGet('/church-profile/' + encodeURIComponent(String(churchId)));
 			const ch = (data && data.church) || {};
 			const wsList = (data && Array.isArray(data.workshops)) ? data.workshops : [];
 			const implList = (data && Array.isArray(data.implementations)) ? data.implementations : [];
@@ -1583,7 +1588,7 @@
 		const legacyState = window.EEMTS_Legacy && typeof window.EEMTS_Legacy.getState === 'function' ? window.EEMTS_Legacy.getState() : null;
 		const allReqs = legacyState && Array.isArray(legacyState.restocks) ? legacyState.restocks : [];
 		const structured = allReqs.filter(function (r) {
-			const code = String(r.request_code || '').toLowerCase();
+			const code = String(r.req_code || '').toLowerCase();
 			const nat = String(r.nation_name || '').toLowerCase();
 			return code.indexOf('book-') !== 0 && (!nationName || nat === nationName);
 		});
@@ -1603,7 +1608,7 @@
 					: '';
 				return '<div class="eemts-sp-prog">'
 					+ '<div class="d-flex justify-content-between align-items-center mb-1">'
-					+ '  <strong>' + esc(r.request_code || '') + (r.program_name ? ' &middot; ' + esc(r.program_name) : '') + '</strong>'
+					+ '  <strong>' + esc(r.req_code || '') + (r.program_name ? ' &middot; ' + esc(r.program_name) : '') + '</strong>'
 					+ '  <span class="eemts-soft-badge">' + esc(r.status || '') + '</span>'
 					+ '</div>'
 					+ '<div class="eemts-card-sub">' + esc(r.material_type || '') + ' (' + esc(r.language || '') + ') &middot; Qty: <strong>' + reqNum.toLocaleString() + '</strong></div>'

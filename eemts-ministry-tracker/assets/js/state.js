@@ -239,6 +239,11 @@
 			headers['Content-Type'] = 'application/json';
 		}
 
+		// Sign-in, PIN, passkey and 2FA requests are never queued: they need a live answer,
+		// and queuing would store PINs and codes on the device.
+		if (!navigator.onLine && options.method === 'POST' && path.indexOf('/auth/') === 0) {
+			throw new Error('You are offline. Connect to the internet and try again.');
+		}
 		if (!navigator.onLine && options.method === 'POST' && path !== '/translate') {
 			await window.EEMTS_Offline.enqueue(path, options.body ? JSON.parse(options.body) : {});
 			return { queued: true };
@@ -270,6 +275,7 @@
 		if (!resp.ok) {
 			const err = new Error(data.error || data.message || `Request failed (${resp.status})`);
 			err.status = resp.status;
+			err.code = typeof data.code === 'string' ? data.code : '';
 			err.securityAlert = Boolean(data.securityAlert);
 			throw err;
 		}
@@ -4485,10 +4491,8 @@
 				const act = btn.getAttribute('data-cmd-act');
 				bootstrap.Modal.getInstance(document.getElementById('eemtsCommandSearchModal'))?.hide();
 				if (act === 'toggle-low-data') {
-					if (window.EEMTS_UI && window.EEMTS_UI.toggleLowDataMode) {
-						window.EEMTS_UI.toggleLowDataMode();
-						if (window.EEMTS_GovernanceHub && window.EEMTS_GovernanceHub.refresh) window.EEMTS_GovernanceHub.refresh();
-					}
+					// Same path as the topbar button (hidden on small phones, where this is the way in).
+					document.getElementById('eemts-low-data-toggle-btn')?.click();
 				} else if (act === 'toggle-theme') {
 					document.getElementById('eemts-theme-toggle-btn')?.click();
 				} else if (act === 'calendar') {
@@ -5299,7 +5303,9 @@
 			window.EEMTS_UI.setLowDataMode(window.EEMTS_UI.isLowDataMode());
 			document.getElementById('eemts-low-data-toggle-btn')?.addEventListener('click', () => {
 				window.EEMTS_UI.toggleLowDataMode();
-				if (window.EEMTS_GovernanceHub && window.EEMTS_GovernanceHub.refresh) window.EEMTS_GovernanceHub.refresh();
+				// Re-render the loaded governance scope so its media follows the new mode (never a first load).
+				const hub = window.EEMTS_GovernanceHub;
+				if (hub && typeof hub.reload === 'function' && typeof hub.getCurrent === 'function' && hub.getCurrent()) hub.reload();
 			});
 		}
 		initPwa();

@@ -241,6 +241,36 @@ class EmailTemplate {
 	}
 
 	/**
+	 * Picks the callout text. A saved custom callout replaces a static default
+	 * (and may clear it), but never discards runtime text such as coordinator
+	 * notes, guidance, deletion reasons or story quotes: that text is placed at
+	 * {{runtime_callout}} when the custom copy has the placeholder, and appended
+	 * otherwise. Custom copy left at (or reset to) the catalog default, or left
+	 * empty, shows the runtime text unchanged.
+	 *
+	 * @param array<string, mixed> $custom
+	 */
+	private static function resolve_callout( string $template_key, array $custom, string $default_callout ): string {
+		if ( ! array_key_exists( 'callout_body', $custom ) ) {
+			return $default_callout;
+		}
+		$custom_call  = (string) $custom['callout_body'];
+		$catalog      = self::get_template_catalog();
+		$catalog_call = (string) ( $catalog[ $template_key ]['callout_body'] ?? '' );
+		$is_runtime   = '' !== trim( $default_callout ) && trim( $default_callout ) !== trim( $catalog_call );
+		if ( ! $is_runtime ) {
+			return str_replace( '{{runtime_callout}}', $default_callout, $custom_call );
+		}
+		if ( '' === trim( $custom_call ) || trim( $custom_call ) === trim( $catalog_call ) ) {
+			return $default_callout;
+		}
+		if ( false !== strpos( $custom_call, '{{runtime_callout}}' ) ) {
+			return str_replace( '{{runtime_callout}}', $default_callout, $custom_call );
+		}
+		return rtrim( $custom_call ) . "\n\n" . $default_callout;
+	}
+
+	/**
 	 * Applies admin-configured subject/lead overrides and {{placeholder}} replacements.
 	 *
 	 * @param array<string, string> $vars
@@ -260,7 +290,7 @@ class EmailTemplate {
 
 		$sub  = trim( (string) ( $custom['subject'] ?? '' ) ) !== '' ? (string) $custom['subject'] : $default_subject;
 		$lead = trim( (string) ( $custom['lead'] ?? '' ) ) !== '' ? (string) $custom['lead'] : $default_lead;
-		$call = array_key_exists( 'callout_body', $custom ) ? (string) $custom['callout_body'] : $default_callout;
+		$call = self::resolve_callout( $template_key, $custom, $default_callout );
 		$cta  = trim( (string) ( $custom['cta_label'] ?? '' ) ) !== '' ? (string) $custom['cta_label'] : $default_cta;
 		$help = array_key_exists( 'help_line', $custom ) ? (string) $custom['help_line'] : $default_help;
 

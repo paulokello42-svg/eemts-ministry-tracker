@@ -98,6 +98,16 @@
 - **23. Implementation form in React (`assets/react/`, `assets/js/modals.js` + `.min.js`):**
   - Add / Edit Implementation and the **Graduate** button now open the new form. Same fields, labels per program, source-workshop link, curriculum level, national-stock hint, graduation rules (continue to next semester with auto-scheduling, or a halt reason), the story required before graduation, the three graduation confirmations and offline queueing as before.
   - Errors show next to each field, and a failed save keeps the form open. Covered by the same "Record forms" switch; if the new form fails to open, the previous form opens instead, still set to Graduated when started from the Graduate button.
+- **24. Critical fixes from the UI audit (`assets/js/governance-hub.js`, `offline-queue.js`, `state.js` + `.min.js`, `assets/css/eemts-portal.css` + `.min.css`, `assets/react/`, `includes/Mail/EmailTemplate.php`, `SmtpMailer.php`, `includes/Admin/AdminMenu.php`, `includes/Pwa/PwaHandler.php`):**
+  - **Safeguarding:** stories saved with conditional consent showed a green "Consent Granted" badge, and the Conditional filter found nothing, on both the Stories tab and the governance Stories Wall. They now show "Conditional".
+  - **Offline submissions are no longer lost when a session expires.** Queued workshops, implementations and stories are kept and the queue pauses with "Sign in again to sync N queued offline item(s)"; only submissions the server refuses outright are cleared. Overlapping sync attempts no longer replay an item twice.
+  - Sign-in, PIN, passkey and 2FA requests made while offline are refused with a message instead of being stored on the device.
+  - The 360° Local Church Profile opens again, and the Hope for Kids approvals list shows the right requests and their codes.
+  - Emails: the dark-mode logo shows in delivered emails, and saving a template in the Email Studio no longer replaces the coordinator notes, guidance, deletion reasons or story quotes each email carries. Custom callout text can place them with `{{runtime_callout}}`; otherwise they follow the custom text.
+  - Saving a training program keeps its story checklist.
+  - The offline copy of the portal is only refreshed from the portal page itself, so visiting other pages of the site can no longer replace it.
+  - Dark mode: calendar events no longer flash white on hover, and links, error text, alerts, loading shimmers, callouts and pinned events are readable.
+  - At exactly 768px wide the navigation tabs and the Filters drawer content show again. On phones 420px wide or less, the clock, Low-Data and theme buttons move out of the top bar so the profile menu stays on screen; Low-Data and theme are in Search. Low-Data mode now also refreshes the open Nation / Region view.
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11

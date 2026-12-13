@@ -325,7 +325,12 @@ self.addEventListener('fetch', (event) => {
 	if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
 		event.respondWith(
 			fetch(req, { cache: 'no-store' }).then((resp) => {
-				if (resp && resp.status === 200 && resp.type === 'basic') {
+				// Only the portal page itself may refresh the offline shell copy: the worker's
+				// scope is the whole site, and caching a blog page under PORTAL_URL would
+				// replace the portal shell with unrelated HTML.
+				const portalPath = new URL(PORTAL_URL).pathname.replace(/\/+$/, '');
+				const isPortalPage = url.pathname.replace(/\/+$/, '') === portalPath;
+				if (isPortalPage && resp && resp.status === 200 && resp.type === 'basic') {
 					const clone = resp.clone();
 					caches.open(EEMTS_CACHE).then((cache) => cache.put(PORTAL_URL, clone)).catch(() => {});
 				}

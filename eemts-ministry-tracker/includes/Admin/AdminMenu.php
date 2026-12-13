@@ -4356,7 +4356,7 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 
 		$existing_row  = $edit_id > 0 ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $edit_id ) ) : null;
 		$old_cfg       = $existing_row ? ( json_decode( (string) $existing_row->data_collection_config, true ) ?: [] ) : [];
-		$old_story_cfg = $existing_row ? ( json_decode( (string) $existing_row->story_rules_config, true ) ?: [] ) : [];
+		$old_story_cfg = $existing_row ? ( json_decode( (string) $existing_row->story_collection_config, true ) ?: [] ) : [];
 
 		$lines     = isset( $_POST['checklist_lines'] )
 			? array_values( array_filter( array_map( 'trim', explode( "\n", sanitize_textarea_field( wp_unslash( $_POST['checklist_lines'] ) ) ) ) ) )

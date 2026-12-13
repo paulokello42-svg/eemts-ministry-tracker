@@ -100,3 +100,37 @@ describe('React ↔ PHP ↔ legacy contract', () => {
 		}
 	});
 });
+
+describe('UI audit P0 regression guards (legacy JS, PHP, CSS)', () => {
+	it('governance hub: church profile uses its own apiGet, HFK approvals read req_code, consent accepts context', () => {
+		for (const file of ['assets/js/governance-hub.js', 'assets/js/governance-hub.min.js']) {
+			const js = plugin(file);
+			expect(js, file).not.toMatch(/\bapiFetch\(/);
+			expect(js, file).not.toMatch(/request_code/);
+			expect(js, file).toMatch(/status\s*===\s*["']context["']/);
+		}
+	});
+
+	it('state.js never queues sign-in, PIN, passkey or 2FA requests offline', () => {
+		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
+			const js = plugin(file);
+			expect(js, file).toMatch(/!navigator\.onLine\s*&&\s*options\.method\s*===\s*["']POST["']\s*&&\s*path\.indexOf\(["']\/auth\/["']\)\s*===\s*0\)/);
+			expect(js, file).not.toMatch(/EEMTS_GovernanceHub\.refresh\b/);
+		}
+	});
+
+	it('PHP: dark email logo is embedded, program save reads story_collection_config, SW caches only the portal page', () => {
+		expect(plugin('includes/Mail/SmtpMailer.php')).toMatch(/'ee-logo-dark'\s*=>\s*'ee-logo-dark\.png'/);
+		expect(plugin('includes/Admin/AdminMenu.php')).not.toMatch(/story_rules_config/);
+		expect(plugin('includes/Pwa/PwaHandler.php')).toMatch(/isPortalPage && resp && resp\.status === 200/);
+	});
+
+	it('portal CSS: dark calendar hover, dark links and the 768px filter drawer', () => {
+		const src = plugin('assets/css/eemts-portal.css');
+		const min = plugin('assets/css/eemts-portal.min.css');
+		expect(src).toMatch(/html\[data-eemts-theme="dark"\] \.eemts-cal-event-card:hover/);
+		expect(min).toMatch(/html\[data-eemts-theme=dark\] \.eemts-cal-event-card:hover/);
+		expect(min).toMatch(/--bs-link-color:#5896ff/);
+		expect(src).not.toMatch(/@media \(max-width: 768px\) \{\n\t\.eemts-pill-nav-wrap/);
+	});
+});

@@ -251,6 +251,7 @@ class SmtpMailer {
 					'ee-brand-badge'  => 'ee-badge.png',
 					'ee-emblem-light' => 'ee-emblem-light.png',
 					'ee-logo-light'   => 'ee-logo-light.png',
+					'ee-logo-dark'    => 'ee-logo-dark.png',
 				];
 				foreach ( $cid_map as $cid => $fname ) {
 					if ( false !== strpos( $html_body, 'cid:' . $cid ) ) {
