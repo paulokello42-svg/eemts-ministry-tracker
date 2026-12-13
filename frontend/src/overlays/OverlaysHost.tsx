@@ -14,10 +14,13 @@ import { GovEventDetailModal, GovNdModal } from './GovDetailModals';
 import { GovProfileModal } from './GovProfileModal';
 import { GovMemberDetailModal, GovTeamFormModal, type TeamFormRequest } from './GovTeamModals';
 import { HealthGlossaryModal } from './HealthGlossaryModal';
+import { InstallAppModal } from './InstallAppModal';
 import { ManageProgramsModal } from './ManageProgramsModal';
 import { OfflineReviewModal } from './OfflineReviewModal';
+import { PolicyModal } from './PolicyModal';
 import { ProfileModal } from './ProfileModal';
 import { RecordDetailDrawer, type DrawerView } from './RecordDetailDrawer';
+import { StoryManagerModal } from './StoryManagerModal';
 import { StrategicPlanModal } from './StrategicPlanModal';
 
 function canEditStrategicPlan(): boolean {
@@ -35,6 +38,9 @@ export function OverlaysHost() {
 	const [mpOpen, setMpOpen] = useState(false);
 	const [bugOpen, setBugOpen] = useState(false);
 	const [profileOpen, setProfileOpen] = useState(false);
+	const [policyOpen, setPolicyOpen] = useState(false);
+	const [installSpec, setInstallSpec] = useState<EemtsInstallGuideSpec | null>(null);
+	const [storySpec, setStorySpec] = useState<EemtsStoryManagerSpec | null>(null);
 	const [churchProfileId, setChurchProfileId] = useState<number | null>(null);
 	const [govProfileScope, setGovProfileScope] = useState<GovernanceScope | null>(null);
 	const [govNdScope, setGovNdScope] = useState<GovernanceScope | null>(null);
@@ -123,9 +129,33 @@ export function OverlaysHost() {
 				setProfileOpen(true);
 				return true;
 			},
+			openPolicy: () => {
+				setPolicyOpen(true);
+				return true;
+			},
+			openInstallGuide: (spec: EemtsInstallGuideSpec) => {
+				if (!spec) return false;
+				setInstallSpec(spec);
+				return true;
+			},
+			openStoryManager: (spec: EemtsStoryManagerSpec) => {
+				if (!spec || !spec.code) return false;
+				setStorySpec(spec);
+				return true;
+			},
 		};
 		window.EEMTS_ReactOverlays = api;
+		const interceptPolicy = (ev: MouseEvent) => {
+			const target = ev.target as Element | null;
+			if (target?.closest?.('[data-bs-target="#eemtsPolicyModal"]')) {
+				ev.preventDefault();
+				ev.stopPropagation();
+				setPolicyOpen(true);
+			}
+		};
+		document.addEventListener('click', interceptPolicy, true);
 		return () => {
+			document.removeEventListener('click', interceptPolicy, true);
 			if (window.EEMTS_ReactOverlays === api) delete window.EEMTS_ReactOverlays;
 		};
 	}, []);
@@ -141,6 +171,9 @@ export function OverlaysHost() {
 			<ManageProgramsModal open={mpOpen} onClose={() => setMpOpen(false)} />
 			<BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
 			<ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} onOpenBugReport={() => setBugOpen(true)} />
+			<PolicyModal open={policyOpen} onClose={() => setPolicyOpen(false)} />
+			<InstallAppModal spec={installSpec} onClose={() => setInstallSpec(null)} />
+			<StoryManagerModal spec={storySpec} onClose={() => setStorySpec(null)} />
 			<ChurchProfileModal churchId={churchProfileId} onClose={() => setChurchProfileId(null)} />
 			<GovProfileModal scope={govProfileScope} onClose={() => setGovProfileScope(null)} />
 			<GovNdModal scope={govNdScope} onClose={() => setGovNdScope(null)} />

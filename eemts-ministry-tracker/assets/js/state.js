@@ -2241,6 +2241,16 @@
 			}
 
 			const guide = buildInstallInstructionsHtml(info);
+			if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openInstallGuide === 'function') {
+				if (window.EEMTS_ReactOverlays.openInstallGuide({
+					deviceLabel: info.deviceLabel,
+					browserLabel: info.browserLabel,
+					stepsHtml: guide.html,
+					hasNativePrompt: Boolean(deferredPwaPrompt),
+					needsCopy: Boolean(guide.needsCopy),
+					onTriggerNative: triggerNativeOrGuide,
+				})) return;
+			}
 			const badgeEl = document.getElementById('eemts-pwa-device-badge');
 			const stepsEl = document.getElementById('eemts-pwa-device-steps');
 			const nativeBox = document.getElementById('eemts-pwa-native-box');

@@ -328,6 +328,24 @@ window.EEMTS_Stories = (() => {
 	}
 
 	async function openStoryManager(type, code, fetchFn, deleteMediaFn, saveStoryFn, onSaved, storyConfig = {}, canEdit = true) {
+		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openStoryManager === 'function') {
+			const handled = window.EEMTS_ReactOverlays.openStoryManager({
+				type: type === 'implementation' ? 'implementation' : 'workshop',
+				code,
+				fetchFn: typeof fetchFn === 'function' ? fetchFn : (t, c) => defaultStoryApiFetch(`/stories/${t}/${encodeURIComponent(c)}`),
+				deleteMediaFn: typeof deleteMediaFn === 'function' ? deleteMediaFn : (mediaId) => defaultStoryApiFetch(`/stories/media/${mediaId}`, { method: 'DELETE' }),
+				saveStoryFn: typeof saveStoryFn === 'function' ? saveStoryFn : async (t, c, bundles) => {
+					await defaultStoryApiFetch(`/stories/${t}/${encodeURIComponent(c)}`, {
+						method: 'POST',
+						body: JSON.stringify({ stories: bundles }),
+					});
+				},
+				onSaved: typeof onSaved === 'function' ? onSaved : () => {},
+				storyConfig,
+				canEdit,
+			});
+			if (handled) return;
+		}
 		const esc = window.EEMTS_UI.escapeHtml;
 		activeType = type === 'implementation' ? 'implementation' : 'workshop';
 		activeCode = code;

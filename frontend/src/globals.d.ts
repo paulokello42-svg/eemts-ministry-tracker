@@ -47,6 +47,9 @@ declare global {
 	interface EemtsStoryArchetype {
 		key: string;
 		title: string;
+		short?: string;
+		icon?: string;
+		photoTip?: string;
 		isMultiplication?: boolean;
 		dryExample?: string;
 		vividExample?: string;
@@ -135,6 +138,9 @@ declare global {
 		retryRefused(id: number): Promise<{ synced?: number; refused?: number; failed?: number; offline?: boolean } | null>;
 		discardRefused(id: number): Promise<void>;
 		describeItem(item: EemtsOfflineItem): { label: string; details: string };
+		saveStoryDraft?(draftKey: string, payload: unknown): Promise<void>;
+		loadStoryDraft?(draftKey: string): Promise<Record<string, unknown> | null>;
+		clearStoryDraft?(draftKey: string): Promise<void>;
 		flushQueue?(
 			postFn?: (endpoint: string, payload: unknown) => Promise<unknown>,
 			onSynced?: () => void,
@@ -142,6 +148,26 @@ declare global {
 		openReview?(): Promise<void>;
 		renderStatus?(): Promise<void>;
 		[key: string]: unknown;
+	}
+
+	interface EemtsInstallGuideSpec {
+		deviceLabel: string;
+		browserLabel: string;
+		stepsHtml: string;
+		hasNativePrompt: boolean;
+		needsCopy: boolean;
+		onTriggerNative?: () => void;
+	}
+
+	interface EemtsStoryManagerSpec {
+		type: RecordType;
+		code: string;
+		fetchFn?: (type: RecordType, code: string) => Promise<{ stories?: Array<Record<string, unknown>>; parent?: Record<string, unknown> }>;
+		deleteMediaFn?: (mediaId: number) => Promise<unknown>;
+		saveStoryFn?: (type: RecordType, code: string, bundles: Array<Record<string, unknown>>) => Promise<unknown>;
+		onSaved?: () => void;
+		storyConfig?: { min_words?: number; max_mb?: number; [key: string]: unknown };
+		canEdit?: boolean;
 	}
 
 	interface EemtsReactOverlays {
@@ -160,6 +186,9 @@ declare global {
 		openGovTeamDetail(scope: GovernanceScope, member: TeamMemberRecord): boolean;
 		openGovEventDetail(event: UpcomingEvent): boolean;
 		openProfile(): boolean;
+		openPolicy(): boolean;
+		openInstallGuide(spec: EemtsInstallGuideSpec): boolean;
+		openStoryManager(spec: EemtsStoryManagerSpec): boolean;
 	}
 
 	interface Window {

@@ -417,4 +417,111 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 			expect.objectContaining({ method: 'POST', body: expect.stringContaining('"firstName":"Paul"') }),
 		);
 	});
+
+	it('opens Policy modal, Install App modal, and Story Manager (Reader + Editable Studio)', async () => {
+		window.EEMTS_Stories = {
+			getArchetypes: () => [
+				{
+					key: 'trainee_salvation',
+					title: 'Trainee Salvation',
+					short: 'A trainee trusts Christ',
+					beats: [{ key: 'before', label: 'Before', placeholder: 'What they believed before...' }],
+				},
+			],
+			findArchetype: () => ({
+				key: 'trainee_salvation',
+				title: 'Trainee Salvation',
+				beats: [{ key: 'before', label: 'Before', placeholder: 'What they believed before...' }],
+			}),
+			getSubjectRoles: () => [{ key: 'trainee', label: 'Trainee' }],
+			evaluateVitality: () => ({ hasHuman: true, hasArc: true, hasDetail: false, hasVoice: true }),
+			startVoiceDictation: vi.fn(),
+		};
+
+		render(<OverlaysHost />);
+
+		// 1. Policy modal tab switching
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openPolicy()).toBe(true);
+		});
+		let dialog = screen.getByRole('dialog');
+		expect(within(dialog).getByText(/Strictly Internal Affiliated Use Only/)).toBeTruthy();
+		fireEvent.click(within(dialog).getByRole('tab', { name: 'Child Safeguarding & Media' }));
+		expect(within(dialog).getByText(/Child & Youth Protection/)).toBeTruthy();
+		fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]!);
+		expect(screen.queryByRole('dialog')).toBeNull();
+
+		// 2. Install App guide modal
+		const triggerNative = vi.fn();
+		act(() => {
+			expect(
+				window.EEMTS_ReactOverlays?.openInstallGuide({
+					deviceLabel: 'Android',
+					browserLabel: 'Chrome',
+					stepsHtml: '<p>Tap Install</p>',
+					hasNativePrompt: true,
+					needsCopy: true,
+					onTriggerNative: triggerNative,
+				}),
+			).toBe(true);
+		});
+		dialog = screen.getByRole('dialog');
+		expect(within(dialog).getByText('Android • Chrome')).toBeTruthy();
+		fireEvent.click(within(dialog).getByRole('button', { name: /Install EEMTS App Now/ }));
+		expect(triggerNative).toHaveBeenCalledTimes(1);
+		fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]!);
+
+		// 3. Story Manager (Read-Only Reader)
+		const fetchFn = vi.fn(async () => ({
+			parent: { program_category: 'adult', program_name: 'EE Classic', nation: 'Kenya', host: 'Grace Chapel' },
+			stories: [
+				{
+					story_id: 10,
+					story_number: 1,
+					story_type: 'trainee_salvation',
+					story_title: 'A Bold Step of Faith',
+					direct_quote: 'Jesus changed my heart.',
+					caption: 'During OJT in Nairobi, a quiet trainee shared the Gospel clearly and saw a neighbor trust Christ.',
+					consent_status: 'yes',
+					media_files: [],
+				},
+			],
+		}));
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openStoryManager({ type: 'workshop', code: 'KEN-WS-001', fetchFn, canEdit: false })).toBe(true);
+		});
+		dialog = screen.getByRole('dialog');
+		await waitFor(() => expect(within(dialog).getByText('A Bold Step of Faith')).toBeTruthy());
+		expect(within(dialog).getByText(/Jesus changed my heart/)).toBeTruthy();
+		fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]!);
+
+		// 4. Story Manager (Editable Studio — edits existing story and saves)
+		const saveStoryFn = vi.fn(async () => {});
+		const onSaved = vi.fn();
+		act(() => {
+			expect(
+				window.EEMTS_ReactOverlays?.openStoryManager({
+					type: 'workshop',
+					code: 'KEN-WS-001',
+					fetchFn,
+					saveStoryFn,
+					onSaved,
+					canEdit: true,
+				}),
+			).toBe(true);
+		});
+		dialog = screen.getByRole('dialog');
+		await waitFor(() => expect(within(dialog).getByText('Submitted Stories (1)')).toBeTruthy());
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
+		fireEvent.change(within(dialog).getByLabelText('Story Headline'), { target: { value: 'Updated Bold Step' } });
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Save Story' }));
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		expect(saveStoryFn).toHaveBeenCalledWith(
+			'workshop',
+			'KEN-WS-001',
+			expect.arrayContaining([expect.objectContaining({ story_id: 10, story_title: 'Updated Bold Step' })]),
+		);
+		expect(onSaved).toHaveBeenCalledTimes(1);
+		delete window.EEMTS_Stories;
+	});
 });
