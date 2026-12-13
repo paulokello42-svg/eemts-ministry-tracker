@@ -5,10 +5,14 @@
  */
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import type { GovernanceScope, TeamMemberRecord, UpcomingEvent } from '../governance';
 import type { DrilldownSpec, RecordType } from '../legacy';
 import { BugReportModal } from './BugReportModal';
 import { ChurchProfileModal } from './ChurchProfileModal';
 import { CommandSearchModal } from './CommandSearchModal';
+import { GovEventDetailModal, GovNdModal } from './GovDetailModals';
+import { GovProfileModal } from './GovProfileModal';
+import { GovMemberDetailModal, GovTeamFormModal, type TeamFormRequest } from './GovTeamModals';
 import { HealthGlossaryModal } from './HealthGlossaryModal';
 import { ManageProgramsModal } from './ManageProgramsModal';
 import { OfflineReviewModal } from './OfflineReviewModal';
@@ -30,6 +34,11 @@ export function OverlaysHost() {
 	const [mpOpen, setMpOpen] = useState(false);
 	const [bugOpen, setBugOpen] = useState(false);
 	const [churchProfileId, setChurchProfileId] = useState<number | null>(null);
+	const [govProfileScope, setGovProfileScope] = useState<GovernanceScope | null>(null);
+	const [govNdScope, setGovNdScope] = useState<GovernanceScope | null>(null);
+	const [govEvent, setGovEvent] = useState<UpcomingEvent | null>(null);
+	const [govMemberDetail, setGovMemberDetail] = useState<{ scope: GovernanceScope; member: TeamMemberRecord } | null>(null);
+	const [govTeamForm, setGovTeamForm] = useState<TeamFormRequest | null>(null);
 	const [drawerStack, setDrawerStack] = useState<DrawerView[]>([]);
 
 	useEffect(() => {
@@ -83,6 +92,31 @@ export function OverlaysHost() {
 				setChurchProfileId(Number(churchId));
 				return true;
 			},
+			openGovProfile: (scope: GovernanceScope) => {
+				if (!scope || !scope.canEdit || scope.scopeType !== 'nation') return false;
+				setGovProfileScope(scope);
+				return true;
+			},
+			openGovNd: (scope: GovernanceScope) => {
+				if (!scope || !scope.nationalDirector) return false;
+				setGovNdScope(scope);
+				return true;
+			},
+			openGovTeamForm: (scope: GovernanceScope, member: TeamMemberRecord | null, defaultGroup: 'board' | 'staff') => {
+				if (!scope) return false;
+				setGovTeamForm({ scope, member, defaultGroup });
+				return true;
+			},
+			openGovTeamDetail: (scope: GovernanceScope, member: TeamMemberRecord) => {
+				if (!scope || !member) return false;
+				setGovMemberDetail({ scope, member });
+				return true;
+			},
+			openGovEventDetail: (event: UpcomingEvent) => {
+				if (!event) return false;
+				setGovEvent(event);
+				return true;
+			},
 		};
 		window.EEMTS_ReactOverlays = api;
 		return () => {
@@ -101,6 +135,16 @@ export function OverlaysHost() {
 			<ManageProgramsModal open={mpOpen} onClose={() => setMpOpen(false)} />
 			<BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
 			<ChurchProfileModal churchId={churchProfileId} onClose={() => setChurchProfileId(null)} />
+			<GovProfileModal scope={govProfileScope} onClose={() => setGovProfileScope(null)} />
+			<GovNdModal scope={govNdScope} onClose={() => setGovNdScope(null)} />
+			<GovEventDetailModal event={govEvent} onClose={() => setGovEvent(null)} />
+			<GovMemberDetailModal
+				scope={govMemberDetail?.scope ?? null}
+				member={govMemberDetail?.member ?? null}
+				onClose={() => setGovMemberDetail(null)}
+				onEdit={(scope, member) => setGovTeamForm({ scope, member, defaultGroup: member.groupType })}
+			/>
+			<GovTeamFormModal request={govTeamForm} onClose={() => setGovTeamForm(null)} />
 			<RecordDetailDrawer
 				current={currentDrawer}
 				canGoBack={drawerStack.length > 1}

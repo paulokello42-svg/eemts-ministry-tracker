@@ -2,7 +2,7 @@
  * Globals provided by the PHP shell (templates/portal-shell.php) and the legacy IIFE modules
  * (assets/js/*.min.js), which load before the React bundle.
  */
-import type { GovernanceHub } from './governance';
+import type { GovernanceHub, GovernanceScope, TeamMemberRecord, UpcomingEvent } from './governance';
 import type { DrilldownSpec, LegacyBridge, RecordType } from './legacy';
 
 declare global {
@@ -147,6 +147,11 @@ declare global {
 		openManagePrograms(): boolean;
 		openBugReport(): boolean;
 		openChurchProfile(churchId: number): boolean;
+		openGovProfile(scope: GovernanceScope): boolean;
+		openGovNd(scope: GovernanceScope): boolean;
+		openGovTeamForm(scope: GovernanceScope, member: TeamMemberRecord | null, defaultGroup: 'board' | 'staff'): boolean;
+		openGovTeamDetail(scope: GovernanceScope, member: TeamMemberRecord): boolean;
+		openGovEventDetail(event: UpcomingEvent): boolean;
 	}
 
 	interface Window {

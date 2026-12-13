@@ -1373,6 +1373,9 @@
 	function openProfileModal() {
 		const d = gState.current;
 		if (!d || !d.canEdit || d.scopeType !== 'nation') return;
+		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openGovProfile === 'function') {
+			if (window.EEMTS_ReactOverlays.openGovProfile(d)) return;
+		}
 		const p = d.profile || {};
 		const titleEl = document.getElementById('gov-modal-title');
 		if (titleEl) titleEl.textContent = 'Edit ' + d.displayName + ' Status & Registration';
@@ -1390,6 +1393,9 @@
 	function openNationalDirectorModal() {
 		const d = gState.current;
 		if (!d || !d.nationalDirector) return;
+		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openGovNd === 'function') {
+			if (window.EEMTS_ReactOverlays.openGovNd(d)) return;
+		}
 		const nd = d.nationalDirector;
 		const body = document.getElementById('eemts-nd-profile-body');
 		if (!body) return;
@@ -1422,6 +1428,9 @@
 		if (!d || !Array.isArray(d.upcoming)) return;
 		const ev = d.upcoming[idx];
 		if (!ev) return;
+		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openGovEventDetail === 'function') {
+			if (window.EEMTS_ReactOverlays.openGovEventDetail(ev)) return;
+		}
 
 		document.getElementById('gov-ev-detail-eyebrow').textContent = (ev.eventKind === 'workshop' ? 'UPCOMING WORKSHOP' : (ev.eventKind === 'implementation' ? 'UPCOMING IMPLEMENTATION' : 'UPCOMING EVENT'));
 		document.getElementById('gov-ev-detail-title').textContent = ev.title || ev.code;
@@ -1469,6 +1478,9 @@
 	function showMemberDetailModal(m) {
 		const d = gState.current;
 		if (!d || d.scopeType !== 'nation' || !m) return;
+		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openGovTeamDetail === 'function') {
+			if (window.EEMTS_ReactOverlays.openGovTeamDetail(d, m)) return;
+		}
 
 		gState.selectedMember = m;
 		document.getElementById('gov-detail-category').textContent = (m.groupType === 'board' ? 'NATIONAL BOARD' : 'NATIONAL STAFF');
@@ -1511,10 +1523,13 @@
 	}
 
 	function openTeamFormModal(member, defaultGroup) {
+		const grp = member ? member.groupType : (defaultGroup || gState.teamTab);
+		if (gState.current && window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openGovTeamForm === 'function') {
+			if (window.EEMTS_ReactOverlays.openGovTeamForm(gState.current, member || null, grp === 'board' ? 'board' : 'staff')) return;
+		}
 		const form = document.getElementById('eemts-gov-team-form');
 		if (!form) return;
 		form.reset();
-		const grp = member ? member.groupType : (defaultGroup || gState.teamTab);
 		document.getElementById('gov-team-id').value = member ? String(member.id || '') : '';
 		document.getElementById('gov-team-modal-title').textContent = member
 			? 'Edit Member Record'

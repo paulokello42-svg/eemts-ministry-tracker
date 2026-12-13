@@ -202,7 +202,7 @@ export interface GovernanceScope {
 	profile?: NationProfile;
 	teamSummary?: TeamSummary;
 	team?: NationalTeamPayload;
-	nationalDirector?: { fullName: string; avatarUrl?: string } | null;
+	nationalDirector?: { fullName: string; avatarUrl?: string; role?: string; nation?: string; email?: string; phone?: string } | null;
 	scopeLeaders?: Array<{ role: string; name: string }>;
 	stats?: ScopeStats;
 	upcoming?: UpcomingEvent[];

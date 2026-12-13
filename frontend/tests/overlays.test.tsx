@@ -1,9 +1,10 @@
 import { act } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GovernanceHub, GovernanceScope, TeamMemberRecord } from '../src/governance';
 import { OverlaysHost } from '../src/overlays/OverlaysHost';
 import { __resetLegacyStoreForTests } from '../src/useLegacyState';
-import { makeLegacy, makeUi } from './fakeLegacy';
+import { makeGovernanceHub, makeLegacy, makeUi } from './fakeLegacy';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -71,6 +72,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		delete window.EEMTS_Legacy;
 		delete window.EEMTS_UI;
 		delete window.EEMTS_Offline;
+		delete window.EEMTS_GovernanceHub;
 		delete window.EEMTS_ReactOverlays;
 		document.body.innerHTML = '';
 	});
@@ -246,5 +248,108 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		expect(within(dialog).getByText('Pastor Paul')).toBeTruthy();
 		expect(within(dialog).getByText(/KEN-IM-001 · Hope for Kids/)).toBeTruthy();
 		expect(within(dialog).getByText(/KEN-WS-001 · EE Classic/)).toBeTruthy();
+	});
+
+	it('opens Governance Profile, ND, Event Detail, Team Inspector and Team Form modals', async () => {
+		const apiFetch = fake.bridge.apiFetch as ReturnType<typeof vi.fn>;
+		const scope: GovernanceScope = {
+			scopeType: 'nation',
+			scopeKey: 'Kenya',
+			displayName: 'Kenya',
+			canEdit: true,
+			canManageTeam: true,
+			profile: { eeStartedYear: '1988', multiplyingStatus: 'Multiplying Nation', govRegStatus: 'Registered NGO / FBO' },
+			nationalDirector: { fullName: 'Dr. Samuel Kip', role: 'National Director', email: 'nd@ee.org', phone: '+254711111' },
+		};
+		const hub = makeGovernanceHub(scope);
+		window.EEMTS_GovernanceHub = hub as unknown as GovernanceHub;
+
+		render(<OverlaysHost />);
+
+		// 1. Nation Profile modal
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openGovProfile(scope)).toBe(true);
+		});
+		let dialog = screen.getByRole('dialog');
+		expect(within(dialog).getByText('Edit Kenya Status & Registration')).toBeTruthy();
+		fireEvent.change(within(dialog).getByLabelText('Registration Ref.'), { target: { value: 'NGO-900' } });
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Save Changes' }));
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		expect(apiFetch).toHaveBeenCalledWith(
+			'/governance/profile',
+			expect.objectContaining({ method: 'POST', body: expect.stringContaining('"govRegNumber":"NGO-900"') }),
+		);
+		expect(hub.reload).toHaveBeenCalled();
+
+		// 2. National Director modal
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openGovNd(scope)).toBe(true);
+		});
+		dialog = screen.getByRole('dialog');
+		expect(within(dialog).getByText('Dr. Samuel Kip')).toBeTruthy();
+		expect(within(dialog).getByText('nd@ee.org')).toBeTruthy();
+		fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]!);
+		expect(screen.queryByRole('dialog')).toBeNull();
+
+		// 3. Upcoming Event Detail modal
+		act(() => {
+			expect(
+				window.EEMTS_ReactOverlays?.openGovEventDetail({
+					code: 'KEN-WS-010',
+					title: 'Nairobi Equipping Summit',
+					eventKind: 'workshop',
+					programName: 'EE Classic',
+					nationName: 'Kenya',
+					location: 'Nairobi',
+					startDate: '2026-12-20',
+				}),
+			).toBe(true);
+		});
+		dialog = screen.getByRole('dialog');
+		expect(within(dialog).getByText('Nairobi Equipping Summit')).toBeTruthy();
+		expect(within(dialog).getByText('KEN-WS-010')).toBeTruthy();
+		fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]!);
+
+		// 4. Team Member Inspector -> Edit -> Team Form save
+		const member: TeamMemberRecord = {
+			id: 5,
+			groupType: 'board',
+			fullName: 'Elder John',
+			roleTitle: 'Board Chair',
+			phoneNumber: '+254722222',
+			yearJoined: '2019',
+			expertiseArea: 'Governance',
+			memberStatus: 'Current',
+			yearLeft: '',
+			isPortal: false,
+		};
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openGovTeamDetail(scope, member)).toBe(true);
+		});
+		dialog = screen.getByRole('dialog');
+		expect(within(dialog).getByText('NATIONAL BOARD')).toBeTruthy();
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
+
+		dialog = screen.getByRole('dialog');
+		expect(within(dialog).getByText('Edit Member Record')).toBeTruthy();
+		fireEvent.change(within(dialog).getByLabelText('Role *'), { target: { value: 'Board Chairman' } });
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Save Record' }));
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		expect(apiFetch).toHaveBeenCalledWith(
+			'/governance/team',
+			expect.objectContaining({ method: 'POST', body: expect.stringContaining('"roleTitle":"Board Chairman"') }),
+		);
+
+		// 5. Team Member Inspector -> Remove
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openGovTeamDetail(scope, member)).toBe(true);
+		});
+		dialog = screen.getByRole('dialog');
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		expect(apiFetch).toHaveBeenCalledWith(
+			'/governance/team/delete',
+			expect.objectContaining({ method: 'POST', body: expect.stringContaining('"id":5') }),
+		);
 	});
 });
