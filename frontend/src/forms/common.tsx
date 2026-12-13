@@ -46,3 +46,18 @@ export async function afterSave(meta: EemtsSavedMeta): Promise<void> {
 	if (window.EEMTS_Modals?.notifySaved) await window.EEMTS_Modals.notifySaved(meta);
 	else await getLegacy().refreshWorkspace();
 }
+
+/**
+ * After a failed validation, moves focus to the first invalid control in the open form, in page
+ * order (fields, radio groups and story fields alike), or to the form's error alert.
+ */
+export function focusFirstInvalid(): void {
+	window.setTimeout(() => {
+		const modal = document.querySelector('.eemts-rx-modal');
+		const el =
+			modal?.querySelector<HTMLElement>('[aria-invalid="true"], input.is-invalid, select.is-invalid, textarea.is-invalid') ??
+			modal?.querySelector<HTMLElement>('[role="alert"]');
+		el?.focus?.();
+		if (typeof el?.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+	}, 0);
+}

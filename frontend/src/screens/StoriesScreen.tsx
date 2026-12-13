@@ -181,13 +181,14 @@ export function StoriesScreen() {
 		}
 	}, [signedIn, opened, scope, load.loading, load.error]);
 
-	// Like loadScope(): a new scope shows all stories again.
+	// Like loadScope(): a new scope shows all stories again. A nation or program picked in the old
+	// scope may not exist in the new one (it showed 0 stories and a wrong title), so those reset too.
 	const scopeId = scope ? `${scope.scopeType}:${scope.scopeKey}` : '';
 	const lastScope = useRef(scopeId);
 	useEffect(() => {
 		if (lastScope.current === scopeId) return;
 		lastScope.current = scopeId;
-		setFilters((f) => ({ ...f, kind: 'all' }));
+		setFilters((f) => ({ ...f, kind: 'all', nation: 'ALL', programId: 0 }));
 		setLimit(PAGE_SIZE);
 	}, [scopeId]);
 

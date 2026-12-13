@@ -212,6 +212,18 @@ describe('StoriesScreen', () => {
 		expect(titles()).toEqual(['Revival in Nakuru', 'Pastors trained']);
 	});
 
+	it('clears a nation filter picked in the previous scope', () => {
+		mount();
+		fireEvent.change(screen.getByLabelText('Filter Stories by Nation'), { target: { value: 'Uganda' } });
+		expect(cards()).toHaveLength(1);
+		act(() => {
+			hub.current = SCOPE({ scopeKey: 'West Africa', displayName: 'West Africa' });
+			hub.emit();
+		});
+		expect((screen.getByLabelText('Filter Stories by Nation') as HTMLSelectElement).value).toBe('ALL');
+		expect(cards()).toHaveLength(3);
+	});
+
 	it('syncs Drive stories in batches, then reloads the scope', async () => {
 		mount();
 		vi.mocked(legacy.bridge.apiFetch)

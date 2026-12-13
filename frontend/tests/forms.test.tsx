@@ -111,6 +111,9 @@ describe('inline story rules (same as modals.js)', () => {
 		const big = new File(['v'], 'v.mp4');
 		Object.defineProperty(big, 'size', { value: MAX_MEDIA_BYTES });
 		expect(await encodeStoryMedia({ ...emptyStory(), photos, videos: [big] }, compress, () => {})).toEqual({ error: 'Total uploaded media exceeds the 40 MB limit.' });
+		// Photos alone are capped too, after compression.
+		const heavy = vi.fn(async (f: File) => ({ name: f.name, size: MAX_MEDIA_BYTES / 2 + 1 }));
+		expect(await encodeStoryMedia({ ...emptyStory(), photos }, heavy, () => {})).toEqual({ error: 'Total uploaded media exceeds the 40 MB limit.' });
 	});
 
 	it('builds the story bundle, with the chain for multiplication stories', () => {

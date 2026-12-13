@@ -158,3 +158,24 @@ describe('UI audit P1 regression guards (legacy JS)', () => {
 		}
 	});
 });
+
+describe('UI audit P1 regression guards (auth and Story Studio)', () => {
+	it('state.js: pageshow reaches the login step switcher, backup codes are not cut short, PIN sign-in keeps the saved scope', () => {
+		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
+			const js = plugin(file);
+			expect(js, file).toMatch(/const showLoginStep\s*=\s*authShowLoginStep\s*=/);
+			expect(js, file).toMatch(/totpAutoTimer\s*=\s*setTimeout/);
+			expect(js, file).not.toMatch(/rememberConfiguredAccount\(res\.context\);\s*if\s*\(res\.context\?\.email\)\s*localStorage\.removeItem\(scopeStorageKey/);
+		}
+	});
+
+	it('stories.js: cache cleared on save and media delete, latest open arguments, beats saved and restored', () => {
+		for (const file of ['assets/js/stories.js', 'assets/js/stories.min.js']) {
+			const js = plugin(file);
+			expect(js.match(/storyCache\.delete\(/g)?.length ?? 0, file).toBeGreaterThanOrEqual(3);
+			expect(js, file).toMatch(/storyManagerArgs\s*=\s*\{/);
+			expect(js, file).toMatch(/saveDraftSoon\(\)/);
+			expect(js, file).toMatch(/beatValues\s*=\s*Object\.assign\(\{\},\s*savedDraft\.beats\)/);
+		}
+	});
+});

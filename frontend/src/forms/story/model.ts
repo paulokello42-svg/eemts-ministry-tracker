@@ -89,6 +89,7 @@ export async function encodeStoryMedia(d: StoryDraft, compress: Compress, onProg
 	}
 	onProgress('Saving Record...');
 	let total = files.reduce((s, f) => s + Number(f.size || 0), 0);
+	if (total > MAX_MEDIA_BYTES) return { error: 'Total uploaded media exceeds the 40 MB limit.' };
 	for (const v of d.videos) {
 		total += v.size || 0;
 		if (total > MAX_MEDIA_BYTES) return { error: 'Total uploaded media exceeds the 40 MB limit.' };

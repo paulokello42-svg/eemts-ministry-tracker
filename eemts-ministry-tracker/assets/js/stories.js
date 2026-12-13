@@ -9,6 +9,9 @@ window.EEMTS_Stories = (() => {
 	let activeCode = '';
 	let loadedStories = [];
 	const storyCache = new Map();
+	/* Arguments of the latest openStoryManager() call: the modal's delegated click handler is bound
+	   once, so it must not keep the first record's canEdit and callbacks. */
+	let storyManagerArgs = null;
 	let currentStep = 1;
 	let activeRecognition = null;
 
@@ -344,6 +347,7 @@ window.EEMTS_Stories = (() => {
 				});
 			};
 		const resolvedOnSaved = typeof onSaved === 'function' ? onSaved : () => {};
+		storyManagerArgs = { fetchFn, deleteMediaFn, saveStoryFn, onSaved, storyConfig, canEdit, resolvedOnSaved };
 
 		const minWords = Number(storyConfig?.min_words ?? 30);
 		const maxMb = Number(storyConfig?.max_mb ?? 40);
@@ -406,8 +410,9 @@ window.EEMTS_Stories = (() => {
 						window.EEMTS_UI.toast(syncRes.message || `Synced ${Number(syncRes.importedMedia || 0)} media file(s) from Google Drive.`, 'success');
 					}
 					storyCache.delete(`${activeType}:${activeCode}`);
-					await resolvedOnSaved();
-					openStoryManager(activeType, activeCode, fetchFn, deleteMediaFn, saveStoryFn, onSaved, storyConfig, canEdit);
+					const cur = storyManagerArgs || {};
+					await (cur.resolvedOnSaved || (() => {}))();
+					openStoryManager(activeType, activeCode, cur.fetchFn, cur.deleteMediaFn, cur.saveStoryFn, cur.onSaved, cur.storyConfig, cur.canEdit);
 				} catch (err) {
 					if (window.EEMTS_UI) window.EEMTS_UI.toast(err.message || 'Drive sync failed.', 'danger');
 					syncBtn.disabled = false;
@@ -647,6 +652,8 @@ window.EEMTS_Stories = (() => {
 		let selectedConsent = '';
 		let freeWriteMode = false;
 		let beatValues = {};
+		// Set once the draft saver below is defined; beat inputs are rendered before it.
+		let saveDraftSoon = () => {};
 		let selectedPhotos = []; // [{ file, url, caption, isCover }]
 		let selectedVideos = [];
 		const hasSpeech = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
@@ -998,6 +1005,7 @@ window.EEMTS_Stories = (() => {
 						beatValues[k] = ta.value;
 						weaveFromBeats();
 						updateLivePreview();
+						saveDraftSoon();
 					});
 				});
 				beatsWrap.querySelectorAll('.sb-beat-mic').forEach((mb) => {
@@ -1082,6 +1090,7 @@ window.EEMTS_Stories = (() => {
 				if (!ok) return;
 				try {
 					await resolvedDeleteMediaFn(mid);
+					storyCache.delete(`${activeType}:${activeCode}`);
 					document.getElementById(`media-row-${mid}`)?.remove();
 					window.EEMTS_UI.toast('Media file removed.', 'success');
 				} catch (err) {
@@ -1110,6 +1119,7 @@ window.EEMTS_Stories = (() => {
 				});
 			}, 1200);
 		};
+		saveDraftSoon = persistStudioDraft;
 		['sb-title-input', 'sb-quote-input', 'sb-caption-input'].forEach((id) => {
 			document.getElementById(id)?.addEventListener('input', persistStudioDraft);
 		});
@@ -1122,6 +1132,18 @@ window.EEMTS_Stories = (() => {
 				if (tEl && !tEl.value && savedDraft.title) tEl.value = savedDraft.title;
 				if (qEl && !qEl.value && savedDraft.quote) qEl.value = savedDraft.quote;
 				if (cEl && !cEl.value && savedDraft.caption) {
+					if (savedDraft.archetype && archetypes.some((a) => a.key === savedDraft.archetype)) {
+						selectedArchetypeKey = savedDraft.archetype;
+						bodyEl.querySelectorAll('#sb-arch-grid .eemts-arch-card').forEach((c) => c.classList.toggle('is-selected', c.getAttribute('data-arch') === selectedArchetypeKey));
+					}
+					if (savedDraft.role && subjectRoles.some((r) => r.key === savedDraft.role)) {
+						selectedSubjectRole = savedDraft.role;
+						bodyEl.querySelectorAll('#sb-role-chips .eemts-role-chip').forEach((c) => c.classList.toggle('is-selected', c.getAttribute('data-role') === selectedSubjectRole));
+					}
+					if (savedDraft.beats && typeof savedDraft.beats === 'object') {
+						beatValues = Object.assign({}, savedDraft.beats);
+						renderBeatsForArchetype();
+					}
 					cEl.value = savedDraft.caption;
 					cEl.dispatchEvent(new Event('input'));
 					window.EEMTS_UI?.toast('Restored your unsaved local story draft.', 'info');
@@ -1354,6 +1376,8 @@ window.EEMTS_Stories = (() => {
 			saveBtn.textContent = 'Saving...';
 			try {
 				await resolvedSaveStoryFn(activeType, activeCode, bundles);
+				// The next open must show the saved story, not the copy cached before it.
+				storyCache.delete(`${activeType}:${activeCode}`);
 				if (window.EEMTS_Offline && typeof window.EEMTS_Offline.clearStoryDraft === 'function') {
 					await window.EEMTS_Offline.clearStoryDraft(draftKey);
 				}

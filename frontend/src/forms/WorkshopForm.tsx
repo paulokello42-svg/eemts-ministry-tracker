@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Modal } from '../components/Modal';
 import { getLegacy } from '../legacy';
-import { LanguageOptions, afterSave, confirmAsk as confirm, editableNations } from './common';
+import { LanguageOptions, afterSave, confirmAsk as confirm, editableNations, focusFirstInvalid } from './common';
 import { defaultStoryPicks, storyArchetype, StoryFields } from './story/StoryFields';
 import { emptyStory, encodeStoryMedia, storyBundle, storyDirty, validateStory, type StoryDraft, type StoryErrors } from './story/model';
 import {
@@ -108,13 +108,7 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 		setStoryErrors(sErrors);
 		if (Object.keys(fieldErrors).length || Object.keys(sErrors).length) {
 			setFormError('Please fix the highlighted fields.');
-			const firstField = Object.keys(fieldErrors)[0];
-			const targetId = firstField ? `${uid}-${firstField}` : `${uid}-story-${Object.keys(sErrors)[0] || 'caption'}`;
-			window.setTimeout(() => {
-				const el = document.getElementById(targetId) ?? document.querySelector<HTMLElement>('.eemts-rx-modal .is-invalid, .eemts-rx-modal [role="alert"]');
-				el?.focus?.();
-				if (typeof el?.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-			}, 0);
+			focusFirstInvalid();
 			return;
 		}
 		for (const c of saveConfirmations(values)) {
@@ -212,7 +206,7 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 				}}
 			>
 				{formError ? (
-					<div className="alert alert-danger py-2 px-3 small" role="alert">
+					<div className="alert alert-danger py-2 px-3 small" role="alert" tabIndex={-1}>
 						{formError}
 					</div>
 				) : null}

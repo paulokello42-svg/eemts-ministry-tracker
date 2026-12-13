@@ -5,7 +5,7 @@
  * event pinning (POST /calendar/pin-toggle through the shared legacy action) and a details modal.
  * The legacy module keeps running on its hidden pane; this screen reads the same legacy state.
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { FlagImg } from '../components/FlagImg';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
@@ -242,6 +242,8 @@ function AgendaView({
 
 function AddEventMenu({ onAdd }: { onAdd: (kind: 'workshop' | 'implementation') => void }) {
 	const [open, setOpen] = useState(false);
+	/** Fixed position measured from the button: the calendar card clips its overflow, which cut the menu off. */
+	const [place, setPlace] = useState<CSSProperties>({});
 	const ref = useRef<HTMLDivElement>(null);
 	const btnRef = useRef<HTMLButtonElement>(null);
 	const close = useCallback(() => {
@@ -249,6 +251,25 @@ function AddEventMenu({ onAdd }: { onAdd: (kind: 'workshop' | 'implementation') 
 		btnRef.current?.focus();
 	}, []);
 	useDismiss(ref, open, close);
+	// A fixed menu would drift from its button, so it closes on scroll or resize instead.
+	useEffect(() => {
+		if (!open) return;
+		const shut = () => setOpen(false);
+		window.addEventListener('scroll', shut, true);
+		window.addEventListener('resize', shut);
+		return () => {
+			window.removeEventListener('scroll', shut, true);
+			window.removeEventListener('resize', shut);
+		};
+	}, [open]);
+	const toggle = () => {
+		if (!open && btnRef.current) {
+			const r = btnRef.current.getBoundingClientRect();
+			const rtl = document.documentElement.dir === 'rtl';
+			setPlace({ position: 'fixed', top: r.bottom + 4, zIndex: 1060, margin: 0, ...(rtl ? { left: Math.max(8, r.left), right: 'auto' } : { right: Math.max(8, window.innerWidth - r.right), left: 'auto' }) });
+		}
+		setOpen((o) => !o);
+	};
 	const pick = (kind: 'workshop' | 'implementation') => {
 		setOpen(false);
 		onAdd(kind);
@@ -261,12 +282,12 @@ function AddEventMenu({ onAdd }: { onAdd: (kind: 'workshop' | 'implementation') 
 				className={`btn btn-sm eemts-btn-primary fw-semibold dropdown-toggle d-inline-flex align-items-center gap-1${open ? ' show' : ''}`}
 				aria-haspopup="menu"
 				aria-expanded={open}
-				onClick={() => setOpen((o) => !o)}
+				onClick={toggle}
 			>
 				<Icon name="plus" />
 				<span>{tr('Add Event')}</span>
 			</button>
-			<ul className={`dropdown-menu dropdown-menu-end eemts-dropdown-menu mt-1${open ? ' show' : ''}`}>
+			<ul className={`dropdown-menu dropdown-menu-end eemts-dropdown-menu${open ? ' show' : ''}`} style={open ? place : undefined}>
 				<li>
 					<button type="button" className="dropdown-item small fw-semibold py-2 d-flex align-items-center gap-2" onClick={() => pick('workshop')}>
 						<Icon name="calendarPlus" className="eemts-icon-xs eemts-text-blue" /> Schedule Workshop

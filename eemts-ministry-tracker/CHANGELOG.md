@@ -113,6 +113,12 @@
   - Clicking a row in the Workshops or Implementations table opens the record drawer once, not once per refresh.
   - In languages other than English, page headings and labels no longer freeze on old text (for example the calendar month or the Stories title) and React screens no longer risk breaking when translated. Table headers and section titles on the new screens are translated through the same glossary.
   - When the ministry data cannot be loaded and there is no offline copy, the Dashboard, Workshops, Implementations and Calendar tabs say so and offer Retry, instead of showing "No records yet".
+- **26. Smaller fixes from the UI audit (P1-3, P1-4, P1-5, P1-8, P1-9; `assets/js/state.js`, `stories.js` + `.min.js`, `assets/react/`):**
+  - Calendar: the **+ Add Event** menu is no longer cut off at the right edge or in short Agenda views.
+  - Workshop and Implementation forms: after a failed save, the cursor goes to the first field that needs attention, including the story fields and the "continue to next semester" choice. Photo-only stories now respect the 40 MB limit too.
+  - Stories: switching to another Nation / Region clears a nation or program filter picked in the previous one, which had left the page empty with the wrong title.
+  - Sign-in: returning to the portal with the browser's Back button no longer fails silently, a remembered account keeps its "Welcome back" greeting, an 8-character backup code typed without its hyphen is no longer sent after its first six characters, and signing in with a PIN keeps the "remember my last view" choice.
+  - Story Studio: reopening a story after saving it or deleting a photo shows the latest version, a Drive sync reopens the story with the right permissions, typing in the guided steps saves the local draft, and restoring a draft brings back the chosen story type, subject and guided answers.
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11

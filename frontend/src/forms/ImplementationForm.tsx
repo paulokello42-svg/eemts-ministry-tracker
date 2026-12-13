@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { Modal } from '../components/Modal';
 import { getLegacy } from '../legacy';
-import { LanguageOptions, afterSave, confirmAsk as confirm, editableNations } from './common';
+import { LanguageOptions, afterSave, confirmAsk as confirm, editableNations, focusFirstInvalid } from './common';
 import {
 	IMPLEMENTATION_STATUSES,
 	graduationConfirmations,
@@ -137,13 +137,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 		setStoryErrors(sErrors);
 		if (Object.keys(fieldErrors).length || Object.keys(sErrors).length) {
 			setFormError('Please fix the highlighted fields.');
-			const firstField = Object.keys(fieldErrors)[0];
-			const targetId = firstField ? `${uid}-${firstField}` : `${uid}-story-${Object.keys(sErrors)[0] || 'caption'}`;
-			window.setTimeout(() => {
-				const el = document.getElementById(targetId) ?? document.querySelector<HTMLElement>('.eemts-rx-modal .is-invalid, .eemts-rx-modal [role="alert"]');
-				el?.focus?.();
-				if (typeof el?.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-			}, 0);
+			focusFirstInvalid();
 			return;
 		}
 		for (const c of graduationConfirmations(values, ctx, catLabels.participant_term)) {
@@ -250,7 +244,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 				}}
 			>
 				{formError ? (
-					<div className="alert alert-danger py-2 px-3 small" role="alert">
+					<div className="alert alert-danger py-2 px-3 small" role="alert" tabIndex={-1}>
 						{formError}
 					</div>
 				) : null}

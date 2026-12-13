@@ -5477,7 +5477,7 @@
 						const eEl = document.getElementById('eemts-otp-email');
 						if (eEl) eEl.value = acctNow.email;
 						updateLoginGreeting({ mode: 'returning', firstName: acctNow.firstName || '' });
-						showLoginStep('pin');
+						if (authShowLoginStep) authShowLoginStep('pin');
 					} else {
 						resetOtpLoginFields({ clearEmail: true, clearCode: true, showEmailStep: true });
 						updateLoginGreeting({ mode: 'initial' });
@@ -5485,11 +5485,17 @@
 				}
 			});
 
-			updateLoginGreeting({ mode: 'initial' });
+			if (hasRememberedAcct) {
+				updateLoginGreeting({ mode: 'returning', firstName: initialSavedAcct.firstName || '' });
+			} else {
+				updateLoginGreeting({ mode: 'initial' });
+			}
 		}
 	}
 
 	let __eemtsAuthControlsWired = false;
+	/* wireAuthControls() publishes its step switcher here for the boot code's pageshow handler. */
+	let authShowLoginStep = null;
 	function wireAuthControls() {
 		if (__eemtsAuthControlsWired) return;
 		__eemtsAuthControlsWired = true;
@@ -5599,11 +5605,18 @@
 		confPinInp?.addEventListener('keydown', (ev) => {
 			if (ev.key === 'Enter') { ev.preventDefault(); savePinBtn?.click(); }
 		});
+		let totpAutoTimer = null;
 		totpInput?.addEventListener('input', () => {
 			totpInput.value = totpInput.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 9);
 			if (window.EEMTS_UI?.haptic) window.EEMTS_UI.haptic('tap');
-			if (/^\d{6}$/.test(totpInput.value) && verifyTotpBtn && !verifyTotpBtn.disabled) {
-				setTimeout(() => verifyTotpBtn.click(), 120);
+			// Auto-submit a 6-digit app code after a short pause: a backup code typed without its
+			// hyphen can start with six digits, and sending it early would count as a failed attempt.
+			if (totpAutoTimer) clearTimeout(totpAutoTimer);
+			if (/^\d{6}$/.test(totpInput.value)) {
+				totpAutoTimer = setTimeout(() => {
+					totpAutoTimer = null;
+					if (/^\d{6}$/.test(totpInput.value) && verifyTotpBtn && !verifyTotpBtn.disabled) verifyTotpBtn.click();
+				}, 700);
 			}
 		});
 		totpInput?.addEventListener('keydown', (ev) => {
@@ -5643,7 +5656,7 @@
 			}, 1000);
 		};
 
-		const showLoginStep = (stepName) => {
+		const showLoginStep = authShowLoginStep = (stepName) => {
 			document.getElementById('eemts-otp-step-email').style.display = stepName === 'email' ? 'block' : 'none';
 			if (welcomeSentEl) welcomeSentEl.style.display = stepName === 'welcome-sent' ? 'block' : 'none';
 			if (pinStepEl) pinStepEl.style.display = stepName === 'pin' ? 'block' : 'none';
@@ -5982,7 +5995,7 @@
 				if (window.EEMTS_UI?.haptic) window.EEMTS_UI.haptic('success');
 				state.context = res.context;
 				rememberConfiguredAccount(res.context);
-				if (res.context?.email) localStorage.removeItem(scopeStorageKey(res.context.email));
+				// The saved scope stays: routeContextEntry() applies it when the landing preference is "remember".
 				sessionStorage.setItem('eemts_wall_advanced', '1');
 				routeContextEntry(res.context, { advanceWallSlide: true });
 			} catch (err) {

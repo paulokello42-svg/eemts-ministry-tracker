@@ -195,7 +195,14 @@ describe('CalendarScreen', () => {
 		expect(fake.actions.addImplementation).toHaveBeenCalledWith('2026-06-18');
 		expect(screen.queryByRole('dialog')).toBeNull();
 
-		fireEvent.click(screen.getByRole('button', { name: /Add Event/ }));
+		const addBtn = screen.getByRole('button', { name: /Add Event/ });
+		fireEvent.click(addBtn);
+		// Fixed to the viewport so the calendar card's overflow clipping cannot cut it off.
+		const menu = screen.getByRole('button', { name: /Schedule Workshop/ }).closest('ul')!;
+		expect(menu.style.position).toBe('fixed');
+		fireEvent.scroll(window);
+		expect(menu.classList.contains('show')).toBe(false);
+		fireEvent.click(addBtn);
 		fireEvent.click(screen.getByRole('button', { name: /Schedule Workshop/ }));
 		expect(fake.actions.addWorkshop).toHaveBeenCalledWith(undefined);
 	});
