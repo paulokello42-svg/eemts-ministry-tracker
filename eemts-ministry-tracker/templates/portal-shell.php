@@ -2886,14 +2886,15 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 			<div class="modal-header py-3 px-3 px-md-4 gap-2">
 				<div class="eemts-cmd-search-box flex-grow-1">
 					<i data-lucide="search" class="eemts-icon-sm eemts-text-blue flex-shrink-0"></i>
-					<input type="text" class="eemts-cmd-search-field" id="eemts-cmd-search-input" aria-label="Search nations, regions, workshops, implementations or programs" placeholder="Search nations, regions, workshops, implementations, or programs..." autocomplete="off" spellcheck="false">
+					<input type="text" class="eemts-cmd-search-field" id="eemts-cmd-search-input" aria-label="Search nations, regions, workshops, implementations or programs" role="combobox" aria-autocomplete="list" aria-controls="eemts-cmd-search-results" aria-expanded="false" placeholder="Search nations, regions, workshops, implementations, or programs..." autocomplete="off" spellcheck="false">
 					<button type="button" class="eemts-cmd-clear-btn" id="eemts-cmd-search-clear" style="display:none;" title="Clear search" aria-label="Clear search">
 						<i data-lucide="x" class="eemts-icon-xs"></i>
 					</button>
 				</div>
 				<button type="button" class="btn-close flex-shrink-0 ms-1" data-bs-dismiss="modal" aria-label="Close"></button>
 			</div>
-			<div class="modal-body p-2 p-md-3" id="eemts-cmd-search-results" style="max-height:360px;overflow-y:auto;"></div>
+			<div class="modal-body p-2 p-md-3" id="eemts-cmd-search-results" role="listbox" aria-label="Search results" style="max-height:360px;overflow-y:auto;"></div>
+			<div id="eemts-cmd-search-status" class="visually-hidden" role="status" aria-live="polite"></div>
 		</div>
 	</div>
 </div>
@@ -2902,7 +2903,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 <div class="offcanvas offcanvas-end eemts-record-drawer" tabindex="-1" id="eemtsRecordDetailDrawer" aria-labelledby="eemtsRecordDrawerTitle">
 	<div class="offcanvas-header border-bottom py-3 px-4">
 		<div class="d-flex align-items-center gap-2 min-w-0">
-			<button type="button" class="btn btn-sm eemts-btn-outline px-2 py-1 flex-shrink-0" id="eemtsRecordDrawerBackBtn" style="display:none;" title="Back to previous layer">
+			<button type="button" class="btn btn-sm eemts-btn-outline px-2 py-1 flex-shrink-0" id="eemtsRecordDrawerBackBtn" style="display:none;" title="Back to previous layer" aria-label="Back to previous layer">
 				<i data-lucide="arrow-left" class="eemts-icon-xs"></i>
 			</button>
 			<div class="min-w-0">

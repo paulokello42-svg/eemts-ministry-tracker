@@ -3097,7 +3097,45 @@
 		}, { passive: true });
 	}
 
+	// The drawer is opened from script (rows, cards, drilldowns), so Bootstrap does not return focus
+	// on close. Remember what had focus when it opened and go back there, or to its re-rendered
+	// twin (tables re-render rows), unless focus has already moved on, e.g. into an edit modal.
+	function drawerReturnSelector(el) {
+		if (!el || el.nodeType !== 1 || el === document.body) return '';
+		const cssEsc = (v) => (window.CSS && CSS.escape ? CSS.escape(v) : String(v).replace(/["\\]/g, '\\$&'));
+		if (el.id) return '#' + cssEsc(el.id);
+		const dataAttrs = Array.from(el.attributes).filter((a) => a.name.indexOf('data-') === 0 && a.value !== '');
+		if (!dataAttrs.length) return '';
+		return el.tagName.toLowerCase() + dataAttrs.map((a) => '[' + a.name + '="' + cssEsc(a.value) + '"]').join('');
+	}
+
+	function bindDrawerFocusReturn(drawerEl) {
+		if (!drawerEl || drawerEl.dataset.focusReturnBound) return;
+		drawerEl.dataset.focusReturnBound = '1';
+		let opener = null;
+		let openerSel = '';
+		drawerEl.addEventListener('show.bs.offcanvas', () => {
+			const active = document.activeElement;
+			opener = active && active !== document.body && !drawerEl.contains(active) ? active : null;
+			openerSel = drawerReturnSelector(opener);
+		});
+		drawerEl.addEventListener('hidden.bs.offcanvas', () => {
+			const active = document.activeElement;
+			const focusLost = !active || active === document.body || drawerEl.contains(active);
+			if (!focusLost || document.querySelector('.modal.show')) { opener = null; return; }
+			let target = opener && opener.isConnected ? opener : null;
+			if (!target && openerSel) {
+				try { target = document.querySelector(openerSel); } catch (e) { target = null; }
+			}
+			opener = null;
+			if (target && target.getClientRects().length && typeof target.focus === 'function') {
+				target.focus({ preventScroll: false });
+			}
+		});
+	}
+
 	function syncDrawerBackButton() {
+		bindDrawerFocusReturn(document.getElementById('eemtsRecordDetailDrawer'));
 		const backBtn = document.getElementById('eemtsRecordDrawerBackBtn');
 		if (!backBtn) return;
 		backBtn.style.display = drawerLayerStack.length > 0 ? 'inline-flex' : 'none';
@@ -4445,11 +4483,13 @@
 
 			const top = items.slice(0, 14);
 			if (!top.length) {
-				host.innerHTML = '<div class="p-4 text-center text-muted small">No matching nations, regions, records, or programs.</div>';
+				host.innerHTML = '<div class="p-4 text-center text-muted small" role="presentation">No matching nations, regions, records, or programs.</div>';
+				setCmdActive([], -1, 'No matching nations, regions, records, or programs.');
 				return;
 			}
 			host.innerHTML = top.map((it, i) => `
 				<button type="button" class="eemts-cmd-item${i === 0 ? ' is-focused' : ''}"
+					id="eemts-cmd-opt-${i}" role="option" tabindex="-1" aria-selected="${i === 0 ? 'true' : 'false'}"
 					data-cmd-act="${esc(it.act)}"
 					data-scope-type="${esc(it.scopeType || '')}"
 					data-scope-key="${esc(it.scopeKey || '')}"
@@ -4462,7 +4502,28 @@
 					<span class="eemts-soft-badge">${esc(it.kind)}</span>
 				</button>
 			`).join('');
+			setCmdActive(Array.from(host.querySelectorAll('.eemts-cmd-item')), 0, top.length === 1 ? '1 result. Use the arrow keys to choose, Enter to open.' : top.length + ' results. Use the arrow keys to choose, Enter to open.');
 		};
+
+		// Screen readers follow the highlighted result through aria-activedescendant on the search field.
+		function setCmdActive(rows, idx, announce) {
+			const inp = document.getElementById('eemts-cmd-search-input');
+			rows.forEach((r, i) => {
+				const on = i === idx;
+				r.classList.toggle('is-focused', on);
+				r.setAttribute('aria-selected', on ? 'true' : 'false');
+			});
+			if (inp) {
+				inp.setAttribute('aria-expanded', rows.length ? 'true' : 'false');
+				if (idx >= 0 && rows[idx]) inp.setAttribute('aria-activedescendant', rows[idx].id);
+				else inp.removeAttribute('aria-activedescendant');
+			}
+			if (idx >= 0 && rows[idx] && typeof rows[idx].scrollIntoView === 'function') rows[idx].scrollIntoView({ block: 'nearest' });
+			if (announce !== undefined) {
+				const status = document.getElementById('eemts-cmd-search-status');
+				if (status) status.textContent = announce;
+			}
+		}
 
 		document.getElementById('eemts-cmd-search-btn')?.addEventListener('click', openCommandSearch);
 		document.addEventListener('keydown', (e) => {
@@ -4488,12 +4549,10 @@
 				const curIdx = rows.findIndex((r) => r.classList.contains('is-focused'));
 				if (e.key === 'ArrowDown') {
 					e.preventDefault();
-					rows.forEach((r) => r.classList.remove('is-focused'));
-					rows[(curIdx + 1) % rows.length].classList.add('is-focused');
+					setCmdActive(rows, (curIdx + 1) % rows.length);
 				} else if (e.key === 'ArrowUp') {
 					e.preventDefault();
-					rows.forEach((r) => r.classList.remove('is-focused'));
-					rows[(curIdx - 1 + rows.length) % rows.length].classList.add('is-focused');
+					setCmdActive(rows, (curIdx - 1 + rows.length) % rows.length);
 				} else if (e.key === 'Enter') {
 					e.preventDefault();
 					(rows[curIdx >= 0 ? curIdx : 0])?.click();

@@ -131,6 +131,9 @@
   - Calendar event-type tabs and the Upcoming Events month bar work like standard tabs: one Tab stop, then arrow keys, Home and End move between them.
   - Admin → User Access on phones shows only the tap-to-pick role chips instead of the chips and the desktop list together.
   - Dark mode: blue filled badges use dark text so their labels stay readable.
+- **29. Accessibility fixes from the UI audit (P1-14, second part; `templates/portal-shell.php`, `assets/js/state.js` + `.min.js`):**
+  - Search (Ctrl/Cmd + K): screen readers now hear how many results match and which result is highlighted as you move with the arrow keys. Tab goes from the search box straight to Close instead of through every result.
+  - Record details panel: closing it returns the cursor to the row or card that opened it, even after the table has refreshed, so keyboard users keep their place. If the panel opened an edit window, the cursor stays in that window. The panel's Back button is now labelled for screen readers.
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11

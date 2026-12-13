@@ -248,3 +248,28 @@ describe('UI audit P1-14 accessibility guards (portal shell and WP Admin)', () =
 		}
 	});
 });
+
+describe('UI audit P1-14 accessibility guards (command palette and record drawer)', () => {
+	it('command palette is a combobox over a listbox, with the highlight exposed and results announced', () => {
+		const shell = plugin('templates/portal-shell.php');
+		expect(shell).toMatch(/id="eemts-cmd-search-input"[^>]*role="combobox"[^>]*aria-controls="eemts-cmd-search-results"/);
+		expect(shell).toMatch(/id="eemts-cmd-search-results"[^>]*role="listbox"/);
+		expect(shell).toMatch(/id="eemts-cmd-search-status"[^>]*role="status"/);
+		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
+			const js = plugin(file);
+			expect(js, file).toMatch(/role="option" tabindex="-1"/);
+			expect(js, file).toMatch(/aria-activedescendant/);
+			expect(js, file).toMatch(/setCmdActive\(rows,\s*\(curIdx\s*\+\s*1\)\s*%\s*rows\.length\)/);
+		}
+	});
+
+	it('record drawer returns focus to what opened it, unless focus already moved on', () => {
+		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
+			const js = plugin(file);
+			expect(js, file).toMatch(/bindDrawerFocusReturn\(document\.getElementById\(["']eemtsRecordDetailDrawer["']\)\)/);
+			expect(js, file).toMatch(/hidden\.bs\.offcanvas/);
+			expect(js, file).toMatch(/document\.querySelector\(["']\.modal\.show["']\)/);
+		}
+		expect(plugin('templates/portal-shell.php')).toMatch(/id="eemtsRecordDrawerBackBtn"[^>]*aria-label=/);
+	});
+});
