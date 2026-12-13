@@ -17,6 +17,7 @@ import { GovMemberDetailModal, GovTeamFormModal, type TeamFormRequest } from './
 import { HealthGlossaryModal } from './HealthGlossaryModal';
 import { InstallAppModal } from './InstallAppModal';
 import { ManageProgramsModal } from './ManageProgramsModal';
+import { MobileMoreSheet, MobileQuickSheet } from './MobileSheets';
 import { OfflineReviewModal } from './OfflineReviewModal';
 import { PolicyModal } from './PolicyModal';
 import { ProfileModal } from './ProfileModal';
@@ -24,6 +25,7 @@ import { RecordDetailDrawer, type DrawerView } from './RecordDetailDrawer';
 import { SessionTimeoutModal } from './SessionTimeoutModal';
 import { StoryManagerModal } from './StoryManagerModal';
 import { StrategicPlanModal } from './StrategicPlanModal';
+import { bindPortalChrome, showPortalTabByPaneId } from './chromeController';
 
 function canEditStrategicPlan(): boolean {
 	const ctx = window.EEMTS_Legacy?.getState()?.context;
@@ -51,6 +53,8 @@ export function OverlaysHost() {
 	const [govEvent, setGovEvent] = useState<UpcomingEvent | null>(null);
 	const [govMemberDetail, setGovMemberDetail] = useState<{ scope: GovernanceScope; member: TeamMemberRecord } | null>(null);
 	const [govTeamForm, setGovTeamForm] = useState<TeamFormRequest | null>(null);
+	const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+	const [mobileQuickOpen, setMobileQuickOpen] = useState(false);
 	const [drawerStack, setDrawerStack] = useState<DrawerView[]>([]);
 
 	useEffect(() => {
@@ -157,19 +161,24 @@ export function OverlaysHost() {
 				setGovPinScope(scope);
 				return true;
 			},
+			openMobileMore: () => {
+				setMobileMoreOpen(true);
+				return true;
+			},
+			openMobileQuick: () => {
+				setMobileQuickOpen(true);
+				return true;
+			},
+			showTab: (paneId: string) => showPortalTabByPaneId(paneId),
 		};
 		window.EEMTS_ReactOverlays = api;
-		const interceptPolicy = (ev: MouseEvent) => {
-			const target = ev.target as Element | null;
-			if (target?.closest?.('[data-bs-target="#eemtsPolicyModal"]')) {
-				ev.preventDefault();
-				ev.stopPropagation();
-				setPolicyOpen(true);
-			}
-		};
-		document.addEventListener('click', interceptPolicy, true);
+		const unbindChrome = bindPortalChrome({
+			openPolicy: () => setPolicyOpen(true),
+			openMobileMore: () => setMobileMoreOpen(true),
+			openMobileQuick: () => setMobileQuickOpen(true),
+		});
 		return () => {
-			document.removeEventListener('click', interceptPolicy, true);
+			unbindChrome();
 			if (window.EEMTS_ReactOverlays === api) delete window.EEMTS_ReactOverlays;
 		};
 	}, []);
@@ -190,6 +199,8 @@ export function OverlaysHost() {
 			<StoryManagerModal spec={storySpec} onClose={() => setStorySpec(null)} />
 			<SessionTimeoutModal spec={sessionSpec} onClose={() => setSessionSpec(null)} />
 			<GovPinEventModal scope={govPinScope} onClose={() => setGovPinScope(null)} />
+			<MobileMoreSheet open={mobileMoreOpen} onClose={() => setMobileMoreOpen(false)} />
+			<MobileQuickSheet open={mobileQuickOpen} onClose={() => setMobileQuickOpen(false)} />
 			<ChurchProfileModal churchId={churchProfileId} onClose={() => setChurchProfileId(null)} />
 			<GovProfileModal scope={govProfileScope} onClose={() => setGovProfileScope(null)} />
 			<GovNdModal scope={govNdScope} onClose={() => setGovNdScope(null)} />

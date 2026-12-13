@@ -1316,6 +1316,9 @@
 	}
 
 	function showTabAction(paneId) {
+		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.showTab === 'function') {
+			if (window.EEMTS_ReactOverlays.showTab(paneId)) return;
+		}
 		const tabBtn = document.getElementById(`tab-btn-${paneId}`);
 		if (tabBtn && window.bootstrap) bootstrap.Tab.getOrCreateInstance(tabBtn).show();
 	}

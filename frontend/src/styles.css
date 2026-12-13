@@ -1146,4 +1146,21 @@ body.eemts-portal-body.eemts-ui-scroll-lock {
 	font-weight: 700;
 }
 
+/* Bootstrap-free portal chrome state attributes (overlays/chromeController.ts). */
+.eemts-portal-body [data-eemts-pane-open="1"] {
+	display: block !important;
+	opacity: 1 !important;
+}
+.eemts-portal-body [data-eemts-dd-menu-open="1"] {
+	display: block !important;
+	position: absolute;
+	top: 100%;
+	inset-inline-end: 0;
+	margin-top: 0.35rem;
+	z-index: 1030;
+}
+.eemts-portal-body .dropdown:has(> [data-eemts-dd-menu-open="1"]) {
+	position: relative;
+}
+
 @tailwind utilities;

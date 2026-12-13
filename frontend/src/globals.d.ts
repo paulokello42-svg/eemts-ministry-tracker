@@ -197,6 +197,9 @@ declare global {
 		openStoryManager(spec: EemtsStoryManagerSpec): boolean;
 		openSessionTimeout(spec: EemtsSessionTimeoutSpec): boolean;
 		openGovPinEvent(scope: GovernanceScope): boolean;
+		openMobileMore(): boolean;
+		openMobileQuick(): boolean;
+		showTab(paneId: string): boolean;
 	}
 
 	interface Window {
