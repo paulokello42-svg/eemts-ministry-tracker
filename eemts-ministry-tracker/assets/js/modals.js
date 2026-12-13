@@ -670,6 +670,7 @@ window.EEMTS_Modals = (() => {
 	let prevImplStatusBeforeEdit = '';
 
 	function openImplementationModal(existingRow = null, defaultProgId = 0, defaultNation = '', opts = {}) {
+		if (openInReact('openImplementation', [existingRow, defaultProgId, defaultNation, opts])) return;
 		const form = document.getElementById('eemtsImplForm');
 		if (!form) return;
 		form.reset();

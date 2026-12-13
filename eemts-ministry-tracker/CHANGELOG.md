@@ -95,6 +95,9 @@
   - Add / Edit Workshop opens the new form from every place in the portal (tables, New Record, calendar, record drawer, command palette). Same fields, material labels per program, completion story gate (archetypes, guided beats, dictation, photos, video, consent), confirmations, offline queueing and after-save story prompt as before.
   - Errors now show next to each field instead of as toasts, every field is labelled for screen readers, and a failed save keeps the form open with the server's message.
   - Switchable as "Record forms" in System Health → Portal Interface. If the new form ever fails to open, the previous form opens instead.
+- **23. Implementation form in React (`assets/react/`, `assets/js/modals.js` + `.min.js`):**
+  - Add / Edit Implementation and the **Graduate** button now open the new form. Same fields, labels per program, source-workshop link, curriculum level, national-stock hint, graduation rules (continue to next semester with auto-scheduling, or a halt reason), the story required before graduation, the three graduation confirmations and offline queueing as before.
+  - Errors show next to each field, and a failed save keeps the form open. Covered by the same "Record forms" switch; if the new form fails to open, the previous form opens instead, still set to Graduated when started from the Graduate button.
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11

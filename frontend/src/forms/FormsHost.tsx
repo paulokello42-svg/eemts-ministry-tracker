@@ -7,34 +7,44 @@
  */
 import { Component, StrictMode, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { getLegacy } from '../legacy';
+import { editableNations } from './common';
+import { ImplementationForm, type ImplementationRequest } from './ImplementationForm';
 import { WorkshopForm, type WorkshopRequest } from './WorkshopForm';
 
-type FormRequest = { kind: 'workshop'; seq: number; data: WorkshopRequest };
+type FormRequest = { kind: 'workshop'; seq: number; data: WorkshopRequest } | { kind: 'implementation'; seq: number; data: ImplementationRequest };
 
 let lastRequest: FormRequest | null = null;
 
-function editableNations(): string[] {
-	const ctx = getLegacy().getState().context as { editableNations?: unknown[] } | null;
-	return (ctx?.editableNations ?? []).map(String);
-}
+/** The legacy opener for each form, used when the React form fails. */
+const LEGACY_OPENERS: Record<FormRequest['kind'], string> = {
+	workshop: 'openWorkshopModal',
+	implementation: 'openImplementationModal',
+};
+
+const READ_ONLY = 'Your role has read-only access for the selected jurisdiction.';
 
 export function FormsHost() {
 	const [request, setRequest] = useState<FormRequest | null>(null);
 
 	useEffect(() => {
 		let seq = 0;
+		const show = (next: FormRequest): boolean => {
+			if (!editableNations().length) {
+				window.EEMTS_UI?.toast(READ_ONLY, 'warning');
+				return true;
+			}
+			lastRequest = next;
+			setRequest(next);
+			return true;
+		};
 		window.EEMTS_ReactForms = {
 			openWorkshop(row, defaultProgramId = 0, defaultNation = '') {
-				if (!editableNations().length) {
-					window.EEMTS_UI?.toast('Your role has read-only access for the selected jurisdiction.', 'warning');
-					return true;
-				}
 				seq += 1;
-				const next: FormRequest = { kind: 'workshop', seq, data: { row, programId: defaultProgramId, nation: String(defaultNation || '') } };
-				lastRequest = next;
-				setRequest(next);
-				return true;
+				return show({ kind: 'workshop', seq, data: { row, programId: defaultProgramId, nation: String(defaultNation || '') } });
+			},
+			openImplementation(row, defaultProgramId = 0, defaultNation = '', opts = {}) {
+				seq += 1;
+				return show({ kind: 'implementation', seq, data: { row, programId: defaultProgramId, nation: String(defaultNation || ''), forceStatus: opts?.forceStatus } });
 			},
 		};
 		return () => {
@@ -43,7 +53,8 @@ export function FormsHost() {
 	}, []);
 
 	if (!request) return null;
-	return <WorkshopForm key={request.seq} request={request.data} onClose={() => setRequest(null)} />;
+	const close = () => setRequest(null);
+	return request.kind === 'workshop' ? <WorkshopForm key={request.seq} request={request.data} onClose={close} /> : <ImplementationForm key={request.seq} request={request.data} onClose={close} />;
 }
 
 /** Hands a failed form back to the legacy modal. */
@@ -51,8 +62,12 @@ export function fallBackToLegacy(): void {
 	delete window.EEMTS_ReactForms;
 	const req = lastRequest;
 	lastRequest = null;
-	const open = window.EEMTS_Modals?.openWorkshopModal;
-	if (req && typeof open === 'function') {
+	if (!req) return;
+	const open = window.EEMTS_Modals?.[LEGACY_OPENERS[req.kind]];
+	if (typeof open !== 'function') return;
+	if (req.kind === 'implementation') {
+		(open as (row: unknown, progId: unknown, nation: string, opts: object) => void)(req.data.row, req.data.programId, req.data.nation, req.data.forceStatus ? { forceStatus: req.data.forceStatus } : {});
+	} else {
 		(open as (row: unknown, progId: unknown, nation: string) => void)(req.data.row, req.data.programId, req.data.nation);
 	}
 }

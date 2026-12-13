@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Modal } from '../components/Modal';
 import { getLegacy } from '../legacy';
+import { LanguageOptions, afterSave, confirmAsk as confirm, editableNations } from './common';
 import { defaultStoryPicks, storyArchetype, StoryFields } from './story/StoryFields';
 import { emptyStory, encodeStoryMedia, storyBundle, storyDirty, validateStory, type StoryDraft, type StoryErrors } from './story/model';
 import {
@@ -32,27 +33,11 @@ export interface WorkshopRequest {
 	nation: string;
 }
 
-const confirm = async (title: string, message: string, label: string, danger = false): Promise<boolean> => {
-	const fn = window.EEMTS_UI?.confirmDialog;
-	return fn ? fn(title, message, label, danger) : true;
-};
-
-function languageGroups(selected: string): Array<{ group: string; items: string[] }> {
-	const catalog = window.EEMTS_UI?.getLanguageCatalog?.() ?? { Languages: ['English (US)'] };
-	const seen = new Set<string>();
-	const groups = Object.entries(catalog).map(([group, items]) => ({
-		group,
-		items: (items ?? []).map((l) => String(l).trim()).filter((l) => l && !seen.has(l.toLowerCase()) && seen.add(l.toLowerCase())),
-	}));
-	if (selected && !seen.has(selected.toLowerCase())) groups.unshift({ group: 'Current', items: [selected] });
-	return groups.filter((g) => g.items.length);
-}
-
 export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; onClose: () => void }) {
 	const uid = useId();
 	const legacy = getLegacy();
 	const programs = legacy.getState().programs as FormProgram[];
-	const nations = ((legacy.getState().context as { editableNations?: string[] } | null)?.editableNations ?? []).map(String);
+	const nations = editableNations();
 	const existingStories = request.row ? Number(request.row.storyCount) || 0 : 0;
 
 	const [values, setValues] = useState<WorkshopValues>(() => {
@@ -150,9 +135,7 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 			onClose();
 			if (res?.queued) window.EEMTS_UI?.toast('Saved offline — queued for automatic sync when connection returns.', 'warning');
 			else window.EEMTS_UI?.toast(completed ? 'Workshop & story saved successfully!' : 'Workshop saved successfully.', 'success');
-			const meta = { type: 'workshop', status: values.status, code: res?.code || values.code, programId: Number(values.programId) };
-			if (window.EEMTS_Modals?.notifySaved) await window.EEMTS_Modals.notifySaved(meta);
-			else await legacy.refreshWorkspace();
+			await afterSave({ type: 'workshop', status: values.status, code: res?.code || values.code, programId: Number(values.programId) });
 		} catch (err) {
 			const msg = err instanceof Error && err.message ? err.message : 'Error saving workshop.';
 			setFormError(msg);
@@ -288,15 +271,7 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 								Material Language *
 							</label>
 							<select {...ctl('language', 'form-select')}>
-								{languageGroups(values.language).map((g) => (
-									<optgroup key={g.group} label={g.group}>
-										{g.items.map((l) => (
-											<option key={l} value={l}>
-												{l}
-											</option>
-										))}
-									</optgroup>
-								))}
+								<LanguageOptions selected={values.language} />
 							</select>
 							{err('language')}
 						</div>

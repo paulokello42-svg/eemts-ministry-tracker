@@ -40,7 +40,7 @@ class ReactScreens {
 		'restocks'        => 'Nation / Region / Continent / Global',
 		'stories'         => 'Stories',
 		'admin'           => 'Admin Console',
-		'forms'           => 'Record forms (Workshop)',
+		'forms'           => 'Record forms (Workshop, Implementation)',
 	];
 
 	/**

@@ -34,6 +34,7 @@ describe('React ↔ PHP ↔ legacy contract', () => {
 		for (const file of ['assets/js/modals.js', 'assets/js/modals.min.js']) {
 			const js = plugin(file);
 			expect(js, file).toMatch(/openInReact\(\s*["']openWorkshop["']/);
+			expect(js, file).toMatch(/openInReact\(\s*["']openImplementation["']/);
 			expect(js, file).toMatch(/notifySaved/);
 		}
 		expect(plugin('assets/js/ui.min.js')).toMatch(/getLanguageCatalog/);

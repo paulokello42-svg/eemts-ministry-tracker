@@ -55,6 +55,7 @@ describe.skipIf(!existsSync(bundlePath))('built bundle (assets/react/eemts-react
 			expect(window.EEMTS_React?.mounted()).toEqual(['workshops', 'implementations', 'calendar', 'admin', 'analytics', 'stories', 'restocks', 'forms']);
 			// The record forms host registers itself for modals.js.
 			await waitFor(() => expect(typeof window.EEMTS_ReactForms?.openWorkshop).toBe('function'));
+			expect(typeof window.EEMTS_ReactForms?.openImplementation).toBe('function');
 			expect(document.querySelector('[data-eemts-react-forms]')).not.toBeNull();
 			// The bundle has its own React copy, so this file's act() cannot flush it: wait for the DOM instead.
 			for (const [id, code] of [

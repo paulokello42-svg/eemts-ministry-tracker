@@ -82,6 +82,8 @@ declare global {
 	/** Record forms the React bundle serves; each returns true when it handled the request. */
 	interface EemtsReactForms {
 		openWorkshop(row: Record<string, unknown> | null, defaultProgramId?: number | string, defaultNation?: string): boolean;
+		/** opts.forceStatus: 'Graduated' from the table's Graduate button. */
+		openImplementation(row: Record<string, unknown> | null, defaultProgramId?: number | string, defaultNation?: string, opts?: { forceStatus?: string }): boolean;
 	}
 
 	interface EemtsI18n {
@@ -119,7 +121,12 @@ declare global {
 		EEMTS_Modals?: EemtsModals;
 		EEMTS_ReactForms?: EemtsReactForms;
 		/** Zones, program levels and workshops for the record forms' scope selects. */
-		EEMTS_DEEP_HIERARCHY?: { zones?: Array<{ id: number | string; name: string; nation_name?: string }>; [key: string]: unknown };
+		EEMTS_DEEP_HIERARCHY?: {
+			zones?: Array<{ id: number | string; name: string; nation_name?: string }>;
+			programLevels?: Array<{ id: number | string; program_id: number | string; level_name: string }>;
+			workshops?: Array<Record<string, unknown>>;
+			[key: string]: unknown;
+		};
 		EEMTS_React?: {
 			build: string;
 			version: string;
