@@ -156,6 +156,10 @@
   - When the server cannot be reached, sync stops at the first item instead of trying every other item the same way. A server error on one item no longer holds up the others.
   - The sync bar shows why the last attempt failed. A message says how many items stay on the device when some could not be sent.
   - Settings → Sync Now no longer says "Offline queue synchronized" when nothing was sent: it reports the result, says when nothing is waiting, or that you are offline.
+- **34. Refused offline items are kept for review (`assets/js/offline-queue.js` + `.min.js`, `assets/js/state.js` + `.min.js`, `templates/portal-shell.php`, `assets/css/eemts-portal.css` + `.min.css`):**
+  - When the server refuses something you saved offline (for example a date it does not accept, or a record you no longer have permission to change), it is no longer deleted. It stays on the device, and the sync bar says how many items need review.
+  - Review opens a window listing each refused item in plain words (for example "Workshop · KEN-WS-001 · Kenya"), when it was saved and refused, and the server's reason. For each item you can download a copy of everything you entered, try again once the problem is fixed, or discard it after a confirmation.
+  - Refused items are not sent again on their own. Signing out still clears them from the device, as before, and the review window says so.
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11

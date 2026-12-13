@@ -71,11 +71,14 @@ function fakeIndexedDb() {
 	};
 }
 
-type Summary = { synced: number; dropped: number; failed: number; remaining: number; pausedForAuth: boolean; offline: boolean };
+type Summary = { synced: number; refused: number; failed: number; remaining: number; pausedForAuth: boolean; offline: boolean };
 type Offline = {
 	enqueue: (endpoint: string, payload: Record<string, unknown>) => Promise<void>;
 	flushQueue: (post: (endpoint: string, payload: unknown) => Promise<unknown>, onSynced?: () => void) => Promise<Summary>;
 	renderStatus: () => Promise<void>;
+	setPoster: (post: (endpoint: string, payload: unknown) => Promise<unknown>, onSynced?: () => void) => void;
+	getRefused: () => Promise<Row[]>;
+	describeItem: (item: Row) => { label: string; details: string };
 };
 
 let idb: ReturnType<typeof fakeIndexedDb>;
@@ -131,14 +134,19 @@ for (const file of ['assets/js/offline-queue.js', 'assets/js/offline-queue.min.j
 			expect(pending()).toHaveLength(2);
 		});
 
-		it('still clears a submission the server refuses for good (permission 403)', async () => {
+		it('keeps a submission the server refuses for good, for review, and stops sending it', async () => {
 			const post = vi.fn(async (endpoint: string) => {
-				if (endpoint === '/workshops') throw httpError(403);
+				if (endpoint === '/workshops') throw httpError(400);
 				return { ok: true };
 			});
-			await offline.flushQueue(post);
-			expect(pending()).toEqual([]);
-			expect(toast).toHaveBeenCalledWith('1 queued offline item(s) could not be accepted by the server and were cleared.', 'warning');
+			const summary = await offline.flushQueue(post);
+			expect(summary).toMatchObject({ synced: 1, refused: 1, remaining: 0 });
+			expect(pending().map((r) => [r.endpoint, r.refused, r.refusedStatus, r.refusedMessage])).toEqual([['/workshops', true, 400, 'HTTP 400']]);
+			expect((pending()[0]!.payload as Record<string, unknown>).code).toBe('KEN-WS-001');
+			expect(toast).toHaveBeenCalledWith('The server refused 1 offline item(s). They are kept on this device: open Review in the sync bar to see why.', 'warning');
+			post.mockClear();
+			expect(await offline.flushQueue(post)).toMatchObject({ synced: 0, refused: 0, remaining: 0 });
+			expect(post).not.toHaveBeenCalled();
 		});
 
 		it('replays each submission once when flushes overlap', async () => {
@@ -171,7 +179,7 @@ for (const file of ['assets/js/offline-queue.js', 'assets/js/offline-queue.min.j
 				});
 				const summary = await offline.flushQueue(post);
 				expect(post, `status ${status}`).toHaveBeenCalledTimes(status === 500 ? 2 : 1);
-				expect(summary).toMatchObject({ failed: 1, dropped: 0, remaining: 1 });
+				expect(summary).toMatchObject({ failed: 1, refused: 0, remaining: 1 });
 			}
 			expect(pending().map((r) => [r.endpoint, r.attempts])).toEqual([['/workshops', 5]]);
 		});
@@ -203,7 +211,7 @@ for (const file of ['assets/js/offline-queue.js', 'assets/js/offline-queue.min.j
 		});
 
 		it('reports what happened, including when the device is offline', async () => {
-			expect(await offline.flushQueue(async () => ({ ok: true }))).toEqual({ synced: 2, dropped: 0, failed: 0, remaining: 0, pausedForAuth: false, offline: false });
+			expect(await offline.flushQueue(async () => ({ ok: true }))).toEqual({ synced: 2, refused: 0, failed: 0, remaining: 0, pausedForAuth: false, offline: false });
 			await offline.enqueue('/workshops', { code: 'KEN-WS-002' });
 			vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
 			const post = vi.fn();
@@ -222,6 +230,108 @@ for (const file of ['assets/js/offline-queue.js', 'assets/js/offline-queue.min.j
 			expect(bar.textContent).toContain('Last try: Server <b>busy</b>');
 			expect(bar.querySelector('b')).toBeNull();
 			document.body.innerHTML = '';
+		});
+
+		describe('review of refused items', () => {
+			const refuseWorkshop = async () => {
+				await offline.flushQueue(async (endpoint: string) => {
+					if (endpoint === '/workshops') throw Object.assign(new Error('Start date <i>must</i> be before the end date.'), { status: 400 });
+					return { ok: true };
+				});
+			};
+			const list = () => document.getElementById('eemts-offline-review-list')!;
+			const card = () => list().querySelector<HTMLElement>('[data-offline-id]');
+			const act = (name: string) => card()!.querySelector<HTMLButtonElement>(`[data-offline-act="${name}"]`)!;
+
+			beforeEach(() => {
+				document.body.innerHTML = '<div id="eemts-low-conn-bar"></div><div id="eemtsOfflineReviewModal"><div id="eemts-offline-review-list"></div></div>';
+			});
+			afterEach(() => {
+				document.body.innerHTML = '';
+			});
+
+			it('describes items in words', () => {
+				expect(offline.describeItem({ endpoint: '/workshops', payload: { code: 'KEN-WS-001', nation: 'Kenya', startDate: '2026-03-02' } })).toEqual({ label: 'Workshop', details: 'KEN-WS-001 · Kenya · 2026-03-02' });
+				expect(offline.describeItem({ endpoint: '/inventory/restock', payload: { nation: 'Kenya', quantity: 1500, materialType: 'AB' } })).toEqual({ label: 'Hope for Kids restock request', details: 'Kenya · 1,500 AB' });
+				expect(offline.describeItem({ endpoint: '/stories/workshop/KEN-WS-001', payload: {} }).label).toBe('Story');
+				expect(offline.describeItem({ endpoint: '/somewhere/new', payload: {} }).label).toBe('/somewhere/new');
+			});
+
+			it('puts a Review button in the sync bar and lists each refused item with its reason, as text', async () => {
+				await refuseWorkshop();
+				const bar = document.getElementById('eemts-low-conn-bar')!;
+				expect(bar.style.display).toBe('flex');
+				expect(bar.textContent).toContain('The server refused 1 offline item(s).');
+				document.getElementById('btn-offline-review')!.click();
+				await vi.waitFor(() => expect(card()).not.toBeNull());
+				expect(card()!.textContent).toContain('Workshop · KEN-WS-001');
+				expect(card()!.textContent).toContain('Reason: Start date <i>must</i> be before the end date.');
+				expect(card()!.querySelector('i')).toBeNull();
+				expect(card()!.textContent).toContain('Refused (400)');
+				expect(act('retry').getAttribute('aria-label')).toBe('Try sending Workshop · KEN-WS-001 again');
+			});
+
+			it('downloads a copy with the data and the reason', async () => {
+				await refuseWorkshop();
+				let blob: Blob | null = null;
+				vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn((b: Blob) => ((blob = b), 'blob:eemts')), revokeObjectURL: vi.fn() }));
+				const clicked: string[] = [];
+				vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+					clicked.push(this.download);
+				});
+				document.getElementById('btn-offline-review')!.click();
+				await vi.waitFor(() => expect(card()).not.toBeNull());
+				act('download').click();
+				await vi.waitFor(() => expect(clicked).toEqual(['eemts-offline-workshop-ken-ws-001.json']));
+				const json = JSON.parse(await blob!.text());
+				expect(json).toMatchObject({ what: 'Workshop', endpoint: '/workshops', refusedStatus: 400, reason: 'Start date <i>must</i> be before the end date.', data: { code: 'KEN-WS-001' } });
+				expect(pending()).toHaveLength(1);
+			});
+
+			it('sends again with Try again, through the poster state.js registered', async () => {
+				await refuseWorkshop();
+				const post = vi.fn(async (_endpoint: string, _payload: unknown) => ({ ok: true }));
+				const onSynced = vi.fn();
+				offline.setPoster(post, onSynced);
+				document.getElementById('btn-offline-review')!.click();
+				await vi.waitFor(() => expect(card()).not.toBeNull());
+				act('retry').click();
+				await vi.waitFor(() => expect(pending()).toEqual([]));
+				expect(post).toHaveBeenCalledWith('/workshops', expect.objectContaining({ code: 'KEN-WS-001' }));
+				expect(onSynced).toHaveBeenCalled();
+				await vi.waitFor(() => expect(list().textContent).toContain('Nothing needs review.'));
+				expect(toast).toHaveBeenCalledWith('Synced 1 offline submission(s) to server.', 'success');
+			});
+
+			it('keeps the item for review when Try again is refused again', async () => {
+				await refuseWorkshop();
+				offline.setPoster(async () => {
+					throw Object.assign(new Error('Still invalid.'), { status: 422 });
+				});
+				document.getElementById('btn-offline-review')!.click();
+				await vi.waitFor(() => expect(card()).not.toBeNull());
+				act('retry').click();
+				await vi.waitFor(() => expect(card()?.textContent).toContain('Reason: Still invalid.'));
+				expect(pending().map((r) => [r.refused, r.refusedStatus])).toEqual([[true, 422]]);
+			});
+
+			it('discards only after confirmation', async () => {
+				await refuseWorkshop();
+				const confirmDialog = vi.fn(async () => false);
+				(window as unknown as { EEMTS_UI: unknown }).EEMTS_UI = { toast, confirmDialog };
+				document.getElementById('btn-offline-review')!.click();
+				await vi.waitFor(() => expect(card()).not.toBeNull());
+				act('discard').click();
+				await vi.waitFor(() => expect(confirmDialog).toHaveBeenCalledWith('Discard Offline Item', expect.stringContaining('cannot be recovered'), 'Discard', true));
+				expect(pending()).toHaveLength(1);
+
+				confirmDialog.mockImplementation(async () => true);
+				act('discard').click();
+				await vi.waitFor(() => expect(pending()).toEqual([]));
+				expect(toast).toHaveBeenCalledWith('Workshop discarded from this device.', 'success');
+				await vi.waitFor(() => expect(list().textContent).toContain('Nothing needs review.'));
+				expect(document.getElementById('eemts-low-conn-bar')!.style.display).toBe('none');
+			});
 		});
 	});
 }

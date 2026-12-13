@@ -208,6 +208,26 @@ window.EEMTS_Offline = (() => {
 		return status >= 400 && status < 500 && status !== 408 && status !== 429;
 	}
 
+	// A refused item stays on the device, out of the replay, until the user downloads, retries or discards it.
+	async function markRefused(item, err, status) {
+		await putItem(Object.assign({}, item, {
+			refused: true,
+			refusedAt: Date.now(),
+			refusedStatus: status,
+			refusedMessage: String((err && err.message) || ('Request failed (' + status + ')')),
+		}));
+	}
+
+	async function putItem(row) {
+		const db = await openDb();
+		await new Promise((resolve, reject) => {
+			const tx = db.transaction(STORE_PENDING, 'readwrite');
+			tx.objectStore(STORE_PENDING).put(row);
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+	}
+
 	async function markAttempt(item, err) {
 		try {
 			const db = await openDb();
@@ -230,28 +250,39 @@ window.EEMTS_Offline = (() => {
 	}
 
 	let flushInFlight = null;
+	let poster = null;
+
+	// state.js registers how to send a queued item, so "Try again" in the review window can send at once.
+	function setPoster(postFn, onSynced) {
+		poster = typeof postFn === 'function' ? { postFn, onSynced } : null;
+	}
 
 	function flushQueue(postFn, onSynced) {
+		if (typeof postFn !== 'function') {
+			if (!poster) return Promise.resolve({ synced: 0, refused: 0, failed: 0, remaining: 0, pausedForAuth: false, offline: !navigator.onLine });
+			postFn = poster.postFn;
+			onSynced = poster.onSynced;
+		}
 		// One replay at a time: online events, the manual button and boot can overlap.
 		if (flushInFlight) return flushInFlight;
 		flushInFlight = runFlush(postFn, onSynced).finally(() => { flushInFlight = null; });
 		return flushInFlight;
 	}
 
-	// Returns { synced, dropped, failed, remaining, pausedForAuth, offline }. A submission is deleted
-	// only once the server accepted it or refused it for good: a lost connection or a server error
-	// never deletes it, however often it happens.
+	// Returns { synced, refused, failed, remaining, pausedForAuth, offline }. A submission leaves the
+	// device only once the server accepted it. A refusal keeps it for review, and a lost connection or
+	// a server error keeps it queued, however often it happens. remaining counts items still to send.
 	async function runFlush(postFn, onSynced) {
-		const summary = { synced: 0, dropped: 0, failed: 0, remaining: 0, pausedForAuth: false, offline: false };
+		const summary = { synced: 0, refused: 0, failed: 0, remaining: 0, pausedForAuth: false, offline: false };
 		if (!navigator.onLine) {
 			summary.offline = true;
 			return summary;
 		}
-		const items = await getAll();
+		const items = (await getAll()).filter((it) => !it.refused);
 		if (!items.length) return summary;
 
 		let synced = 0;
-		let dropped = 0;
+		let refused = 0;
 		let failed = 0;
 		let pausedForAuth = false;
 		for (const item of items) {
@@ -265,8 +296,10 @@ window.EEMTS_Offline = (() => {
 				}
 				const status = Number(err && (err.status || err.statusCode)) || 0;
 				if (isPermanentRejection(status)) {
-					await removeById(item.id);
-					dropped++;
+					try {
+						await markRefused(item, err, status);
+						refused++;
+					} catch (dbErr) {}
 					continue;
 				}
 				await markAttempt(item, err);
@@ -284,7 +317,7 @@ window.EEMTS_Offline = (() => {
 			await removeById(item.id);
 			synced++;
 		}
-		try { summary.remaining = (await getAll()).length; } catch (e) {}
+		try { summary.remaining = (await getAll()).filter((it) => !it.refused).length; } catch (e) {}
 		try { await renderStatus(); } catch (e) {}
 		if (pausedForAuth && window.EEMTS_UI) {
 			window.EEMTS_UI.toast(`Sign in again to sync ${summary.remaining} queued offline item(s). They are kept on this device.`, 'warning');
@@ -294,25 +327,32 @@ window.EEMTS_Offline = (() => {
 		if (synced > 0 && window.EEMTS_UI) {
 			window.EEMTS_UI.toast(`Synced ${synced} offline submission(s) to server.`, 'success');
 		}
-		if (dropped > 0 && window.EEMTS_UI) {
-			window.EEMTS_UI.toast(`${dropped} queued offline item(s) could not be accepted by the server and were cleared.`, 'warning');
+		if (refused > 0 && window.EEMTS_UI) {
+			window.EEMTS_UI.toast(`The server refused ${refused} offline item(s). They are kept on this device: open Review in the sync bar to see why.`, 'warning');
 		}
 		if (typeof onSynced === 'function') {
 			onSynced();
 		}
-		Object.assign(summary, { synced, dropped, failed, pausedForAuth });
+		Object.assign(summary, { synced, refused, failed, pausedForAuth });
 		return summary;
 	}
 
 	async function renderStatus() {
 		const badge = document.getElementById('eemts-offline-status');
 		const topBanner = document.getElementById('eemts-low-conn-bar');
-		const items = await getAll();
+		const all = await getAll();
+		const items = all.filter((it) => !it.refused);
+		const refusedCount = all.length - items.length;
 		const lowBw = isLowBandwidth();
+		const reviewBtn = refusedCount > 0
+			? `<button type="button" class="btn btn-sm eemts-btn-outline fw-semibold py-0 px-2" id="btn-offline-review">Review ${refusedCount} refused</button>`
+			: '';
 
 		if (badge) {
 			if (items.length > 0) {
 				badge.innerHTML = `<span class="badge text-bg-warning"><i data-lucide="refresh-cw" class="eemts-icon-xs me-1"></i> ${items.length} queued offline</span>`;
+			} else if (refusedCount > 0) {
+				badge.innerHTML = `<span class="badge text-bg-warning"><i data-lucide="alert-triangle" class="eemts-icon-xs me-1"></i> ${refusedCount} need review</span>`;
 			} else if (!navigator.onLine) {
 				badge.innerHTML = `<span class="badge text-bg-secondary">Offline Mode (IndexedDB Cache Active)</span>`;
 			} else if (lowBw) {
@@ -328,12 +368,15 @@ window.EEMTS_Offline = (() => {
 		if (topBanner) {
 			if (!navigator.onLine) {
 				topBanner.style.display = 'flex';
-				topBanner.innerHTML = `<span><i data-lucide="wifi-off" class="eemts-icon-xs me-2"></i><strong>Offline Mode:</strong> Viewing cached data. Any new workshops, implementations, or stories will queue safely and auto-sync when connection returns (${items.length} pending).</span>`;
+				topBanner.innerHTML = `<span><i data-lucide="wifi-off" class="eemts-icon-xs me-2"></i><strong>Offline Mode:</strong> Viewing cached data. Any new workshops, implementations, or stories will queue safely and auto-sync when connection returns (${items.length} pending).</span>${reviewBtn}`;
 			} else if (items.length > 0) {
 				topBanner.style.display = 'flex';
 				const lastFailed = items.filter((it) => it.lastError).sort((a, b) => (Number(b.lastAttemptAt) || 0) - (Number(a.lastAttemptAt) || 0))[0];
 				const lastNote = lastFailed ? ` <span class="eemts-offline-last-error">Last try: ${escText(lastFailed.lastError)}</span>` : '';
-				topBanner.innerHTML = `<span><i data-lucide="cloud-upload" class="eemts-icon-xs me-2"></i><strong>${items.length} offline item(s) waiting to sync.</strong>${lastNote}</span><button type="button" class="btn btn-sm eemts-btn-outline fw-semibold py-0 px-2" id="btn-manual-sync-now">Sync Now</button>`;
+				topBanner.innerHTML = `<span><i data-lucide="cloud-upload" class="eemts-icon-xs me-2"></i><strong>${items.length} offline item(s) waiting to sync.</strong>${lastNote}</span><span class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-sm eemts-btn-outline fw-semibold py-0 px-2" id="btn-manual-sync-now">Sync Now</button>${reviewBtn}</span>`;
+			} else if (refusedCount > 0) {
+				topBanner.style.display = 'flex';
+				topBanner.innerHTML = `<span><i data-lucide="alert-triangle" class="eemts-icon-xs me-2"></i><strong>The server refused ${refusedCount} offline item(s).</strong> They are kept on this device until you review them.</span>${reviewBtn}`;
 			} else if (lowBw) {
 				topBanner.style.display = 'flex';
 				topBanner.innerHTML = `<span><i data-lucide="wifi" class="eemts-icon-xs me-2"></i><strong>Low-Connectivity Saver Active:</strong> Photos are automatically compressed before upload so your stories arrive cleanly on slow networks.</span>`;
@@ -346,9 +389,192 @@ window.EEMTS_Offline = (() => {
 		}
 	}
 
+	const ENDPOINT_LABELS = {
+		'/workshops': 'Workshop',
+		'/implementations': 'Implementation',
+		'/inventory/restock': 'Hope for Kids restock request',
+		'/inventory/add-books': 'Book addition',
+		'/inventory/restock/process': 'Restock decision',
+		'/strategic-plan': 'Strategic plan',
+		'/profile': 'Profile update',
+		'/calendar/pin-toggle': 'Calendar pin',
+		'/nation-setup': 'Nation setup',
+		'/nation-programs': 'Nation programs',
+		'/support/bug-report': 'Bug report',
+		'/user/preferences': 'Preferences',
+	};
+
+	// Plain-text description of a queued item: what it was and which record it names.
+	function describeItem(item) {
+		const endpoint = String((item && item.endpoint) || '');
+		const p = (item && item.payload) || {};
+		let label = ENDPOINT_LABELS[endpoint];
+		if (!label) {
+			if (endpoint.indexOf('/stories/') === 0) label = 'Story';
+			else if (endpoint.indexOf('/records/') === 0) label = 'Record change';
+			else label = endpoint || 'Saved change';
+		}
+		const ref = [p.code, p.reqCode, p.req_code, p.title, p.name].find((v) => typeof v === 'string' && v.trim());
+		const extra = [p.nation, p.startDate].filter((v) => typeof v === 'string' && v.trim());
+		const qty = Number(p.quantity) > 0 ? Number(p.quantity).toLocaleString() + (p.materialType ? ' ' + p.materialType : '') : '';
+		const details = [ref, ...extra, qty].filter(Boolean).join(' · ');
+		return { label, details };
+	}
+
+	async function getRefused() {
+		return (await getAll()).filter((it) => it.refused);
+	}
+
+	async function retryRefused(id) {
+		const item = (await getAll()).find((it) => it.id === id);
+		if (!item) return null;
+		const next = Object.assign({}, item);
+		['refused', 'refusedAt', 'refusedStatus', 'refusedMessage', 'attempts', 'lastError', 'lastAttemptAt'].forEach((k) => { delete next[k]; });
+		await putItem(next);
+		await renderStatus();
+		return flushQueue();
+	}
+
+	async function discardRefused(id) {
+		await removeById(id);
+		await renderStatus();
+	}
+
+	function fmtWhen(ms) {
+		if (!ms) return '';
+		try {
+			return new Date(ms).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+		} catch (e) {
+			return '';
+		}
+	}
+
+	async function renderReview() {
+		const host = document.getElementById('eemts-offline-review-list');
+		if (!host) return;
+		const rows = await getRefused();
+		if (!rows.length) {
+			host.innerHTML = '<div class="eemts-gov-empty">Nothing needs review. Every offline item was sent or is still waiting to sync.</div>';
+			return;
+		}
+		host.innerHTML = '<div class="d-flex flex-column gap-2">' + rows.map((it) => {
+			const d = describeItem(it);
+			const name = d.label + (d.details ? ' · ' + d.details : '');
+			const when = [it.queuedAt ? 'Saved offline ' + fmtWhen(it.queuedAt) : '', it.refusedAt ? 'Refused ' + fmtWhen(it.refusedAt) : ''].filter(Boolean).join(' · ');
+			return `<div class="eemts-sp-prog" data-offline-id="${Number(it.id)}">
+				<div class="d-flex justify-content-between align-items-start gap-2 mb-1"><strong>${escText(name)}</strong><span class="eemts-soft-badge text-nowrap">Refused${it.refusedStatus ? ' (' + Number(it.refusedStatus) + ')' : ''}</span></div>
+				<div class="eemts-card-sub">${escText(when)}</div>
+				<div class="small mt-1">Reason: ${escText(it.refusedMessage || 'The server did not accept this item.')}</div>
+				<div class="eemts-offline-review-actions d-flex flex-wrap gap-2 mt-2">
+					<button type="button" class="btn btn-sm eemts-btn-outline fw-semibold" data-offline-act="download" aria-label="Download a copy of ${escText(name)}">Download a copy</button>
+					<button type="button" class="btn btn-sm eemts-btn-primary fw-semibold" data-offline-act="retry" aria-label="Try sending ${escText(name)} again">Try again</button>
+					<button type="button" class="btn btn-sm btn-outline-danger fw-semibold" data-offline-act="discard" aria-label="Discard ${escText(name)}">Discard</button>
+				</div>
+			</div>`;
+		}).join('') + '</div>';
+	}
+
+	function downloadItem(item) {
+		const d = describeItem(item);
+		const body = JSON.stringify({
+			what: d.label,
+			details: d.details,
+			endpoint: item.endpoint,
+			savedOfflineAt: item.queuedAt ? new Date(item.queuedAt).toISOString() : null,
+			refusedAt: item.refusedAt ? new Date(item.refusedAt).toISOString() : null,
+			refusedStatus: item.refusedStatus || null,
+			reason: item.refusedMessage || '',
+			data: item.payload,
+		}, null, 2);
+		const blob = new Blob([body], { type: 'application/json' });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		const slug = (d.label + '-' + (d.details.split(' · ')[0] || item.id)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+		a.href = url;
+		a.download = 'eemts-offline-' + slug + '.json';
+		document.body.appendChild(a);
+		a.click();
+		a.remove();
+		setTimeout(() => URL.revokeObjectURL(url), 1000);
+	}
+
+	async function openReview() {
+		await renderReview();
+		const modalEl = document.getElementById('eemtsOfflineReviewModal');
+		if (modalEl && window.bootstrap) window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+	}
+
+	async function onReviewAction(ev) {
+		const btn = ev.target && ev.target.closest ? ev.target.closest('button[data-offline-act]') : null;
+		if (!btn || btn.disabled) return;
+		const card = btn.closest('[data-offline-id]');
+		const id = card ? Number(card.getAttribute('data-offline-id')) : 0;
+		const item = (await getRefused()).find((it) => it.id === id);
+		const ui = window.EEMTS_UI || {};
+		const say = (msg, type) => { if (typeof ui.toast === 'function') ui.toast(msg, type); };
+		if (!item) {
+			await renderReview();
+			return;
+		}
+		const act = btn.getAttribute('data-offline-act');
+		if (act === 'download') {
+			downloadItem(item);
+			return;
+		}
+		const name = describeItem(item).label;
+		if (act === 'discard') {
+			const ask = typeof ui.confirmDialog === 'function' ? ui.confirmDialog : () => Promise.resolve(window.confirm('Discard this item?'));
+			const ok = await ask('Discard Offline Item', `Delete this ${name} from this device? It was never saved on the server, so it cannot be recovered afterwards. Download a copy first if you may need it.`, 'Discard', true);
+			if (!ok) return;
+			await discardRefused(id);
+			say(`${name} discarded from this device.`, 'success');
+			await renderReview();
+			return;
+		}
+		if (act === 'retry') {
+			const buttons = card ? Array.from(card.querySelectorAll('button')) : [btn];
+			buttons.forEach((b) => { b.disabled = true; });
+			btn.textContent = 'Sending...';
+			let summary = null;
+			try {
+				summary = await retryRefused(id);
+			} catch (e) {}
+			if (summary && summary.offline && !summary.synced) {
+				say(`You are offline. The ${name} is queued again and will sync when the connection returns.`, 'warning');
+			} else if (!poster) {
+				say(`The ${name} is queued again. Use Sync Now to send it.`, 'success');
+			}
+			await renderReview();
+			const list = document.getElementById('eemts-offline-review-list');
+			if (list) {
+				list.setAttribute('tabindex', '-1');
+				list.focus();
+			}
+		}
+	}
+
+	// One document listener, even if this script is evaluated again (it replaces the previous one).
+	function onDocumentClick(ev) {
+		const t = ev.target;
+		if (t && t.closest && t.closest('#btn-offline-review')) {
+			openReview();
+			return;
+		}
+		if (t && t.closest && t.closest('#eemts-offline-review-list')) onReviewAction(ev);
+	}
+	if (typeof window.__eemtsOfflineReviewClick === 'function') document.removeEventListener('click', window.__eemtsOfflineReviewClick);
+	window.__eemtsOfflineReviewClick = onDocumentClick;
+	document.addEventListener('click', onDocumentClick);
+
 	return {
 		enqueue,
 		flushQueue,
+		setPoster,
+		getRefused,
+		retryRefused,
+		discardRefused,
+		describeItem,
+		openReview,
 		renderStatus,
 		saveReadCache,
 		loadReadCache,

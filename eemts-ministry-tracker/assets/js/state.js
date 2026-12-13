@@ -2790,10 +2790,10 @@
 						() => refreshWorkspace()
 					);
 				}
-				// flushQueue reports what it sent, cleared or kept; only the two silent outcomes need a message here.
+				// flushQueue reports what it sent, kept or had refused; only the two silent outcomes need a message here.
 				if (summary && summary.offline && !summary.synced) {
 					window.EEMTS_UI.toast('You are offline. Queued items stay on this device and sync when the connection returns.', 'warning');
-				} else if (!summary || (!summary.synced && !summary.dropped && !summary.failed && !summary.pausedForAuth)) {
+				} else if (!summary || (!summary.synced && !summary.refused && !summary.failed && !summary.pausedForAuth)) {
 					window.EEMTS_UI.toast('Nothing is waiting to sync.', 'success');
 				}
 			};
@@ -5388,6 +5388,12 @@
 			});
 		}
 		initPwa();
+		if (window.EEMTS_Offline && typeof window.EEMTS_Offline.setPoster === 'function') {
+			window.EEMTS_Offline.setPoster(
+				(endpoint, payload) => apiFetch(endpoint, { method: 'POST', body: JSON.stringify(payload) }),
+				() => refreshWorkspace()
+			);
+		}
 		window.addEventListener('online', () => {
 			window.EEMTS_Offline.flushQueue(
 				(endpoint, payload) => apiFetch(endpoint, { method: 'POST', body: JSON.stringify(payload) }),

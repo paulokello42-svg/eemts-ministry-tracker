@@ -8592,6 +8592,7 @@ html[data-eemts-theme="dark"] .eemts-filter-pill-accent {
 	}
 	.table-responsive .btn-sm,
 	.eemts-hfk-actions .btn-sm,
+	.eemts-offline-review-actions .btn-sm,
 	.eemts-filter-toggle-btn,
 	.eemts-hero-cta-btn {
 		min-height: 44px;

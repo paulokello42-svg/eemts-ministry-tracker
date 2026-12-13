@@ -53,6 +53,20 @@ describe('React ↔ PHP ↔ legacy contract', () => {
 		expect(routes, 'direct add-books must store its idempotent response').toMatch(/store_idempotency_response\(\s*\$request,\s*'add_books',\s*\$direct_out\s*\)/);
 	});
 
+	it('the offline review window exists in the shell and state.js registers how queued items are sent', () => {
+		const shell = plugin('templates/portal-shell.php');
+		for (const file of ['assets/js/offline-queue.js', 'assets/js/offline-queue.min.js']) {
+			const js = plugin(file);
+			for (const id of ['eemtsOfflineReviewModal', 'eemts-offline-review-list', 'eemts-low-conn-bar']) {
+				expect(js, `${file} uses #${id}`).toContain(id);
+				expect(shell.split(`id="${id}"`).length - 1, `one id="${id}" in the shell`).toBe(1);
+			}
+		}
+		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
+			expect(plugin(file), file).toMatch(/EEMTS_Offline\.setPoster\(/);
+		}
+	});
+
 	it('every screen id has a #pane-<id> in the portal shell', () => {
 		const shell = plugin('templates/portal-shell.php');
 		for (const id of SCREEN_IDS) {

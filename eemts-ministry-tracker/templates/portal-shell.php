@@ -2789,6 +2789,22 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</div>
 </div>
 
+<!-- Offline Items Refused by the Server (opened from the sync bar; filled by offline-queue.js) -->
+<div class="modal fade" id="eemtsOfflineReviewModal" tabindex="-1" aria-hidden="true" aria-labelledby="eemtsOfflineReviewModal-title">
+	<div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+		<div class="modal-content">
+			<div class="modal-header border-bottom">
+				<h5 id="eemtsOfflineReviewModal-title" class="modal-title fw-semibold mb-0">Offline Items to Review</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+			</div>
+			<div class="modal-body">
+				<p class="eemts-card-sub mb-3">You saved these while offline, but the server did not accept them, so they are not in the portal yet. They stay on this device until you act: download a copy to re-enter the details, try again once the problem is fixed, or discard them. Signing out clears them from this device.</p>
+				<div id="eemts-offline-review-list"></div>
+			</div>
+		</div>
+	</div>
+</div>
+
 <!-- Role-Gated Hope for Kids Restock Approvals Modal (Nation Page) -->
 <div class="modal fade" id="eemtsHfkApprovalsModal" tabindex="-1" aria-hidden="true" aria-labelledby="eemtsHfkApprovalsModal-title">
 	<div class="modal-dialog modal-lg modal-dialog-centered">
