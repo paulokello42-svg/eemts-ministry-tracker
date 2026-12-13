@@ -62,25 +62,25 @@ export function StockDeltaCard({
 }) {
 	if (stock.status === 'loading') {
 		return (
-			<div className="eemts-rx-delta-card small text-muted mb-3" role="status">
+			<div className="eemts-rx-delta-card tw-mb-4 tw-text-eemts-sm tw-text-eemts-muted" role="status">
 				Loading {nation} stock…
 			</div>
 		);
 	}
 	if (stock.status === 'unavailable' || !delta) {
 		return (
-			<div className="eemts-rx-delta-card small text-muted mb-3">
+			<div className="eemts-rx-delta-card tw-mb-4 tw-text-eemts-sm tw-text-eemts-muted">
 				{stock.status === 'unavailable' ? `${nation} stock balance is not available here.` : `No ${nation} stock is recorded for this program yet.`}
 			</div>
 		);
 	}
 	const sign = delta.declined ? '' : '+';
 	return (
-		<section className="eemts-rx-delta-card mb-3" aria-label={`${delta.materialName} stock in ${nation}`}>
-			<div className="eemts-rx-delta-title small fw-semibold mb-2">
+		<section className="eemts-rx-delta-card tw-mb-4" aria-label={`${delta.materialName} stock in ${nation}`}>
+			<div className="eemts-rx-delta-title tw-mb-2 tw-text-eemts-sm tw-font-semibold">
 				{delta.materialName} · {nation}
 			</div>
-			<dl className="eemts-rx-delta-row mb-0">
+			<dl className="eemts-rx-delta-row tw-mb-0">
 				<div>
 					<dt>Current</dt>
 					<dd className="eemts-tabular">{fmt(delta.current)}</dd>
@@ -90,7 +90,7 @@ export function StockDeltaCard({
 				</div>
 				<div>
 					<dt>{requestedLabel}</dt>
-					<dd className={`eemts-tabular${delta.declined ? ' text-muted text-decoration-line-through' : ' eemts-text-blue'}`}>
+					<dd className={`eemts-tabular${delta.declined ? ' is-declined' : ' eemts-text-blue'}`}>
 						{sign}
 						{fmt(delta.requested)}
 					</dd>
@@ -100,10 +100,10 @@ export function StockDeltaCard({
 				</div>
 				<div>
 					<dt>{delta.declined ? 'Stays at' : projectedLabel}</dt>
-					<dd className="eemts-tabular fw-bold">{fmt(delta.projected)}</dd>
+					<dd className="eemts-tabular is-total">{fmt(delta.projected)}</dd>
 				</div>
 			</dl>
-			{note ? <div className="small text-muted mt-2">{note}</div> : null}
+			{note ? <div className="tw-mt-2 tw-text-eemts-sm tw-text-eemts-muted">{note}</div> : null}
 		</section>
 	);
 }

@@ -26,6 +26,9 @@ export default {
 	corePlugins: { preflight: false },
 	darkMode: ['selector', 'html[data-eemts-theme="dark"]'],
 	theme: {
+		// Bootstrap 5.3's breakpoints, so md:tw-* switches at the same width as the legacy -md- classes
+		// (and the portal CSS's 767.98px media queries) while React moves off Bootstrap.
+		screens: { sm: '576px', md: '768px', lg: '992px', xl: '1200px', xxl: '1400px' },
 		colors: {
 			transparent: 'transparent',
 			current: 'currentColor',
@@ -92,6 +95,8 @@ export default {
 			'eemts-circle': '50%',
 		},
 		extend: {
+			// Bootstrap's .small: relative to the parent (tw-text-eemts-sm).
+			fontSize: { 'eemts-sm': '0.875em' },
 			height: { 'eemts-control': '38px' },
 			minHeight: { 'eemts-control': '38px', 'eemts-touch': '44px' },
 			boxShadow: {

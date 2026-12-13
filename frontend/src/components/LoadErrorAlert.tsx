@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { getLegacy } from '../legacy';
+import { Alert, Button } from '../ui';
 
 /**
  * Shown by a data screen when the workspace data never loaded (no cached copy either),
@@ -18,13 +19,13 @@ export function LoadErrorAlert({ message }: { message: string }) {
 		}
 	};
 	return (
-		<div className="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2 my-3" role="alert">
+		<Alert tone="danger" className="tw-my-4 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2">
 			<span>
 				<strong>Ministry data could not be loaded.</strong> {message}
 			</span>
-			<button type="button" className="btn btn-sm eemts-btn-primary fw-semibold" onClick={() => void retry()} disabled={retrying}>
+			<Button variant="primary" size="sm" onClick={() => void retry()} disabled={retrying}>
 				{retrying ? 'Retrying...' : 'Retry'}
-			</button>
-		</div>
+			</Button>
+		</Alert>
 	);
 }

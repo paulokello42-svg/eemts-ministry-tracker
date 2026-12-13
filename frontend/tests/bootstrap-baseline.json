@@ -1,0 +1,18 @@
+{
+	"components/Modal.tsx": 25,
+	"components/Skeleton.tsx": 3,
+	"forms/FormsHost.tsx": 1,
+	"forms/HfkGuidanceForm.tsx": 64,
+	"forms/ImplementationForm.tsx": 104,
+	"forms/StockForm.tsx": 47,
+	"forms/WorkshopForm.tsx": 75,
+	"forms/story/StoryFields.tsx": 144,
+	"records/RecordTable.tsx": 118,
+	"screens/AdminScreen.tsx": 147,
+	"screens/AnalyticsScreen.tsx": 271,
+	"screens/CalendarScreen.tsx": 130,
+	"screens/ImplementationsScreen.tsx": 29,
+	"screens/RestocksScreen.tsx": 365,
+	"screens/StoriesScreen.tsx": 118,
+	"screens/WorkshopsScreen.tsx": 21
+}

@@ -170,6 +170,10 @@
   - In Arabic the portal now uses Bootstrap's right-to-left build, so menus, drawers, spacing, form controls and dropdowns mirror correctly instead of opening off-screen or overlapping. The right build is chosen before the page first appears, so there is no flash of a left-to-right layout, and changing language switches it without the page losing its styling.
   - The portal's own styles follow the reading direction too. This covers spacing next to flags and icons, calendar grid dividers, text alignment in lists and menus, the notification, language, clock and user menus, the password eye button, badges, the sticky first column of record tables on phones, and slide animations.
   - Arrows and chevrons point the way an Arabic reader moves. Email addresses, phone numbers, PINs and codes still read left to right.
+- **37. React screens start moving off Bootstrap (step 1 of the phased removal; `assets/react/eemts-react.min.{js,css}`, built from `frontend/`):**
+  - React now has its own button and alert components, styled to look exactly like the portal's, and the load-error banner, loading skeletons, the stock approval card and the empty nation badge use them and the portal's brand utilities instead of Bootstrap. Nothing changes on screen; this is the groundwork for removing Bootstrap once every screen and modal has moved.
+  - Layout utilities switch at the same screen widths as before, so phone, tablet and desktop layouts stay where they were.
+  - A developer check stops new Bootstrap classes from being added to the React screens, so the remaining count can only go down.
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11

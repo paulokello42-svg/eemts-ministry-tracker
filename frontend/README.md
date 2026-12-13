@@ -68,8 +68,8 @@ Rules:
 1. Read legacy state through `useLegacyState`; never mutate it.
 2. Call the REST API only through `apiFetch` / `apiPost` in `src/legacy.ts`, never with `fetch()` directly.
 3. After a write, call `getLegacy().refreshWorkspace()` rather than patching state yourself.
-4. Follow the UI constitution in `eemts-ministry-tracker/CLAUDE.md` (sections 3, 4, 6, 8): Bootstrap 5.3 classes, the
-   `--ee-*` tokens, dark-mode parity, inline validation, responsive tables. React escapes text for you;
+4. Follow the UI constitution in `eemts-ministry-tracker/CLAUDE.md` (sections 3, 4, 6, 8): the `src/ui/` primitives
+   and `tw-` utilities instead of Bootstrap classes (see "Moving off Bootstrap"), the `--ee-*` tokens, dark-mode parity, inline validation, responsive tables. React escapes text for you;
    never pass server data to `dangerouslySetInnerHTML`.
 5. Extend the `LegacyState` type in `src/legacy.ts` as a screen needs more fields.
 6. Reuse legacy behaviour through `getLegacy().actions` (modals, record drawer, Story Studio, deletes,
@@ -103,11 +103,47 @@ Rules:
    with `useLegacyState(() => getGovernanceHub()?.getCurrent())`: the hub dispatches `eemts:governance-updated`
    (in `LEGACY_EVENTS`) after each change. Ask the hub to change its data (`setStoryFeatured`, `reload`); never
    mutate the payload. Do not reuse the `data-*` attributes or `eemts-gov-*` ids its delegated listeners act on.
-14. Style with Bootstrap classes, the existing `eemts-*` classes, or Tailwind utilities built from the brand
+14. Style with the `src/ui/` primitives, the existing `eemts-*` classes, or Tailwind utilities built from the brand
    tokens only (`BRAND_TOKENS.md`, `tailwind.config.js`): `tw-bg-eemts-primary`, `tw-rounded-eemts-card`,
    `dark:tw-bg-eemts-dark-input`. Tailwind 3.4 runs in the Vite build with the `tw-` prefix, no preflight, and
    every utility scoped under `.eemts-portal-body`; its palette holds only `eemts-*` colours, so `tw-bg-blue-500`
    generates nothing. `tests/brand.test.ts` fails on generic colour utilities and on unscoped or preflight CSS.
+
+## Moving off Bootstrap
+
+React replaces Bootstrap in three phases, one commit per step. Bootstrap's CSS and JS stay loaded until the end,
+because the legacy screens, modals and shell still use them.
+
+1. **React screens and forms** stop using Bootstrap classes: primitives in `src/ui/` (`Button`, `Alert`; more as
+   each step needs them) and `tw-` utilities. `components/Modal.tsx` gets its own step: legacy code detects open
+   modals through `.modal.show` and `body.modal-open` (`hasStackedLegacyModal`, the drawer focus code in
+   `state.js`), so that contract must keep working.
+2. **Legacy modals, drawers, tabs and the shell** move to React one by one, replacing `bootstrap.Modal`,
+   `bootstrap.Offcanvas`, `bootstrap.Tab` and the `data-bs-*` markup.
+3. **Bootstrap is removed** from `portal-shell.php` (both the LTR and the RTL build) once nothing uses it. The
+   portal's own CSS must by then use logical properties for everything the RTL build mirrored.
+
+`tests/bootstrap-ratchet.test.ts` counts the Bootstrap class names left in each file under `src/`
+(`tests/bootstrap-baseline.json`). A count may only fall and a new file starts at zero; when you remove classes,
+lower the baseline with `UPDATE_BOOTSTRAP_BASELINE=1 npx vitest run frontend/tests/bootstrap-ratchet.test.ts`.
+
+Converting classes:
+
+* Tailwind uses Bootstrap's breakpoints (`sm` 576, `md` 768, `lg` 992, `xl` 1200, `xxl` 1400), so `-md-` becomes `md:`.
+* Spacing: Bootstrap step `0 1 2 3 4 5` is Tailwind `0 1 2 4 6 12` (`mb-3` → `tw-mb-4`, `gap-2` → `tw-gap-2`,
+  `p-md-4` → `md:tw-p-6`). `ms-`/`me-` become `tw-ms-`/`tw-me-` (logical, so RTL stays right).
+* `d-flex` → `tw-flex`, `d-none` → `tw-hidden`, `flex-column` → `tw-flex-col`, `flex-wrap` → `tw-flex-wrap`,
+  `flex-shrink-0` → `tw-shrink-0`, `align-items-center` → `tw-items-center`, `justify-content-between` →
+  `tw-justify-between`, `w-100` → `tw-w-full`, `text-nowrap` → `tw-whitespace-nowrap`, `text-truncate` → `tw-truncate`.
+* `small` → `tw-text-eemts-sm` (0.875em, like Bootstrap), `fw-semibold` → `tw-font-semibold`, `text-muted` →
+  `tw-text-eemts-muted`, `text-danger` → `tw-text-eemts-danger`.
+* `row` + `col-*` → a grid: `tw-grid tw-grid-cols-2 md:tw-grid-cols-4 tw-gap-2 md:tw-gap-4`.
+* `btn btn-sm eemts-btn-primary` → `<Button variant="primary" size="sm">`; `alert alert-danger` → `<Alert tone="danger">`.
+
+Watch the specificity: Bootstrap's utilities are `!important`, `tw-` utilities are not. A utility beats a component
+rule of the same specificity (`@tailwind utilities` is emitted last in `styles.css`) but loses to a more specific one
+such as `.eemts-portal-body .eemts-rx-delta-row dd`. Put such variants in the component's own CSS instead
+(`dd.is-declined`, `dd.is-total` in `StockDeltaCard`).
 
 ## Screen status
 
