@@ -24,8 +24,9 @@ final class ReactScreensTest extends TestCase {
 
 	public function test_every_screen_is_enabled_until_an_admin_saves_a_choice(): void {
 		$this->assertFalse( ReactScreens::has_saved_choice() );
-		$this->assertSame( ReactScreens::SCREENS, ReactScreens::enabled_screens() );
-		$this->assertSame( [ 'screens' => ReactScreens::SCREENS, 'available' => true ], ReactScreens::client_config() );
+		$this->assertSame( ReactScreens::all_ids(), ReactScreens::enabled_screens() );
+		$this->assertContains( 'forms', ReactScreens::enabled_screens() );
+		$this->assertSame( [ 'screens' => ReactScreens::all_ids(), 'available' => true ], ReactScreens::client_config() );
 		$this->assertNotSame( '', ReactScreens::script_tag() );
 		$this->assertCount( 2, ReactScreens::precache_urls() );
 	}
@@ -54,7 +55,7 @@ final class ReactScreensTest extends TestCase {
 	}
 
 	public function test_every_screen_has_an_admin_label(): void {
-		$this->assertSame( ReactScreens::SCREENS, array_keys( ReactScreens::LABELS ) );
+		$this->assertSame( ReactScreens::all_ids(), array_keys( ReactScreens::LABELS ) );
 	}
 
 	public function test_corrupt_option_falls_back_to_the_legacy_screens(): void {
@@ -71,7 +72,8 @@ final class ReactScreensTest extends TestCase {
 		return [
 			'one screen'        => [ 'workshops', [ 'workshops' ] ],
 			'several, spaced'   => [ ' stories , workshops ', [ 'workshops', 'stories' ] ],
-			'all'               => [ 'ALL', ReactScreens::SCREENS ],
+			'all'               => [ 'ALL', [ 'analytics', 'workshops', 'implementations', 'calendar', 'restocks', 'stories', 'admin', 'forms' ] ],
+			'a feature'         => [ 'forms', [ 'forms' ] ],
 			'off'               => [ 'off', [] ],
 			'zero'              => [ '0', [] ],
 			'junk'              => [ '"><script>alert(1)</script>', [] ],

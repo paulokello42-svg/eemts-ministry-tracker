@@ -28,6 +28,9 @@ class ReactScreens {
 	/** Must match SCREEN_IDS in frontend/src/screens/index.ts. */
 	public const SCREENS = [ 'analytics', 'workshops', 'implementations', 'calendar', 'restocks', 'stories', 'admin' ];
 
+	/** React features that are not tab panes; must match FEATURE_IDS in frontend/src/features.ts. */
+	public const FEATURES = [ 'forms' ];
+
 	/** Admin labels, named after the portal tabs. */
 	public const LABELS = [
 		'analytics'       => 'Dashboard',
@@ -37,7 +40,17 @@ class ReactScreens {
 		'restocks'        => 'Nation / Region / Continent / Global',
 		'stories'         => 'Stories',
 		'admin'           => 'Admin Console',
+		'forms'           => 'Record forms (Workshop)',
 	];
+
+	/**
+	 * Every switchable id: the screens, then the features.
+	 *
+	 * @return list<string>
+	 */
+	public static function all_ids(): array {
+		return array_merge( self::SCREENS, self::FEATURES );
+	}
 
 	public const JS_FILE  = 'assets/react/eemts-react.min.js';
 	public const CSS_FILE = 'assets/react/eemts-react.min.css';
@@ -51,7 +64,7 @@ class ReactScreens {
 	public static function enabled_screens(): array {
 		$saved = get_option( self::OPTION, null );
 		if ( null === $saved ) {
-			$saved = self::SCREENS;
+			$saved = self::all_ids();
 		}
 		$list = apply_filters( 'eemts_react_screens', is_array( $saved ) ? $saved : [] );
 		return self::sanitize_list( $list );
@@ -92,7 +105,7 @@ class ReactScreens {
 			return [];
 		}
 		if ( 'all' === $raw ) {
-			return self::SCREENS;
+			return self::all_ids();
 		}
 		return self::sanitize_list( explode( ',', $raw ) );
 	}
@@ -111,7 +124,7 @@ class ReactScreens {
 				$wanted[ sanitize_key( $item ) ] = true;
 			}
 		}
-		return array_values( array_filter( self::SCREENS, static fn ( string $id ): bool => isset( $wanted[ $id ] ) ) );
+		return array_values( array_filter( self::all_ids(), static fn ( string $id ): bool => isset( $wanted[ $id ] ) ) );
 	}
 
 	public static function bundle_available(): bool {

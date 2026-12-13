@@ -1,0 +1,325 @@
+/**
+ * The inline first-story section of a record form (EE Story Studio gate), React version of the
+ * #<prefix>-story-gate-box markup and wireInlineStoryHelpers() in modals.js. Archetypes, subject
+ * roles, the vitality check and voice dictation come from window.EEMTS_Stories.
+ */
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Icon } from '../../components/Icon';
+import { MIN_STORY_WORDS, countWords, weaveBeats, type ConsentChoice, type StoryDraft, type StoryErrors } from './model';
+
+const FALLBACK_ARCH: EemtsStoryArchetype = { key: '', title: 'Story', beats: [] };
+
+export function storyArchetype(recordType: string, key: string): EemtsStoryArchetype {
+	return window.EEMTS_Stories?.findArchetype(recordType, key) ?? FALLBACK_ARCH;
+}
+
+/** The archetype and subject role a new story starts on. */
+export function defaultStoryPicks(recordType: string, category: string): { type: string; role: string } {
+	const s = window.EEMTS_Stories;
+	return { type: s?.getArchetypes(recordType)[0]?.key ?? '', role: s?.getSubjectRoles(category, recordType)[0]?.key ?? '' };
+}
+
+const CONSENTS: Array<{ value: Exclude<ConsentChoice, ''>; strong: string; rest: string }> = [
+	{ value: 'yes', strong: 'Yes', rest: ' — Permission granted' },
+	{ value: 'no', strong: 'No', rest: ' — Private / internal only' },
+	{ value: 'context', strong: 'Conditional', rest: ' — Add context' },
+];
+
+function PhotoThumbs({ files }: { files: File[] }) {
+	const [urls, setUrls] = useState<string[]>([]);
+	useEffect(() => {
+		if (typeof URL.createObjectURL !== 'function') return undefined;
+		const next = files.slice(0, 6).map((f) => URL.createObjectURL(f));
+		setUrls(next);
+		return () => next.forEach((u) => URL.revokeObjectURL(u));
+	}, [files]);
+	if (!urls.length) return null;
+	return (
+		<div className="d-flex flex-wrap gap-1 mt-1">
+			{urls.map((u, i) => (
+				<img key={u} src={u} alt={`Photo ${i + 1}`} className="eemts-rx-story-thumb" />
+			))}
+		</div>
+	);
+}
+
+function FieldError({ id, msg }: { id: string; msg?: string }) {
+	return msg ? (
+		<div id={id} className="invalid-feedback d-block">
+			{msg}
+		</div>
+	) : null;
+}
+
+export function StoryFields({
+	recordType,
+	category,
+	existingCount,
+	draft,
+	onChange,
+	errors,
+	disabled,
+}: {
+	recordType: 'workshop' | 'implementation';
+	category: string;
+	existingCount: number;
+	draft: StoryDraft;
+	onChange: (next: StoryDraft) => void;
+	errors: StoryErrors;
+	disabled?: boolean;
+}) {
+	const uid = useId();
+	const [showExample, setShowExample] = useState(false);
+	const micRef = useRef<HTMLButtonElement>(null);
+	const latest = useRef(draft);
+	latest.current = draft;
+	const stories = window.EEMTS_Stories;
+	const archetypes = stories?.getArchetypes(recordType) ?? [];
+	const roles = stories?.getSubjectRoles(category, recordType) ?? [];
+	const arch = storyArchetype(recordType, draft.type);
+	const words = countWords(draft.caption);
+	const set = (patch: Partial<StoryDraft>) => onChange({ ...latest.current, ...patch });
+
+	const vitality = useMemo(() => {
+		if (!stories) return null;
+		const chain = arch.beats.filter((b) => b.key.startsWith('gen')).map((b) => String(draft.beats[b.key] ?? '').trim());
+		return stories.evaluateVitality({
+			caption: draft.caption.trim(),
+			quote: draft.quote.trim(),
+			beats: arch.isMultiplication ? { chain } : draft.beats,
+			isMult: Boolean(arch.isMultiplication),
+			minWords: MIN_STORY_WORDS,
+		});
+	}, [stories, arch, draft.caption, draft.quote, draft.beats]);
+
+	if (existingCount > 0) {
+		return (
+			<div className="alert alert-success py-2 px-3 small mb-0">
+				<Icon name="check" className="eemts-icon-xs me-1" />
+				Story already submitted ({existingCount} story/stories on file). Use the Stories button on the table to review or add Story 02+ in EE Story Studio.
+			</div>
+		);
+	}
+
+	const dictate = () => {
+		// A stand-in for the textarea: dictation appends to .value then fires an input event.
+		const target = {
+			get value() {
+				return latest.current.caption;
+			},
+			set value(v: string) {
+				set({ caption: v });
+			},
+			dispatchEvent: () => true,
+		};
+		stories?.startVoiceDictation(target, micRef.current);
+	};
+
+	const weave = () => {
+		const text = weaveBeats(arch, draft.beats);
+		if (!text) {
+			window.EEMTS_UI?.toast('Enter answers in at least one guided beat first.', 'warning');
+			return;
+		}
+		set({ caption: text });
+	};
+
+	const chain = arch.isMultiplication ? arch.beats.filter((b) => b.key.startsWith('gen')).map((b) => String(draft.beats[b.key] ?? '').trim()) : [];
+
+	return (
+		<fieldset className="eemts-rx-story" disabled={disabled}>
+			<div className="eemts-studio-authentic-banner mb-2 py-2 px-3">
+				<span className="small">
+					Write in <strong>your own voice</strong> — share honestly what happened in the field (min. {MIN_STORY_WORDS} words + at least 1 photo).
+				</span>
+			</div>
+			<div className="row g-2 mb-2">
+				<div className="col-md-7">
+					<label className="form-label small fw-bold mb-1" htmlFor={`${uid}-type`}>
+						Story Archetype <span className="text-danger">*</span>
+					</label>
+					<select id={`${uid}-type`} className="form-select eemts-studio-select" value={draft.type} onChange={(e) => set({ type: e.target.value, beats: {} })}>
+						{archetypes.map((a) => (
+							<option key={a.key} value={a.key}>
+								{a.title}
+							</option>
+						))}
+					</select>
+				</div>
+				<div className="col-md-5">
+					<label className="form-label small fw-bold mb-1" htmlFor={`${uid}-role`}>
+						Main Subject
+					</label>
+					<select id={`${uid}-role`} className="form-select eemts-studio-select" value={draft.role} onChange={(e) => set({ role: e.target.value })}>
+						{roles.map((r) => (
+							<option key={r.key} value={r.key}>
+								{r.label}
+							</option>
+						))}
+					</select>
+				</div>
+			</div>
+			<div className="row g-2 mb-2">
+				<div className="col-md-6">
+					<label className="form-label small fw-bold mb-1" htmlFor={`${uid}-title`}>
+						Story Headline <span className="text-muted fw-normal">(Optional)</span>
+					</label>
+					<input id={`${uid}-title`} type="text" className="form-control eemts-studio-input" placeholder="Short memorable headline..." value={draft.title} onChange={(e) => set({ title: e.target.value })} />
+				</div>
+				<div className="col-md-6">
+					<label className="form-label small fw-bold mb-1" htmlFor={`${uid}-quote`}>
+						Direct Pull-Quote <span className="text-muted fw-normal">(Optional)</span>
+					</label>
+					<input id={`${uid}-quote`} type="text" className="form-control eemts-studio-input" placeholder="Exact memorable sentence spoken..." value={draft.quote} onChange={(e) => set({ quote: e.target.value })} />
+				</div>
+			</div>
+			{arch.beats.length ? (
+				<div className="p-3 eemts-tan-callout mb-2">
+					<div className="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-2">
+						<span className="small fw-semibold eemts-text-blue">{arch.isMultiplication ? 'Step 1: 2 Timothy 2:2 Spiritual Multiplication Chain (Gen 1 → Gen 4)' : `Step 1: Guided Beats — ${arch.title}`}</span>
+						<div className="d-flex align-items-center gap-1">
+							<button type="button" className="btn btn-sm eemts-btn-outline py-0 px-2" aria-expanded={showExample} onClick={() => setShowExample((v) => !v)}>
+								See Vivid Example
+							</button>
+							<button type="button" className="btn btn-sm eemts-btn-outline py-0 px-2" onClick={weave}>
+								Weave into Story
+							</button>
+						</div>
+					</div>
+					{showExample ? (
+						<div className="eemts-example-drawer mb-2">
+							<div className="small fw-bold eemts-text-blue mb-2">How to bring a “{arch.title}” story to life:</div>
+							<div className="eemts-ex-dry mb-2">
+								<span className="eemts-coach-badge-avoid">DRY REPORT</span> <span>{arch.dryExample}</span>
+							</div>
+							<div className="eemts-ex-vivid">
+								<span className="eemts-coach-badge-do">LIVING STORY</span> <span>{arch.vividExample}</span>
+							</div>
+						</div>
+					) : null}
+					<div className="row g-2">
+						{arch.beats.map((b) => (
+							<div key={b.key} className="col-12">
+								<div className={`eemts-beat-card${arch.isMultiplication ? ' is-mult-beat' : ''}`}>
+									<label className="form-label small fw-bold text-dark mb-1 d-block" htmlFor={`${uid}-beat-${b.key}`}>
+										{b.label}
+									</label>
+									<textarea
+										id={`${uid}-beat-${b.key}`}
+										className="form-control eemts-beat-textarea"
+										rows={3}
+										placeholder={b.placeholder}
+										value={draft.beats[b.key] ?? ''}
+										onChange={(e) => set({ beats: { ...latest.current.beats, [b.key]: e.target.value } })}
+									/>
+								</div>
+							</div>
+						))}
+					</div>
+				</div>
+			) : null}
+			<div className="mb-2">
+				<div className="d-flex justify-content-between align-items-center mb-1">
+					<label className="form-label small fw-bold mb-0" htmlFor={`${uid}-caption`}>
+						Authentic Written Story (min. {MIN_STORY_WORDS} words) <span className="text-danger">*</span>
+					</label>
+					<div className="d-flex align-items-center gap-2">
+						<span className={words >= MIN_STORY_WORDS ? 'eemts-badge-green' : 'eemts-badge-gold'}>
+							{words} / {MIN_STORY_WORDS} words
+						</span>
+						<button type="button" ref={micRef} className="eemts-mic-btn" title="Speak your story" aria-label="Speak your story" onClick={dictate}>
+							<Icon name="mic" />
+						</button>
+					</div>
+				</div>
+				<textarea
+					id={`${uid}-caption`}
+					className={`form-control${errors.caption ? ' is-invalid' : ''}`}
+					rows={3}
+					placeholder="Tell us in your own words what God did..."
+					value={draft.caption}
+					aria-invalid={Boolean(errors.caption)}
+					aria-describedby={errors.caption ? `${uid}-caption-err` : undefined}
+					onChange={(e) => set({ caption: e.target.value })}
+				/>
+				<FieldError id={`${uid}-caption-err`} msg={errors.caption} />
+				{chain.some(Boolean) ? (
+					<ol className="eemts-rx-chain mt-2" aria-label="Multiplication chain">
+						{chain.map((c, i) => (
+							<li key={i} className={c ? 'is-filled' : ''}>
+								<span className="eemts-soft-badge">Gen {i + 1}</span> <span>{c || '—'}</span>
+							</li>
+						))}
+					</ol>
+				) : null}
+				{vitality ? (
+					<div className="eemts-vitality-grid mt-2">
+						<span className={`eemts-vpill${vitality.hasHuman ? ' is-lit' : ''}`}>Human Focus</span>
+						<span className={`eemts-vpill${vitality.hasArc ? ' is-lit' : ''}`}>Before → After</span>
+						<span className={`eemts-vpill${vitality.hasDetail ? ' is-lit' : ''}`}>Field Depth</span>
+						<span className={`eemts-vpill${vitality.hasVoice ? ' is-lit' : ''}`}>Authentic Voice</span>
+					</div>
+				) : null}
+			</div>
+			<div className="row g-2 mb-2">
+				<div className="col-md-6">
+					<label className="form-label small fw-bold" htmlFor={`${uid}-photos`}>
+						Step 2: Photos / Pictures <span className="text-danger">*</span>
+					</label>
+					<input
+						id={`${uid}-photos`}
+						type="file"
+						multiple
+						accept="image/jpeg,image/png,image/webp,image/gif"
+						className={`form-control form-control-sm${errors.photos ? ' is-invalid' : ''}`}
+						aria-invalid={Boolean(errors.photos)}
+						onChange={(e) => set({ photos: Array.from(e.target.files ?? []) })}
+					/>
+					<FieldError id={`${uid}-photos-err`} msg={errors.photos} />
+					<PhotoThumbs files={draft.photos} />
+				</div>
+				<div className="col-md-6">
+					<label className="form-label small fw-bold" htmlFor={`${uid}-videos`}>
+						Step 3: Video Upload <span className="eemts-badge-gray">Optional</span>
+					</label>
+					<input id={`${uid}-videos`} type="file" multiple accept="video/mp4,video/quicktime,video/webm" className={`form-control form-control-sm${errors.media ? ' is-invalid' : ''}`} onChange={(e) => set({ videos: Array.from(e.target.files ?? []) })} />
+					<div className="small text-muted mt-1">
+						{draft.videos.length ? `${draft.videos.length} video(s) selected (${(draft.videos.reduce((s, f) => s + (f.size || 0), 0) / (1024 * 1024)).toFixed(2)} MB)` : 'Separate optional video field (max 40MB total)'}
+					</div>
+					<FieldError id={`${uid}-media-err`} msg={errors.media} />
+				</div>
+			</div>
+			<div className="eemts-consent-box p-2 mt-2" role="radiogroup" aria-labelledby={`${uid}-consent-h`}>
+				<div id={`${uid}-consent-h`} className="fw-bold small text-dark mb-1">
+					Photo, Video &amp; Name Permission / Child Safeguarding <span className="text-danger">*</span>
+				</div>
+				<div className="small text-muted mb-2">Is there permission to share the photo/video and/or name of the person(s) featured (including parent/guardian consent if a child is pictured)?</div>
+				<div className="d-flex flex-wrap gap-2">
+					{CONSENTS.map((c) => (
+						<label key={c.value} className="eemts-inline-consent-pill">
+							<input type="radio" name={`${uid}-consent`} value={c.value} className="form-check-input mt-0" checked={draft.consent === c.value} onChange={() => set({ consent: c.value })} />{' '}
+							<span>
+								<strong>{c.strong}</strong>
+								{c.rest}
+							</span>
+						</label>
+					))}
+				</div>
+				<FieldError id={`${uid}-consent-err`} msg={errors.consent} />
+				{draft.consent === 'context' ? (
+					<div className="mt-2">
+						<textarea
+							className={`form-control eemts-studio-input${errors.consentNotes ? ' is-invalid' : ''}`}
+							rows={2}
+							aria-label="Permission context"
+							placeholder="Provide specific permission context (e.g. 'Photo approved, no names' or 'Internal prayer update only')..."
+							value={draft.consentNotes}
+							onChange={(e) => set({ consentNotes: e.target.value })}
+						/>
+						<FieldError id={`${uid}-notes-err`} msg={errors.consentNotes} />
+					</div>
+				) : null}
+			</div>
+		</fieldset>
+	);
+}

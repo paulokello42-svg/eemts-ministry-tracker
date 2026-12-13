@@ -91,6 +91,10 @@
 - **21. New interface on by default, with an admin switch (`includes/Frontend/ReactScreens.php`, `includes/Admin/AdminMenu.php`):**
   - Every portal tab now uses the new React interface unless an admin chooses otherwise. WP Admin → EEMTS → System Health → **Portal Interface** has one checkbox per tab; unticked tabs go back to the previous interface on the next page load, with no deploy. A saved choice (even all unticked) replaces the default; `wp option delete eemts_react_screens` restores it.
   - The previous interface stays in the portal for this release: an error in a new tab falls back to it automatically, and `?eemts_react=off` shows it for one page view.
+- **22. Workshop form in React (`assets/react/`, `assets/js/modals.js`, `ui.js` & `state.js` + `.min.js`):**
+  - Add / Edit Workshop opens the new form from every place in the portal (tables, New Record, calendar, record drawer, command palette). Same fields, material labels per program, completion story gate (archetypes, guided beats, dictation, photos, video, consent), confirmations, offline queueing and after-save story prompt as before.
+  - Errors now show next to each field instead of as toasts, every field is labelled for screen readers, and a failed save keeps the form open with the server's message.
+  - Switchable as "Record forms" in System Health → Portal Interface. If the new form ever fails to open, the previous form opens instead.
 - **11. Developer test suite (repository root, not shipped in the ZIP):** PHPUnit 10 + Brain Monkey unit tests (`composer test`) and a packaging script (`composer build:zip`) that excludes `tests/`, `vendor/` and other development files and enforces the 65-file count.
 
 ## [6.9.0] - 2026-12-11

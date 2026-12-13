@@ -49,10 +49,13 @@ describe.skipIf(!existsSync(bundlePath))('built bundle (assets/react/eemts-react
 		}).bridge;
 		delete window.Chart;
 		window.EEMTS_GovernanceHub = makeGovernanceHub({ scopeType: 'nation', scopeKey: 'Kenya', displayName: 'Kenya', stories: [{ id: 1, recordType: 'workshop', recordCode: 'KEN-WS-001', storyTitle: 'Revival' }], stats: { workshopsTotal: 1, workshopsCompleted: 1 } }) as unknown as GovernanceHub;
-		window.EEMTS_CONFIG = { version: '6.9.1', restUrl: '/wp-json/eemts/v1', nonce: 'n', react: { screens: ['workshops', 'implementations', 'calendar', 'admin', 'analytics', 'stories', 'restocks'], available: true } };
+		window.EEMTS_CONFIG = { version: '6.9.1', restUrl: '/wp-json/eemts/v1', nonce: 'n', react: { screens: ['workshops', 'implementations', 'calendar', 'admin', 'analytics', 'stories', 'restocks', 'forms'], available: true } };
 		try {
 			runBundle();
-			expect(window.EEMTS_React?.mounted()).toEqual(['workshops', 'implementations', 'calendar', 'admin', 'analytics', 'stories', 'restocks']);
+			expect(window.EEMTS_React?.mounted()).toEqual(['workshops', 'implementations', 'calendar', 'admin', 'analytics', 'stories', 'restocks', 'forms']);
+			// The record forms host registers itself for modals.js.
+			await waitFor(() => expect(typeof window.EEMTS_ReactForms?.openWorkshop).toBe('function'));
+			expect(document.querySelector('[data-eemts-react-forms]')).not.toBeNull();
 			// The bundle has its own React copy, so this file's act() cannot flush it: wait for the DOM instead.
 			for (const [id, code] of [
 				['workshops', 'KEN-WS-001'],
@@ -83,6 +86,7 @@ describe.skipIf(!existsSync(bundlePath))('built bundle (assets/react/eemts-react
 		} finally {
 			delete window.EEMTS_Legacy;
 			delete window.EEMTS_GovernanceHub;
+			delete window.EEMTS_ReactForms;
 		}
 	});
 });

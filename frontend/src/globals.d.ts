@@ -25,7 +25,63 @@ declare global {
 		confirmDialog(title: string, message: string, confirmLabel?: string, isDanger?: boolean): Promise<boolean>;
 		/** Data-saver mode: defer story photos and videos until tapped. */
 		isLowDataMode?(): boolean;
+		/** Resizes an image (other files pass through) and base64-encodes it for the story upload payload. */
+		compressImageFile?(file: File, maxDim?: number, quality?: number): Promise<EemtsEncodedFile>;
+		/** The material-language groups ({ group: [languages] }). */
+		getLanguageCatalog?(): Record<string, string[]>;
 		[key: string]: unknown;
+	}
+
+	/** One file as compressImageFile() encodes it (sent in a story bundle's `files`). */
+	interface EemtsEncodedFile {
+		size?: number;
+		is_cover?: boolean;
+		[key: string]: unknown;
+	}
+
+	interface EemtsStoryArchetype {
+		key: string;
+		title: string;
+		isMultiplication?: boolean;
+		dryExample?: string;
+		vividExample?: string;
+		beats: Array<{ key: string; label: string; placeholder: string }>;
+	}
+
+	/** window.EEMTS_Stories (assets/js/stories.js): Story Studio archetypes and helpers. */
+	interface EemtsStories {
+		getArchetypes(recordType: string): EemtsStoryArchetype[];
+		findArchetype(recordType: string, key: string): EemtsStoryArchetype;
+		getSubjectRoles(category: string, recordType: string): Array<{ key: string; label: string }>;
+		evaluateVitality(input: { caption: string; quote: string; beats: Record<string, unknown>; isMult: boolean; minWords: number }): {
+			hasHuman: boolean;
+			hasArc: boolean;
+			hasDetail: boolean;
+			hasVoice: boolean;
+		};
+		/** Appends speech to target.value, then dispatches an input event on it. */
+		startVoiceDictation(target: { value: string; dispatchEvent(event: Event): boolean }, button?: HTMLElement | null): void;
+		[key: string]: unknown;
+	}
+
+	/** What a record form reports after a save (modals.js onSaved). */
+	interface EemtsSavedMeta {
+		type: 'workshop' | 'implementation' | string;
+		status: string;
+		code: string;
+		programId: number;
+	}
+
+	/** window.EEMTS_Modals (assets/js/modals.js). */
+	interface EemtsModals {
+		/** Runs the portal's after-save step: refresh, then the story builder prompt when due. */
+		notifySaved?(meta: EemtsSavedMeta): Promise<void>;
+		[key: string]: unknown;
+	}
+
+	/** Record forms the React bundle serves; each returns true when it handled the request. */
+	interface EemtsReactForms {
+		openWorkshop(row: Record<string, unknown> | null, defaultProgramId?: number | string, defaultNation?: string): boolean;
 	}
 
 	interface EemtsI18n {
@@ -59,6 +115,11 @@ declare global {
 		EEMTS_I18N?: EemtsI18n;
 		EEMTS_Legacy?: LegacyBridge;
 		EEMTS_GovernanceHub?: GovernanceHub;
+		EEMTS_Stories?: EemtsStories;
+		EEMTS_Modals?: EemtsModals;
+		EEMTS_ReactForms?: EemtsReactForms;
+		/** Zones, program levels and workshops for the record forms' scope selects. */
+		EEMTS_DEEP_HIERARCHY?: { zones?: Array<{ id: number | string; name: string; nation_name?: string }>; [key: string]: unknown };
 		EEMTS_React?: {
 			build: string;
 			version: string;

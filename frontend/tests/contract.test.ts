@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CALENDAR_JUMP_EVENT, LEGACY_EVENTS } from '../src/legacy';
+import { FEATURE_IDS } from '../src/features';
 import { SCREEN_IDS } from '../src/screens';
 
 const pluginDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../eemts-ministry-tracker');
@@ -19,6 +20,23 @@ describe('React ↔ PHP ↔ legacy contract', () => {
 		expect(m).not.toBeNull();
 		const phpIds = [...m![1]!.matchAll(/'([a-z]+)'/g)].map((x) => x[1]);
 		expect(phpIds).toEqual([...SCREEN_IDS]);
+	});
+
+	it('feature ids match EEMTS\\Frontend\\ReactScreens::FEATURES and never clash with screen ids', () => {
+		const php = plugin('includes/Frontend/ReactScreens.php');
+		const m = php.match(/public const FEATURES = \[([^\]]*)\]/);
+		expect(m).not.toBeNull();
+		expect([...m![1]!.matchAll(/'([a-z]+)'/g)].map((x) => x[1])).toEqual([...FEATURE_IDS]);
+		expect(FEATURE_IDS.filter((f) => (SCREEN_IDS as readonly string[]).includes(f))).toEqual([]);
+	});
+
+	it('modals.js hands the Workshop form to React first and exposes notifySaved', () => {
+		for (const file of ['assets/js/modals.js', 'assets/js/modals.min.js']) {
+			const js = plugin(file);
+			expect(js, file).toMatch(/openInReact\(\s*["']openWorkshop["']/);
+			expect(js, file).toMatch(/notifySaved/);
+		}
+		expect(plugin('assets/js/ui.min.js')).toMatch(/getLanguageCatalog/);
 	});
 
 	it('every screen id has a #pane-<id> in the portal shell', () => {

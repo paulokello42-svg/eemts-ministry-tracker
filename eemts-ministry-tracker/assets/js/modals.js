@@ -456,7 +456,25 @@ window.EEMTS_Modals = (() => {
 		}
 	}
 
+	/* The React record forms (when enabled) take over; any failure falls through to the legacy modal. */
+	function openInReact(method, args) {
+		const forms = window.EEMTS_ReactForms;
+		if (!forms || typeof forms[method] !== 'function') return false;
+		try {
+			return forms[method](...args) === true;
+		} catch (err) {
+			console.error('[EEMTS React] form failed; using the legacy form instead.', err);
+			return false;
+		}
+	}
+
+	/* Runs the portal's after-save step (refresh, story builder prompt) for forms saved outside this module. */
+	async function notifySaved(meta) {
+		await onSavedFn(meta);
+	}
+
 	function openWorkshopModal(existingRow = null, defaultProgId = 0, defaultNation = '') {
+		if (openInReact('openWorkshop', [existingRow, defaultProgId, defaultNation])) return;
 		const form = document.getElementById('eemtsWorkshopForm');
 		if (!form) return;
 		form.reset();
@@ -1188,5 +1206,5 @@ window.EEMTS_Modals = (() => {
 		}
 	}
 
-	return { init, openWorkshopModal, openImplementationModal, openRestockModal, openAddBooksModal, openHfkGuidanceModal };
+	return { init, openWorkshopModal, openImplementationModal, openRestockModal, openAddBooksModal, openHfkGuidanceModal, notifySaved };
 })();

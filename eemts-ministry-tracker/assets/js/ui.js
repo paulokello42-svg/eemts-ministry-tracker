@@ -384,6 +384,15 @@ window.EEMTS_UI = (() => {
 		]
 	};
 
+	/* The language groups as data ({ group: [languages] }), for screens that build their own select. */
+	function getLanguageCatalog() {
+		const copy = {};
+		Object.keys(languageCatalog).forEach((grp) => {
+			copy[grp] = Array.isArray(languageCatalog[grp]) ? languageCatalog[grp].slice() : [];
+		});
+		return copy;
+	}
+
 	function setLanguageCatalog(catObj) {
 		if (catObj && typeof catObj === 'object' && Object.keys(catObj).length > 0) {
 			languageCatalog = catObj;
@@ -830,6 +839,7 @@ window.EEMTS_UI = (() => {
 		shareContent,
 		confirmDialog,
 		setLanguageCatalog,
+		getLanguageCatalog,
 		getLanguageOptionsHtml,
 		setLanguageSelectValue,
 		populateAllLanguageSelects

@@ -84,3 +84,35 @@ html[data-eemts-theme="dark"] .eemts-rx-analytics .eemts-gauge-wrap line.is-on {
 .eemts-rx-governance .eemts-rx-prog-word {
 	fill: var(--ee-text, #231f20);
 }
+
+/* ---- Record forms (forms/, React modals) ---- */
+/* One step under Bootstrap's dialog layer, so the legacy confirm dialog (Discard? / Verify...) opens on top. */
+.eemts-rx-modal {
+	z-index: 1054;
+}
+.eemts-rx-story {
+	border: 0;
+	margin: 0;
+	padding: 0;
+	min-width: 0;
+}
+.eemts-rx-story-thumb {
+	width: 46px;
+	height: 46px;
+	object-fit: cover;
+	border-radius: 8px;
+	border: 1px solid var(--ee-border, #e4e8ec);
+}
+.eemts-rx-chain {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 14px;
+	font-size: 0.8rem;
+	color: var(--ee-muted, #7b858b);
+}
+.eemts-rx-chain li.is-filled {
+	color: var(--ee-text, #231f20);
+}

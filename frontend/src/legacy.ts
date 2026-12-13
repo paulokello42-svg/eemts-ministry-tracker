@@ -126,8 +126,8 @@ export interface LegacyBridge {
 	filterByTimeframe<T extends Record<string, unknown>>(rows: T[], primaryField: string, fallbackField: string): T[];
 	/** True for Hope for Kids records (they track TB/AB books instead of national books). */
 	isHfkRecord(row: Record<string, unknown>): boolean;
-	/** Participant wording for the active program category (children, youth, adults or mixed). */
-	getCategoryLabels(): CategoryLabels;
+	/** Participant wording for a category (children, youth, adults, mixed), else the active program's. */
+	getCategoryLabels(category?: string): CategoryLabels;
 	/** The analytics input for the current scope, program and timeframe. */
 	getAnalyticsInput(): AnalyticsInput;
 	actions: LegacyActions;

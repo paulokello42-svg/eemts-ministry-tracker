@@ -5206,7 +5206,7 @@
 		renderCurrentViews: () => renderCurrentViews(),
 		filterByTimeframe: (rows, primaryField, fallbackField) => filterByTimeframe(rows, primaryField, fallbackField),
 		isHfkRecord: (row) => isHfkRecord(row),
-		getCategoryLabels: () => getCategoryLabels(),
+		getCategoryLabels: (category) => getCategoryLabels(category || null),
 		getAnalyticsInput: () => buildAnalyticsInput(
 			filterByTimeframe(state.workshops, 'startDate', 'endDate'),
 			filterByTimeframe(state.implementations, 'startDate', 'distDate')
