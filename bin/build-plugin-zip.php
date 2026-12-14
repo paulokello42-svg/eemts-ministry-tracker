@@ -126,8 +126,24 @@ function eemts_zip_build( string $plugin_dir, string $out_dir, int $expected = E
 	if ( true !== $zip->open( $tmp_path, ZipArchive::CREATE | ZipArchive::OVERWRITE ) ) {
 		throw new RuntimeException( "Cannot write {$tmp_path}" );
 	}
+	// Emit explicit forward-slash directory entries first (0755) for maximum WordPress / ZipArchive / PclZip compatibility.
+	$dirs = [ EEMTS_ZIP_PLUGIN_SLUG => true ];
+	foreach ( array_keys( $files ) as $entry ) {
+		$dir = dirname( $entry );
+		while ( '' !== $dir && '.' !== $dir && ! isset( $dirs[ $dir ] ) ) {
+			$dirs[ $dir ] = true;
+			$dir          = dirname( $dir );
+		}
+	}
+	$dir_list = array_keys( $dirs );
+	sort( $dir_list, SORT_STRING );
+	foreach ( $dir_list as $dir ) {
+		$zip->addEmptyDir( $dir );
+		$zip->setExternalAttributesName( $dir . '/', ZipArchive::OPSYS_UNIX, 040755 << 16 );
+	}
 	foreach ( $files as $entry => $abs ) {
 		$zip->addFile( $abs, $entry );
+		$zip->setExternalAttributesName( $entry, ZipArchive::OPSYS_UNIX, 0100644 << 16 );
 	}
 	$zip->close();
 

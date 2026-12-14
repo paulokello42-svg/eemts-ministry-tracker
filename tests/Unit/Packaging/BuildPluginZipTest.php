@@ -92,12 +92,21 @@ final class BuildPluginZipTest extends TestCase {
 		$zip = new \ZipArchive();
 		$this->assertTrue( $zip->open( $zip_path ) );
 		$names = [];
+		$dirs  = [];
 		for ( $i = 0; $i < $zip->numFiles; $i++ ) {
-			$names[] = (string) $zip->getNameIndex( $i );
+			$entry = (string) $zip->getNameIndex( $i );
+			$this->assertStringNotContainsString( '\\', $entry, 'ZIP entries must use forward slashes only.' );
+			if ( str_ends_with( $entry, '/' ) ) {
+				$dirs[] = $entry;
+			} else {
+				$names[] = $entry;
+			}
 		}
 		$zip->close();
 
 		$this->assertCount( EEMTS_ZIP_EXPECTED_FILES, $names );
+		$this->assertContains( 'eemts-ministry-tracker/', $dirs );
+		$this->assertContains( 'eemts-ministry-tracker/assets/', $dirs );
 		$this->assertContains( 'eemts-ministry-tracker/assets/react/eemts-react.min.js', $names );
 		$this->assertContains( 'eemts-ministry-tracker/assets/react/eemts-react.min.css', $names );
 		foreach ( $names as $name ) {
