@@ -3160,57 +3160,41 @@ class AdminMenu {
 							</div>
 						</div>
 <?php
-							$react_on    = ReactScreens::enabled_screens();
-							$react_saved = ReactScreens::has_saved_choice();
-							$react_built = ReactScreens::bundle_available();
+							$react_on     = ReactScreens::enabled_screens();
+							$react_saved  = ReactScreens::has_saved_choice();
+							$react_built  = ReactScreens::bundle_available();
+							$react_chunks = ReactScreens::chunk_files();
 						?>
 						<div class="eemts-adm-card">
 							<div class="eemts-adm-card-head">
 								<div>
-									<h3 class="eemts-adm-card-title">Portal Interface</h3>
-									<p class="eemts-adm-card-sub">Choose which portal tabs use the new interface. Unchecked tabs use the previous interface, which stays available, so switching back takes effect on the next page load. Anyone can also view one page with the previous interface by adding <code>?eemts_react=off</code> to the portal address.</p>
+									<h3 class="eemts-adm-card-title">Portal Interface (React 19 ES Modules)</h3>
+									<p class="eemts-adm-card-sub">All portal screens, overlays, forms, and authentication flows run natively on the code-split React 19 ES-module bundle with on-demand chunk loading and offline PWA precaching.</p>
 								</div>
-								<span class="eemts-adm-pill <?php echo $react_saved ? 'eemts-adm-pill-blue' : 'eemts-adm-pill-neutral'; ?>"><?php echo $react_saved ? 'Custom selection' : 'Default: all tabs'; ?></span>
+								<span class="eemts-adm-pill <?php echo $react_built ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-err'; ?>"><?php echo $react_built ? esc_html( sprintf( 'Active (%d chunks)', count( $react_chunks ) ) ) : 'Bundle missing'; ?></span>
 							</div>
 							<?php if ( ! $react_built ) : ?>
-								<p><span class="eemts-adm-pill eemts-adm-pill-err">Interface files missing</span> The previous interface is used for every tab until <code>assets/react/</code> is restored.</p>
+								<p><span class="eemts-adm-pill eemts-adm-pill-err">Interface files missing</span> Run <code>npm run build</code> or reinstall the plugin ZIP to restore <code>assets/react/</code>.</p>
 							<?php endif; ?>
-							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-								<input type="hidden" name="action" value="eemts_save_react_screens">
-								<?php wp_nonce_field( 'eemts_save_react_screens_nonce' ); ?>
-								<div class="eemts-adm-field" style="margin-bottom:12px;">
-									<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#7b858b;margin-bottom:8px;">Portal Tabs</div>
-									<div style="display:flex;flex-wrap:wrap;gap:10px 22px;">
-										<?php foreach ( ReactScreens::SCREENS as $react_id ) :
-											$react_label = ReactScreens::LABELS[ $react_id ] ?? $react_id;
-										?>
-											<label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-												<input type="checkbox" name="react_screens[]" value="<?php echo esc_attr( $react_id ); ?>" <?php checked( in_array( $react_id, $react_on, true ) ); ?>>
-												<span><?php echo esc_html( $react_label ); ?></span>
-											</label>
-										<?php endforeach; ?>
-									</div>
+							<div class="eemts-adm-field" style="margin-bottom:12px;">
+								<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#7b858b;margin-bottom:8px;">Active React Screens &amp; Features</div>
+								<div style="display:flex;flex-wrap:wrap;gap:8px;">
+									<?php foreach ( ReactScreens::all_ids() as $react_id ) :
+										$react_label = ReactScreens::LABELS[ $react_id ] ?? $react_id;
+										$is_active   = in_array( $react_id, $react_on, true );
+									?>
+										<span class="eemts-adm-pill <?php echo $is_active ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-warn'; ?>"><?php echo esc_html( $react_label ); ?></span>
+									<?php endforeach; ?>
 								</div>
-								<div class="eemts-adm-field" style="margin-bottom:14px;padding-top:10px;border-top:1px solid var(--ee-border);">
-									<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#7b858b;margin-bottom:8px;">Record Forms</div>
-									<div style="display:flex;flex-wrap:wrap;gap:10px 22px;">
-										<?php foreach ( ReactScreens::FEATURES as $react_id ) :
-											$react_label = ReactScreens::LABELS[ $react_id ] ?? $react_id;
-										?>
-											<label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-												<input type="checkbox" name="react_screens[]" value="<?php echo esc_attr( $react_id ); ?>" <?php checked( in_array( $react_id, $react_on, true ) ); ?>>
-												<span><?php echo esc_html( $react_label ); ?></span>
-											</label>
-										<?php endforeach; ?>
-									</div>
-								</div>
-								<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-									<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm">Save Interface Setting</button>
-									<?php if ( $react_saved ) : ?>
-										<button type="submit" name="reset_react_default" value="1" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm">Reset to Default (All)</button>
-									<?php endif; ?>
-								</div>
-							</form>
+							</div>
+							<?php if ( $react_saved ) : ?>
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:12px;">
+									<input type="hidden" name="action" value="eemts_save_react_screens">
+									<?php wp_nonce_field( 'eemts_save_react_screens_nonce' ); ?>
+									<p class="eemts-adm-card-sub" style="margin-bottom:10px;">A legacy custom screen list is stored in the database. Reset to the default full React 19 interface so every tab renders normally.</p>
+									<button type="submit" name="reset_react_default" value="1" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm">Restore Full React 19 Interface</button>
+								</form>
+							<?php endif; ?>
 						</div>
 						<div class="eemts-adm-card">
 							<div class="eemts-adm-card-head">

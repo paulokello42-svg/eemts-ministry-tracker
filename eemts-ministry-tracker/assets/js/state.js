@@ -5146,12 +5146,16 @@
 			}
 		});
 
-		document.getElementById('btn-add-workshop').onclick = () =>
-			window.EEMTS_Modals.openWorkshopModal(null, state.activeProgramId, state.activeNation);
-		document.getElementById('btn-add-implementation').onclick = () =>
-			window.EEMTS_Modals.openImplementationModal(null, state.activeProgramId, state.activeNation);
+		const bindClick = (id, fn) => {
+			const el = document.getElementById(id);
+			if (el) el.onclick = fn;
+		};
+		bindClick('btn-add-workshop', () =>
+			window.EEMTS_Modals.openWorkshopModal(null, state.activeProgramId, state.activeNation));
+		bindClick('btn-add-implementation', () =>
+			window.EEMTS_Modals.openImplementationModal(null, state.activeProgramId, state.activeNation));
 		document.getElementById('btn-tab-add-books')?.addEventListener('click', () => window.EEMTS_Modals.openAddBooksModal(state.activeProgramId, state.activeNation));
-		document.getElementById('btn-refresh-restocks').onclick = () => refreshWorkspace();
+		bindClick('btn-refresh-restocks', () => refreshWorkspace());
 		document.getElementById('btn-open-restock-tab')?.addEventListener('click', () =>
 			window.EEMTS_Modals.openRestockModal(state.activeProgramId, state.activeNation)
 		);
@@ -5173,8 +5177,8 @@
 		document.getElementById('impl-search')?.addEventListener('input', () => { state.implPage = 1; renderCurrentViews(); });
 		document.getElementById('impl-status-filter')?.addEventListener('change', () => { state.implPage = 1; renderCurrentViews(); });
 
-		document.getElementById('btn-export-ws').onclick = () => exportWorkshopsCsv();
-		document.getElementById('btn-export-impl').onclick = () => exportImplementationsCsv();
+		bindClick('btn-export-ws', () => exportWorkshopsCsv());
+		bindClick('btn-export-impl', () => exportImplementationsCsv());
 
 		document.getElementById('eemts-portal-user-form')?.addEventListener('submit', async (e) => {
 			e.preventDefault();
@@ -5219,6 +5223,7 @@
 
 	function startNdSetupWizard(ctx) {
 		emitLegacyEvent('eemts:auth-state', { mode: 'nd-wizard', context: ctx });
+		if (document.getElementById('eemts-auth-screen')?.classList.contains('eemts-react-owned')) return;
 		const esc = window.EEMTS_UI.escapeHtml;
 		const fName = (ctx.name || '').trim().split(/\s+/)[0] || '';
 		const nationName = ctx.ndSetupNation || (ctx.ndNations && ctx.ndNations[0]) || '';
@@ -5408,6 +5413,7 @@
 
 	function showIfwPendingGate(ctx) {
 		emitLegacyEvent('eemts:auth-state', { mode: 'ifw-pending', context: ctx });
+		if (document.getElementById('eemts-auth-screen')?.classList.contains('eemts-react-owned')) return;
 		const fName = (ctx.name || '').trim().split(/\s+/)[0] || '';
 		const info = ctx.pendingNdInfo || {};
 		const nat = info.nation || 'your nation';

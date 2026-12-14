@@ -271,6 +271,22 @@ describe('UI audit P1-14 accessibility guards (portal shell and WP Admin)', () =
 		for (const m of shell.matchAll(/<button\b[^>]*class="btn-close[^"]*"[^>]*>/g)) expect(m[0]).toContain('aria-label=');
 	});
 
+	it('state.js boot and auth-routing paths never dereference removed shell IDs without null guards or React-owned early returns', () => {
+		const shell = plugin('templates/portal-shell.php');
+		const shellIds = new Set([...shell.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
+			const js = plugin(file);
+			// enterWorkspace must not blindly set .onclick on removed legacy pane buttons
+			for (const removedId of ['btn-add-workshop', 'btn-add-implementation', 'btn-refresh-restocks', 'btn-export-ws', 'btn-export-impl']) {
+				expect(shellIds.has(removedId)).toBe(false);
+				expect(js, `${file} unguarded #${removedId}`).not.toMatch(new RegExp(`getElementById\\(["']${removedId}["']\\)\\.`));
+			}
+			// ND Setup Wizard & IFW Pending Gate must return early when React owns #eemts-auth-screen
+			expect(js, `${file} startNdSetupWizard guard`).toMatch(/function startNdSetupWizard\(ctx\)\s*\{[\s\S]{0,180}eemts-react-owned/);
+			expect(js, `${file} showIfwPendingGate guard`).toMatch(/function showIfwPendingGate\(ctx\)\s*\{[\s\S]{0,180}eemts-react-owned/);
+		}
+	});
+
 	it('dark mode gives filled blue badges dark ink', () => {
 		for (const file of ['assets/css/eemts-portal.css', 'assets/css/eemts-portal.min.css']) {
 			expect(plugin(file), file).toMatch(/html\[data-eemts-theme="?dark"?\] \.eemts-badge-blue,\s*html\[data-eemts-theme="?dark"?\] \.eemts-portal-body \.bg-primary\s*\{\s*color:\s*#0f172a\s*!important/);
