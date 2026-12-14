@@ -141,13 +141,9 @@ class PwaHandler {
 		$js_files   = [
 			'ui.min.js',
 			'i18n.min.js',
-			'identity-wall.min.js',
 			'offline-queue.min.js',
-			'story-coach.min.js',
 			'stories.min.js',
 			'governance-hub.min.js',
-			'calendar-hub.min.js',
-			'analytics.min.js',
 			'modals.min.js',
 			'state.min.js',
 		];

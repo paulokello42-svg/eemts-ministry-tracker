@@ -1370,7 +1370,7 @@
 		renderRestocks();
 		emitLegacyEvent('eemts:data-updated', {});
 
-		if (!isReactOwnedPane('analytics')) {
+		if (!isReactOwnedPane('analytics') && window.EEMTS_Analytics && typeof window.EEMTS_Analytics.render === 'function') {
 			window.EEMTS_Analytics.render(buildAnalyticsInput(wsTimed, implTimed));
 		}
 		if (window.EEMTS_I18N && window.EEMTS_I18N.translateDomTree) {
@@ -4463,7 +4463,9 @@
 		const mbn = document.getElementById('eemts-mobile-bottom-nav');
 		if (mbn) mbn.style.display = '';
 
-		window.EEMTS_IdentityWall.init(8500, { advanceSlide: Boolean(advanceWallSlide) });
+		if (window.EEMTS_IdentityWall && typeof window.EEMTS_IdentityWall.init === 'function') {
+			window.EEMTS_IdentityWall.init(8500, { advanceSlide: Boolean(advanceWallSlide) });
+		}
 		if (window.EEMTS_StoryCoach && window.EEMTS_StoryCoach.init) {
 			window.EEMTS_StoryCoach.init({ advanceSlide: Boolean(advanceWallSlide) });
 		}
@@ -4772,9 +4774,11 @@
 		sendTelemetryBeacon('session_start', 'Dashboard');
 		initInactivityMonitor();
 		initPwa();
-		window.EEMTS_Analytics.wireStaticControls({
-			onNationDrilldown: (nationName) => drilldownToNation(nationName),
-		});
+		if (window.EEMTS_Analytics && typeof window.EEMTS_Analytics.wireStaticControls === 'function') {
+			window.EEMTS_Analytics.wireStaticControls({
+				onNationDrilldown: (nationName) => drilldownToNation(nationName),
+			});
+		}
 
 		const badge = document.getElementById('eemts-user-badge');
 		const logoutBtn = document.getElementById('eemts-logout-btn');

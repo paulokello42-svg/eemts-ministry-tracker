@@ -21,7 +21,7 @@ This file is the authoritative instruction set for **Anthropic (Claude Code / Cl
   vendor/bin/phpunit --filter 'test_parse_import_date'
   ```
   Tests are pure unit tests: Brain Monkey leaves every WordPress function undefined unless the test stubs it, so an unexpected WP call fails loudly. Extend `tests/TestCase.php` and use its helpers (`stubWordPressBasics()`, `stubTransients()`, `stubOptions()`, `stubWpDie()`, `failNonceChecks()`, `callPrivate()`, `assertNoDatabaseWrites()`). `$wpdb` is `tests/Doubles/FakeWpdb.php`: register canned results with `$this->wpdb->on(method, regex, result)`, and note that its `prepare()` throws on a placeholder/argument mismatch. Internal PHP functions (e.g. `headers_sent`, `random_int`) cannot be stubbed. `AdminFormSecurityTest` discovers every `admin_post_*` handler from `AdminMenu.php`, so a new handler is covered automatically and must start with `check_admin_referer()` then `current_user_can( 'manage_options' )`.
-* **Release ZIP:** `composer build:zip` (or `php bin/build-plugin-zip.php [--out=<dir>]`) writes `dist/eemts-ministry-tracker-vX.Y.Z.zip` from `eemts-ministry-tracker/` only. It fails unless exactly 85 non-empty files are packaged and `assets/react/eemts-react.min.js` is a production build; update `EEMTS_ZIP_EXPECTED_FILES` together with §2.5 when a file is added or removed on purpose. Run `npm run build` first.
+* **Release ZIP:** `composer build:zip` (or `php bin/build-plugin-zip.php [--out=<dir>]`) writes `dist/eemts-ministry-tracker-vX.Y.Z.zip` from `eemts-ministry-tracker/` only. It fails unless exactly 77 non-empty files are packaged and `assets/react/eemts-react.min.js` is a production build; update `EEMTS_ZIP_EXPECTED_FILES` together with §2.5 when a file is added or removed on purpose. Run `npm run build` first.
 * **React layer** (run from the git root; Node 20+): `npm ci` once, then `npm run check` (type check, production build, then Vitest, which also runs the freshly built bundle). `npm run build` writes `assets/react/eemts-react.min.{js,css}`; `npm run watch` rebuilds unminified on save (never package a watch build: `build:zip` rejects it). `npx vitest run frontend/tests/mount.test.tsx` runs one file. The built bundle is committed and shipped, so rebuild and commit it with every `frontend/` change.
 * PHP 8.3 is installed via WinGet but may not be on the shell PATH. A `php.ini` next to `php.exe` enables openssl, mbstring, fileinfo, sodium, curl and zip (a WinGet upgrade may remove it; without it OpenSSL is off). Lint every PHP file with:
   ```bash
@@ -94,7 +94,7 @@ Both **Anthropic (Claude)** and **Antigravity** must adhere to these operational
      4. `CHANGELOG.md` (new top release section)
    * Also update `window.EEMTS_registerModuleVersion('<module>', 'X.Y.Z')` in `ui.js`, `governance-hub.js`, `calendar-hub.js`, and `state.js`.
 5. **Exact Archive Structure:**
-   * Distributable ZIPs (`eemts-ministry-tracker-vX.Y.Z.zip`) must contain **85 files** rooted under `eemts-ministry-tracker/`: 46 base PHP/JS/CSS/doc/root files, 13 single-line `.min.js`/`.min.css` files, 7 PNGs in `assets/icons/`, and the 19 built React ES module files in `assets/react/` (`eemts-react.min.js`, `eemts-react.min.css`, plus 17 fixed chunks in `assets/react/chunks/`). If you add or remove a file, update this count, Gate 1 and `EEMTS_ZIP_EXPECTED_FILES` in `bin/build-plugin-zip.php`.
+   * Distributable ZIPs (`eemts-ministry-tracker-vX.Y.Z.zip`) must contain **77 files** rooted under `eemts-ministry-tracker/`: 42 base PHP/JS/CSS/doc/root files, 9 single-line `.min.js`/`.min.css` files, 7 PNGs in `assets/icons/`, and the 19 built React ES module files in `assets/react/` (`eemts-react.min.js`, `eemts-react.min.css`, plus 17 fixed chunks in `assets/react/chunks/`). If you add or remove a file, update this count, Gate 1 and `EEMTS_ZIP_EXPECTED_FILES` in `bin/build-plugin-zip.php`.
 
 ---
 
@@ -194,7 +194,7 @@ EEMTS follows a calm, high-trust, executive light-first aesthetic grounded in Ev
 
 Before delivering any updated plugin ZIP, agents must run an automated verification script confirming **all 7 gates pass with 0 errors**:
 
-1. **Archive Completeness:** Exactly `85` non-empty files under `eemts-ministry-tracker/`, including a production React bundle (`composer build:zip` enforces both).
+1. **Archive Completeness:** Exactly `77` non-empty files under `eemts-ministry-tracker/`, including a production React bundle (`composer build:zip` enforces both).
 2. **Version Parity:** `eemts-ministry-tracker.php`, `Installer.php`, `README.txt`, `CHANGELOG.md`, and module version registrations match identically.
 3. **SQL & Uninstall Parity:** All `28` `dbDelta()` tables in `Installer.php` match `uninstall.php` with valid `PRIMARY KEY  (id)` syntax.
 4. **PHP Syntax & Method Resolution:** Zero unclosed quotes/delimiters, no UTF-8 BOM, and all `\EEMTS\*::method()` / `self::method()` calls resolve to existing methods.

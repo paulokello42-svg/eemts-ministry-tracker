@@ -53,15 +53,14 @@ describe('React ↔ PHP ↔ legacy contract', () => {
 		expect(routes, 'direct add-books must store its idempotent response').toMatch(/store_idempotency_response\(\s*\$request,\s*'add_books',\s*\$direct_out\s*\)/);
 	});
 
-	it('the offline review window exists in the shell and state.js registers how queued items are sent', () => {
+	it('the offline status bar exists in the shell and state.js registers how queued items are sent', () => {
 		const shell = plugin('templates/portal-shell.php');
 		for (const file of ['assets/js/offline-queue.js', 'assets/js/offline-queue.min.js']) {
 			const js = plugin(file);
-			for (const id of ['eemtsOfflineReviewModal', 'eemts-offline-review-list', 'eemts-low-conn-bar']) {
-				expect(js, `${file} uses #${id}`).toContain(id);
-				expect(shell.split(`id="${id}"`).length - 1, `one id="${id}" in the shell`).toBe(1);
-			}
+			expect(js, `${file} uses #eemts-low-conn-bar`).toContain('eemts-low-conn-bar');
+			expect(js, `${file} hands offline review to React overlays`).toContain('openOfflineReview');
 		}
+		expect(shell.split('id="eemts-low-conn-bar"').length - 1, 'one id="eemts-low-conn-bar" in the shell').toBe(1);
 		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
 			expect(plugin(file), file).toMatch(/EEMTS_Offline\.setPoster\(/);
 		}
@@ -260,13 +259,16 @@ describe('UI audit P1-14 accessibility guards (portal shell and WP Admin)', () =
 		expect(unnamedLabels(plugin('includes/Admin/AdminMenu.php'))).toEqual([]);
 	});
 
-	it('legacy modals are named and their close buttons are labelled', () => {
+	it('retired legacy Bootstrap modals and legacy UI renderer scripts are absent from portal-shell.php and PwaHandler.php', () => {
 		const shell = plugin('templates/portal-shell.php');
-		const roots = [...shell.matchAll(/<div\b[^>]*\bclass="modal(?:\s[^"]*)?"[^>]*>/g)].map((m) => m[0]);
-		expect(roots.length).toBeGreaterThanOrEqual(26);
-		for (const tag of roots) expect(tag).toMatch(/aria-labelledby="|aria-label="/);
+		const pwa = plugin('includes/Pwa/PwaHandler.php');
+		const legacyModalRoots = [...shell.matchAll(/<div\b[^>]*\bclass="modal(?:\s[^"]*)?"[^>]*>/g)];
+		expect(legacyModalRoots).toHaveLength(0);
+		for (const retired of ['identity-wall.min.js', 'story-coach.min.js', 'analytics.min.js', 'calendar-hub.min.js']) {
+			expect(shell, retired).not.toContain(retired);
+			expect(pwa, retired).not.toContain(retired);
+		}
 		for (const m of shell.matchAll(/<button\b[^>]*class="btn-close[^"]*"[^>]*>/g)) expect(m[0]).toContain('aria-label=');
-		expect(shell).toMatch(/id="eemts-auth-error"[^>]*role="alert"/);
 	});
 
 	it('dark mode gives filled blue badges dark ink', () => {
@@ -277,27 +279,21 @@ describe('UI audit P1-14 accessibility guards (portal shell and WP Admin)', () =
 });
 
 describe('UI audit P1-14 accessibility guards (command palette and record drawer)', () => {
-	it('command palette is a combobox over a listbox, with the highlight exposed and results announced', () => {
-		const shell = plugin('templates/portal-shell.php');
-		expect(shell).toMatch(/id="eemts-cmd-search-input"[^>]*role="combobox"[^>]*aria-controls="eemts-cmd-search-results"/);
-		expect(shell).toMatch(/id="eemts-cmd-search-results"[^>]*role="listbox"/);
-		expect(shell).toMatch(/id="eemts-cmd-search-status"[^>]*role="status"/);
-		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
-			const js = plugin(file);
-			expect(js, file).toMatch(/role="option" tabindex="-1"/);
-			expect(js, file).toMatch(/aria-activedescendant/);
-			expect(js, file).toMatch(/setCmdActive\(rows,\s*\(curIdx\s*\+\s*1\)\s*%\s*rows\.length\)/);
-		}
+	it('React CommandSearchModal is a combobox over a listbox, with the highlight exposed and results announced', () => {
+		const cmd = readFileSync(resolve(pluginDir, '../frontend/src/overlays/CommandSearchModal.tsx'), 'utf8');
+		expect(cmd).toContain('role="combobox"');
+		expect(cmd).toContain('role="listbox"');
+		expect(cmd).toContain('role="option"');
+		expect(cmd).toContain('aria-activedescendant={activeOptionId}');
+		expect(cmd).toContain('role="status"');
 	});
 
-	it('record drawer returns focus to what opened it, unless focus already moved on', () => {
-		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
-			const js = plugin(file);
-			expect(js, file).toMatch(/bindDrawerFocusReturn\(document\.getElementById\(["']eemtsRecordDetailDrawer["']\)\)/);
-			expect(js, file).toMatch(/hidden\.bs\.offcanvas/);
-			expect(js, file).toMatch(/document\.querySelector\(["']\.modal\.show, \[data-eemts-react-modal\]["']\)/);
-		}
-		expect(plugin('templates/portal-shell.php')).toMatch(/id="eemtsRecordDrawerBackBtn"[^>]*aria-label=/);
+	it('React RecordDetailDrawer and ui/Drawer return focus and label the back button', () => {
+		const drawer = readFileSync(resolve(pluginDir, '../frontend/src/ui/Drawer.tsx'), 'utf8');
+		expect(drawer).toContain('prevFocus?.focus?.()');
+		expect(drawer).toContain('aria-label={backLabel}');
+		const recordDrawer = readFileSync(resolve(pluginDir, '../frontend/src/overlays/RecordDetailDrawer.tsx'), 'utf8');
+		expect(recordDrawer).toContain('onBack=');
 	});
 
 	it('legacy code sees an open React modal through its data-eemts-react-modal marker (React off Bootstrap)', () => {
