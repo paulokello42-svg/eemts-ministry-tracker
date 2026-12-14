@@ -51,6 +51,15 @@ class Installer {
 				}
 			}
 			update_option( self::DB_VERSION_OPTION, self::DB_VERSION );
+		} elseif ( function_exists( 'is_admin' ) && is_admin() && ! get_option( 'eemts_workshops_table_verified_692' ) ) {
+			global $wpdb;
+			$ws_table = $wpdb->prefix . 'eemts_workshops';
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $ws_table ) ) !== $ws_table ) {
+				self::create_tables();
+			}
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $ws_table ) ) === $ws_table ) {
+				update_option( 'eemts_workshops_table_verified_692', '1', true );
+			}
 		}
 	}
 
@@ -438,7 +447,6 @@ class Installer {
 			KEY program_id (program_id),
 			KEY nation_id (nation_id),
 			KEY status (status),
-			KEY status_retry (status, next_retry_at),
 			KEY church_id (church_id),
 			KEY idx_nat_prog_status (nation_id, program_id, status),
 			KEY idx_nat_start (nation_id, start_date)

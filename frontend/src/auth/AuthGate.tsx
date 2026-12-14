@@ -47,8 +47,12 @@ interface AuthErrorLike extends Error {
 	pinSetupToken?: string;
 }
 
-function readCustomAuthLogo(doc: Document): string {
-	return doc.querySelector<HTMLImageElement>('#eemts-auth-screen .eemts-auth-custom-logo')?.getAttribute('src') || '';
+function readCustomAuthLogos(doc: Document): { light: string; dark: string } {
+	const img = doc.querySelector<HTMLImageElement>('#eemts-auth-screen .eemts-auth-custom-logo');
+	return {
+		light: img?.getAttribute('src') || '',
+		dark: img?.getAttribute('data-dark-src') || '',
+	};
 }
 
 function readLoginLocales(): Array<{ code: string; label: string }> {
@@ -103,7 +107,16 @@ function triggerHaptic(kind: string): void {
 	if (typeof h === 'function') h(kind);
 }
 
-export function AuthGate({ customLogoUrl = '' }: { customLogoUrl?: string }) {
+export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { customLogoUrl?: string; customDarkLogoUrl?: string }) {
+	const [isDarkTheme, setIsDarkTheme] = useState(() => document.documentElement.getAttribute('data-eemts-theme') === 'dark');
+	useEffect(() => {
+		const obs = new MutationObserver(() => {
+			setIsDarkTheme(document.documentElement.getAttribute('data-eemts-theme') === 'dark');
+		});
+		obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-eemts-theme'] });
+		return () => obs.disconnect();
+	}, []);
+	const activeAuthLogoUrl = isDarkTheme && customDarkLogoUrl ? customDarkLogoUrl : customLogoUrl;
 	const initialParams = useMemo(() => new URLSearchParams(window.location.search), []);
 	const urlFirstSetupTok = initialParams.get('eemts_first_setup') || '';
 	const urlResetTok = initialParams.get('eemts_pin_reset') || '';
@@ -802,8 +815,8 @@ export function AuthGate({ customLogoUrl = '' }: { customLogoUrl?: string }) {
 				<div className={`eemts-auth-card${step === 'nd-wizard' ? ' is-wizard-wide' : ''}`}>
 					<div className="eemts-auth-glow">
 						<div className="eemts-auth-brand">
-							{customLogoUrl ? (
-								<img src={customLogoUrl} alt={orgName} className="eemts-auth-custom-logo" />
+							{activeAuthLogoUrl ? (
+								<img src={activeAuthLogoUrl} alt={orgName} className="eemts-auth-custom-logo" />
 							) : (
 								<div className="eemts-auth-logo-lockup">
 									<svg viewBox="0 0 100 100" width="42" height="42" className="eemts-ee-svg-globe" role="img" aria-label="EEI World Fish">
@@ -1389,7 +1402,7 @@ class AuthBoundary extends Component<{ hostEl: HTMLElement; children: ReactNode 
 export function mountAuthGate(doc: Document = document): Root | null {
 	const screenEl = doc.getElementById('eemts-auth-screen');
 	if (!screenEl) return null;
-	const customLogoUrl = readCustomAuthLogo(doc);
+	const logos = readCustomAuthLogos(doc);
 	let host = screenEl.querySelector<HTMLElement>(`:scope > [${ROOT_ATTR}="auth-gate"]`);
 	if (!host) {
 		host = doc.createElement('div');
@@ -1402,7 +1415,7 @@ export function mountAuthGate(doc: Document = document): Root | null {
 	root.render(
 		<StrictMode>
 			<AuthBoundary hostEl={screenEl}>
-				<AuthGate customLogoUrl={customLogoUrl} />
+				<AuthGate customLogoUrl={logos.light} customDarkLogoUrl={logos.dark} />
 			</AuthBoundary>
 		</StrictMode>,
 	);

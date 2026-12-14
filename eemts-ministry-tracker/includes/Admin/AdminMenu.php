@@ -197,6 +197,9 @@ class AdminMenu {
 		$log_stats      = SystemLogger::get_summary_stats();
 		$mail_cfg       = SmtpMailer::get_settings();
 		$adm_logo_color = (string) get_option( 'eemts_brand_logo_color', '' );
+		if ( '' === $adm_logo_color && is_readable( EEMTS_PLUGIN_DIR . 'assets/icons/ee-logo-light.png' ) ) {
+			$adm_logo_color = EEMTS_PLUGIN_URL . 'assets/icons/ee-logo-light.png?ver=' . rawurlencode( EEMTS_VERSION );
+		}
 		$adm_title      = (string) get_option( 'eemts_brand_portal_title', 'EE Ministry Tracking System' );
 		$current_user   = wp_get_current_user();
 
@@ -912,48 +915,57 @@ class AdminMenu {
 									</div>
 								</div>
 
+								<?php
+								$bundled_logo_light = is_readable( EEMTS_PLUGIN_DIR . 'assets/icons/ee-logo-light.png' ) ? EEMTS_PLUGIN_URL . 'assets/icons/ee-logo-light.png?ver=' . rawurlencode( EEMTS_VERSION ) : '';
+								$bundled_logo_dark  = is_readable( EEMTS_PLUGIN_DIR . 'assets/icons/ee-logo-dark.png' ) ? EEMTS_PLUGIN_URL . 'assets/icons/ee-logo-dark.png?ver=' . rawurlencode( EEMTS_VERSION ) : '';
+								$bundled_favicon    = is_readable( EEMTS_PLUGIN_DIR . 'assets/icons/ee-badge.png' ) ? EEMTS_PLUGIN_URL . 'assets/icons/ee-badge.png?ver=' . rawurlencode( EEMTS_VERSION ) : '';
+								$bundled_app_icon   = is_readable( EEMTS_PLUGIN_DIR . 'assets/icons/eemts-icon-192.png' ) ? EEMTS_PLUGIN_URL . 'assets/icons/eemts-icon-192.png?ver=' . rawurlencode( EEMTS_VERSION ) : '';
+								?>
 								<div class="eemts-adm-field">
 									<label class="eemts-adm-label" for="b_logo_color">Ministry Logo (Color / Blue &mdash; Login Screen, Portal Header &amp; System Emails)</label>
 									<div class="eemts-adm-input-row">
-										<input type="url" id="b_logo_color" name="brand_logo_color" class="eemts-adm-input" style="flex:1;" value="<?php echo esc_attr( $b_color ); ?>" placeholder="https://...">
+										<input type="url" id="b_logo_color" name="brand_logo_color" class="eemts-adm-input" style="flex:1;" value="<?php echo esc_attr( $b_color ); ?>" placeholder="Leave blank to use bundled assets/icons/ee-logo-light.png">
 										<button type="button" class="eemts-adm-btn eemts-adm-btn-outline eemts-media-pick" data-target="b_logo_color" data-preview="prev_logo_color">Upload / Select Logo</button>
 									</div>
+									<p class="eemts-adm-help">Bundled default: <code>assets/icons/ee-logo-light.png</code>. Leave blank to load directly from the plugin folder.</p>
 									<div id="prev_logo_color" class="eemts-adm-preview-box">
-										<?php if ( $b_color ) : ?><img src="<?php echo esc_url( $b_color ); ?>" alt="Color Logo"><?php endif; ?>
+										<?php if ( $b_color || $bundled_logo_light ) : ?><img src="<?php echo esc_url( $b_color ?: $bundled_logo_light ); ?>" alt="Color Logo"><?php endif; ?>
 									</div>
 								</div>
 
 								<div class="eemts-adm-field">
-									<label class="eemts-adm-label" for="b_logo_white">Alternate White / Light Logo (Optional for Dark Surfaces)</label>
+									<label class="eemts-adm-label" for="b_logo_white">Alternate White / Light Logo (Dark Mode &amp; Dark Email Surfaces)</label>
 									<div class="eemts-adm-input-row">
-										<input type="url" id="b_logo_white" name="brand_logo_white" class="eemts-adm-input" style="flex:1;" value="<?php echo esc_attr( $b_white ); ?>" placeholder="https://...">
+										<input type="url" id="b_logo_white" name="brand_logo_white" class="eemts-adm-input" style="flex:1;" value="<?php echo esc_attr( $b_white ); ?>" placeholder="Leave blank to use bundled assets/icons/ee-logo-dark.png">
 										<button type="button" class="eemts-adm-btn eemts-adm-btn-outline eemts-media-pick" data-target="b_logo_white" data-preview="prev_logo_white">Upload / Select Logo</button>
 									</div>
+									<p class="eemts-adm-help">Bundled default: <code>assets/icons/ee-logo-dark.png</code>.</p>
 									<div id="prev_logo_white" class="eemts-adm-preview-box is-dark">
-										<?php if ( $b_white ) : ?><img src="<?php echo esc_url( $b_white ); ?>" alt="White Logo"><?php endif; ?>
+										<?php if ( $b_white || $bundled_logo_dark ) : ?><img src="<?php echo esc_url( $b_white ?: $bundled_logo_dark ); ?>" alt="White Logo"><?php endif; ?>
 									</div>
 								</div>
 
 								<div class="eemts-adm-field">
 									<label class="eemts-adm-label" for="b_favicon">Browser Favicon &amp; WP Admin Sidebar Menu Icon (32&times;32 or 64&times;64 PNG/SVG/ICO)</label>
 									<div class="eemts-adm-input-row">
-										<input type="url" id="b_favicon" name="brand_favicon" class="eemts-adm-input" style="flex:1;" value="<?php echo esc_attr( $b_favicon ); ?>" placeholder="https://...">
+										<input type="url" id="b_favicon" name="brand_favicon" class="eemts-adm-input" style="flex:1;" value="<?php echo esc_attr( $b_favicon ); ?>" placeholder="Leave blank to use bundled assets/icons/ee-badge.png">
 										<button type="button" class="eemts-adm-btn eemts-adm-btn-outline eemts-media-pick" data-target="b_favicon" data-preview="prev_favicon">Upload / Select Favicon</button>
 									</div>
+									<p class="eemts-adm-help">Bundled default: <code>assets/icons/ee-badge.png</code>.</p>
 									<div id="prev_favicon" class="eemts-adm-preview-box">
-										<?php if ( $b_favicon ) : ?><img src="<?php echo esc_url( $b_favicon ); ?>" style="height:32px;width:32px;" alt="Favicon"><?php endif; ?>
+										<?php if ( $b_favicon || $bundled_favicon ) : ?><img src="<?php echo esc_url( $b_favicon ?: $bundled_favicon ); ?>" style="height:32px;width:32px;" alt="Favicon"><?php endif; ?>
 									</div>
 								</div>
 
 								<div class="eemts-adm-field">
 									<label class="eemts-adm-label" for="b_app_icon">Mobile &amp; Desktop App Icon (512&times;512 PNG &mdash; Android, iOS Home Screen &amp; Desktop PWA)</label>
 									<div class="eemts-adm-input-row">
-										<input type="url" id="b_app_icon" name="brand_app_icon" class="eemts-adm-input" style="flex:1;" value="<?php echo esc_attr( $b_app_icon ); ?>" placeholder="https://...">
+										<input type="url" id="b_app_icon" name="brand_app_icon" class="eemts-adm-input" style="flex:1;" value="<?php echo esc_attr( $b_app_icon ); ?>" placeholder="Leave blank to use bundled assets/icons/eemts-icon-192.png &amp; 512.png">
 										<button type="button" class="eemts-adm-btn eemts-adm-btn-outline eemts-media-pick" data-target="b_app_icon" data-preview="prev_app_icon">Upload / Select App Icon</button>
 									</div>
-									<p class="eemts-adm-help">Upload your official square EE icon (512&times;512 px PNG with ~12% padding). Replaces the default World Fish icon when leaders install EEMTS as an app.</p>
+									<p class="eemts-adm-help">Bundled defaults: <code>assets/icons/eemts-icon-192.png</code> &amp; <code>assets/icons/eemts-icon-512.png</code>. Leave blank to load directly from the plugin folder.</p>
 									<div id="prev_app_icon" class="eemts-adm-preview-box">
-										<?php if ( $b_app_icon ) : ?><img src="<?php echo esc_url( $b_app_icon ); ?>" style="height:56px;width:56px;border-radius:12px;" alt="App Icon"><?php endif; ?>
+										<?php if ( $b_app_icon || $bundled_app_icon ) : ?><img src="<?php echo esc_url( $b_app_icon ?: $bundled_app_icon ); ?>" style="height:56px;width:56px;border-radius:12px;" alt="App Icon"><?php endif; ?>
 									</div>
 								</div>
 

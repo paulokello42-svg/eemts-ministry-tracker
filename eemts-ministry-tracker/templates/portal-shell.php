@@ -34,10 +34,24 @@ $wp_nonce      = wp_create_nonce( 'wp_rest' );
 $server_authed = ( class_exists( '\EEMTS\Auth\SessionManager' ) && '' !== \EEMTS\Auth\SessionManager::get_current_email() );
 $portal_title  = (string) get_option( 'eemts_brand_portal_title', 'EE Ministry Tracking System' );
 $org_name      = (string) get_option( 'eemts_brand_org_name', 'Evangelism Explosion International' );
-$logo_color    = (string) get_option( 'eemts_brand_logo_color', '' );
-$logo_white    = (string) get_option( 'eemts_brand_logo_white', '' );
-$favicon_url   = (string) get_option( 'eemts_brand_favicon', '' );
-$app_icon_url  = (string) get_option( 'eemts_brand_app_icon', '' );
+$bundled_icon_url = static function ( string $file ): string {
+	return is_readable( EEMTS_PLUGIN_DIR . 'assets/icons/' . $file )
+		? EEMTS_PLUGIN_URL . 'assets/icons/' . $file . '?ver=' . rawurlencode( EEMTS_VERSION )
+		: '';
+};
+$logo_color   = (string) get_option( 'eemts_brand_logo_color', '' );
+$logo_white   = (string) get_option( 'eemts_brand_logo_white', '' );
+$favicon_url  = (string) get_option( 'eemts_brand_favicon', '' );
+$app_icon_url = (string) get_option( 'eemts_brand_app_icon', '' );
+if ( '' === $logo_color ) {
+	$logo_color = $bundled_icon_url( 'ee-logo-light.png' );
+}
+if ( '' === $logo_white ) {
+	$logo_white = $bundled_icon_url( 'ee-logo-dark.png' );
+}
+if ( '' === $favicon_url ) {
+	$favicon_url = $bundled_icon_url( 'ee-badge.png' );
+}
 
 $eemts_initial_dir = is_rtl() ? 'rtl' : 'ltr';
 $eemts_rtl_locales = array_keys(
@@ -219,7 +233,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	<!-- 1. AUTH GATE MOUNT HOST (React AuthGate + NdSetupWizard) -->
 	<div id="eemts-auth-screen" class="eemts-auth-viewport"<?php echo $server_authed ? ' style="display:none;"' : ''; ?>>
 		<?php if ( $logo_color !== '' ) : ?>
-			<img src="<?php echo esc_url( $logo_color ); ?>" alt="<?php echo esc_attr( $org_name ); ?>" class="eemts-auth-custom-logo eemts-hidden">
+			<img src="<?php echo esc_url( $logo_color ); ?>"<?php echo $logo_white !== '' ? ' data-dark-src="' . esc_url( $logo_white ) . '"' : ''; ?> alt="<?php echo esc_attr( $org_name ); ?>" class="eemts-auth-custom-logo eemts-hidden">
 		<?php endif; ?>
 		<select id="eemts-login-locale-select" class="eemts-hidden" aria-hidden="true"></select>
 		<div id="eemts-auth-loader" class="eemts-hidden" aria-hidden="true"></div>
@@ -230,7 +244,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	<header id="eemts-top-navbar" class="eemts-top-shell"<?php echo $server_authed ? '' : ' style="display:none;"'; ?>>
 		<div class="eemts-hidden" aria-hidden="true">
 			<?php if ( $logo_color !== '' ) : ?>
-				<img src="<?php echo esc_url( $logo_color ); ?>" alt="<?php echo esc_attr( $portal_title ); ?>" class="eemts-topbar-custom-logo">
+				<img src="<?php echo esc_url( $logo_color ); ?>"<?php echo $logo_white !== '' ? ' data-dark-src="' . esc_url( $logo_white ) . '"' : ''; ?> alt="<?php echo esc_attr( $portal_title ); ?>" class="eemts-topbar-custom-logo">
 			<?php endif; ?>
 			<ul class="eemts-pill-nav" id="eemtsMainTabs" role="tablist">
 				<li class="eemts-tab-item" role="presentation"><button class="eemts-tab-link active" aria-controls="pane-analytics" aria-selected="true" type="button" id="tab-btn-analytics" role="tab">Dashboard</button></li>

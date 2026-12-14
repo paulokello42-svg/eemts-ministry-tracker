@@ -43,9 +43,12 @@ interface NotifItem {
 	severity: string;
 }
 
-function readCustomLogoUrl(doc: Document): string {
+function readCustomLogoUrls(doc: Document): { light: string; dark: string } {
 	const img = doc.querySelector<HTMLImageElement>('#eemts-top-navbar .eemts-topbar-custom-logo');
-	return img?.getAttribute('src') || '';
+	return {
+		light: img?.getAttribute('src') || '',
+		dark: img?.getAttribute('data-dark-src') || '',
+	};
 }
 
 function readLocalesFromSelect(): Array<{ code: string; label: string }> {
@@ -143,7 +146,7 @@ const WorldClockControl = memo(function WorldClockControl({ isOpen, onToggle }: 
 	);
 });
 
-export function TopNavbar({ customLogoUrl = '' }: { customLogoUrl?: string }) {
+export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { customLogoUrl?: string; customDarkLogoUrl?: string }) {
 	const state = useLegacyState((s) => s);
 	const activeTab = useActivePortalTab();
 	const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
@@ -381,8 +384,13 @@ export function TopNavbar({ customLogoUrl = '' }: { customLogoUrl?: string }) {
 					window.scrollTo({ top: 0, behavior: 'smooth' });
 				}}
 			>
-				{customLogoUrl ? (
-					<img src={customLogoUrl} alt={portalTitle} className="eemts-topbar-custom-logo" decoding="async" />
+				{(isDark && customDarkLogoUrl ? customDarkLogoUrl : customLogoUrl) ? (
+					<img
+						src={isDark && customDarkLogoUrl ? customDarkLogoUrl : customLogoUrl}
+						alt={portalTitle}
+						className="eemts-topbar-custom-logo"
+						decoding="async"
+					/>
 				) : (
 					<>
 						<span className="eemts-brand-mark">
@@ -685,7 +693,7 @@ class TopbarBoundary extends Component<{ hostEl: HTMLElement; children: ReactNod
 export function mountTopNavbar(doc: Document = document): Root | null {
 	const header = doc.getElementById('eemts-top-navbar');
 	if (!header) return null;
-	const customLogoUrl = readCustomLogoUrl(doc);
+	const logos = readCustomLogoUrls(doc);
 	let host = header.querySelector<HTMLElement>(`:scope > [${ROOT_ATTR}="top-navbar"]`);
 	if (!host) {
 		host = doc.createElement('div');
@@ -697,7 +705,7 @@ export function mountTopNavbar(doc: Document = document): Root | null {
 	root.render(
 		<StrictMode>
 			<TopbarBoundary hostEl={header}>
-				<TopNavbar customLogoUrl={customLogoUrl} />
+				<TopNavbar customLogoUrl={logos.light} customDarkLogoUrl={logos.dark} />
 			</TopbarBoundary>
 		</StrictMode>,
 	);
