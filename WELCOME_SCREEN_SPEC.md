@@ -1,4 +1,4 @@
-# Welcome Screen Spec (EEMTS 6.9.3)
+# Welcome Screen Spec (EEMTS 6.9.4)
 
 **Status:** approved by the product owner on 2026-12-14. Build exactly this. Anything this spec does not
 cover, or any change to a decision below, needs the product owner's approval first. Do not improvise.
@@ -176,7 +176,7 @@ animate `width`, `height`, `top`, `left`, `margin` or `filter`.
 | `frontend/src/auth/mountAuthGate.tsx` or `frontend/src/main.tsx` | One `eemts:context-ready` listener that sets `eemts_signed_in_before = '1'` (section 5) |
 | `frontend/src/styles.css` | All CSS under `.eemts-portal-body .eemts-welcome`, unlayered, with keyframes prefixed `eemtsWelcome`. Add one rule giving `#eemts-auth-screen` the welcome's background while it holds no content yet, so the screen never flashes white while the sign-in chunk loads. |
 | `frontend/tests/welcome.test.tsx` (new) | See section 11 |
-| Version and changelog | 6.9.3 in the plugin header, `EEMTS_VERSION`, `Installer::DB_VERSION`, `README.txt` Stable tag, the `runtime/state.ts` module version, and a CHANGELOG section |
+| Version and changelog | 6.9.4 in the plugin header, `EEMTS_VERSION`, `Installer::DB_VERSION`, `README.txt` Stable tag, the `runtime/state.ts` module version, and a CHANGELOG section |
 
 Do **not** touch any PHP file, `portal-shell.php`, `ReactScreens.php`, `PwaHandler.php`,
 `bin/build-plugin-zip.php` or `vite.config.ts`. Do not add a new Vite chunk. The welcome ships inside the
@@ -216,7 +216,7 @@ sits inside the auth error boundary), and `contract.test.ts`.
 
 * [ ] `npm run check` passes, and ``grep -c 'build:`production`' eemts-ministry-tracker/assets/react/eemts-react.min.js`` prints `1`
 * [ ] `vendor/bin/phpunit` passes
-* [ ] `composer build:zip` builds `dist/eemts-ministry-tracker-v6.9.3.zip` with 63 files, using the default
+* [ ] `composer build:zip` builds `dist/eemts-ministry-tracker-v6.9.4.zip` with 63 files, using the default
       wrapped layout. Never use `--flat` for a release.
 * [ ] The rebuilt `eemts-ministry-tracker/assets/react/` is committed (`git add -A` on that folder for the hashed chunks)
 * [ ] Every item in sections 2 to 11 is met. Report any deviation in the commit message and to the product owner;
