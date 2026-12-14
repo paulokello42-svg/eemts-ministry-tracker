@@ -570,4 +570,15 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		);
 		expect(hub.reload).toHaveBeenCalled();
 	});
+
+	it('mounts zero closed overlays at boot so idle modals never subscribe to workspace data updates', () => {
+		const getStateSpy = vi.spyOn(fake.bridge, 'getState');
+		render(<OverlaysHost />);
+		expect(getStateSpy).not.toHaveBeenCalled();
+
+		act(() => {
+			window.dispatchEvent(new CustomEvent('eemts:data-updated'));
+		});
+		expect(getStateSpy).not.toHaveBeenCalled();
+	});
 });

@@ -52,7 +52,7 @@ export function GovNdModal({ scope, onClose }: { scope: GovernanceScope | null; 
 				<>
 					<div className="tw-flex tw-items-center tw-gap-4 tw-mb-4">
 						{nd.avatarUrl ? (
-							<img src={nd.avatarUrl} alt={nd.fullName} className="eemts-nd-modal-photo" />
+							<img src={nd.avatarUrl} alt={nd.fullName} className="eemts-nd-modal-photo" loading="lazy" decoding="async" />
 						) : (
 							<div className="eemts-nd-modal-initials">{initials(nd.fullName || 'ND')}</div>
 						)}

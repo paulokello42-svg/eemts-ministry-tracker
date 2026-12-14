@@ -188,38 +188,42 @@ export function OverlaysHost() {
 
 	return (
 		<>
-			<HealthGlossaryModal open={glossaryOpen} onClose={() => setGlossaryOpen(false)} />
-			<CommandSearchModal open={cmdOpen} onClose={() => setCmdOpen(false)} />
-			<OfflineReviewModal open={offlineOpen} onClose={() => setOfflineOpen(false)} />
-			<StrategicPlanModal open={spOpen} onClose={() => setSpOpen(false)} />
-			<ManageProgramsModal open={mpOpen} onClose={() => setMpOpen(false)} />
-			<BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
-			<ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} onOpenBugReport={() => setBugOpen(true)} />
-			<PolicyModal open={policyOpen} onClose={() => setPolicyOpen(false)} />
-			<InstallAppModal spec={installSpec} onClose={() => setInstallSpec(null)} />
-			<StoryManagerModal spec={storySpec} onClose={() => setStorySpec(null)} />
-			<SessionTimeoutModal spec={sessionSpec} onClose={() => setSessionSpec(null)} />
-			<GovPinEventModal scope={govPinScope} onClose={() => setGovPinScope(null)} />
-			<MobileMoreSheet open={mobileMoreOpen} onClose={() => setMobileMoreOpen(false)} />
-			<MobileQuickSheet open={mobileQuickOpen} onClose={() => setMobileQuickOpen(false)} />
-			<ChurchProfileModal churchId={churchProfileId} onClose={() => setChurchProfileId(null)} />
-			<GovProfileModal scope={govProfileScope} onClose={() => setGovProfileScope(null)} />
-			<GovNdModal scope={govNdScope} onClose={() => setGovNdScope(null)} />
-			<GovEventDetailModal event={govEvent} onClose={() => setGovEvent(null)} />
-			<GovMemberDetailModal
-				scope={govMemberDetail?.scope ?? null}
-				member={govMemberDetail?.member ?? null}
-				onClose={() => setGovMemberDetail(null)}
-				onEdit={(scope, member) => setGovTeamForm({ scope, member, defaultGroup: member.groupType })}
-			/>
-			<GovTeamFormModal request={govTeamForm} onClose={() => setGovTeamForm(null)} />
-			<RecordDetailDrawer
-				current={currentDrawer}
-				canGoBack={drawerStack.length > 1}
-				onBack={() => setDrawerStack((prev) => prev.slice(0, -1))}
-				onInspectRecord={(type, code) => setDrawerStack((prev) => [...prev, { view: 'record', type, code }])}
-				onClose={() => setDrawerStack([])}
-			/>
+			{glossaryOpen && <HealthGlossaryModal open onClose={() => setGlossaryOpen(false)} />}
+			{cmdOpen && <CommandSearchModal open onClose={() => setCmdOpen(false)} />}
+			{offlineOpen && <OfflineReviewModal open onClose={() => setOfflineOpen(false)} />}
+			{spOpen && <StrategicPlanModal open onClose={() => setSpOpen(false)} />}
+			{mpOpen && <ManageProgramsModal open onClose={() => setMpOpen(false)} />}
+			{bugOpen && <BugReportModal open onClose={() => setBugOpen(false)} />}
+			{profileOpen && <ProfileModal open onClose={() => setProfileOpen(false)} onOpenBugReport={() => setBugOpen(true)} />}
+			{policyOpen && <PolicyModal open onClose={() => setPolicyOpen(false)} />}
+			{installSpec && <InstallAppModal spec={installSpec} onClose={() => setInstallSpec(null)} />}
+			{storySpec && <StoryManagerModal spec={storySpec} onClose={() => setStorySpec(null)} />}
+			{sessionSpec && <SessionTimeoutModal spec={sessionSpec} onClose={() => setSessionSpec(null)} />}
+			{govPinScope && <GovPinEventModal scope={govPinScope} onClose={() => setGovPinScope(null)} />}
+			{mobileMoreOpen && <MobileMoreSheet open onClose={() => setMobileMoreOpen(false)} />}
+			{mobileQuickOpen && <MobileQuickSheet open onClose={() => setMobileQuickOpen(false)} />}
+			{churchProfileId !== null && <ChurchProfileModal churchId={churchProfileId} onClose={() => setChurchProfileId(null)} />}
+			{govProfileScope && <GovProfileModal scope={govProfileScope} onClose={() => setGovProfileScope(null)} />}
+			{govNdScope && <GovNdModal scope={govNdScope} onClose={() => setGovNdScope(null)} />}
+			{govEvent && <GovEventDetailModal event={govEvent} onClose={() => setGovEvent(null)} />}
+			{govMemberDetail && (
+				<GovMemberDetailModal
+					scope={govMemberDetail.scope}
+					member={govMemberDetail.member}
+					onClose={() => setGovMemberDetail(null)}
+					onEdit={(scope, member) => setGovTeamForm({ scope, member, defaultGroup: member.groupType })}
+				/>
+			)}
+			{govTeamForm && <GovTeamFormModal request={govTeamForm} onClose={() => setGovTeamForm(null)} />}
+			{currentDrawer && (
+				<RecordDetailDrawer
+					current={currentDrawer}
+					canGoBack={drawerStack.length > 1}
+					onBack={() => setDrawerStack((prev) => prev.slice(0, -1))}
+					onInspectRecord={(type, code) => setDrawerStack((prev) => [...prev, { view: 'record', type, code }])}
+					onClose={() => setDrawerStack([])}
+				/>
+			)}
 		</>
 	);
 }

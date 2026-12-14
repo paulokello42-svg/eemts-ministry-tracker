@@ -39,7 +39,7 @@ export function FlagImg({ nation, iso2: givenIso2, className = 'eemts-nation-fla
 			alt={decorative ? '' : nation}
 			aria-hidden={decorative ? true : undefined}
 			className={className}
-			loading="eager"
+			loading="lazy"
 			decoding="async"
 			onError={() => setStep((s) => s + 1)}
 		/>

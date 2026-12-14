@@ -139,6 +139,10 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 			orgName: <?php echo wp_json_encode( $org_name ); ?>,
 			googleWorkspaceClientId: <?php echo wp_json_encode( trim( (string) get_option( 'eemts_google_workspace_client_id', '' ) ) ); ?>,
 			pwaSwUrl: <?php echo wp_json_encode( add_query_arg( 'eemts_pwa', 'sw', home_url( '/' ) ) ); ?>,
+			chartJs: {
+				url: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
+				integrity: 'sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4'
+			},
 			react: <?php echo wp_json_encode( \EEMTS\Frontend\ReactScreens::client_config() ); ?>
 		};	</script>
 </head>
@@ -2633,7 +2637,6 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 		</div>
 	</footer>
 
-	<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
 	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/ui.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
 	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/i18n.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
 	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/identity-wall.min.js?ver=' . EEMTS_VERSION ); ?>"></script>

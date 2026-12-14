@@ -212,6 +212,7 @@ declare global {
 			portalTitle?: string;
 			orgName?: string;
 			googleWorkspaceClientId?: string;
+			chartJs?: { url: string; integrity?: string };
 			react?: { screens: string[]; available: boolean };
 		};
 		EEMTS_Auth?: EemtsAuth;

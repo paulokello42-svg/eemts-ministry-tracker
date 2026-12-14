@@ -442,7 +442,7 @@ export function GreetingFilterBar() {
 
 						<div className="eemts-filter-pill eemts-filter-pill-accent">
 							{activeProgLogo && (
-								<img src={activeProgLogo} alt="" style={{ height: 16, width: 'auto', borderRadius: 4 }} />
+								<img src={activeProgLogo} alt="" loading="lazy" decoding="async" style={{ height: 16, width: 'auto', borderRadius: 4 }} />
 							)}
 							<span className="eemts-fp-lbl">Program</span>
 							<select

@@ -2,6 +2,7 @@
  * Implementations tab (#pane-implementations), migrated from renderTables() / bindRowEvents() in state.js.
  * Same structure as WorkshopsScreen; shared pieces live in ../records/.
  */
+import { useDeferredValue } from 'react';
 import { NationBadge } from '../components/NationBadge';
 import { KpiSkeletonStrip, TableSkeleton } from '../components/Skeleton';
 import { fmt, tr } from '../i18n';
@@ -134,12 +135,13 @@ export function ImplementationsScreen() {
 	const pageSize = useLegacyState((s) => Number(s.pageSize) || 25);
 	const labels = useLegacyState(() => legacy.getCategoryLabels());
 	const list = useRecordList<ImplementationAlert>('impl-search', HIDDEN_COLS_KEY);
+	const deferredQuery = useDeferredValue(list.query);
 
 	const today = todayIso();
 	// Re-derived on every render: legacy rows are mutable, so memoising on identity could show stale data.
 	const timed = legacy.filterByTimeframe(all, 'startDate', 'distDate');
 	const summary = summarize(timed, today);
-	const filtered = filterImplementations(timed, { query: list.query, status: list.status, alert: list.alert }, today);
+	const filtered = filterImplementations(timed, { query: deferredQuery, status: list.status, alert: list.alert }, today);
 	const pg = paginate(filtered, list.page, pageSize);
 	const visibleCols = TOTAL_COLUMNS - TOGGLE_COLUMNS.filter((c) => list.hidden.includes(c.id)).length;
 	const canEnter = Boolean(ctx?.canEnterRecords || ctx?.isAdmin);

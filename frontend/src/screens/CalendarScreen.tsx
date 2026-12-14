@@ -5,7 +5,7 @@
  * event pinning (POST /calendar/pin-toggle through the shared legacy action) and a details modal.
  * The legacy module keeps running on its hidden pane; this screen reads the same legacy state.
  */
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useDeferredValue, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { FlagImg } from '../components/FlagImg';
 import { Icon } from '../components/Icon';
 import { Modal } from '../ui';
@@ -349,6 +349,7 @@ export function CalendarScreen() {
 	const [type, setType] = useState<TypeFilter>('all');
 	const [status, setStatus] = useState<StatusFilter>('all');
 	const [query, setQuery] = useState('');
+	const deferredQuery = useDeferredValue(query);
 	const [modal, setModal] = useState<ModalState>(null);
 	const [pinBusy, setPinBusy] = useState(false);
 	const closeModal = useCallback(() => setModal(null), []);
@@ -367,7 +368,7 @@ export function CalendarScreen() {
 	const todayIso = toIsoDate(today);
 	const all = normalizeEvents({ workshops, implementations, programs, activeProgramId, pinnedCodes });
 	const counts = countByType(all);
-	const filtered = filterEvents(all, { type, status, query }, todayIso);
+	const filtered = filterEvents(all, { type, status, query: deferredQuery }, todayIso);
 	const byDate = buildDateIndex(filtered);
 	const canAdd = Boolean(ctx?.canEnterRecords || ctx?.isAdmin);
 	const canPin = Boolean(ctx?.canEnterRecords || ctx?.canApproveRecords || ctx?.isAdmin);

@@ -15,6 +15,7 @@ import { getLegacy, type DrilldownSpec } from '../legacy';
 import { LoadErrorAlert } from '../components/LoadErrorAlert';
 import { useLegacyState } from '../useLegacyState';
 import { chartTheme, churchConfig, compareConfig, isDarkTheme, statusConfig, trajectoryConfig } from './analytics/charts';
+import { loadChartJs } from './analytics/chartLoader';
 import { IdentityWallCard } from './analytics/IdentityWallCard';
 import { StrategicPlanCard } from './analytics/StrategicPlanCard';
 import { StoryCoachCard } from './analytics/StoryCoachCard';
@@ -125,13 +126,35 @@ function CollapseButton({ collapsed, onToggle, show, hide, label }: { collapsed:
 }
 
 /**
- * A Chart.js canvas. The chart is rebuilt only when `dataKey` changes (data, labels or theme), as
- * analytics.js rebuilt it on every render; nothing is drawn when Chart.js is not loaded.
+ * A Chart.js canvas. Rebuilt only when `dataKey` changes (data, labels or theme), and loads
+ * Chart.js on demand when `window.Chart` is not yet present (keeps ~200 KB off Sign-In & non-Dashboard views).
  */
 function ChartCanvas({ config, dataKey, wrapClass, empty, emptyMsg, label }: { config: () => Record<string, unknown>; dataKey: string; wrapClass: string; empty?: boolean; emptyMsg?: string; label: string }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const configRef = useRef(config);
 	configRef.current = config;
+	const [chartReady, setChartReady] = useState<boolean>(() => Boolean(window.Chart));
+	const [loadingChart, setLoadingChart] = useState<boolean>(() => !window.Chart && Boolean(window.EEMTS_CONFIG?.chartJs?.url));
+
+	useEffect(() => {
+		if (window.Chart) {
+			setChartReady(true);
+			setLoadingChart(false);
+			return undefined;
+		}
+		if (!window.EEMTS_CONFIG?.chartJs?.url) return undefined;
+		let cancelled = false;
+		setLoadingChart(true);
+		void loadChartJs().then((ctor) => {
+			if (cancelled) return;
+			setLoadingChart(false);
+			if (ctor) setChartReady(true);
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
 	useEffect(() => {
 		const ChartJs = window.Chart;
 		const canvas = canvasRef.current;
@@ -141,10 +164,14 @@ function ChartCanvas({ config, dataKey, wrapClass, empty, emptyMsg, label }: { c
 		ChartJs.defaults.color = theme.tick;
 		const chart = new ChartJs(canvas, configRef.current());
 		return () => chart.destroy();
-	}, [dataKey]);
+	}, [dataKey, chartReady]);
+
 	return (
 		<div className={wrapClass}>
 			<canvas ref={canvasRef} role="img" aria-label={label} />
+			{loadingChart && !empty && (
+				<div className="eemts-skel tw-absolute tw-inset-0 tw-rounded-eemts-card" aria-hidden="true" />
+			)}
 			{empty && <div className="eemts-chart-empty-pill" style={{ display: 'inline-flex' }}>{tr(emptyMsg ?? 'No records in selected filter window')}</div>}
 		</div>
 	);

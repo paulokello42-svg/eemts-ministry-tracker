@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEGACY_EVENTS, type LegacyState } from '../src/legacy';
 import { AnalyticsScreen, COLLAPSE_KEYS } from '../src/screens/AnalyticsScreen';
+import { __resetChartLoaderForTests } from '../src/screens/analytics/chartLoader';
 import { chartTheme, statusConfig } from '../src/screens/analytics/charts';
 import {
 	categorizeObstacle,
@@ -363,7 +364,41 @@ describe('AnalyticsScreen', () => {
 
 	it('renders without Chart.js', () => {
 		delete window.Chart;
+		delete window.EEMTS_CONFIG;
 		mount();
 		expect(screen.getByText('Story Tracker')).toBeTruthy();
+	});
+
+	it('lazy-loads Chart.js once with SRI when chartJs config is set and draws all four charts on load', async () => {
+		delete window.Chart;
+		__resetChartLoaderForTests();
+		window.EEMTS_CONFIG = {
+			version: '6.9.1',
+			restUrl: '/wp-json/eemts/v1',
+			nonce: 'n',
+			chartJs: {
+				url: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
+				integrity: 'sha384-test',
+			},
+		};
+		try {
+			mount();
+			const scripts = document.head.querySelectorAll<HTMLScriptElement>('script[data-eemts-chartjs="1"]');
+			expect(scripts).toHaveLength(1);
+			expect(scripts[0]!.async).toBe(true);
+			expect(scripts[0]!.integrity).toBe('sha384-test');
+			expect(FakeChart.instances).toHaveLength(0);
+
+			await act(async () => {
+				window.Chart = FakeChart as unknown as EemtsChartConstructor;
+				scripts[0]!.dispatchEvent(new Event('load'));
+				await Promise.resolve();
+			});
+			expect(FakeChart.instances).toHaveLength(4);
+		} finally {
+			document.head.querySelectorAll('script[data-eemts-chartjs="1"]').forEach((s) => s.remove());
+			__resetChartLoaderForTests();
+			delete window.EEMTS_CONFIG;
+		}
 	});
 });

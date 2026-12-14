@@ -130,7 +130,7 @@ function ProgramLogo({ program }: { program: TrainingProgram }) {
 	const uid = useId();
 	const name = String(program.programName || 'EE Program');
 	if (program.logoUrl) {
-		return <img src={String(program.logoUrl)} alt={name} className="eemts-prog-logo-prominent" loading="lazy" />;
+		return <img src={String(program.logoUrl)} alt={name} className="eemts-prog-logo-prominent" loading="lazy" decoding="async" />;
 	}
 	const prefix = String(program.codePrefix || 'EE').toUpperCase();
 	const primary = safeColor(program.brandPrimary, '#003595');
@@ -228,7 +228,7 @@ function Hero({ scope }: { scope: GovernanceScope }) {
 					<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
 						{nd ? (
 							<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-light-blue tw-font-semibold tw-inline-flex tw-items-center tw-gap-2" onClick={() => getGovernanceHub()?.openNationalDirector()}>
-								{nd.avatarUrl ? <img src={String(nd.avatarUrl)} alt={nd.fullName} className="eemts-nd-btn-avatar" /> : <span className="eemts-nd-btn-initials">{initials(String(nd.fullName || ''))}</span>}
+								{nd.avatarUrl ? <img src={String(nd.avatarUrl)} alt={nd.fullName} className="eemts-nd-btn-avatar" loading="lazy" decoding="async" /> : <span className="eemts-nd-btn-initials">{initials(String(nd.fullName || ''))}</span>}
 								<span>National Director: {nd.fullName}</span>
 							</button>
 						) : null}

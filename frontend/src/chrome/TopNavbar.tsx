@@ -382,7 +382,7 @@ export function TopNavbar({ customLogoUrl = '' }: { customLogoUrl?: string }) {
 				}}
 			>
 				{customLogoUrl ? (
-					<img src={customLogoUrl} alt={portalTitle} className="eemts-topbar-custom-logo" />
+					<img src={customLogoUrl} alt={portalTitle} className="eemts-topbar-custom-logo" decoding="async" />
 				) : (
 					<>
 						<span className="eemts-brand-mark">
@@ -611,7 +611,7 @@ export function TopNavbar({ customLogoUrl = '' }: { customLogoUrl?: string }) {
 						onClick={() => setOpenMenu((m) => (m === 'user' ? null : 'user'))}
 					>
 						{avatarUrl ? (
-							<img src={avatarUrl} alt="Profile" className="eemts-avatar-photo" />
+							<img src={avatarUrl} alt="Profile" className="eemts-avatar-photo" loading="lazy" decoding="async" />
 						) : (
 							<span className="eemts-avatar-initials">{initials}</span>
 						)}

@@ -6,7 +6,7 @@
  * reloads after a Drive sync, and the Story Studio manager. Jumps from other tabs
  * (EEMTS_GovernanceHub.openStoriesView) arrive as a stories-view request with a filter.
  */
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { memo, useDeferredValue, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { FlagImg } from '../components/FlagImg';
 import { Icon } from '../components/Icon';
 import { getGovernanceHub, type GovernanceScope, type GovernanceStory, type StoryKind } from '../governance';
@@ -81,7 +81,7 @@ function StoryCover({ story, index, loaded, onLoad }: { story: GovernanceStory; 
 	);
 }
 
-function StoryCard({ story, index, scope, onKind, onStar, starBusy }: { story: GovernanceStory; index: number; scope: GovernanceScope; onKind: (k: StoryKind) => void; onStar: () => void; starBusy: boolean }) {
+const StoryCard = memo(function StoryCard({ story, index, scope, onKind, onStar, starBusy }: { story: GovernanceStory; index: number; scope: GovernanceScope; onKind: (k: StoryKind) => void; onStar: () => void; starBusy: boolean }) {
 	const [mediaLoaded, setMediaLoaded] = useState(false);
 	const type = typeBadge(story);
 	const consent = consentBadge(story);
@@ -151,7 +151,7 @@ function StoryCard({ story, index, scope, onKind, onStar, starBusy }: { story: G
 			</article>
 		</div>
 	);
-}
+});
 
 export function StoriesScreen() {
 	const hub = getGovernanceHub();
@@ -160,6 +160,7 @@ export function StoriesScreen() {
 	const request = useLegacyState(() => getGovernanceHub()?.getStoryRequest() ?? null);
 
 	const [filters, setFilters] = useState<StoryFilters>(() => (request && request.seq > 0 ? { ...DEFAULT_FILTERS, kind: request.filter } : DEFAULT_FILTERS));
+	const deferredSearch = useDeferredValue(filters.search);
 	const [limit, setLimit] = useState(PAGE_SIZE);
 	/** Optimistic featured flags while POST /governance/feature-story is in flight. */
 	const [pendingStars, setPendingStars] = useState<Record<string, boolean>>({});
@@ -234,7 +235,7 @@ export function StoriesScreen() {
 	}
 
 	const all = (scope.stories ?? []).map((s) => (String(s.id) in pendingStars ? { ...s, isFeatured: pendingStars[String(s.id)] } : s));
-	const filtered = filterStories(all, filters);
+	const filtered = filterStories(all, deferredSearch === filters.search ? filters : { ...filters, search: deferredSearch });
 	const facets = storyFacets(all);
 	const visible = filtered.slice(0, limit);
 	const title = wallTitle(scope, filters.nation);

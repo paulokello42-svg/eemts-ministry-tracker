@@ -55,9 +55,9 @@ describe.skipIf(!existsSync(bundlePath))('built bundle (assets/react/eemts-react
 			runBundle();
 			expect(window.EEMTS_React?.mounted()).toEqual(['workshops', 'implementations', 'calendar', 'admin', 'analytics', 'stories', 'restocks', 'forms']);
 			// The record forms and overlays hosts register themselves for legacy scripts.
-			await waitFor(() => expect(typeof window.EEMTS_ReactForms?.openWorkshop).toBe('function'));
+			await waitFor(() => expect(typeof window.EEMTS_ReactForms?.openWorkshop).toBe('function'), { timeout: 4000 });
 			expect(typeof window.EEMTS_ReactForms?.openImplementation).toBe('function');
-			await waitFor(() => expect(typeof window.EEMTS_ReactOverlays?.openCommandSearch).toBe('function'));
+			await waitFor(() => expect(typeof window.EEMTS_ReactOverlays?.openCommandSearch).toBe('function'), { timeout: 4000 });
 			expect(typeof window.EEMTS_ReactOverlays?.openRecord).toBe('function');
 			expect(document.querySelector('[data-eemts-react-forms]')).not.toBeNull();
 			expect(document.querySelector('[data-eemts-react-overlays]')).not.toBeNull();

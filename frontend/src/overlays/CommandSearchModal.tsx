@@ -2,7 +2,7 @@
  * Global Command Search palette (Ctrl/Cmd + K).
  * Replaces legacy Bootstrap #eemtsCommandSearchModal in state.js + portal-shell.php.
  */
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../components/Icon';
 import { tr } from '../i18n';
 import { getLegacy } from '../legacy';
@@ -28,6 +28,7 @@ export function CommandSearchModal({ open, onClose }: { open: boolean; onClose: 
 	const implementations = useLegacyState((s) => s.implementations);
 
 	const [query, setQuery] = useState('');
+	const deferredQuery = useDeferredValue(query);
 	const [activeIdx, setActiveIdx] = useState(0);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const listboxId = useId();
@@ -41,7 +42,7 @@ export function CommandSearchModal({ open, onClose }: { open: boolean; onClose: 
 	}, [open]);
 
 	const items = useMemo<CommandItem[]>(() => {
-		const q = query.trim().toLowerCase();
+		const q = deferredQuery.trim().toLowerCase();
 		const out: CommandItem[] = [];
 		const cmap = (context?.continentMap as Record<string, Record<string, string[]>> | undefined) ?? {};
 		const flagFn = window.EEMTS_UI?.nationWithFlag;
@@ -125,7 +126,7 @@ export function CommandSearchModal({ open, onClose }: { open: boolean; onClose: 
 		});
 
 		return out.slice(0, 14);
-	}, [context, programs, workshops, implementations, query]);
+	}, [context, programs, workshops, implementations, deferredQuery]);
 
 	useEffect(() => {
 		setActiveIdx(items.length ? 0 : -1);

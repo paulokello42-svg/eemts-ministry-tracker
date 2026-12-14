@@ -21,9 +21,12 @@ describe('portal shell: Bootstrap CDN removed and pre-paint RTL direction preser
 		expect(SHELL).not.toMatch(/bootstrap\.bundle\.min\.js/);
 		expect(SHELL).not.toContain('id="eemts-bootstrap-css"');
 		expect(SHELL).not.toMatch(/lucide\.min\.js/);
+		expect(SHELL).not.toMatch(/<script\s+src="https:\/\/cdn\.jsdelivr\.net\/npm\/chart\.js/);
+		expect(SHELL).toContain('chartJs:');
 		expect(SHELL).toContain('<link rel="preconnect" href="https://fonts.googleapis.com">');
 		expect(SHELL).toContain('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>');
 		expect(PWA).not.toMatch(/bootstrap@|bootstrap\.min\.css|bootstrap\.bundle\.min\.js|lucide\.min\.js/);
+		expect(PWA).toContain('chart.umd.min.js');
 		expect(SHELL).toMatch(/\\EEMTS\\I18n\\Translator::SUPPORTED_LOCALES/);
 		expect(read('includes/I18n/Translator.php')).toMatch(/'ar'\s*=>\s*\[[^\]]*'dir'\s*=>\s*'rtl'/);
 	});
