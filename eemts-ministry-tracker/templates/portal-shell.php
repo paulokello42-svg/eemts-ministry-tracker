@@ -98,7 +98,6 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 				var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
 				var t = saved || (sysDark ? 'dark' : 'light');
 				if (t === 'dark') {
-					document.documentElement.setAttribute('data-bs-theme', 'dark');
 					document.documentElement.setAttribute('data-eemts-theme', 'dark');
 				}
 			} catch (e) {}
@@ -220,27 +219,27 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	<!-- 1. AUTH GATE MOUNT HOST (React AuthGate + NdSetupWizard) -->
 	<div id="eemts-auth-screen" class="eemts-auth-viewport"<?php echo $server_authed ? ' style="display:none;"' : ''; ?>>
 		<?php if ( $logo_color !== '' ) : ?>
-			<img src="<?php echo esc_url( $logo_color ); ?>" alt="<?php echo esc_attr( $org_name ); ?>" class="eemts-auth-custom-logo d-none">
+			<img src="<?php echo esc_url( $logo_color ); ?>" alt="<?php echo esc_attr( $org_name ); ?>" class="eemts-auth-custom-logo eemts-hidden">
 		<?php endif; ?>
-		<select id="eemts-login-locale-select" class="d-none" aria-hidden="true"></select>
-		<div id="eemts-auth-loader" class="d-none" aria-hidden="true"></div>
-		<div id="eemts-otp-box" class="d-none" aria-hidden="true"></div>
+		<select id="eemts-login-locale-select" class="eemts-hidden" aria-hidden="true"></select>
+		<div id="eemts-auth-loader" class="eemts-hidden" aria-hidden="true"></div>
+		<div id="eemts-otp-box" class="eemts-hidden" aria-hidden="true"></div>
 	</div>
 
 	<!-- 2. TOP NAVIGATION MOUNT HOST (React TopNavbar + backing controls for state.js / i18n.js) -->
-	<header id="eemts-top-navbar" class="eemts-top-shell sticky-top"<?php echo $server_authed ? '' : ' style="display:none;"'; ?>>
-		<div class="d-none" aria-hidden="true">
+	<header id="eemts-top-navbar" class="eemts-top-shell"<?php echo $server_authed ? '' : ' style="display:none;"'; ?>>
+		<div class="eemts-hidden" aria-hidden="true">
 			<?php if ( $logo_color !== '' ) : ?>
 				<img src="<?php echo esc_url( $logo_color ); ?>" alt="<?php echo esc_attr( $portal_title ); ?>" class="eemts-topbar-custom-logo">
 			<?php endif; ?>
-			<ul class="nav eemts-pill-nav" id="eemtsMainTabs" role="tablist">
-				<li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#pane-analytics" type="button" id="tab-btn-analytics" role="tab">Dashboard</button></li>
-				<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-workshops" type="button" id="tab-btn-workshops" role="tab">Workshops<span id="tab-badge-workshops" style="display:none;">0</span></button></li>
-				<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-implementations" type="button" id="tab-btn-implementations" role="tab">Implementations<span id="tab-badge-implementations" style="display:none;">0</span></button></li>
-				<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-calendar" type="button" id="tab-btn-calendar" role="tab">Calendar</button></li>
-				<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-restocks" type="button" id="tab-btn-restocks" role="tab"><span id="eemts-tab-governance-label">Nation</span><span id="tab-badge-restocks" style="display:none;">0</span></button></li>
-				<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-stories" type="button" id="tab-btn-stories" role="tab">Stories</button></li>
-				<li class="nav-item" role="presentation" id="nav-item-admin" style="display:none;"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-admin" type="button" id="tab-btn-admin" role="tab">Admin</button></li>
+			<ul class="eemts-pill-nav" id="eemtsMainTabs" role="tablist">
+				<li class="eemts-tab-item" role="presentation"><button class="eemts-tab-link active" aria-controls="pane-analytics" aria-selected="true" type="button" id="tab-btn-analytics" role="tab">Dashboard</button></li>
+				<li class="eemts-tab-item" role="presentation"><button class="eemts-tab-link" aria-controls="pane-workshops" aria-selected="false" type="button" id="tab-btn-workshops" role="tab">Workshops<span id="tab-badge-workshops" style="display:none;">0</span></button></li>
+				<li class="eemts-tab-item" role="presentation"><button class="eemts-tab-link" aria-controls="pane-implementations" aria-selected="false" type="button" id="tab-btn-implementations" role="tab">Implementations<span id="tab-badge-implementations" style="display:none;">0</span></button></li>
+				<li class="eemts-tab-item" role="presentation"><button class="eemts-tab-link" aria-controls="pane-calendar" aria-selected="false" type="button" id="tab-btn-calendar" role="tab">Calendar</button></li>
+				<li class="eemts-tab-item" role="presentation"><button class="eemts-tab-link" aria-controls="pane-restocks" aria-selected="false" type="button" id="tab-btn-restocks" role="tab"><span id="eemts-tab-governance-label">Nation</span><span id="tab-badge-restocks" style="display:none;">0</span></button></li>
+				<li class="eemts-tab-item" role="presentation"><button class="eemts-tab-link" aria-controls="pane-stories" aria-selected="false" type="button" id="tab-btn-stories" role="tab">Stories</button></li>
+				<li class="eemts-tab-item" role="presentation" id="nav-item-admin" style="display:none;"><button class="eemts-tab-link" aria-controls="pane-admin" aria-selected="false" type="button" id="tab-btn-admin" role="tab">Admin</button></li>
 			</ul>
 			<button type="button" id="eemts-low-data-toggle-btn"></button>
 			<button type="button" id="eemts-theme-toggle-btn"></button>
@@ -255,11 +254,11 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	<main id="eemts-workspace" class="eemts-workspace-main"<?php echo $server_authed ? '' : ' style="display:none;"'; ?>>
 		<div class="eemts-container">
 			<!-- Live Low-Connectivity / Offline Status Banner (offline-queue.js) -->
-			<div id="eemts-low-conn-bar" class="eemts-low-conn-bar mb-3" style="display:none;"></div>
+			<div id="eemts-low-conn-bar" class="eemts-low-conn-bar tw-mb-4" style="display:none;"></div>
 
 			<!-- Greeting & Filter Bar Mount Host (React GreetingFilterBar + backing RBAC filter controls) -->
 			<div class="eemts-greeting-bar eemts-stagger-1">
-				<div class="d-none" aria-hidden="true">
+				<div class="eemts-hidden" aria-hidden="true">
 					<div id="eemts-main-filter-bar-wrap"></div>
 					<button type="button" id="btn-reset-all-filters"></button>
 					<button type="button" id="btn-hero-install-app"></button>
@@ -277,22 +276,22 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 			</div>
 
 			<!-- Upcoming Events Hero Mount Host (React UpcomingEventsStrip) -->
-			<section id="eemts-dashboard-upcoming-events-section" class="eemts-card p-4 eemts-stagger-2 mb-4" aria-label="Upcoming Events"></section>
+			<section id="eemts-dashboard-upcoming-events-section" class="eemts-card tw-p-6 eemts-stagger-2 tw-mb-6" aria-label="Upcoming Events"></section>
 
 			<!-- Sticky Scope Bar Mount Host (React StickyScopeBar) -->
 			<div id="eemts-sticky-scope-bar" class="eemts-sticky-scope-bar" aria-live="polite" style="display:none;"></div>
 
 			<!-- Tab Panes (Mounted on demand by React ES module chunks) -->
-			<div class="tab-content">
-				<div class="tab-pane fade show active" id="pane-analytics" role="tabpanel">
-					<div class="d-none" aria-hidden="true">
+			<div class="eemts-tab-content">
+				<div class="eemts-tab-pane active" id="pane-analytics" role="tabpanel">
+					<div class="eemts-hidden" aria-hidden="true">
 						<button type="button" id="btn-open-strategic-plan"></button>
 						<button type="button" id="btn-manage-nation-programs"></button>
 						<button type="button" id="btn-sp-add-books"></button>
 					</div>
 				</div>
-				<div class="tab-pane fade" id="pane-workshops" role="tabpanel">
-					<div class="d-none" aria-hidden="true">
+				<div class="eemts-tab-pane" id="pane-workshops" role="tabpanel">
+					<div class="eemts-hidden" aria-hidden="true">
 						<input type="search" id="ws-search" aria-label="Search workshops">
 						<select id="ws-status-filter" aria-label="Filter workshops by status">
 							<option value="ALL">All</option>
@@ -304,8 +303,8 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 						</select>
 					</div>
 				</div>
-				<div class="tab-pane fade" id="pane-implementations" role="tabpanel">
-					<div class="d-none" aria-hidden="true">
+				<div class="eemts-tab-pane" id="pane-implementations" role="tabpanel">
+					<div class="eemts-hidden" aria-hidden="true">
 						<input type="search" id="impl-search" aria-label="Search implementations">
 						<select id="impl-status-filter" aria-label="Filter implementations by status">
 							<option value="ALL">All</option>
@@ -316,69 +315,39 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 						</select>
 					</div>
 				</div>
-				<div class="tab-pane fade" id="pane-calendar" role="tabpanel"></div>
-				<div class="tab-pane fade" id="pane-restocks" role="tabpanel">
-					<div class="d-none" aria-hidden="true">
+				<div class="eemts-tab-pane" id="pane-calendar" role="tabpanel"></div>
+				<div class="eemts-tab-pane" id="pane-restocks" role="tabpanel">
+					<div class="eemts-hidden" aria-hidden="true">
 						<button type="button" id="btn-open-restock-tab"></button>
 						<button type="button" id="btn-tab-add-books"></button>
 					</div>
 				</div>
-				<div class="tab-pane fade" id="pane-stories" role="tabpanel"></div>
-				<div class="tab-pane fade" id="pane-admin" role="tabpanel"></div>
+				<div class="eemts-tab-pane" id="pane-stories" role="tabpanel"></div>
+				<div class="eemts-tab-pane" id="pane-admin" role="tabpanel"></div>
 			</div>
 		</div>
 	</main>
 
 	<!-- 4. STICKY MOBILE BOTTOM NAVIGATION BAR (React MobileBottomNav + MobileSheets) -->
-	<nav id="eemts-mobile-bottom-nav" class="eemts-mobile-bottom-nav d-md-none"<?php echo $server_authed ? '' : ' style="display:none;"'; ?> aria-label="Mobile Navigation">
+	<nav id="eemts-mobile-bottom-nav" class="eemts-mobile-bottom-nav eemts-mobile-only"<?php echo $server_authed ? '' : ' style="display:none;"'; ?> aria-label="Mobile Navigation">
 		<button type="button" class="eemts-mbn-item active" data-tab-target="tab-btn-analytics"><span>Dashboard</span></button>
 		<button type="button" class="eemts-mbn-item" data-tab-target="tab-btn-workshops"><span>Workshops</span></button>
-		<button type="button" class="eemts-mbn-item eemts-mbn-quick" id="mbn-btn-quick" data-bs-toggle="offcanvas" data-bs-target="#eemtsMobileQuickSheet" aria-controls="eemtsMobileQuickSheet" aria-haspopup="dialog" aria-label="New record or request" style="display:none;">
+		<button type="button" class="eemts-mbn-item eemts-mbn-quick" id="mbn-btn-quick" aria-haspopup="dialog" aria-label="New record or request" style="display:none;">
 			<span class="eemts-mbn-quick-disc" aria-hidden="true"></span><span data-i18n="New">New</span>
 		</button>
 		<button type="button" class="eemts-mbn-item" data-tab-target="tab-btn-implementations"><span>Impl.</span></button>
-		<button type="button" class="eemts-mbn-item eemts-mbn-more" id="mbn-btn-more" data-bs-toggle="offcanvas" data-bs-target="#eemtsMobileMoreSheet" aria-controls="eemtsMobileMoreSheet" aria-haspopup="dialog">
+		<button type="button" class="eemts-mbn-item eemts-mbn-more" id="mbn-btn-more" aria-haspopup="dialog">
 			<span data-i18n="More">More</span>
 			<span class="eemts-mbn-badge eemts-tabular" id="mbn-more-badge" style="display:none;"></span>
 		</button>
 	</nav>
-
-	<div class="offcanvas offcanvas-bottom eemts-mbn-sheet d-md-none" tabindex="-1" id="eemtsMobileMoreSheet" aria-labelledby="eemtsMobileMoreSheet-title">
-		<div class="offcanvas-header">
-			<h5 class="offcanvas-title eemts-card-title mb-0" id="eemtsMobileMoreSheet-title">More</h5>
-			<button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
-		</div>
-		<div class="offcanvas-body pt-0">
-			<div class="eemts-mbn-sheet-list">
-				<button type="button" class="eemts-mbn-sheet-item" data-tab-target="tab-btn-calendar"><span data-i18n="Calendar">Calendar</span></button>
-				<button type="button" class="eemts-mbn-sheet-item" data-tab-target="tab-btn-restocks"><span id="eemts-mbn-governance-label">Nation</span><span class="eemts-mbn-badge eemts-tabular ms-auto" id="mbn-badge-restocks" style="display:none;"></span></button>
-				<button type="button" class="eemts-mbn-sheet-item" data-tab-target="tab-btn-stories"><span data-i18n="Stories">Stories</span></button>
-				<button type="button" class="eemts-mbn-sheet-item" id="mbn-btn-admin" data-tab-target="tab-btn-admin" style="display:none;"><span data-i18n="Admin">Admin</span></button>
-			</div>
-		</div>
-	</div>
-
-	<div class="offcanvas offcanvas-bottom eemts-mbn-sheet d-md-none" tabindex="-1" id="eemtsMobileQuickSheet" aria-labelledby="eemtsMobileQuickSheet-title">
-		<div class="offcanvas-header">
-			<h5 class="offcanvas-title eemts-card-title mb-0" id="eemtsMobileQuickSheet-title">Create</h5>
-			<button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
-		</div>
-		<div class="offcanvas-body pt-0">
-			<div class="eemts-mbn-sheet-list">
-				<button type="button" class="eemts-mbn-sheet-item" data-proxy-click="btn-hero-add-ws"><span data-i18n="Add Workshop">Add Workshop</span></button>
-				<button type="button" class="eemts-mbn-sheet-item" data-proxy-click="btn-hero-add-impl"><span data-i18n="Add Implementation">Add Implementation</span></button>
-				<button type="button" class="eemts-mbn-sheet-item" data-proxy-click="btn-open-restock-tab"><span>Request HFK Restock</span></button>
-				<button type="button" class="eemts-mbn-sheet-item" data-proxy-click="btn-tab-add-books"><span>Add Books to Inventory</span></button>
-			</div>
-		</div>
-	</div>
 
 	<!-- Subtle Executive Workspace Footer -->
 	<footer id="eemts-portal-footer" class="eemts-footer"<?php echo $server_authed ? '' : ' style="display:none;"'; ?>>
 		<div class="eemts-container eemts-footer-inner">
 			<span><?php echo esc_html( $org_name ); ?> &mdash; <?php echo esc_html( $portal_title ); ?></span>
 			<span class="eemts-footer-meta">
-				<button type="button" class="btn btn-sm btn-link p-0 me-2 text-decoration-none fw-semibold" data-bs-toggle="modal" data-bs-target="#eemtsPolicyModal">Terms, Privacy &amp; Safeguarding</button>
+				<button type="button" class="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-link tw-p-0 tw-me-2 tw-no-underline tw-font-semibold" data-eemts-open="policy">Terms, Privacy &amp; Safeguarding</button>
 				&middot; Version <?php echo esc_html( EEMTS_VERSION ); ?> &middot; Developed by <?php echo esc_html( EEMTS_AUTHOR ); ?>
 			</span>
 		</div>

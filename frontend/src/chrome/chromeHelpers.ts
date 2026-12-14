@@ -4,13 +4,14 @@
  */
 import { useEffect, useState } from 'react';
 import type { LegacyState } from '../legacy';
+import { TAB_SHOWN_EVENT } from '../overlays/chromeController';
 
 export type PortalTabId = 'analytics' | 'workshops' | 'implementations' | 'calendar' | 'restocks' | 'stories' | 'admin';
 
 export const OPEN_FILTERS_EVENT = 'eemts:open-filters';
 
 export function readActiveTabId(): PortalTabId {
-	const activeBtn = document.querySelector<HTMLElement>('#eemtsMainTabs .nav-link.active');
+	const activeBtn = document.querySelector<HTMLElement>('#eemtsMainTabs .eemts-tab-link.active');
 	const raw = activeBtn?.id?.replace('tab-btn-', '') || 'analytics';
 	return raw as PortalTabId;
 }
@@ -27,8 +28,8 @@ export function useActivePortalTab(): PortalTabId {
 				setTab(readActiveTabId());
 			}
 		};
-		document.addEventListener('shown.bs.tab', onShown);
-		return () => document.removeEventListener('shown.bs.tab', onShown);
+		document.addEventListener(TAB_SHOWN_EVENT, onShown);
+		return () => document.removeEventListener(TAB_SHOWN_EVENT, onShown);
 	}, []);
 
 	return tab;

@@ -1,6 +1,6 @@
 /**
  * Mobile bottom-bar sheets rendered with React ui/Drawer (side="bottom").
- * Replaces legacy Bootstrap Offcanvas #eemtsMobileMoreSheet and #eemtsMobileQuickSheet.
+ * The phone More and + (create) bottom sheets.
  */
 import { canUserAdmin, countPendingRestocks, deriveScopeInfo } from '../chrome/chromeHelpers';
 import { Icon, type IconName } from '../components/Icon';
@@ -20,9 +20,9 @@ function isSelectorVisible(selector: string): boolean {
 
 export function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
 	const state = useLegacyState((s) => s);
-	const activeTabId = document.querySelector('#eemtsMainTabs .nav-link.active')?.id || 'tab-btn-analytics';
+	const activeTabId = document.querySelector('#eemtsMainTabs .eemts-tab-link.active')?.id || 'tab-btn-analytics';
 
-	const legacyGovLabel = document.getElementById('eemts-mbn-governance-label')?.textContent?.trim();
+	const legacyGovLabel = document.getElementById('eemts-tab-governance-label')?.textContent?.trim();
 	const govLabel = state.context ? deriveScopeInfo(state).governanceTabLabel : legacyGovLabel || 'Nation';
 
 	const restockBadgeEl = document.getElementById('tab-badge-restocks');

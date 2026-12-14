@@ -203,7 +203,6 @@ export function createI18nRuntime(): I18nRuntime {
 		if (!rootEl) return;
 		const selector = [
 			'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'label', 'th',
-			'.modal-title', '.form-text',
 			'.eemts-card-title', '.eemts-card-sub',
 			'.eemts-mini-kpi-lbl', '.eemts-section-eyebrow',
 			'.eemts-headline-lbl', '.eemts-fp-lbl',
@@ -211,7 +210,6 @@ export function createI18nRuntime(): I18nRuntime {
 			'.eemts-gauge-tab', '.eemts-lb-sort-btn',
 			'.eemts-wall-eyebrow', '.eemts-wall-text', '.eemts-wall-label-pill',
 			'.eemts-auth-heading', '.eemts-auth-sub', '.eemts-field-label',
-			'.list-group-item strong', '.list-group-item p',
 			'#eemts-analytics-subtitle', '#chart-compare-sub', '#sp-card-sub',
 		].join(', ');
 

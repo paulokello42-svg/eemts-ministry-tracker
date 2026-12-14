@@ -20,7 +20,8 @@ const v = (name, hex) => `var(${name}, ${hex})`;
 
 /** @type {import('tailwindcss').Config} */
 export default {
-	content: { relative: true, files: ['./frontend/src/**/*.{ts,tsx}'] },
+	// The portal shell's static markup uses a few tw- utilities too.
+	content: { relative: true, files: ['./frontend/src/**/*.{ts,tsx}', './eemts-ministry-tracker/templates/portal-shell.php'] },
 	prefix: 'tw-',
 	important: '.eemts-portal-body',
 	corePlugins: { preflight: false },

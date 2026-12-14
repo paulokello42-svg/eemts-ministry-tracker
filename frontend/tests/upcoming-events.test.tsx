@@ -73,12 +73,12 @@ describe('UpcomingEventsStrip (React Dashboard Hero Calendar Strip)', () => {
 	it('switches to Calendar tab without Bootstrap JS and mounts cleanly over legacy section', () => {
 		document.body.innerHTML = `
 			<ul id="eemtsMainTabs" role="tablist">
-				<li><button id="tab-btn-analytics" class="nav-link active" data-bs-toggle="tab" data-bs-target="#pane-analytics" type="button">Dashboard</button></li>
-				<li><button id="tab-btn-calendar" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-calendar" type="button">Calendar</button></li>
+				<li><button id="tab-btn-analytics" class="eemts-tab-link active" role="tab" aria-controls="pane-analytics" type="button">Dashboard</button></li>
+				<li><button id="tab-btn-calendar" class="eemts-tab-link" role="tab" aria-controls="pane-calendar" type="button">Calendar</button></li>
 			</ul>
-			<div class="tab-content">
-				<div id="pane-analytics" class="tab-pane active"></div>
-				<div id="pane-calendar" class="tab-pane"></div>
+			<div class="eemts-tab-content">
+				<div id="pane-analytics" class="eemts-tab-pane active"></div>
+				<div id="pane-calendar" class="eemts-tab-pane"></div>
 			</div>
 			<section id="eemts-dashboard-upcoming-events-section"><div id="legacy-child">Legacy</div></section>
 		`;

@@ -71,9 +71,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-pill-nav .eemts-rx-pill-
 .eemts-portal-body .eemts-rx-danger-text {
 	color: var(--ee-danger, #c22026);
 }
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-danger-text,
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-modal .invalid-feedback,
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-admin .invalid-feedback {
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-danger-text {
 	color: #f5a3a7;
 }
 .eemts-portal-body .eemts-rx-row-trigger {
@@ -432,7 +430,6 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-btn-danger-outline:fo
 	.eemts-portal-body .eemts-airy-table .eemts-ui-btn-sm {
 		min-height: 42px;
 	}
-	.eemts-portal-body .table-responsive .eemts-ui-btn-sm,
 	.eemts-portal-body .eemts-ui-table-wrap .eemts-ui-btn-sm {
 		min-height: 44px;
 	}
@@ -1135,9 +1132,9 @@ html[dir="rtl"] .eemts-portal-body .eemts-ui-drawer.is-end {
 	}
 }
 
-/* Minimal Bootstrap-free base element & bridge utility parity (for portal-shell.php base
-   typography, ui.js toasts, and offline-queue.js status banner). Lives inside @layer eemts-ui
-   so unlayered eemts-portal.css rules and Tailwind utilities always win. */
+/* Base element styles the portal relied on from Bootstrap's reboot (headings, paragraphs, links, tables,
+   labels, media). Lives inside @layer eemts-ui so unlayered eemts-portal.css rules and Tailwind utilities
+   always win. */
 .eemts-portal-body h1,
 .eemts-portal-body h2,
 .eemts-portal-body h3,
@@ -1176,82 +1173,6 @@ html[dir="rtl"] .eemts-portal-body .eemts-ui-drawer.is-end {
 	border: 0;
 	border-top: 1px solid var(--ee-border, #e4e8ec);
 	opacity: 1;
-}
-.eemts-portal-body .sticky-top {
-	position: sticky;
-	top: 0;
-	z-index: 1020;
-}
-.eemts-portal-body .d-flex { display: flex; }
-.eemts-portal-body .flex-wrap { flex-wrap: wrap; }
-.eemts-portal-body .flex-shrink-0 { flex-shrink: 0; }
-.eemts-portal-body .align-items-center { align-items: center; }
-.eemts-portal-body .justify-content-between { justify-content: space-between; }
-.eemts-portal-body .gap-2 { gap: 0.5rem; }
-.eemts-portal-body .btn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 0.35rem;
-	padding: 0.375rem 0.75rem;
-	font-family: inherit;
-	font-size: 0.9375rem;
-	font-weight: 600;
-	line-height: 1.5;
-	text-align: center;
-	text-decoration: none;
-	vertical-align: middle;
-	cursor: pointer;
-	border: 1px solid transparent;
-	border-radius: 10px;
-}
-.eemts-portal-body .btn-sm {
-	padding: 0.25rem 0.5rem;
-	font-size: 0.875rem;
-}
-.eemts-portal-body .btn-link {
-	color: var(--ee-blue, #003595);
-	background: transparent;
-	border-color: transparent;
-}
-.eemts-portal-body .badge {
-	display: inline-block;
-	padding: 0.3em 0.6em;
-	font-size: 0.75em;
-	font-weight: 700;
-	line-height: 1;
-	text-align: center;
-	white-space: nowrap;
-	border-radius: 0.375rem;
-}
-.eemts-portal-body .small { font-size: 0.875em; }
-.eemts-portal-body .fw-semibold { font-weight: 600; }
-.eemts-portal-body .text-muted { color: var(--ee-muted, #7b858b); }
-.eemts-portal-body .text-decoration-none { text-decoration: none; }
-.eemts-portal-body .p-0 { padding: 0; }
-.eemts-portal-body .p-4 { padding: 1.5rem; }
-.eemts-portal-body .px-2 { padding-inline: 0.5rem; }
-.eemts-portal-body .py-0 { padding-block: 0; }
-.eemts-portal-body .mb-0 { margin-bottom: 0; }
-.eemts-portal-body .mb-3 { margin-bottom: 1rem; }
-.eemts-portal-body .mb-4 { margin-bottom: 1.5rem; }
-.eemts-portal-body .me-1 { margin-inline-end: 0.25rem; }
-.eemts-portal-body .me-2 { margin-inline-end: 0.5rem; }
-.eemts-portal-body .ms-auto { margin-inline-start: auto; }
-.eemts-portal-body .text-bg-warning {
-	color: var(--ee-text, #231f20);
-	background-color: var(--ee-gold-soft, #fbf6e2);
-	border: 1px solid #ebd98e;
-}
-.eemts-portal-body .text-bg-secondary {
-	color: var(--ee-muted, #7b858b);
-	background-color: var(--ee-bg, #f3f5f7);
-	border: 1px solid var(--ee-border, #e4e8ec);
-}
-.eemts-portal-body .text-bg-info {
-	color: var(--ee-blue, #003595);
-	background-color: var(--ee-blue-soft, #ebf0f9);
-	border: 1px solid var(--ee-blue-tint, #d6e2f5);
 }
 }
 
@@ -1302,36 +1223,28 @@ body.eemts-portal-body.eemts-ui-scroll-lock {
 	font-weight: 700;
 }
 
-/* Bootstrap-free portal chrome visibility & state attributes (unlayered so they always beat
-   unlayered component display rules in eemts-portal.css, e.g. .eemts-mobile-bottom-nav). */
-.eemts-portal-body .d-none,
-.eemts-portal-body .modal:not(.show),
-.eemts-portal-body .offcanvas:not(.show) {
+/* Portal shell chrome: hidden backing controls, phone-only bars, the sticky top bar and tab panes
+   (unlayered so they always beat unlayered component display rules in eemts-portal.css, e.g.
+   .eemts-mobile-bottom-nav). */
+.eemts-portal-body .eemts-hidden {
 	display: none !important;
 }
 @media (min-width: 768px) {
-	.eemts-portal-body .d-md-none {
+	.eemts-portal-body .eemts-mobile-only {
 		display: none !important;
 	}
 }
-.eemts-portal-body .tab-content > .tab-pane:not(.active):not([data-eemts-pane-open="1"]) {
+.eemts-portal-body .eemts-top-shell {
+	position: sticky;
+	top: 0;
+}
+.eemts-portal-body .eemts-tab-content > .eemts-tab-pane:not(.active):not([data-eemts-pane-open="1"]) {
 	display: none !important;
 }
-.eemts-portal-body .tab-content > .tab-pane.active,
+.eemts-portal-body .eemts-tab-content > .eemts-tab-pane.active,
 .eemts-portal-body [data-eemts-pane-open="1"] {
 	display: block !important;
 	opacity: 1 !important;
-}
-.eemts-portal-body [data-eemts-dd-menu-open="1"] {
-	display: block !important;
-	position: absolute;
-	top: 100%;
-	inset-inline-end: 0;
-	margin-top: 0.35rem;
-	z-index: 1030;
-}
-.eemts-portal-body .dropdown:has(> [data-eemts-dd-menu-open="1"]) {
-	position: relative;
 }
 
 /* Rendering containment for long feeds and tables: browser skips off-screen story card

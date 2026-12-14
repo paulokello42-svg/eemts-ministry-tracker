@@ -2,6 +2,32 @@
 
 **Author:** Paul Okello
 
+## [6.9.2] - 2026-12-14
+### React-only portal, Bootstrap removed, and blank-screen recovery
+- **1. Full React portal (`frontend/src/`, `assets/react/`, `templates/portal-shell.php`):**
+  - Every tab pane, modal, drawer, the workspace chrome (top bar, filter bar, scope bar, mobile bottom nav, footer), the sign-in screen with PIN / 2FA onboarding and the National Director setup wizard are React.
+  - The seven legacy `assets/js` modules (`ui`, `i18n`, `offline-queue`, `stories`, `governance-hub`, `modals`, `state`) were ported to TypeScript in `frontend/src/runtime/` and run inside the bundle. The shell has no legacy `<script>` tag left and is about 89% smaller.
+  - The bundle is split into on-demand ES module chunks. Chart.js loads only when the analytics screen needs it, and the Lucide CDN script was replaced by inline icons.
+  - The release ZIP holds 63 files.
+- **2. Bootstrap removed (`portal-shell.php`, `assets/css/eemts-portal.css`, `frontend/src/styles.css`, runtime):**
+  - The Bootstrap 5.3.2 CDN CSS and JS are gone, and so are the last Bootstrap class names, `data-bs-*` attributes, `shown.bs.tab` listeners and `window.bootstrap` fallbacks. Tabs now use `.eemts-tab-link[aria-controls]` / `.eemts-tab-pane` and the `eemts:tab-shown` event; hidden controls use `.eemts-hidden`.
+  - About 96 dead Bootstrap selectors and every `--bs-*` variable were pruned from the portal stylesheet, along with the Bootstrap parity utilities in `styles.css`. The two unused offcanvas sheets were removed from the shell.
+  - The new `frontend/tests/bootstrap-free.test.ts` stops any of these from coming back.
+- **3. Never a blank portal (`frontend/src/ui/Recovery.tsx`, `mount.tsx`, `auth/`, `forms/FormsHost.tsx`, `portal-shell.php`):**
+  - Every error boundary (screens, sign-in, forms) now shows a recovery panel with a Reload action instead of an empty page. A failed chunk download reloads the page once on its own. If the bundle never starts, the shell shows a static recovery card.
+  - Every screen is always on (`includes/Frontend/ReactScreens.php`). The old `eemts_react_screens` option, its filter and the `?eemts_react=` preview are ignored because they could only produce an empty portal. WP Admin → System Health reports a stale saved option and deletes it.
+- **4. No stale or misrouted chunks after an update (`vite.config.ts`, `includes/Pwa/PwaHandler.php`, `ReactScreens.php`):**
+  - Chunk file names carry a content hash. With `base: './'`, module preloads resolve inside `assets/react/` instead of the site root.
+  - The service worker precaches with `cache: 'reload'`.
+  - The entry, its CSS and `eemts-portal.min.css` are versioned by file modification time.
+- **5. Fixes:**
+  - When the React confirm dialog was unavailable, `EEMTS_UI.confirm` used to approve automatically. It now asks the browser's native `confirm()` and answers "no" if that fails.
+  - The mobile bottom nav observer no longer removes React's active-tab highlight.
+  - The dark-mode field error colour now comes from `.eemts-ui-field-error` only.
+  - The bug report no longer sends a hard-coded `6.9.1` version.
+  - `THIRD-PARTY-NOTICES.md` now lists what actually ships: React, Tailwind CSS, Chart.js 4.4.1, Lucide 0.469.0 and Open Sans. Bootstrap, Font Awesome and the unused fonts were removed.
+- **6. Docs:** `CLAUDE.md`, `GEMINI.md`, `BRAND_TOKENS.md` and `frontend/README.md` now describe the React-only, Bootstrap-free portal.
+
 ## [6.9.1] - 2026-12-11
 ### Security & Database Hardening (from AUDIT_REPORT.md: Critical, High, Medium & Low fixes)
 - **1. Portal boot script restored (`assets/js/state.js` & `.min.js`):**

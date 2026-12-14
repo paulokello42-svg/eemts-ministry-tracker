@@ -9,15 +9,14 @@ export { isScrollLocked };
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Marks an open React modal. Legacy code looks for it next to Bootstrap's `.modal.show`:
- * ui.js stacks its confirm dialog above it, state.js leaves focus alone when a drawer closes under
- * it, and i18n.js leaves its text to React. Keep the attribute name in step with those files.
+ * Marks an open React modal. The runtime looks for it: runtime/ui.ts stacks its confirm dialog above
+ * it, ui/Drawer.tsx leaves Escape to it, and runtime/i18n.ts leaves its text to React. Keep the
+ * attribute name in step with those files.
  */
 export const REACT_MODAL_ATTR = 'data-eemts-react-modal';
 
-/** Another dialog (a legacy Bootstrap modal or a top-layer React confirm modal) sits above this one. */
+/** A top-layer React confirm modal sits above this one. */
 function hasStackedModalAbove(layer: 'base' | 'top'): boolean {
-	if (document.querySelector('.modal.show') !== null) return true;
 	if (layer === 'base' && document.querySelector(`[${REACT_MODAL_ATTR}="top"]`) !== null) return true;
 	return false;
 }

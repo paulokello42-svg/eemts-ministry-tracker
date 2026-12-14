@@ -58,18 +58,19 @@ describe('ui/Modal without Bootstrap', () => {
 		expect(onClose).toHaveBeenCalledTimes(3);
 	});
 
-	it('leaves Escape to a legacy Bootstrap modal stacked above it', () => {
+	it('leaves Escape to a top-layer React confirm modal stacked above it', () => {
 		const onClose = vi.fn();
 		render(
 			<Modal open onClose={onClose} title="T">
 				x
 			</Modal>,
 		);
-		const legacy = document.createElement('div');
-		legacy.className = 'modal show';
-		document.body.appendChild(legacy);
+		const top = document.createElement('div');
+		top.setAttribute('data-eemts-react-modal', 'top');
+		document.body.appendChild(top);
 		fireEvent.keyDown(document, { key: 'Escape' });
 		expect(onClose).not.toHaveBeenCalled();
+		top.remove();
 	});
 
 	it('locks page scroll while any React modal is open and returns focus on close', () => {

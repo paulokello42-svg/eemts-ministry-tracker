@@ -2,7 +2,7 @@
 
 The brand identity in use in the EEMTS portal today, taken from the shipped code:
 
-- `eemts-ministry-tracker/assets/css/eemts-portal.css` (the `:root` tokens, the Bootstrap overrides, badges, buttons and the dark theme);
+- `eemts-ministry-tracker/assets/css/eemts-portal.css` (the `:root` tokens, badges, buttons and the dark theme);
 - `eemts-ministry-tracker/assets/css/eemts-admin.css` (WP Admin);
 - `eemts-ministry-tracker/templates/portal-shell.php` (fonts, logo and header).
 
@@ -31,7 +31,7 @@ If a value here and the CSS ever disagree, the CSS is what ships. Update this fi
 | `eemts-green-border` | none | `#b7d2ce` | Soft green badge border. |
 | `eemts-tan` | `--ee-tan` | `#d2cba4` | EEI Tan: Story Coaching editorial card. |
 | `eemts-tan-soft` | `--ee-tan-soft` | `#f8f6ee` | Soft tan surface. |
-| `eemts-gray` | `--ee-gray` | `#7b858b` | EEI Gray (Pantone 430 C). Bootstrap `secondary`. |
+| `eemts-gray` | `--ee-gray` | `#7b858b` | EEI Gray (Pantone 430 C). |
 | `eemts-danger` | `--ee-danger` | `#c22026` | Errors, destructive actions, halted and cancelled records. |
 | `eemts-danger-soft` | none | `#fdf0f0` | Red badge background. |
 | `eemts-danger-border` | none | `#f2c2c4` | Red badge border. |
@@ -71,22 +71,7 @@ These are set on `html[data-eemts-theme="dark"]`, which also declares `color-sch
 
 The Tailwind colours that have a CSS variable resolve through it (`var(--ee-blue, #003595)`), so they switch to the dark values automatically. The ones without a variable are literal hex and need an explicit `dark` counterpart in the component's CSS (CLAUDE.md §3B.5).
 
-### Bootstrap 5.3 overrides (`:root`)
-
-| Bootstrap variable | Value |
-|---|---|
-| `--bs-primary` / `--bs-blue` / `--bs-link-color` | `#003595` |
-| `--bs-link-hover-color` | `#002770` |
-| `--bs-secondary` / `--bs-secondary-color` | `#7b858b` |
-| `--bs-success` | `#34635c` |
-| `--bs-danger` | `#c22026` |
-| `--bs-warning` | `#d3b337` |
-| `--bs-info` | `#4f87a9` |
-| `--bs-dark` / `--bs-body-color` | `#231f20` |
-| `--bs-light` / `--bs-body-bg` | `#f3f5f7` |
-| `--bs-border-color` | `#e4e8ec` |
-| `--bs-focus-ring-color` | `rgba(100, 116, 139, 0.16)` (neutral, never blue) |
-| `--bs-font-sans` / `--bs-body-font-family` | `'Open Sans'` |
+Bootstrap was removed in 6.9.2, so there are no `--bs-*` overrides any more: components read the `--ee-*` variables directly (`frontend/tests/bootstrap-free.test.ts` keeps `--bs-*` out of the portal stylesheets).
 
 ### WP Admin (`eemts-admin.css`, scoped to `.eemts-adm-wrap`)
 
@@ -149,7 +134,7 @@ React form fields and alerts (`frontend/src/ui/`, matching the portal's modal fi
 
 ## 3. Typography
 
-- **Family:** Open Sans, loaded from Google Fonts with weights 400, 500, 600, 700 and 800 (`--ee-font-sans`, `--bs-body-font-family`).
+- **Family:** Open Sans, loaded from Google Fonts with weights 400, 500, 600, 700 and 800 (`--ee-font-sans`).
 - **700:** hero greeting, KPI numbers, auth headings, badges.
 - **600:** card and section titles, active tabs, buttons, pill labels.
 - **500:** secondary labels, table headers.

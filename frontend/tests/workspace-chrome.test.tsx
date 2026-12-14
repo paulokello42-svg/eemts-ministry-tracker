@@ -14,14 +14,14 @@ import { makeLegacy, makeUi } from './fakeLegacy';
 function setupShellDom() {
 	document.body.innerHTML = `
 		<header id="eemts-top-navbar">
-			<ul id="eemtsMainTabs" role="tablist">
-				<li><button id="tab-btn-analytics" class="nav-link active" data-bs-toggle="tab" data-bs-target="#pane-analytics" type="button">Dashboard</button></li>
-				<li><button id="tab-btn-workshops" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-workshops" type="button">Workshops</button></li>
-				<li><button id="tab-btn-implementations" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-implementations" type="button">Implementations</button></li>
-				<li><button id="tab-btn-calendar" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-calendar" type="button">Calendar</button></li>
-				<li><button id="tab-btn-restocks" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-restocks" type="button">Nation</button></li>
-				<li><button id="tab-btn-stories" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-stories" type="button">Stories</button></li>
-				<li id="nav-item-admin"><button id="tab-btn-admin" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-admin" type="button">Admin</button></li>
+			<ul id="eemtsMainTabs" role="tablist" aria-hidden="true">
+				<li><button id="tab-btn-analytics" class="eemts-tab-link active" role="tab" aria-controls="pane-analytics" type="button">Dashboard</button></li>
+				<li><button id="tab-btn-workshops" class="eemts-tab-link" role="tab" aria-controls="pane-workshops" type="button">Workshops</button></li>
+				<li><button id="tab-btn-implementations" class="eemts-tab-link" role="tab" aria-controls="pane-implementations" type="button">Implementations</button></li>
+				<li><button id="tab-btn-calendar" class="eemts-tab-link" role="tab" aria-controls="pane-calendar" type="button">Calendar</button></li>
+				<li><button id="tab-btn-restocks" class="eemts-tab-link" role="tab" aria-controls="pane-restocks" type="button">Nation</button></li>
+				<li><button id="tab-btn-stories" class="eemts-tab-link" role="tab" aria-controls="pane-stories" type="button">Stories</button></li>
+				<li id="nav-item-admin"><button id="tab-btn-admin" class="eemts-tab-link" role="tab" aria-controls="pane-admin" type="button">Admin</button></li>
 			</ul>
 			<select id="eemts-locale-select">
 				<option value="en-US">English (US)</option>
@@ -45,14 +45,14 @@ function setupShellDom() {
 			<input id="filter-date-to" type="date" value="" />
 		</div>
 		<div id="eemts-sticky-scope-bar" style="display:none;"></div>
-		<div class="tab-content">
-			<div id="pane-analytics" class="tab-pane active"></div>
-			<div id="pane-workshops" class="tab-pane"></div>
-			<div id="pane-implementations" class="tab-pane"></div>
-			<div id="pane-calendar" class="tab-pane"></div>
-			<div id="pane-restocks" class="tab-pane"></div>
-			<div id="pane-stories" class="tab-pane"></div>
-			<div id="pane-admin" class="tab-pane"></div>
+		<div class="eemts-tab-content">
+			<div id="pane-analytics" class="eemts-tab-pane active"></div>
+			<div id="pane-workshops" class="eemts-tab-pane"></div>
+			<div id="pane-implementations" class="eemts-tab-pane"></div>
+			<div id="pane-calendar" class="eemts-tab-pane"></div>
+			<div id="pane-restocks" class="eemts-tab-pane"></div>
+			<div id="pane-stories" class="eemts-tab-pane"></div>
+			<div id="pane-admin" class="eemts-tab-pane"></div>
 		</div>
 		<nav id="eemts-mobile-bottom-nav"></nav>
 		<footer id="eemts-portal-footer"><span class="eemts-footer-meta">Developed by EEI Tech</span></footer>

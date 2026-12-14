@@ -40,13 +40,13 @@ class ScreenBoundary extends Component<{ id: ScreenId; pane: HTMLElement; childr
 }
 
 function isDeferredTabPane(pane: HTMLElement): boolean {
-	return pane.classList.contains('tab-pane') && !pane.classList.contains('active') && pane.getAttribute('data-eemts-pane-open') !== '1';
+	return pane.classList.contains('eemts-tab-pane') && !pane.classList.contains('active') && pane.getAttribute('data-eemts-pane-open') !== '1';
 }
 
 /**
- * Defers mounting inactive `.tab-pane` React screens until the user first opens that tab,
+ * Defers mounting inactive `.eemts-tab-pane` React screens until the user first opens that tab,
  * cutting initial boot mount/subscription work by ~65% while keeping active tabs and unit-test
- * fixture panes (which omit `.tab-pane`) mounted immediately.
+ * fixture panes (which omit `.eemts-tab-pane`) mounted immediately.
  */
 function LazyPaneGate({ pane, children }: { pane: HTMLElement; children: ReactNode }) {
 	const [opened, setOpened] = useState(() => !isDeferredTabPane(pane));

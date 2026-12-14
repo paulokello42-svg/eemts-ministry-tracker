@@ -217,7 +217,7 @@ describe('RestocksScreen', () => {
 		cleanup();
 		__resetLegacyStoreForTests();
 
-		const pane = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'pane-restocks', className: 'tab-pane' }));
+		const pane = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'pane-restocks', className: 'eemts-tab-pane' }));
 		mount(null, SIGNED_IN, pane);
 		expect(hub.ensureLoaded).not.toHaveBeenCalled();
 		act(() => pane.classList.add('active'));

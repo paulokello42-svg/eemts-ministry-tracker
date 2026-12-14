@@ -9,9 +9,9 @@ const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), in
 
 export const REACT_DRAWER_ATTR = 'data-eemts-react-drawer';
 
-/** A modal (Bootstrap or React) sits above this drawer, so Escape belongs to that modal first. */
+/** A React modal sits above this drawer, so Escape belongs to that modal first. */
 function hasModalAbove(): boolean {
-	return document.querySelector(`.modal.show, [${REACT_MODAL_ATTR}]`) !== null;
+	return document.querySelector(`[${REACT_MODAL_ATTR}]`) !== null;
 }
 
 /**

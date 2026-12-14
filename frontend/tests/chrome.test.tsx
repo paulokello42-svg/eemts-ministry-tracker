@@ -7,44 +7,35 @@ import { makeLegacy, makeUi } from './fakeLegacy';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 configure({ asyncUtilTimeout: 8000 });
 
-describe('Bootstrap-free Portal Chrome (Tabs, Dropdowns, Mobile Bottom Sheets, Policy link)', () => {
+describe('Portal chrome (tabs, mobile bottom sheets, policy link)', () => {
 	beforeEach(() => {
 		delete (window as unknown as Record<string, unknown>).bootstrap;
 		window.EEMTS_Legacy = makeLegacy().bridge;
 		window.EEMTS_UI = makeUi();
 		document.body.innerHTML = `
-			<div class="dropdown">
-				<button type="button" id="eemts-lang-btn" data-bs-toggle="dropdown" aria-expanded="false">Lang</button>
-				<div class="dropdown-menu" id="lang-menu"><button type="button" class="dropdown-item">French</button></div>
-			</div>
-			<div class="dropdown">
-				<button type="button" id="eemts-notif-btn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">Notif</button>
-				<div class="dropdown-menu" id="notif-menu"><button type="button" class="inside-btn">Keep Open</button></div>
-			</div>
 			<ul id="eemtsMainTabs" role="tablist">
-				<li><button id="tab-btn-analytics" class="nav-link active" data-bs-toggle="tab" data-bs-target="#pane-analytics" type="button">Dashboard</button></li>
-				<li><button id="tab-btn-workshops" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-workshops" type="button">Workshops</button></li>
-				<li><button id="tab-btn-calendar" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-calendar" type="button">Calendar</button></li>
-				<li><button id="tab-btn-restocks" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-restocks" type="button">Nation <span id="tab-badge-restocks">4</span></button></li>
-				<li><button id="tab-btn-stories" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-stories" type="button">Stories</button></li>
-				<li id="nav-item-admin" style="display:none;"><button id="tab-btn-admin" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-admin" type="button">Admin</button></li>
+				<li><button id="tab-btn-analytics" class="eemts-tab-link active" role="tab" aria-controls="pane-analytics" type="button">Dashboard</button></li>
+				<li><button id="tab-btn-workshops" class="eemts-tab-link" role="tab" aria-controls="pane-workshops" type="button">Workshops</button></li>
+				<li><button id="tab-btn-calendar" class="eemts-tab-link" role="tab" aria-controls="pane-calendar" type="button">Calendar</button></li>
+				<li><button id="tab-btn-restocks" class="eemts-tab-link" role="tab" aria-controls="pane-restocks" type="button"><span id="eemts-tab-governance-label">Kenya</span> <span id="tab-badge-restocks">4</span></button></li>
+				<li><button id="tab-btn-stories" class="eemts-tab-link" role="tab" aria-controls="pane-stories" type="button">Stories</button></li>
+				<li id="nav-item-admin" style="display:none;"><button id="tab-btn-admin" class="eemts-tab-link" role="tab" aria-controls="pane-admin" type="button">Admin</button></li>
 			</ul>
-			<div class="tab-content">
-				<div id="pane-analytics" class="tab-pane active"></div>
-				<div id="pane-workshops" class="tab-pane"></div>
-				<div id="pane-calendar" class="tab-pane"></div>
-				<div id="pane-restocks" class="tab-pane"></div>
-				<div id="pane-stories" class="tab-pane"></div>
-				<div id="pane-admin" class="tab-pane"></div>
+			<div class="eemts-tab-content">
+				<div id="pane-analytics" class="eemts-tab-pane active"></div>
+				<div id="pane-workshops" class="eemts-tab-pane"></div>
+				<div id="pane-calendar" class="eemts-tab-pane"></div>
+				<div id="pane-restocks" class="eemts-tab-pane"></div>
+				<div id="pane-stories" class="eemts-tab-pane"></div>
+				<div id="pane-admin" class="eemts-tab-pane"></div>
 			</div>
 			<button id="btn-hero-add-ws" type="button"></button>
 			<button id="btn-hero-add-impl" type="button" style="display:none;"></button>
 			<nav id="eemts-mobile-bottom-nav">
-				<button id="mbn-btn-quick" type="button" data-bs-toggle="offcanvas" data-bs-target="#eemtsMobileQuickSheet">New</button>
-				<button id="mbn-btn-more" type="button" data-bs-toggle="offcanvas" data-bs-target="#eemtsMobileMoreSheet">More</button>
-				<span id="eemts-mbn-governance-label">Kenya</span>
+				<button id="mbn-btn-quick" type="button">New</button>
+				<button id="mbn-btn-more" type="button">More</button>
 			</nav>
-			<button id="footer-policy" type="button" data-bs-toggle="modal" data-bs-target="#eemtsPolicyModal">Policy</button>
+			<button id="footer-policy" type="button" data-eemts-open="policy">Policy</button>
 		`;
 	});
 
@@ -57,10 +48,10 @@ describe('Bootstrap-free Portal Chrome (Tabs, Dropdowns, Mobile Bottom Sheets, P
 		document.body.innerHTML = '';
 	});
 
-	it('switches desktop tabs and dispatches shown.bs.tab without Bootstrap JS', () => {
+	it('switches tabs by aria-controls and dispatches eemts:tab-shown', () => {
 		render(<OverlaysHost />);
 		const shown = vi.fn();
-		document.getElementById('tab-btn-workshops')!.addEventListener('shown.bs.tab', shown);
+		document.getElementById('tab-btn-workshops')!.addEventListener('eemts:tab-shown', shown);
 
 		fireEvent.click(document.getElementById('tab-btn-workshops')!);
 
@@ -74,32 +65,6 @@ describe('Bootstrap-free Portal Chrome (Tabs, Dropdowns, Mobile Bottom Sheets, P
 		expect(window.EEMTS_ReactOverlays?.activateTab(document.getElementById('tab-btn-calendar')!)).toBe(true);
 		expect(document.getElementById('tab-btn-calendar')!.classList.contains('active')).toBe(true);
 		expect(document.getElementById('pane-calendar')!.getAttribute('data-eemts-pane-open')).toBe('1');
-	});
-
-	it('toggles dropdowns, respects auto-close="outside", and closes on Escape without Bootstrap JS', () => {
-		render(<OverlaysHost />);
-		const langBtn = document.getElementById('eemts-lang-btn')!;
-		const langMenu = document.getElementById('lang-menu')!;
-		const notifBtn = document.getElementById('eemts-notif-btn')!;
-		const notifMenu = document.getElementById('notif-menu')!;
-
-		fireEvent.click(langBtn);
-		expect(langMenu.getAttribute('data-eemts-dd-menu-open')).toBe('1');
-		expect(langBtn.getAttribute('aria-expanded')).toBe('true');
-
-		// Opening second dropdown closes the first
-		fireEvent.click(notifBtn);
-		expect(langMenu.hasAttribute('data-eemts-dd-menu-open')).toBe(false);
-		expect(notifMenu.getAttribute('data-eemts-dd-menu-open')).toBe('1');
-
-		// Inside click on auto-close="outside" keeps it open
-		fireEvent.click(notifMenu.querySelector('.inside-btn')!);
-		expect(notifMenu.getAttribute('data-eemts-dd-menu-open')).toBe('1');
-
-		// Escape closes and returns focus
-		fireEvent.keyDown(document, { key: 'Escape' });
-		expect(notifMenu.hasAttribute('data-eemts-dd-menu-open')).toBe(false);
-		expect(document.activeElement).toBe(notifBtn);
 	});
 
 	it('opens React Mobile More & Quick bottom sheets and Policy modal without Bootstrap JS', async () => {

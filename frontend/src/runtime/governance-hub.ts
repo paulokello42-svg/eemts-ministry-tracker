@@ -224,8 +224,6 @@ export function createGovernanceRuntime(): GovernanceRuntime {
 			if (!gState.history.length) {
 				const tabLabel = document.getElementById('eemts-tab-governance-label');
 				if (tabLabel) tabLabel.textContent = activeTitle;
-				const mbnLabel = document.getElementById('eemts-mbn-governance-label');
-				if (mbnLabel) mbnLabel.textContent = activeTitle;
 			}
 
 			syncNationStockAndHfkButton(data);
@@ -456,13 +454,13 @@ export function createGovernanceRuntime(): GovernanceRuntime {
 
 		const tabTrigger = document.getElementById('tab-btn-restocks');
 		if (tabTrigger) {
-			tabTrigger.addEventListener('shown.bs.tab', () => {
+			tabTrigger.addEventListener('eemts:tab-shown', () => {
 				if (!gState.current) void loadScope('', '', false, false);
 			});
 		}
 		const storiesTabTrigger = document.getElementById('tab-btn-stories');
 		if (storiesTabTrigger) {
-			storiesTabTrigger.addEventListener('shown.bs.tab', () => {
+			storiesTabTrigger.addEventListener('eemts:tab-shown', () => {
 				gState.storyFilter = gState.pendingStoryFilter || gState.storyFilter || 'all';
 				gState.pendingStoryFilter = null;
 				if (!gState.current) void loadScope('', '', false, false);

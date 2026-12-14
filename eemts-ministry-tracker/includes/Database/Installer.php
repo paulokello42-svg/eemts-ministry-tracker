@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Installer {
 
 	private const DB_VERSION_OPTION = 'eemts_db_version';
-	private const DB_VERSION        = '6.9.1';
+	private const DB_VERSION        = '6.9.2';
 
 	public static function activate(): void {
 		self::create_tables();

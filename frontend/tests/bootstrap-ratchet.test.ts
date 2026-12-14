@@ -6,7 +6,7 @@ import config from '../../tailwind.config.js';
 import { BOOTSTRAP_CLASS, countBootstrap } from './bootstrapClasses';
 
 /**
- * React is moving off Bootstrap one step at a time (frontend/README.md, "Moving off Bootstrap").
+ * Bootstrap is gone (frontend/README.md, "Bootstrap is gone"); bootstrap-free.test.ts is the strict guard.
  * This ratchet counts the Bootstrap class names left in each React source file: a count may only
  * fall, a new file starts at zero, and when a count falls the baseline must be lowered with it, so
  * the progress is recorded. Lower it with:

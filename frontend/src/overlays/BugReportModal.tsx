@@ -26,7 +26,7 @@ const BUG_SEVERITIES = [
 ] as const;
 
 function detectEnvLabel(): string {
-	const ver = window.EEMTS_CONFIG?.version || '6.9.1';
+	const ver = window.EEMTS_CONFIG?.version || '';
 	const ua = navigator.userAgent || '';
 	const device = /Mobi|Android|iPhone|iPad/i.test(ua) ? 'Mobile' : 'Desktop';
 	const os = /Windows/i.test(ua)

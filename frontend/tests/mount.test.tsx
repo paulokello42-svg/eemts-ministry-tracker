@@ -88,21 +88,21 @@ describe('mountScreens', () => {
 		expect(pane.textContent).toBe('Legacy workshops table');
 	});
 
-	it('defers rendering inactive .tab-pane screens until the tab becomes active', async () => {
+	it('defers rendering inactive .eemts-tab-pane screens until the tab becomes active', async () => {
 		const renderSpy = vi.fn();
 		function LazyStories() {
 			renderSpy();
 			return <p>React lazy stories</p>;
 		}
 		document.body.innerHTML = `
-			<div id="pane-workshops" class="tab-pane active"><div class="legacy">Legacy workshops</div></div>
-			<div id="pane-stories" class="tab-pane"><div class="legacy">Legacy stories</div></div>`;
+			<div id="pane-workshops" class="eemts-tab-pane active"><div class="legacy">Legacy workshops</div></div>
+			<div id="pane-stories" class="eemts-tab-pane"><div class="legacy">Legacy stories</div></div>`;
 
 		act(() => {
 			mounted = mountScreens(['workshops', 'stories'], { workshops: WorkshopsScreen, stories: LazyStories });
 		});
 
-		// Active tab mounts immediately; inactive .tab-pane defers until first open
+		// Active tab mounts immediately; inactive .eemts-tab-pane defers until first open
 		expect(document.getElementById('pane-workshops')!.textContent).toContain('React workshops');
 		expect(renderSpy).not.toHaveBeenCalled();
 		expect(document.getElementById('pane-stories')!.textContent).not.toContain('React lazy stories');

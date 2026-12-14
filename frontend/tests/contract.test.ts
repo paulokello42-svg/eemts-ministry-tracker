@@ -141,7 +141,10 @@ describe('UI audit P0 regression guards (runtime TS, PHP, CSS)', () => {
 		const min = plugin('assets/css/eemts-portal.min.css');
 		expect(src).toMatch(/html\[data-eemts-theme="dark"\] \.eemts-cal-event-card:hover/);
 		expect(min).toMatch(/html\[data-eemts-theme=dark\] \.eemts-cal-event-card:hover/);
-		expect(min).toMatch(/--bs-link-color:#5896ff/);
+		// Links use --ee-blue (frontend/src/styles.css), which dark mode lifts to #5896ff.
+		expect(min).toMatch(/html\[data-eemts-theme=dark\]\{[^}]*--ee-blue:#5896ff/);
+		expect(readFileSync(resolve(pluginDir, '../frontend/src/styles.css'), 'utf8')).toMatch(/\.eemts-portal-body a \{\s*color: var\(--ee-blue/);
+		expect(min).not.toMatch(/--bs-/);
 		expect(src).not.toMatch(/@media \(max-width: 768px\) \{\n\t\.eemts-pill-nav-wrap/);
 	});
 });
@@ -263,7 +266,7 @@ describe('UI audit P1-14 accessibility guards (portal shell and WP Admin)', () =
 
 	it('dark mode gives filled blue badges dark ink', () => {
 		for (const file of ['assets/css/eemts-portal.css', 'assets/css/eemts-portal.min.css']) {
-			expect(plugin(file), file).toMatch(/html\[data-eemts-theme="?dark"?\] \.eemts-badge-blue,\s*html\[data-eemts-theme="?dark"?\] \.eemts-portal-body \.bg-primary\s*\{\s*color:\s*#0f172a\s*!important/);
+			expect(plugin(file), file).toMatch(/html\[data-eemts-theme="?dark"?\] \.eemts-badge-blue\s*\{\s*color:\s*#0f172a\s*!important/);
 		}
 	});
 });
@@ -290,7 +293,10 @@ describe('UI audit P1-14 accessibility guards (command palette and record drawer
 		const modal = readFileSync(resolve(pluginDir, '../frontend/src/ui/Modal.tsx'), 'utf8');
 		expect(modal).toMatch(/export const REACT_MODAL_ATTR = 'data-eemts-react-modal';/);
 		expect(modal).not.toMatch(/className="modal\b|(?<![\w-])modal-(?:backdrop|open|dialog|content|header|body|footer|title)\b/);
-		expect(runtime('ui.ts')).toMatch(/hasParentModal\s*=\s*document\.querySelectorAll\(["']\.modal\.show, \[data-eemts-react-modal\]["']\)/);
+		// Without ConfirmModal the runtime asks with the browser dialog, never answering yes itself.
+		expect(runtime('ui.ts')).toMatch(/window\.confirm\(/);
+		expect(runtime('ui.ts')).not.toMatch(/return Promise\.resolve\(true\)/);
+		expect(runtime('ui.ts')).not.toMatch(/\.modal\.show/);
 		expect(runtime('i18n.ts')).toMatch(/closest\(["']\[data-eemts-react-root\], \[data-eemts-react-forms\], \[data-eemts-react-modal\]["']\)/);
 	});
 });

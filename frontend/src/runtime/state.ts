@@ -4,17 +4,16 @@
  * Absorbed from assets/js/state.js into the Vite ES-module bundle so portal-shell.php ships zero legacy <script> tags.
  */
 
+// Keeps the static shell bottom bar (#eemts-mobile-bottom-nav, shown only if the React bar fails) in step
+// with the active tab and the restock badge. The React MobileBottomNav renders its own state, so its
+// buttons ([data-eemts-react-root]) are left alone: toggling their classes here fought React's render.
 export function syncMobileNav(tabId) {
-		const activeId = tabId || document.querySelector('#eemtsMainTabs .nav-link.active')?.id || 'tab-btn-analytics';
+		const activeId = tabId || document.querySelector('#eemtsMainTabs .eemts-tab-link.active')?.id || 'tab-btn-analytics';
 		const moreBtn = document.getElementById('mbn-btn-more');
-		let inMore = false;
-		document.querySelectorAll('.eemts-mbn-sheet-item[data-tab-target]').forEach((b) => {
-			const on = b.getAttribute('data-tab-target') === activeId;
-			b.classList.toggle('active', on);
-			if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-			if (on) inMore = true;
-		});
-		document.querySelectorAll('.eemts-mbn-item').forEach((b) => {
+		// Tabs that do not fit the 5-slot bar live in the More sheet.
+		const inMore = ['tab-btn-calendar', 'tab-btn-restocks', 'tab-btn-stories', 'tab-btn-admin'].includes(activeId);
+		document.querySelectorAll('#eemts-mobile-bottom-nav .eemts-mbn-item').forEach((b) => {
+			if (b.closest('[data-eemts-react-root]')) return;
 			const on = b === moreBtn ? inMore : b.getAttribute('data-tab-target') === activeId;
 			b.classList.toggle('active', on);
 			if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -22,75 +21,17 @@ export function syncMobileNav(tabId) {
 		const srcBadge = document.getElementById('tab-badge-restocks');
 		const count = srcBadge && srcBadge.style.display !== 'none' ? (parseInt(srcBadge.textContent || '0', 10) || 0) : 0;
 		const label = count > 0 ? String(count) : '';
-		['mbn-badge-restocks', 'mbn-more-badge'].forEach((id) => {
-			const el = document.getElementById(id);
-			if (!el) return;
-			el.textContent = label;
-			el.style.display = label ? '' : 'none';
-		});
+		const moreBadge = document.getElementById('mbn-more-badge');
+		if (moreBadge) {
+			moreBadge.textContent = label;
+			moreBadge.style.display = label ? '' : 'none';
+		}
 		if (moreBtn) moreBtn.setAttribute('aria-label', count > 0 ? `More: ${count} pending restock request(s)` : 'More');
 	}
 
 export function bindMobileNavSheets() {
 		if (window.__eemtsMobileSheetsBound) return;
 		window.__eemtsMobileSheetsBound = true;
-		const sheetOf = (el) => (el && window.bootstrap ? bootstrap.Offcanvas.getOrCreateInstance(el) : null);
-		// A source button hidden for this role (or missing) hides its proxy in the + sheet.
-		const isAvailable = (id) => {
-			const el = document.getElementById(id);
-			return Boolean(el) && !el.hidden && el.style.display !== 'none' && !el.classList.contains('tw-hidden') && !el.disabled;
-		};
-		['eemtsMobileMoreSheet', 'eemtsMobileQuickSheet'].forEach((sheetId) => {
-			const sheet = document.getElementById(sheetId);
-			if (!sheet) return;
-			const trigger = document.getElementById(sheetId === 'eemtsMobileMoreSheet' ? 'mbn-btn-more' : 'mbn-btn-quick');
-			let after = null;
-			sheet.addEventListener('show.bs.offcanvas', () => {
-				if (sheetId === 'eemtsMobileMoreSheet') syncMobileNav();
-				sheet.querySelectorAll('[data-proxy-click]').forEach((b) => {
-					b.style.display = isAvailable(b.getAttribute('data-proxy-click')) ? '' : 'none';
-				});
-				sheet.querySelectorAll('[data-tab-target]').forEach((b) => {
-					if (b.id === 'mbn-btn-admin') return; // role-gated in the context block
-					const tab = document.getElementById(b.getAttribute('data-tab-target'));
-					const item = tab ? tab.closest('.nav-item') : null;
-					b.style.display = tab && !(item && item.style.display === 'none') ? '' : 'none';
-				});
-			});
-			sheet.addEventListener('click', (ev) => {
-				const btn = ev.target && ev.target.closest ? ev.target.closest('.eemts-mbn-sheet-item') : null;
-				if (!btn) return;
-				const tabTarget = btn.getAttribute('data-tab-target');
-				const proxy = btn.getAttribute('data-proxy-click');
-				// Act once the sheet has closed, so a form opening next gets focus and the sheet's focus trap is gone.
-				after = () => {
-					if (tabTarget) {
-						const tabEl = document.getElementById(tabTarget);
-						if (tabEl && !(window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.activateTab === 'function' && window.EEMTS_ReactOverlays.activateTab(tabEl)) && window.bootstrap) {
-							window.bootstrap?.Tab.getOrCreateInstance(tabEl)?.show();
-						}
-						syncMobileNav(tabTarget);
-						window.scrollTo({ top: 0, behavior: 'smooth' });
-						if (trigger) trigger.focus();
-					} else if (proxy) {
-						document.getElementById(proxy)?.click();
-					}
-				};
-				const inst = sheetOf(sheet);
-				if (inst) inst.hide(); else { const run = after; after = null; run(); }
-			});
-			sheet.addEventListener('hidden.bs.offcanvas', () => {
-				const run = after;
-				after = null;
-				if (run) {
-					run();
-					return;
-				}
-				// Closed with Escape, the X or the backdrop: give focus back to the bar button that opened it.
-				const active = document.activeElement;
-				if (trigger && (!active || active === document.body || sheet.contains(active))) trigger.focus();
-			});
-		});
 		new MutationObserver(() => syncMobileNav()).observe(document.getElementById('tab-badge-restocks') || document.body, { attributes: true, childList: true, characterData: true, subtree: true });
 		syncMobileNav();
 	}
@@ -222,10 +163,8 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	function applyPortalTheme(theme) {
 		const isDark = theme === 'dark';
 		if (isDark) {
-			document.documentElement.setAttribute('data-bs-theme', 'dark');
 			document.documentElement.setAttribute('data-eemts-theme', 'dark');
 		} else {
-			document.documentElement.removeAttribute('data-bs-theme');
 			document.documentElement.removeAttribute('data-eemts-theme');
 		}
 		try { localStorage.setItem('eemts_theme', isDark ? 'dark' : 'light'); } catch (e) {}
@@ -965,9 +904,8 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	function activateTabEl(tabEl) {
 		if (!tabEl) return;
 		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.activateTab === 'function') {
-			if (window.EEMTS_ReactOverlays.activateTab(tabEl)) return;
+			window.EEMTS_ReactOverlays.activateTab(tabEl);
 		}
-		if (window.bootstrap) window.bootstrap?.Tab.getOrCreateInstance(tabEl)?.show();
 	}
 
 	function showTabAction(paneId) {
@@ -1366,12 +1304,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			if (copyWrap) copyWrap.style.display = guide.needsCopy ? 'block' : 'none';
 			if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
 
-			const modalEl = document.getElementById('eemtsInstallModal');
-			if (modalEl && window.bootstrap) {
-				window.bootstrap?.Modal.getOrCreateInstance(modalEl)?.show();
-			} else {
-				logPwaDiagnostic('ERROR', 'Install dialog unavailable.');
-			}
+			logPwaDiagnostic('ERROR', 'Install dialog unavailable.');
 		};
 
 		if (heroBtn && !heroBtn.dataset.pwaBound) {
@@ -1450,67 +1383,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		bodyEl.classList.add(direction === 'back' ? 'eemts-drawer-anim-back' : 'eemts-drawer-anim-fwd');
 	}
 
-	function bindDrawerTouchDismiss(drawerEl) {
-		if (!drawerEl || drawerEl.dataset.swipeDismissBound) return;
-		drawerEl.dataset.swipeDismissBound = '1';
-		let startX = 0;
-		let startY = 0;
-		drawerEl.addEventListener('touchstart', (e) => {
-			if (!e.touches || !e.touches.length) return;
-			startX = e.touches[0].clientX;
-			startY = e.touches[0].clientY;
-		}, { passive: true });
-		drawerEl.addEventListener('touchend', (e) => {
-			if (!e.changedTouches || !e.changedTouches.length) return;
-			const dx = e.changedTouches[0].clientX - startX;
-			const dy = e.changedTouches[0].clientY - startY;
-			if (dx > 68 && Math.abs(dx) > Math.abs(dy) * 1.4 && window.bootstrap) {
-				window.bootstrap?.Offcanvas.getInstance(drawerEl)?.hide();
-			}
-		}, { passive: true });
-	}
-
-	// The drawer is opened from script (rows, cards, drilldowns), so Bootstrap does not return focus
-	// on close. Remember what had focus when it opened and go back there, or to its re-rendered
-	// twin (tables re-render rows), unless focus has already moved on, e.g. into an edit modal.
-	// Mobile bottom bar: 5 slots (Dashboard, Workshops, +, Impl., More). The tabs that do not fit live in
-	// the More sheet; More is shown as current while one of them is open and carries their badge.
-	function drawerReturnSelector(el) {
-		if (!el || el.nodeType !== 1 || el === document.body) return '';
-		const cssEsc = (v) => (window.CSS && CSS.escape ? CSS.escape(v) : String(v).replace(/["\\]/g, '\\$&'));
-		if (el.id) return '#' + cssEsc(el.id);
-		const dataAttrs = Array.from(el.attributes).filter((a) => a.name.indexOf('data-') === 0 && a.value !== '');
-		if (!dataAttrs.length) return '';
-		return el.tagName.toLowerCase() + dataAttrs.map((a) => '[' + a.name + '="' + cssEsc(a.value) + '"]').join('');
-	}
-
-	function bindDrawerFocusReturn(drawerEl) {
-		if (!drawerEl || drawerEl.dataset.focusReturnBound) return;
-		drawerEl.dataset.focusReturnBound = '1';
-		let opener = null;
-		let openerSel = '';
-		drawerEl.addEventListener('show.bs.offcanvas', () => {
-			const active = document.activeElement;
-			opener = active && active !== document.body && !drawerEl.contains(active) ? active : null;
-			openerSel = drawerReturnSelector(opener);
-		});
-		drawerEl.addEventListener('hidden.bs.offcanvas', () => {
-			const active = document.activeElement;
-			const focusLost = !active || active === document.body || drawerEl.contains(active);
-			if (!focusLost || document.querySelector('.modal.show, [data-eemts-react-modal]')) { opener = null; return; }
-			let target = opener && opener.isConnected ? opener : null;
-			if (!target && openerSel) {
-				try { target = document.querySelector(openerSel); } catch (e) { target = null; }
-			}
-			opener = null;
-			if (target && target.getClientRects().length && typeof target.focus === 'function') {
-				target.focus({ preventScroll: false });
-			}
-		});
-	}
-
 	function syncDrawerBackButton() {
-		bindDrawerFocusReturn(document.getElementById('eemtsRecordDetailDrawer'));
 		const backBtn = document.getElementById('eemtsRecordDrawerBackBtn');
 		if (!backBtn) return;
 		backBtn.style.display = drawerLayerStack.length > 0 ? 'inline-flex' : 'none';
@@ -1946,11 +1819,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		if (cdEl) cdEl.textContent = String(remaining);
 		if (fillEl) fillEl.style.width = '100%';
 
-		const modalEl = document.getElementById('eemtsSessionModal');
-		if (modalEl && window.bootstrap) {
-			window.bootstrap?.Modal.getOrCreateInstance(modalEl)?.show();
-			if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
-		}
 
 		if (idleCountdownTimer) clearInterval(idleCountdownTimer);
 		idleCountdownTimer = setInterval(() => {
@@ -2013,8 +1881,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 					idlePromptOpen = false;
 					lastActivityAt = Date.now();
 					lastHeartbeatAt = Date.now();
-					const modalEl = document.getElementById('eemtsSessionModal');
-					if (modalEl && window.bootstrap) window.bootstrap?.Modal.getOrCreateInstance(modalEl)?.hide();
 					window.EEMTS_UI.toast('Session extended for another 30 minutes.', 'success');
 				} catch (err) {
 					if (err && (err.status === 401 || err.status === 403)) {
@@ -2023,8 +1889,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 						// Transient network/offline error: keep user in portal and retry heartbeat automatically
 						idlePromptOpen = false;
 						lastActivityAt = Date.now();
-						const modalEl = document.getElementById('eemtsSessionModal');
-						if (modalEl && window.bootstrap) window.bootstrap?.Modal.getOrCreateInstance(modalEl)?.hide();
 						window.EEMTS_UI.toast('Connection slow — continuing session locally and will re-sync shortly.', 'warning');
 					}
 				} finally {
@@ -2099,8 +1963,8 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				getContext: () => state.context || {},
 			});
 		}
-		document.querySelectorAll('#eemtsMainTabs button[data-bs-toggle="tab"]').forEach((tabEl) => {
-			tabEl.addEventListener('shown.bs.tab', (ev) => {
+		document.querySelectorAll('#eemtsMainTabs button[role="tab"]').forEach((tabEl) => {
+			tabEl.addEventListener('eemts:tab-shown', (ev) => {
 				const tabId = ev.target ? ev.target.id : '';
 				const isDashboardTab = (tabId === 'tab-btn-analytics');
 				const isGovTab = (tabId === 'tab-btn-restocks');
@@ -2127,7 +1991,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		const syncPortalUrl = () => {
 			try {
 				const url = new URL(window.location.href);
-				const activeTabBtn = document.querySelector('#eemtsMainTabs .nav-link.active');
+				const activeTabBtn = document.querySelector('#eemtsMainTabs .eemts-tab-link.active');
 				const tabKey = activeTabBtn ? activeTabBtn.id.replace('tab-btn-', '') : 'analytics';
 				url.searchParams.set('tab', tabKey);
 				if (state.activeNation && state.activeNation !== 'ALL_REGION') {
@@ -2152,8 +2016,8 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			} catch (e) {}
 		};
 
-		document.querySelectorAll('#eemtsMainTabs button[data-bs-toggle="tab"]').forEach((tabEl) => {
-			tabEl.addEventListener('shown.bs.tab', syncPortalUrl);
+		document.querySelectorAll('#eemtsMainTabs button[role="tab"]').forEach((tabEl) => {
+			tabEl.addEventListener('eemts:tab-shown', syncPortalUrl);
 		});
 
 		try {
@@ -2237,8 +2101,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		const canAdmin = !!(ctx.isAdmin || ctx.canManageUsers || (ctx.capabilities && ctx.capabilities.can_manage_users));
 		const adminTab = document.getElementById('nav-item-admin');
 		if (adminTab) adminTab.style.display = canAdmin ? 'block' : 'none';
-		const mobileAdminBtn = document.getElementById('mbn-btn-admin');
-		if (mobileAdminBtn) mobileAdminBtn.style.display = canAdmin ? '' : 'none';
 		const brandHome = document.getElementById('eemts-brand-home');
 		if (brandHome && !brandHome.dataset.boundHome) {
 			brandHome.dataset.boundHome = '1';
@@ -2344,7 +2206,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			renderCurrentViews();
 		});
 
-		document.getElementById('tab-btn-analytics')?.addEventListener('shown.bs.tab', () => {
+		document.getElementById('tab-btn-analytics')?.addEventListener('eemts:tab-shown', () => {
 			renderCurrentViews();
 		});
 
@@ -2468,7 +2330,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				const isMultiNationScope = (state.activeNation === 'ALL_REGION');
 				if (!isMultiNationScope) return false;
 				// Must be on Dashboard, Workshops, Implementations, or Region/Continent/Global tab
-				const activeTabId = document.querySelector('#eemtsMainTabs .nav-link.active')?.id || 'tab-btn-analytics';
+				const activeTabId = document.querySelector('#eemtsMainTabs .eemts-tab-link.active')?.id || 'tab-btn-analytics';
 				return ['tab-btn-analytics', 'tab-btn-workshops', 'tab-btn-implementations', 'tab-btn-restocks'].includes(activeTabId);
 			};
 
@@ -2511,8 +2373,8 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 			window.addEventListener('scroll', syncMobileDirectionalSticky, { passive: true });
 			window.addEventListener('resize', syncMobileDirectionalSticky, { passive: true });
-			document.querySelectorAll('#eemtsMainTabs button[data-bs-toggle="tab"]').forEach((tBtn) => {
-				tBtn.addEventListener('shown.bs.tab', syncMobileDirectionalSticky);
+			document.querySelectorAll('#eemtsMainTabs button[role="tab"]').forEach((tBtn) => {
+				tBtn.addEventListener('eemts:tab-shown', syncMobileDirectionalSticky);
 			});
 			syncMobileDirectionalSticky();
 		}

@@ -236,7 +236,7 @@ export function createUiRuntime(): UiRuntime {
 
 	function renderNationBadge(nationName: string, extraClass = ''): string {
 		const n = String(nationName || '').trim();
-		if (!n) return '<span class="text-muted small">—</span>';
+		if (!n) return '<span class="tw-text-eemts-muted tw-text-sm">—</span>';
 		const iso2 = getNationIso2(n);
 		const cls = extraClass ? `eemts-nation-badge ${escapeHtml(extraClass)}` : 'eemts-nation-badge';
 		const flagHtml = renderFlagImg(iso2, n, 'eemts-nation-flag-img');
@@ -423,10 +423,13 @@ export function createUiRuntime(): UiRuntime {
 		if (rc && typeof rc.ask === 'function') {
 			return rc.ask(title, message, confirmLabel, isDanger);
 		}
-		// Fallback when ConfirmModal has not mounted yet (also respects parent React modals via [data-eemts-react-modal]).
-		const hasParentModal = document.querySelectorAll('.modal.show, [data-eemts-react-modal]').length > 0;
-		void hasParentModal;
-		return Promise.resolve(true);
+		// ConfirmModal is not mounted (it failed or has not started): ask with the browser's own dialog.
+		// Never answer yes on the user's behalf, since callers use this before deleting or overwriting.
+		try {
+			return Promise.resolve(window.confirm(message ? `${title}\n\n${message}` : title));
+		} catch {
+			return Promise.resolve(false);
+		}
 	}
 
 	let languageCatalog: Record<string, string[]> = {

@@ -112,7 +112,6 @@ describe('portal CSS mirrors in right-to-left', () => {
 			for (const sel of ['.eemts-clock-menu', '.eemts-lang-menu', '.eemts-pin-eye-btn', '.eemts-skip-link', '.eemts-notif-badge', '.eemts-mbn-badge']) {
 				expect(css, sel).toContain(`html[dir="rtl"] ${sel}`.replace('html[dir="rtl"] .eemts-mbn-badge', 'html[dir="rtl"] .eemts-mobile-bottom-nav .eemts-mbn-badge'));
 			}
-			expect(css).toMatch(/html\[dir="?rtl"?\] \.table-responsive \.eemts-airy-table td:first-child ?\{ ?left: ?auto; ?right: ?0/);
 			expect(css).toMatch(/html\[dir="?rtl"?\] svg\.lucide-chevron-right/);
 		});
 	}
@@ -122,5 +121,13 @@ describe('portal CSS mirrors in right-to-left', () => {
 		expect(css).toContain('margin-inline-start');
 		expect(css).toContain('padding-inline-end');
 		expect(css).toMatch(/html\[dir="?rtl"?\]\s+\.eemts-portal-body\s+\.lucide-chevron-left/);
+	});
+});
+
+describe('record tables keep their sticky first column in right-to-left', () => {
+	it('frontend/src/styles.css pins it with a logical inset and mirrors its shadow', () => {
+		const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../src/styles.css'), 'utf8');
+		expect(css).toMatch(/\.eemts-ui-table-wrap \.eemts-airy-table td:first-child \{\s*position: sticky;\s*inset-inline-start: 0;/);
+		expect(css).toMatch(/html\[dir="rtl"\] \.eemts-portal-body \.eemts-ui-table-wrap \.eemts-airy-table td:first-child \{\s*box-shadow: -2px/);
 	});
 });

@@ -25,36 +25,6 @@
 	--ee-active-accent: #003595;
 
 	/* Override ALL Bootstrap 5 default colors & fonts strictly with EEI Style Guide */
-	--bs-blue: #003595;
-	--bs-primary: #003595;
-	--bs-primary-rgb: 0, 53, 149;
-	--bs-secondary: #7b858b;
-	--bs-secondary-rgb: 123, 133, 139;
-	--bs-success: #34635c;
-	--bs-success-rgb: 52, 99, 92;
-	--bs-danger: #c22026;
-	--bs-danger-rgb: 194, 32, 38;
-	--bs-warning: #d3b337;
-	--bs-warning-rgb: 211, 179, 55;
-	--bs-info: #4f87a9;
-	--bs-info-rgb: 79, 135, 169;
-	--bs-dark: #231f20;
-	--bs-dark-rgb: 35, 31, 32;
-	--bs-light: #f3f5f7;
-	--bs-light-rgb: 243, 245, 247;
-	--bs-body-color: #231f20;
-	--bs-body-color-rgb: 35, 31, 32;
-	--bs-body-bg: #f3f5f7;
-	--bs-body-bg-rgb: 243, 245, 247;
-	--bs-secondary-color: #7b858b;
-	--bs-border-color: #e4e8ec;
-	--bs-link-color: #003595;
-	--bs-link-color-rgb: 0, 53, 149;
-	--bs-link-hover-color: #002770;
-	--bs-link-hover-color-rgb: 0, 39, 112;
-	--bs-focus-ring-color: rgba(100, 116, 139, 0.16);
-	--bs-font-sans: 'Open Sans';
-	--bs-body-font-family: 'Open Sans';
 }
 
 *, *::before, *::after {
@@ -92,54 +62,8 @@ body.eemts-portal-body {
 body.eemts-portal-body input,
 body.eemts-portal-body select,
 body.eemts-portal-body textarea,
-body.eemts-portal-body button,
-body.eemts-portal-body .dropdown-menu,
-body.eemts-portal-body .modal {
+body.eemts-portal-body button {
 	font-family: var(--ee-font-sans);
-}
-
-.dropdown-item {
-	font-family: var(--ee-font-sans);
-	color: var(--ee-text);
-	border-radius: 8px;
-}
-
-.dropdown-item:hover,
-.dropdown-item:focus {
-	background-color: var(--ee-blue-soft);
-	color: var(--ee-blue);
-}
-
-.dropdown-item.active,
-.dropdown-item:active {
-	background-color: var(--ee-blue) !important;
-	color: #ffffff !important;
-}
-
-.bg-primary { background-color: var(--ee-blue) !important; color: #ffffff !important; }
-.border,
-.border-bottom { border-color: var(--ee-border) !important; }
-.text-muted { color: var(--ee-muted) !important; }
-.text-dark { color: var(--ee-text) !important; }
-
-.btn-outline-danger {
-	background: linear-gradient(180deg, #ffffff 0%, #fdf6f6 100%);
-	border: 1px solid #f2c2c4 !important;
-	color: var(--ee-danger) !important;
-}
-
-.btn-outline-danger:hover {
-	background: linear-gradient(180deg, #c22026 0%, #c22026 100%) !important;
-	border-color: #c22026 !important;
-	color: #ffffff !important;
-}
-
-.btn-link {
-	color: var(--ee-blue) !important;
-}
-
-.btn-link:hover {
-	color: var(--ee-blue-hover) !important;
 }
 
 /* Prominent Hero Dashboard Action Buttons (Install App + Add Workshop + Add Implementation) */
@@ -439,31 +363,6 @@ body.eemts-portal-body .modal {
 	gap: 4px;
 }
 
-.eemts-pill-nav .nav-link {
-	border: none;
-	border-radius: 12px;
-	padding: 8px 18px;
-	font-size: 0.85rem;
-	font-weight: 500;
-	color: var(--ee-muted);
-	background: transparent;
-	white-space: nowrap;
-	transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
-}
-
-.eemts-pill-nav .nav-link:hover {
-	color: var(--ee-text);
-	background: #f3f5f7;
-}
-
-.eemts-pill-nav .nav-link.active {
-	background: #e6eff8;
-	color: var(--ee-blue);
-	font-weight: 600;
-	border: 1px solid #c5dce9;
-	box-shadow: none;
-}
-
 /* Right Action Pills & Circular Monochrome Line-Icon Buttons */
 .eemts-topbar-actions {
 	display: flex;
@@ -580,10 +479,6 @@ body.eemts-portal-body .modal {
 	justify-content: space-between;
 	gap: 18px;
 	padding: 16px 4px 24px;
-}
-
-.eemts-greeting-bar .dropdown-menu {
-	z-index: 1060;
 }
 
 .eemts-greeting-title {
@@ -1230,21 +1125,6 @@ body.eemts-portal-body .modal {
 }
 
 /* Tactile Beveled Executive Buttons (10px radius, soft top highlight & inner rim, EEI Palette) */
-.btn,
-.btn-sm {
-	border-radius: 10px;
-	font-weight: 600;
-	letter-spacing: -0.005em;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 7px;
-	transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.1s ease;
-}
-
-.btn:active {
-	transform: translateY(1px);
-}
 
 .eemts-btn-primary {
 	background: linear-gradient(180deg, #003595 0%, #003595 100%);
@@ -1289,21 +1169,6 @@ body.eemts-portal-body .modal {
 	border-color: #4f87a9;
 	color: #ffffff;
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 3px 8px rgba(79, 135, 169, 0.28);
-}
-
-.btn-danger {
-	background: linear-gradient(180deg, #c22026 0%, #c22026 100%);
-	border: 1px solid #c22026;
-	color: #ffffff;
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 1px 2px rgba(194, 32, 38, 0.22);
-}
-
-.btn-danger:hover,
-.btn-danger:focus {
-	background: linear-gradient(180deg, #c22026 0%, #c22026 100%);
-	border-color: #c22026;
-	color: #ffffff;
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 3px 8px rgba(194, 32, 38, 0.26);
 }
 
 .eemts-btn-outline {
@@ -1586,14 +1451,6 @@ html[data-eemts-theme="dark"] .eemts-mbn-quick-disc {
 }
 
 /* More and + sheets (Bootstrap offcanvas-bottom) */
-.eemts-mbn-sheet.offcanvas-bottom {
-	height: auto;
-	max-height: 75vh;
-	border-radius: 16px 16px 0 0;
-	border-top: 0;
-	box-shadow: 0 -4px 16px rgba(16, 24, 40, 0.08);
-	padding-bottom: env(safe-area-inset-bottom);
-}
 .eemts-mbn-sheet-list {
 	display: flex;
 	flex-direction: column;
@@ -1845,18 +1702,6 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	padding-top: 12px;
 	padding-bottom: 12px;
 	vertical-align: middle;
-}
-
-.eemts-airy-table tbody tr td .btn {
-	transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease, border-color 0.14s ease;
-}
-
-.eemts-airy-table tbody tr td .btn:hover {
-	transform: translateY(-1px);
-}
-
-.eemts-airy-table tbody tr td .btn:active {
-	transform: scale(0.96);
 }
 
 .eemts-mini-kpi {
@@ -3168,13 +3013,6 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	overflow: hidden;
 }
 
-.eemts-modal-content .modal-title {
-	color: var(--ee-text);
-	font-size: 1.08rem;
-	font-weight: 600;
-	letter-spacing: -0.01em;
-}
-
 /* Ministry Health Glossary Cards (Clean Light Design) */
 .eemts-glossary-card {
 	background: var(--ee-bg);
@@ -4188,9 +4026,6 @@ html[data-eemts-theme="dark"] {
 	--ee-border: #253452;
 	--ee-text: #f1f5f9;
 	--ee-muted: #94a3b8;
-	--bs-body-bg: #0b1120;
-	--bs-body-color: #f1f5f9;
-	--bs-border-color: #253452;
 	color-scheme: dark;
 }
 
@@ -4216,21 +4051,11 @@ html[data-eemts-theme="dark"] .eemts-brand-mark {
 html[data-eemts-theme="dark"] .eemts-card,
 html[data-eemts-theme="dark"] .eemts-auth-card,
 html[data-eemts-theme="dark"] .eemts-auth-glow,
-html[data-eemts-theme="dark"] .offcanvas,
-html[data-eemts-theme="dark"] .dropdown-menu,
 html[data-eemts-theme="dark"] .eemts-dropdown-menu {
 	background-color: #131c31 !important;
 	background-image: none !important;
 	border-color: #253452 !important;
 	color: #f1f5f9 !important;
-}
-
-html[data-eemts-theme="dark"] .text-dark {
-	color: #f1f5f9 !important;
-}
-
-html[data-eemts-theme="dark"] .text-muted {
-	color: #94a3b8 !important;
 }
 
 /* EE Identity Wall (Vision / Mission / Core Values / Beliefs) */
@@ -4351,16 +4176,6 @@ html[data-eemts-theme="dark"] .eemts-prog-logo-prominent-btn {
 	color: #f1f5f9 !important;
 }
 
-html[data-eemts-theme="dark"] .eemts-pill-nav .nav-link {
-	color: #94a3b8 !important;
-}
-
-html[data-eemts-theme="dark"] .eemts-pill-nav .nav-link:hover {
-	background-color: #1e2c4a !important;
-	color: #f1f5f9 !important;
-}
-
-html[data-eemts-theme="dark"] .eemts-pill-nav .nav-link.active,
 html[data-eemts-theme="dark"] .eemts-seg-pill.is-active {
 	background-color: #233559 !important;
 	color: #ffffff !important;
@@ -4525,8 +4340,6 @@ body.eemts-portal-body {
 	padding-top: env(safe-area-inset-top);
 }
 
-.btn,
-.eemts-pill-nav .nav-link,
 .eemts-filter-pill,
 .eemts-chip-pill,
 .eemts-icon-circle-btn,
@@ -4543,8 +4356,7 @@ body.eemts-portal-body {
 /* =========================================================================
    STRICT 2-LAYER CARD HIERARCHY & UNIFIED Z-INDEX LADDER (v3.1.0)
    ========================================================================= */
-.eemts-card .eemts-mini-kpi,
-.offcanvas .eemts-mini-kpi {
+.eemts-card .eemts-mini-kpi {
 	background: var(--ee-bg) !important;
 	border: 1px solid var(--ee-border) !important;
 	border-radius: 12px !important;
@@ -4553,15 +4365,12 @@ body.eemts-portal-body {
 	transform: none !important;
 }
 
-.eemts-card .eemts-mini-kpi:hover,
-.offcanvas .eemts-mini-kpi:hover {
+.eemts-card .eemts-mini-kpi:hover {
 	transform: none !important;
 	box-shadow: none !important;
 }
 
-.eemts-dropdown-menu,
-.eemts-top-shell .dropdown-menu,
-.eemts-card .dropdown-menu {
+.eemts-dropdown-menu {
 	z-index: 1070 !important;
 }
 
@@ -4626,26 +4435,12 @@ body.eemts-portal-body {
 	animation: eemtsScopeFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.dropdown-menu.show {
-	animation: eemtsMenuPop 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
-	transform-origin: top right;
-}
-
-.offcanvas {
-	transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 @media (max-width: 767.98px) {
-	.eemts-airy-table .btn-sm,
 	.eemts-cal-day-pill,
-	.eemts-cal-month-tab,
-	.dropdown-item {
+	.eemts-cal-month-tab {
 		min-height: 42px;
 		display: inline-flex;
 		align-items: center;
-	}
-	.dropdown-item {
-		display: flex;
 	}
 }
 
@@ -4658,9 +4453,6 @@ body.eemts-portal-body {
 .eemts-gov-dir-card,
 .eemts-gov-story-card,
 .eemts-dd-rec-item,
-.btn,
-.offcanvas,
-.dropdown-menu.show,
 .eemts-drawer-anim-fwd,
 .eemts-drawer-anim-back,
 .eemts-scope-entering {
@@ -4900,7 +4692,7 @@ html[data-eemts-theme="dark"] textarea:focus {
 	animation-delay: calc(var(--stagger-idx, 0) * 35ms);
 }
 
-.tab-pane.active.show {
+.eemts-tab-pane.active {
 	animation: eemtsCardSpringIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -4913,7 +4705,7 @@ html[data-eemts-theme="dark"] textarea:focus {
 
 @media (prefers-reduced-motion: reduce) {
 	.eemts-stagger-card,
-	.tab-pane.active.show {
+	.eemts-tab-pane.active {
 		animation: none !important;
 		transform: none !important;
 	}
@@ -4951,10 +4743,6 @@ body.admin-bar .eemts-top-shell {
 		width: auto;
 		max-width: 48vw;
 		padding: 4px;
-	}
-	.eemts-pill-nav .nav-link {
-		padding: 6px 12px;
-		font-size: 0.8rem;
 	}
 	.eemts-topbar-actions {
 		flex-wrap: nowrap;
@@ -5351,8 +5139,7 @@ html[data-eemts-theme="dark"] .eemts-exec-toast.is-danger {
 .eemts-lb-sort-btn,
 .eemts-seg-pill,
 .eemts-gauge-tab,
-.eemts-view-btn,
-.eemts-pill-nav .nav-link {
+.eemts-view-btn {
 	border-radius: 11px !important;
 }
 
@@ -5586,11 +5373,6 @@ html[data-eemts-theme="dark"] .eemts-gov-star-btn.is-featured {
 
 /* 2. Spatial Continuity Easing, Spring Physics & Tactile Micro-Interactions */
 
-.dropdown-menu.show {
-	animation: eemtsDropdownSpring 0.2s var(--ee-spring) both;
-	transform-origin: top right;
-}
-
 @keyframes eemtsDropdownSpring {
 	0%   { opacity: 0; transform: translateY(-6px) scale(0.97); }
 	100% { opacity: 1; transform: translateY(0) scale(1); }
@@ -5617,14 +5399,6 @@ html[data-eemts-theme="dark"] .eemts-gov-star-btn.is-featured {
 .eemts-podium-card:active,
 .eemts-mbn-item:active {
 	transform: scale(0.975) !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.dropdown-menu.show {
-		animation: none !important;
-		transition: none !important;
-		transform: none !important;
-	}
 }
 
 
@@ -5731,10 +5505,6 @@ html[data-eemts-theme="dark"] .eemts-gov-star-btn.is-featured {
 		justify-content: center !important;
 		width: auto !important;
 	}
-	.eemts-pill-nav .nav-link {
-		padding: 7px 14px !important;
-		font-size: 0.82rem !important;
-	}
 }
 
 @media (min-width: 1101px) and (max-width: 1280px) {
@@ -5743,10 +5513,6 @@ html[data-eemts-theme="dark"] .eemts-gov-star-btn.is-featured {
 		flex: 1 1 auto !important;
 		display: flex !important;
 		justify-content: center !important;
-	}
-	.eemts-pill-nav .nav-link {
-		padding: 7px 13px !important;
-		font-size: 0.82rem !important;
 	}
 }
 
@@ -6462,7 +6228,6 @@ html[data-eemts-theme="dark"] .eemts-cal-list-row {
 	border-radius: 14px !important;
 }
 
-.eemts-pill-nav .nav-link,
 .eemts-seg-pill,
 .eemts-view-btn,
 .eemts-filter-pill,
@@ -7064,10 +6829,6 @@ html.eemts-session-active #eemts-portal-footer {
 	line-height: 1.35;
 }
 
-.is-invalid {
-	border-color: rgba(194, 32, 38, 0.55) !important;
-}
-
 /* 2. Live Surface Pinning Pills on Primary Navigation Tabs */
 .eemts-tab-live-pill {
 	display: inline-flex;
@@ -7082,11 +6843,6 @@ html.eemts-session-active #eemts-portal-footer {
 	font-weight: 700;
 	background: var(--ee-blue-soft);
 	color: var(--ee-blue);
-}
-
-.nav-link.active .eemts-tab-live-pill {
-	background: rgba(255, 255, 255, 0.22);
-	color: #ffffff;
 }
 
 /* 3. Low-Data Mode Toggle & Tap-to-Load Media Placeholders */
@@ -7228,31 +6984,11 @@ html[data-eemts-theme="dark"] .eemts-filter-pill-accent {
 	border-color: #253452 !important;
 }
 
-/* 7. Mobile Responsive Tables (Sticky First Column on Record Tables + 44px Touch Targets) & Narrow Range Pill */
+/* 7. Mobile 44px touch targets. The sticky first column of record tables lives with the React table
+   wrapper (.eemts-ui-table-wrap) in frontend/src/styles.css. */
 @media (max-width: 767.98px) {
-	.table-responsive .eemts-airy-table th:first-child,
-	.table-responsive .eemts-airy-table td:first-child {
-		position: sticky;
-		left: 0;
-		z-index: 2;
-		background: var(--ee-surface);
-		box-shadow: 2px 0 6px rgba(16, 24, 40, 0.04);
-	}
-	/* Do not stick narrow Rank (#1) or wide Timestamp columns on Analytics/Admin tables */
-	.eemts-rx-analytics .table-responsive .eemts-airy-table th:first-child,
-	.eemts-rx-analytics .table-responsive .eemts-airy-table td:first-child,
-	.eemts-rx-admin .table-responsive .eemts-airy-table th:first-child,
-	.eemts-rx-admin .table-responsive .eemts-airy-table td:first-child {
-		position: static;
-		box-shadow: none;
-	}
-	html[data-eemts-theme="dark"] .table-responsive .eemts-airy-table th:first-child,
-	html[data-eemts-theme="dark"] .table-responsive .eemts-airy-table td:first-child {
-		background: #131c31;
-	}
-	.table-responsive .btn-sm,
-	.eemts-hfk-actions .btn-sm,
-	.eemts-offline-review-actions .btn-sm,
+	.eemts-hfk-actions .eemts-ui-btn,
+	.eemts-offline-review-actions .eemts-ui-btn,
 	.eemts-filter-toggle-btn,
 	.eemts-hero-cta-btn {
 		min-height: 44px;
@@ -7280,24 +7016,6 @@ html[data-eemts-theme="dark"] .eemts-filter-pill-accent {
 /* Dark-mode contrast (UI audit P0-11): links, text-only danger/success colours, alerts,
    shimmers, the tan callout and the pinned calendar button. Values from BRAND_TOKENS.md
    (dark --ee-blue and the dark tint table); filled badges and buttons keep their colours. */
-html[data-eemts-theme="dark"] {
-	--bs-link-color: #5896ff;
-	--bs-link-color-rgb: 88, 150, 255;
-	--bs-link-hover-color: #7aabff;
-	--bs-link-hover-color-rgb: 122, 171, 255;
-	--bs-secondary-color: #94a3b8;
-}
-
-html[data-eemts-theme="dark"] .btn-outline-danger {
-	background: #2a1518;
-	border-color: #5c2328 !important;
-	color: #f5a3a7 !important;
-}
-
-html[data-eemts-theme="dark"] .btn-outline-danger:hover,
-html[data-eemts-theme="dark"] .btn-outline-danger:focus-visible {
-	color: #ffffff !important;
-}
 
 html[data-eemts-theme="dark"] .eemts-skel {
 	background: linear-gradient(90deg, #18233c 25%, #253452 50%, #18233c 75%);
@@ -7331,9 +7049,8 @@ html[data-eemts-theme="dark"] .eemts-cal-pin-icon-btn.is-pinned {
 }
 
 /* Dark-mode contrast (UI audit P1-14): dark --ee-blue (#5896ff) is light, so white text on it
-   is 2.91:1. Filled blue badges and .bg-primary use the dark ink (#0f172a, 6.2:1) instead. */
-html[data-eemts-theme="dark"] .eemts-badge-blue,
-html[data-eemts-theme="dark"] .eemts-portal-body .bg-primary {
+   is 2.91:1. Filled blue badges use the dark ink (#0f172a, 6.2:1) instead. */
+html[data-eemts-theme="dark"] .eemts-badge-blue {
 	color: #0f172a !important;
 }
 
@@ -7391,12 +7108,4 @@ html[dir="rtl"] svg.lucide-arrow-left,
 html[dir="rtl"] svg.lucide-arrow-right,
 html[dir="rtl"] svg.lucide-arrow-up-right {
 	transform: scaleX(-1);
-}
-@media (max-width: 767.98px) {
-	html[dir="rtl"] .table-responsive .eemts-airy-table th:first-child,
-	html[dir="rtl"] .table-responsive .eemts-airy-table td:first-child {
-		left: auto;
-		right: 0;
-		box-shadow: -2px 0 6px rgba(16, 24, 40, 0.04);
-	}
 }
