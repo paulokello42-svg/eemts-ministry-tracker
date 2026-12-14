@@ -211,6 +211,7 @@ declare global {
 			nonce: string;
 			portalTitle?: string;
 			orgName?: string;
+			googleWorkspaceClientId?: string;
 			react?: { screens: string[]; available: boolean };
 		};
 		EEMTS_Auth?: EemtsAuth;

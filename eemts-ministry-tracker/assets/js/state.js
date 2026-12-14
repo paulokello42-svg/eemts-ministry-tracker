@@ -5200,6 +5200,7 @@
 
 
 	function startNdSetupWizard(ctx) {
+		emitLegacyEvent('eemts:auth-state', { mode: 'nd-wizard', context: ctx });
 		const esc = window.EEMTS_UI.escapeHtml;
 		const fName = (ctx.name || '').trim().split(/\s+/)[0] || '';
 		const nationName = ctx.ndSetupNation || (ctx.ndNations && ctx.ndNations[0]) || '';
@@ -5388,6 +5389,7 @@
 	}
 
 	function showIfwPendingGate(ctx) {
+		emitLegacyEvent('eemts:auth-state', { mode: 'ifw-pending', context: ctx });
 		const fName = (ctx.name || '').trim().split(/\s+/)[0] || '';
 		const info = ctx.pendingNdInfo || {};
 		const nat = info.nation || 'your nation';
@@ -5533,6 +5535,37 @@
 			drillNation: (nationName) => drilldownToNation(nationName),
 			showTab: (paneId) => showTabAction(paneId),
 			openStoriesView: (filterKind) => openStoriesViewAction(filterKind || 'all'),
+		},
+		auth: {
+			completeSession: async (res, opts = {}) => {
+				if (res && res.sessionToken) {
+					setStoredSessionToken(res.sessionToken, res);
+					await reloadBootReferenceData();
+				}
+				if (res && res.context) {
+					state.context = res.context;
+					sessionStorage.setItem('eemts_wall_advanced', '1');
+					if (!opts.skipRoute) {
+						routeContextEntry(res.context, { advanceWallSlide: true });
+					}
+				}
+			},
+			routeContext: (ctx) => {
+				if (!ctx) return;
+				state.context = ctx;
+				sessionStorage.setItem('eemts_wall_advanced', '1');
+				routeContextEntry(ctx, { advanceWallSlide: true });
+			},
+			completeNationSetup: (res) => {
+				if (res && res.context) state.context = res.context;
+				if (res && Array.isArray(res.programs)) state.programs = res.programs;
+				if (res && Array.isArray(res.allPrograms)) state.allPrograms = res.allPrograms;
+				populateSelectors();
+				sessionStorage.setItem('eemts_wall_advanced', '1');
+				enterPortal(state.context, { advanceWallSlide: true });
+			},
+			signOut: (reason = '') => performSignOut(reason),
+			passkeyRegistrationPayload: (cred, label) => passkeyRegistrationPayload(cred, label),
 		},
 	};
 
@@ -5709,6 +5742,7 @@
 				resetOtpLoginFields({ clearEmail: true, clearCode: true, showEmailStep: true });
 			}
 			document.getElementById('eemts-otp-box').style.display = 'block';
+			emitLegacyEvent('eemts:auth-state', { mode: 'ready' });
 
 			window.addEventListener('pageshow', () => {
 				if (!state.context && !hasUrlToken) {
@@ -6448,6 +6482,7 @@
 			const loader = document.getElementById('eemts-auth-loader');
 			if (loader) loader.style.display = 'none';
 			showAuthError(err.message || 'Failed to initialize EEMTS.');
+			emitLegacyEvent('eemts:auth-state', { mode: 'error', message: err.message || 'Failed to initialize EEMTS.' });
 		});
 	});
 })();

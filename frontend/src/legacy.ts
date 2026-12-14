@@ -21,6 +21,8 @@ export const LEGACY_EVENTS = {
 	governanceUpdated: 'eemts:governance-updated',
 	/** i18n.js fetched translations for text on React screens; re-render so tr() picks them up. */
 	translationsUpdated: 'eemts:translations-updated',
+	/** Auth gate lifecycle transitions from state.js (ready, nd-wizard, ifw-pending, error). */
+	authState: 'eemts:auth-state',
 } as const;
 
 /** Not a data change: the global Year / From filter asks the calendar to show a date (detail: { target }). */
@@ -148,6 +150,14 @@ export interface LegacyActions {
 	openStoriesView(filterKind: 'all' | 'workshop' | 'implementation'): void;
 }
 
+export interface LegacyAuthBridge {
+	completeSession(res: Record<string, unknown>, opts?: { skipRoute?: boolean }): Promise<void>;
+	routeContext(ctx: Record<string, unknown>): void;
+	completeNationSetup(res: Record<string, unknown>): void;
+	signOut(reason?: string): void;
+	passkeyRegistrationPayload(cred: unknown, label: string): Record<string, unknown>;
+}
+
 export interface LegacyBridge {
 	getState(): LegacyState;
 	apiFetch<T = unknown>(path: string, options?: ApiFetchOptions): Promise<T>;
@@ -162,6 +172,7 @@ export interface LegacyBridge {
 	/** The analytics input for the current scope, program and timeframe. */
 	getAnalyticsInput(): AnalyticsInput;
 	actions: LegacyActions;
+	auth?: LegacyAuthBridge;
 }
 
 export function getLegacy(): LegacyBridge {

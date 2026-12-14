@@ -5,6 +5,7 @@
  * enabled for the page, so with no screens enabled the portal is byte-for-byte the legacy app.
  */
 import './styles.css';
+import { mountAuthGate } from './auth/AuthGate';
 import { mountGreetingFilterBar } from './chrome/GreetingFilterBar';
 import { mountMobileBottomNav } from './chrome/MobileBottomNav';
 import { mountPortalFooter } from './chrome/PortalFooter';
@@ -25,6 +26,7 @@ if (formsOn) mountForms();
 if (mounted.length > 0 || formsOn) {
 	mountConfirm();
 	mountOverlays();
+	mountAuthGate();
 	mountTopNavbar();
 	mountGreetingFilterBar();
 	mountStickyScopeBar();
