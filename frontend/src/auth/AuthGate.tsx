@@ -881,7 +881,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 		return (
 			<WelcomeScreen
 				returning={returningDevice}
-				logoUrl={customDarkLogoUrl}
+				logoUrl={activeAuthLogoUrl}
 				onContinue={handleWelcomeContinue}
 				exiting={welcomeExiting}
 			/>

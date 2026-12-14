@@ -296,6 +296,17 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 		expect(container.querySelectorAll('a')).toHaveLength(0);
 		expect(screen.queryByText(/About/i)).toBeNull();
 
+		// Radial splash curtain and decorative hero stage are strictly aria-hidden, and CTA uses EEMTS primary button brand class
+		const splash = container.querySelector('.eemts-welcome-splash');
+		const hero = container.querySelector('.eemts-welcome-hero');
+		expect(splash?.getAttribute('aria-hidden')).toBe('true');
+		expect(hero?.getAttribute('aria-hidden')).toBe('true');
+		expect(hero?.getAttribute('translate')).toBe('no');
+		expect(container.querySelectorAll('.eemts-welcome-card')).toHaveLength(2);
+		expect(container.querySelectorAll('.eemts-welcome-medallion')).toHaveLength(5);
+		expect(container.querySelector('.eemts-welcome-pill')).not.toBeNull();
+		expect(screen.getByRole('button', { name: /Get Started/ }).classList.contains('eemts-btn-primary')).toBe(true);
+
 		// Translated copy without "EE stories" draws no gold underline
 		cleanup();
 		window.EEMTS_I18N = {
