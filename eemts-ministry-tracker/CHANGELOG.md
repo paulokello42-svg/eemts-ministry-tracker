@@ -2,6 +2,16 @@
 
 **Author:** Paul Okello
 
+## [6.9.4] - 2026-12-14
+### Official EEMTS icons and safer release ZIPs
+- **1. Official icons (`assets/icons/`):**
+  - The 7 bundled icons are now the official EEMTS set: a 64×64 badge (favicon and email badge), 250×250 light and dark emblems and logos, and 192×192 / 512×512 app icons for phone home-screen installs. File names are unchanged.
+  - The version bump renames the offline cache and changes the `?ver=` on the portal and WP Admin icon URLs, so browsers load the new icons instead of cached ones. Phones that already installed the app update its home-screen icon on their own schedule.
+- **2. Release ZIP checks (`bin/build-plugin-zip.php`, development only):**
+  - Fixes the `PCLZIP_ERR_BAD_FORMAT (-10) : Invalid archive structure` upload error, which came from replacing icons inside a finished ZIP. To change icons, overwrite the files in `assets/icons/` and run `composer build:zip`.
+  - The build checks the icons first: the 7 exact file names, real PNG files, a square badge, and app icons of exactly 192×192 and 512×512. It names any file that fails.
+  - Before saving the ZIP, the build checks it the way WordPress will unpack it: ZipArchive's strict consistency check, a PclZip-style header walk, and a byte-for-byte read-back of every file. A ZIP that fails is deleted instead of shipped.
+
 ## [6.9.3] - 2026-12-14
 ### Animated Welcome Screen Before Sign-In
 - **1. Full-screen animated welcome screen (`frontend/src/auth/welcome.ts`, `WelcomeScreen.tsx`, `AuthGate.tsx`, `mountAuthGate.tsx`, `styles.css`):**
