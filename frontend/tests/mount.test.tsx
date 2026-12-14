@@ -83,4 +83,32 @@ describe('mountScreens', () => {
 		expect(pane.querySelector(`[${ROOT_ATTR}]`)).toBeNull();
 		expect(pane.textContent).toBe('Legacy workshops table');
 	});
+
+	it('defers rendering inactive .tab-pane screens until the tab becomes active', async () => {
+		const renderSpy = vi.fn();
+		function LazyStories() {
+			renderSpy();
+			return <p>React lazy stories</p>;
+		}
+		document.body.innerHTML = `
+			<div id="pane-workshops" class="tab-pane active"><div class="legacy">Legacy workshops</div></div>
+			<div id="pane-stories" class="tab-pane"><div class="legacy">Legacy stories</div></div>`;
+
+		act(() => {
+			mounted = mountScreens(['workshops', 'stories'], { workshops: WorkshopsScreen, stories: LazyStories });
+		});
+
+		// Active tab mounts immediately; inactive .tab-pane defers until first open
+		expect(document.getElementById('pane-workshops')!.textContent).toContain('React workshops');
+		expect(renderSpy).not.toHaveBeenCalled();
+		expect(document.getElementById('pane-stories')!.textContent).not.toContain('React lazy stories');
+
+		// Activating the tab mounts the deferred screen cleanly
+		await act(async () => {
+			document.getElementById('pane-stories')!.classList.add('active');
+			await Promise.resolve();
+		});
+		expect(renderSpy).toHaveBeenCalled();
+		expect(document.getElementById('pane-stories')!.textContent).toContain('React lazy stories');
+	});
 });

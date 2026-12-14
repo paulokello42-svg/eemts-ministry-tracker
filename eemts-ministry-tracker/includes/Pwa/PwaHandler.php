@@ -155,7 +155,6 @@ class PwaHandler {
 			EEMTS_PLUGIN_URL . 'assets/css/eemts-portal.min.css?ver=' . $ver,
 			EEMTS_PLUGIN_URL . 'assets/icons/eemts-icon-192.png',
 			EEMTS_PLUGIN_URL . 'assets/icons/eemts-icon-512.png',
-			'https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js',
 			'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
 		];
 		foreach ( $js_files as $jf ) {

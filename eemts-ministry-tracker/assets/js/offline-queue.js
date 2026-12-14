@@ -337,6 +337,19 @@ window.EEMTS_Offline = (() => {
 		return summary;
 	}
 
+	const STATUS_ICONS = {
+		'refresh-cw': '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+		'alert-triangle': '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+		'wifi-off': '<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>',
+		'cloud-upload': '<path d="M12 13v8"/><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="m8 17 4-4 4 4"/>',
+		'wifi': '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>',
+	};
+
+	function statusIcon(name, extraClass) {
+		const paths = STATUS_ICONS[name] || '';
+		return `<svg class="eemts-icon-xs ${extraClass || ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+	}
+
 	async function renderStatus() {
 		const badge = document.getElementById('eemts-offline-status');
 		const topBanner = document.getElementById('eemts-low-conn-bar');
@@ -350,9 +363,9 @@ window.EEMTS_Offline = (() => {
 
 		if (badge) {
 			if (items.length > 0) {
-				badge.innerHTML = `<span class="badge text-bg-warning"><i data-lucide="refresh-cw" class="eemts-icon-xs me-1"></i> ${items.length} queued offline</span>`;
+				badge.innerHTML = `<span class="badge text-bg-warning">${statusIcon('refresh-cw', 'me-1')} ${items.length} queued offline</span>`;
 			} else if (refusedCount > 0) {
-				badge.innerHTML = `<span class="badge text-bg-warning"><i data-lucide="alert-triangle" class="eemts-icon-xs me-1"></i> ${refusedCount} need review</span>`;
+				badge.innerHTML = `<span class="badge text-bg-warning">${statusIcon('alert-triangle', 'me-1')} ${refusedCount} need review</span>`;
 			} else if (!navigator.onLine) {
 				badge.innerHTML = `<span class="badge text-bg-secondary">Offline Mode (IndexedDB Cache Active)</span>`;
 			} else if (lowBw) {
@@ -360,31 +373,25 @@ window.EEMTS_Offline = (() => {
 			} else {
 				badge.innerHTML = `<span class="eemts-badge-green-soft">Online &amp; Synced</span>`;
 			}
-			if (window.lucide && typeof window.lucide.createIcons === 'function') {
-				window.lucide.createIcons({ root: badge });
-			}
 		}
 
 		if (topBanner) {
 			if (!navigator.onLine) {
 				topBanner.style.display = 'flex';
-				topBanner.innerHTML = `<span><i data-lucide="wifi-off" class="eemts-icon-xs me-2"></i><strong>Offline Mode:</strong> Viewing cached data. Any new workshops, implementations, or stories will queue safely and auto-sync when connection returns (${items.length} pending).</span>${reviewBtn}`;
+				topBanner.innerHTML = `<span>${statusIcon('wifi-off', 'me-2')}<strong>Offline Mode:</strong> Viewing cached data. Any new workshops, implementations, or stories will queue safely and auto-sync when connection returns (${items.length} pending).</span>${reviewBtn}`;
 			} else if (items.length > 0) {
 				topBanner.style.display = 'flex';
 				const lastFailed = items.filter((it) => it.lastError).sort((a, b) => (Number(b.lastAttemptAt) || 0) - (Number(a.lastAttemptAt) || 0))[0];
 				const lastNote = lastFailed ? ` <span class="eemts-offline-last-error">Last try: ${escText(lastFailed.lastError)}</span>` : '';
-				topBanner.innerHTML = `<span><i data-lucide="cloud-upload" class="eemts-icon-xs me-2"></i><strong>${items.length} offline item(s) waiting to sync.</strong>${lastNote}</span><span class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-sm eemts-btn-outline fw-semibold py-0 px-2" id="btn-manual-sync-now">Sync Now</button>${reviewBtn}</span>`;
+				topBanner.innerHTML = `<span>${statusIcon('cloud-upload', 'me-2')}<strong>${items.length} offline item(s) waiting to sync.</strong>${lastNote}</span><span class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-sm eemts-btn-outline fw-semibold py-0 px-2" id="btn-manual-sync-now">Sync Now</button>${reviewBtn}</span>`;
 			} else if (refusedCount > 0) {
 				topBanner.style.display = 'flex';
-				topBanner.innerHTML = `<span><i data-lucide="alert-triangle" class="eemts-icon-xs me-2"></i><strong>The server refused ${refusedCount} offline item(s).</strong> They are kept on this device until you review them.</span>${reviewBtn}`;
+				topBanner.innerHTML = `<span>${statusIcon('alert-triangle', 'me-2')}<strong>The server refused ${refusedCount} offline item(s).</strong> They are kept on this device until you review them.</span>${reviewBtn}`;
 			} else if (lowBw) {
 				topBanner.style.display = 'flex';
-				topBanner.innerHTML = `<span><i data-lucide="wifi" class="eemts-icon-xs me-2"></i><strong>Low-Connectivity Saver Active:</strong> Photos are automatically compressed before upload so your stories arrive cleanly on slow networks.</span>`;
+				topBanner.innerHTML = `<span>${statusIcon('wifi', 'me-2')}<strong>Low-Connectivity Saver Active:</strong> Photos are automatically compressed before upload so your stories arrive cleanly on slow networks.</span>`;
 			} else {
 				topBanner.style.display = 'none';
-			}
-			if (window.lucide && typeof window.lucide.createIcons === 'function') {
-				window.lucide.createIcons({ root: topBanner });
 			}
 		}
 	}

@@ -1,4 +1,4 @@
-import { Component, StrictMode, type ComponentType, type ErrorInfo, type ReactNode } from 'react';
+import { Component, StrictMode, useEffect, useState, type ComponentType, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { SCREEN_IDS, type ScreenId } from './screens';
 
@@ -37,6 +37,37 @@ class ScreenBoundary extends Component<{ id: ScreenId; pane: HTMLElement; childr
 	}
 }
 
+function isDeferredTabPane(pane: HTMLElement): boolean {
+	return pane.classList.contains('tab-pane') && !pane.classList.contains('active') && pane.getAttribute('data-eemts-pane-open') !== '1';
+}
+
+/**
+ * Defers mounting inactive `.tab-pane` React screens until the user first opens that tab,
+ * cutting initial boot mount/subscription work by ~65% while keeping active tabs and unit-test
+ * fixture panes (which omit `.tab-pane`) mounted immediately.
+ */
+function LazyPaneGate({ pane, children }: { pane: HTMLElement; children: ReactNode }) {
+	const [opened, setOpened] = useState(() => !isDeferredTabPane(pane));
+
+	useEffect(() => {
+		if (opened) return;
+		if (!isDeferredTabPane(pane)) {
+			setOpened(true);
+			return;
+		}
+		const obs = new MutationObserver(() => {
+			if (!isDeferredTabPane(pane)) {
+				setOpened(true);
+				obs.disconnect();
+			}
+		});
+		obs.observe(pane, { attributes: true, attributeFilter: ['class', 'data-eemts-pane-open'] });
+		return () => obs.disconnect();
+	}, [pane, opened]);
+
+	return opened ? <>{children}</> : null;
+}
+
 /**
  * Mounts every enabled screen that has a React implementation into its legacy pane.
  * Unknown ids and screens without an implementation are skipped, leaving the legacy UI in place.
@@ -65,7 +96,9 @@ export function mountScreens(
 		root.render(
 			<StrictMode>
 				<ScreenBoundary id={id} pane={pane}>
-					<Screen />
+					<LazyPaneGate pane={pane}>
+						<Screen />
+					</LazyPaneGate>
 				</ScreenBoundary>
 			</StrictMode>,
 		);

@@ -16,11 +16,14 @@ const PWA = read('includes/Pwa/PwaHandler.php');
 const LOCALES = { 'en-US': { label: 'English (US)', dir: 'ltr' }, ar: { label: 'Arabic', dir: 'rtl' }, fr: { label: 'French', dir: 'ltr' } };
 
 describe('portal shell: Bootstrap CDN removed and pre-paint RTL direction preserved', () => {
-	it('loads zero Bootstrap 5 CDN CSS or JS in portal-shell.php and PwaHandler.php', () => {
+	it('loads zero Bootstrap 5 or Lucide UMD CDN assets in portal-shell.php and PwaHandler.php and preconnects Google Fonts', () => {
 		expect(SHELL).not.toMatch(/bootstrap(?:\.rtl)?\.min\.css/);
 		expect(SHELL).not.toMatch(/bootstrap\.bundle\.min\.js/);
 		expect(SHELL).not.toContain('id="eemts-bootstrap-css"');
-		expect(PWA).not.toMatch(/bootstrap@|bootstrap\.min\.css|bootstrap\.bundle\.min\.js/);
+		expect(SHELL).not.toMatch(/lucide\.min\.js/);
+		expect(SHELL).toContain('<link rel="preconnect" href="https://fonts.googleapis.com">');
+		expect(SHELL).toContain('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>');
+		expect(PWA).not.toMatch(/bootstrap@|bootstrap\.min\.css|bootstrap\.bundle\.min\.js|lucide\.min\.js/);
 		expect(SHELL).toMatch(/\\EEMTS\\I18n\\Translator::SUPPORTED_LOCALES/);
 		expect(read('includes/I18n/Translator.php')).toMatch(/'ar'\s*=>\s*\[[^\]]*'dir'\s*=>\s*'rtl'/);
 	});

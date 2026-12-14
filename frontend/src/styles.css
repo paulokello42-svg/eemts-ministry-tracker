@@ -1522,4 +1522,15 @@ body.eemts-portal-body.eemts-ui-scroll-lock {
 	position: relative;
 }
 
+/* Rendering containment for long feeds and tables: browser skips off-screen story card
+   layout/paint and isolates row/card reflows inside their own subtree. */
+.eemts-portal-body .eemts-story-card {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 320px;
+}
+.eemts-portal-body .eemts-cal-event-card,
+.eemts-portal-body .eemts-airy-table tbody tr {
+	contain: layout style;
+}
+
 @tailwind utilities;

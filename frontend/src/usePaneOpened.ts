@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const isActive = (el: HTMLElement | null): boolean => !el || el.classList.contains('active');
+const isActive = (el: HTMLElement | null): boolean => !el || el.classList.contains('active') || el.getAttribute('data-eemts-pane-open') === '1';
 
 /**
  * True once the portal tab `#pane-<id>` has been shown (Bootstrap adds `active`),
@@ -25,7 +25,7 @@ export function usePaneOpened(id: string): boolean {
 				observer.disconnect();
 			}
 		});
-		observer.observe(el!, { attributes: true, attributeFilter: ['class'] });
+		observer.observe(el!, { attributes: true, attributeFilter: ['class', 'data-eemts-pane-open'] });
 		return () => observer.disconnect();
 	}, [id, opened]);
 

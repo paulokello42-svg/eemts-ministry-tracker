@@ -276,4 +276,27 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, StickyScop
 		});
 		expect(screen.queryByRole('button', { name: /Install App/ })).toBeNull();
 	});
+
+	it('isolates the 1s WorldClockControl timer so TopNavbar never re-renders every second', () => {
+		vi.useFakeTimers();
+		try {
+			const legacy = makeLegacy({
+				context: { name: 'Grace Mwangi', role: 'National Director', isAdmin: true },
+				workshops: [{ status: 'Scheduled' }],
+			});
+			const getStateSpy = vi.spyOn(legacy.bridge, 'getState');
+			window.EEMTS_Legacy = legacy.bridge;
+
+			render(<TopNavbar />);
+			const callsAfterMount = getStateSpy.mock.calls.length;
+
+			// Advance 5 seconds — WorldClockControl ticks 5 times internally without re-rendering TopNavbar
+			act(() => {
+				vi.advanceTimersByTime(5000);
+			});
+			expect(getStateSpy.mock.calls.length).toBe(callsAfterMount);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });

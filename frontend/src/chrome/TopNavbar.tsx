@@ -4,7 +4,7 @@
  * theme/low-data toggles, language popover, notifications popover, and user profile menu.
  * 0 Bootstrap classes; 0 Bootstrap JS; strict BRAND_TOKENS.md compliance.
  */
-import { Component, StrictMode, useCallback, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
+import { Component, memo, StrictMode, useCallback, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Icon } from '../components/Icon';
 import { tr } from '../i18n';
@@ -63,11 +63,90 @@ function readDismissedNotifs(): string[] {
 	}
 }
 
+const WorldClockControl = memo(function WorldClockControl({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
+	const [now, setNow] = useState<Date>(() => new Date());
+
+	useEffect(() => {
+		let id: number | null = null;
+		const start = () => {
+			if (id !== null) return;
+			id = window.setInterval(() => {
+				if (!document.hidden) setNow(new Date());
+			}, 1000);
+		};
+		const stop = () => {
+			if (id !== null) {
+				window.clearInterval(id);
+				id = null;
+			}
+		};
+		const onVis = () => {
+			if (document.hidden) {
+				stop();
+			} else {
+				setNow(new Date());
+				start();
+			}
+		};
+		if (!document.hidden) start();
+		document.addEventListener('visibilitychange', onVis);
+		return () => {
+			stop();
+			document.removeEventListener('visibilitychange', onVis);
+		};
+	}, []);
+
+	const offMin = -now.getTimezoneOffset();
+	const sign = offMin >= 0 ? '+' : '-';
+	const tzChip = `GMT${sign}${Math.floor(Math.abs(offMin) / 60)}`;
+	const localClockStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+
+	return (
+		<div className="eemts-ui-menu-anchor">
+			<button
+				type="button"
+				className="eemts-chip-pill eemts-clock-btn tw-border tw-border-eemts-border"
+				aria-expanded={isOpen}
+				title="Live Local & World Time"
+				aria-label="Live Local and World Time"
+				onClick={onToggle}
+			>
+				<Icon name="clock" className="eemts-icon-sm" />
+				<span className="tw-hidden md:tw-inline eemts-tabular">{localClockStr}</span>
+				<span className="eemts-tz-tag tw-hidden md:tw-inline">{tzChip}</span>
+			</button>
+			{isOpen && (
+				<div className="eemts-ui-menu is-end is-open eemts-dropdown-menu eemts-clock-menu tw-p-3 tw-mt-2" style={{ minWidth: 255 }}>
+					<div className="eemts-ui-small tw-font-bold eemts-text-blue tw-mb-2 tw-flex tw-items-center tw-gap-1">
+						<Icon name="globe" />
+						<span>Global EE World Clock</span>
+					</div>
+					<div className="eemts-ui-small tw-flex tw-flex-col tw-gap-1">
+						{WORLD_HUBS.map((h) => {
+							let tStr = '--:--';
+							try {
+								tStr = now.toLocaleTimeString([], { timeZone: h.tz, hour: '2-digit', minute: '2-digit', hour12: true });
+							} catch {
+								// ignore unsupported tz
+							}
+							return (
+								<div key={h.tz} className="tw-flex tw-justify-between tw-py-1 tw-border-b tw-border-eemts-border">
+									<span className="tw-text-eemts-muted">{h.label}</span>
+									<strong className="tw-text-eemts-text eemts-tabular">{tStr}</strong>
+								</div>
+							);
+						})}
+					</div>
+				</div>
+			)}
+		</div>
+	);
+});
+
 export function TopNavbar({ customLogoUrl = '' }: { customLogoUrl?: string }) {
 	const state = useLegacyState((s) => s);
 	const activeTab = useActivePortalTab();
 	const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
-	const [now, setNow] = useState<Date>(() => new Date());
 	const [isDark, setIsDark] = useState<boolean>(() => document.documentElement.getAttribute('data-eemts-theme') === 'dark');
 	const [lowData, setLowData] = useState<boolean>(() => {
 		try {
@@ -93,10 +172,8 @@ export function TopNavbar({ customLogoUrl = '' }: { customLogoUrl?: string }) {
 
 	const actionsRef = useRef<HTMLDivElement>(null);
 
-	// Tick live world clock every second
-	useEffect(() => {
-		const id = window.setInterval(() => setNow(new Date()), 1000);
-		return () => window.clearInterval(id);
+	const handleToggleClock = useCallback(() => {
+		setOpenMenu((m) => (m === 'clock' ? null : 'clock'));
 	}, []);
 
 	// Sync theme, online status, low-data class, and locale events
@@ -196,17 +273,6 @@ export function TopNavbar({ customLogoUrl = '' }: { customLogoUrl?: string }) {
 	const activeNotifs = useMemo(
 		() => notifs.filter((n) => !n.id || !dismissedIds.includes(n.id)),
 		[notifs, dismissedIds],
-	);
-
-	const tzChip = useMemo(() => {
-		const offMin = -now.getTimezoneOffset();
-		const sign = offMin >= 0 ? '+' : '-';
-		return `GMT${sign}${Math.floor(Math.abs(offMin) / 60)}`;
-	}, [now]);
-
-	const localClockStr = useMemo(
-		() => now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }),
-		[now],
 	);
 
 	const locales = useMemo(() => readLocalesFromSelect(), [openMenu, locale]);
@@ -364,45 +430,8 @@ export function TopNavbar({ customLogoUrl = '' }: { customLogoUrl?: string }) {
 
 			{/* Right: Action Controls + Avatar Menu */}
 			<div className="eemts-topbar-actions" ref={actionsRef}>
-				{/* World Clock */}
-				<div className="eemts-ui-menu-anchor">
-					<button
-						type="button"
-						className="eemts-chip-pill eemts-clock-btn tw-border tw-border-eemts-border"
-						aria-expanded={openMenu === 'clock'}
-						title="Live Local & World Time"
-						aria-label="Live Local and World Time"
-						onClick={() => setOpenMenu((m) => (m === 'clock' ? null : 'clock'))}
-					>
-						<Icon name="clock" className="eemts-icon-sm" />
-						<span className="tw-hidden md:tw-inline eemts-tabular">{localClockStr}</span>
-						<span className="eemts-tz-tag tw-hidden md:tw-inline">{tzChip}</span>
-					</button>
-					{openMenu === 'clock' && (
-						<div className="eemts-ui-menu is-end is-open eemts-dropdown-menu eemts-clock-menu tw-p-3 tw-mt-2" style={{ minWidth: 255 }}>
-							<div className="eemts-ui-small tw-font-bold eemts-text-blue tw-mb-2 tw-flex tw-items-center tw-gap-1">
-								<Icon name="globe" />
-								<span>Global EE World Clock</span>
-							</div>
-							<div className="eemts-ui-small tw-flex tw-flex-col tw-gap-1">
-								{WORLD_HUBS.map((h) => {
-									let tStr = '--:--';
-									try {
-										tStr = now.toLocaleTimeString([], { timeZone: h.tz, hour: '2-digit', minute: '2-digit', hour12: true });
-									} catch {
-										// ignore unsupported tz
-									}
-									return (
-										<div key={h.tz} className="tw-flex tw-justify-between tw-py-1 tw-border-b tw-border-eemts-border">
-											<span className="tw-text-eemts-muted">{h.label}</span>
-											<strong className="tw-text-eemts-text eemts-tabular">{tStr}</strong>
-										</div>
-									);
-								})}
-							</div>
-						</div>
-					)}
-				</div>
+				{/* World Clock (isolated leaf so 1s ticks never re-render TopNavbar) */}
+				<WorldClockControl isOpen={openMenu === 'clock'} onToggle={handleToggleClock} />
 
 				{/* Low-Data Mode Toggle */}
 				<button

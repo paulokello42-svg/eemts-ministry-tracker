@@ -23,26 +23,46 @@ export function StickyScopeBar() {
 		const bar = document.getElementById('eemts-sticky-scope-bar');
 		if (!bar) return;
 
+		let topbarH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eemts-topbar-h')) || 66;
+		let rafId = 0;
+
+		const setDisplay = (next: 'block' | 'none') => {
+			if (bar.style.display !== next) bar.style.display = next;
+		};
+
 		const syncVisibility = () => {
 			const filterWrap =
 				document.querySelector<HTMLElement>('[data-eemts-react-filter-bar]') ||
 				document.getElementById('eemts-main-filter-bar-wrap');
 			const filterStuck = Boolean(filterWrap?.classList.contains('is-mobile-stuck'));
 			if (HIDDEN_TABS.has(activeTab) || filterStuck || !filterWrap || filterWrap.offsetParent === null) {
-				bar.style.display = 'none';
+				setDisplay('none');
 				return;
 			}
-			const topbarH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eemts-topbar-h')) || 66;
 			const rect = filterWrap.getBoundingClientRect();
-			bar.style.display = rect.bottom < topbarH ? 'block' : 'none';
+			setDisplay(rect.bottom < topbarH ? 'block' : 'none');
+		};
+
+		const onScroll = () => {
+			if (rafId) return;
+			rafId = window.requestAnimationFrame(() => {
+				rafId = 0;
+				syncVisibility();
+			});
+		};
+
+		const onResize = () => {
+			topbarH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eemts-topbar-h')) || 66;
+			onScroll();
 		};
 
 		syncVisibility();
-		window.addEventListener('scroll', syncVisibility, { passive: true });
-		window.addEventListener('resize', syncVisibility, { passive: true });
+		window.addEventListener('scroll', onScroll, { passive: true });
+		window.addEventListener('resize', onResize, { passive: true });
 		return () => {
-			window.removeEventListener('scroll', syncVisibility);
-			window.removeEventListener('resize', syncVisibility);
+			if (rafId) window.cancelAnimationFrame(rafId);
+			window.removeEventListener('scroll', onScroll);
+			window.removeEventListener('resize', onResize);
 		};
 	}, [activeTab]);
 

@@ -73,6 +73,8 @@
 	};
 
 	function startClock() {
+		const topNav = document.getElementById('eemts-top-navbar');
+		if (topNav && topNav.classList.contains('eemts-react-owned')) return;
 		const el = document.getElementById('eemts-clock');
 		const tzEl = document.getElementById('eemts-tz-chip');
 		const worldEl = document.getElementById('eemts-world-clocks');
@@ -91,7 +93,17 @@
 			{ label: 'Asia (Singapore)', tz: 'Asia/Singapore' },
 			{ label: 'Oceania (Sydney)', tz: 'Australia/Sydney' },
 		];
+		let timerId = null;
 		const tick = () => {
+			const nav = document.getElementById('eemts-top-navbar');
+			if (nav && nav.classList.contains('eemts-react-owned')) {
+				if (timerId !== null) {
+					clearInterval(timerId);
+					timerId = null;
+				}
+				return;
+			}
+			if (document.hidden) return;
 			const now = new Date();
 			if (el) el.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
 			if (worldEl) {
@@ -103,7 +115,7 @@
 			}
 		};
 		tick();
-		setInterval(tick, 1000);
+		timerId = setInterval(tick, 1000);
 	}
 
 	function applyPortalTheme(theme) {

@@ -134,6 +134,8 @@ export function GreetingFilterBar() {
 	// Mobile-only directional sticky filter bar (CLAUDE.md §3C: <768px, multi-nation scope, eligible tabs)
 	useEffect(() => {
 		let lastY = window.scrollY || 0;
+		let topbarH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eemts-topbar-h')) || 66;
+		let rafId = 0;
 		const eligibleTabs = new Set(['analytics', 'workshops', 'implementations', 'restocks']);
 
 		const sync = () => {
@@ -146,7 +148,6 @@ export function GreetingFilterBar() {
 			}
 			const sentinel = sentinelRef.current;
 			if (!sentinel) return;
-			const topbarH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eemts-topbar-h')) || 66;
 			const pastRest = sentinel.getBoundingClientRect().top < topbarH - 6;
 			if (!pastRest) {
 				setMobileSticky('rest');
@@ -160,12 +161,26 @@ export function GreetingFilterBar() {
 			lastY = curY;
 		};
 
+		const onScroll = () => {
+			if (rafId) return;
+			rafId = window.requestAnimationFrame(() => {
+				rafId = 0;
+				sync();
+			});
+		};
+
+		const onResize = () => {
+			topbarH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eemts-topbar-h')) || 66;
+			onScroll();
+		};
+
 		sync();
-		window.addEventListener('scroll', sync, { passive: true });
-		window.addEventListener('resize', sync, { passive: true });
+		window.addEventListener('scroll', onScroll, { passive: true });
+		window.addEventListener('resize', onResize, { passive: true });
 		return () => {
-			window.removeEventListener('scroll', sync);
-			window.removeEventListener('resize', sync);
+			if (rafId) window.cancelAnimationFrame(rafId);
+			window.removeEventListener('scroll', onScroll);
+			window.removeEventListener('resize', onResize);
 		};
 	}, [activeTab, state.activeNation, drawerOpen]);
 

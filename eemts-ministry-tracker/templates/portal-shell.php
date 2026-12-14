@@ -87,6 +87,8 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 			} catch (e) {}
 		})();
 	</script>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 	<link href="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/css/eemts-portal.min.css?ver=' . EEMTS_VERSION ); ?>" rel="stylesheet">
 	<?php echo \EEMTS\Frontend\ReactScreens::style_tag(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_url(); '' unless a React screen is enabled. ?>
@@ -2632,7 +2634,6 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</footer>
 
 	<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
-	<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" integrity="sha384-hJnF5AwidE18GSWTAGHv3ByzzvfNZ1Tcx5y1UUV3WkauuMCEzBJBMSwSt/PUPXnM" crossorigin="anonymous"></script>
 	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/ui.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
 	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/i18n.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
 	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/identity-wall.min.js?ver=' . EEMTS_VERSION ); ?>"></script>

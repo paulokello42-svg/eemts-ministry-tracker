@@ -206,8 +206,29 @@ export function IdentityWallCard() {
 
 	useEffect(() => {
 		if (paused) return undefined;
-		const id = window.setInterval(() => step(1), AUTOPLAY_MS);
-		return () => window.clearInterval(id);
+		let id: number | null = null;
+		const start = () => {
+			if (id !== null) return;
+			id = window.setInterval(() => {
+				if (!document.hidden) step(1);
+			}, AUTOPLAY_MS);
+		};
+		const stop = () => {
+			if (id !== null) {
+				window.clearInterval(id);
+				id = null;
+			}
+		};
+		const onVis = () => {
+			if (document.hidden) stop();
+			else start();
+		};
+		if (!document.hidden) start();
+		document.addEventListener('visibilitychange', onVis);
+		return () => {
+			stop();
+			document.removeEventListener('visibilitychange', onVis);
+		};
 	}, [paused, step]);
 
 	const handleTouchStart = (e: TouchEvent<HTMLElement>) => {
