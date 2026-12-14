@@ -100,7 +100,7 @@ function eemts_zip_read_version( string $plugin_dir ): string {
 /**
  * Builds the ZIP and returns its path. Throws on any problem (nothing is left half-written).
  */
-function eemts_zip_build( string $plugin_dir, string $out_dir, int $expected = EEMTS_ZIP_EXPECTED_FILES ): string {
+function eemts_zip_build( string $plugin_dir, string $out_dir, int $expected = EEMTS_ZIP_EXPECTED_FILES, bool $flat = false ): string {
 	if ( ! class_exists( ZipArchive::class ) ) {
 		throw new RuntimeException( 'The PHP zip extension is required.' );
 	}
@@ -118,16 +118,28 @@ function eemts_zip_build( string $plugin_dir, string $out_dir, int $expected = E
 	if ( ! is_dir( $out_dir ) && ! mkdir( $out_dir, 0775, true ) && ! is_dir( $out_dir ) ) {
 		throw new RuntimeException( "Cannot create output directory {$out_dir}" );
 	}
-	$zip_path = rtrim( $out_dir, '/\\' ) . '/' . EEMTS_ZIP_PLUGIN_SLUG . '-v' . eemts_zip_read_version( $plugin_dir ) . '.zip';
+	$zip_name = $flat
+		? EEMTS_ZIP_PLUGIN_SLUG . '.zip'
+		: EEMTS_ZIP_PLUGIN_SLUG . '-v' . eemts_zip_read_version( $plugin_dir ) . '.zip';
+	$zip_path = rtrim( $out_dir, '/\\' ) . '/' . $zip_name;
 	$tmp_path = $zip_path . '.tmp';
 	@unlink( $tmp_path );
+
+	if ( $flat ) {
+		$prefix     = EEMTS_ZIP_PLUGIN_SLUG . '/';
+		$flat_files = [];
+		foreach ( $files as $entry => $abs ) {
+			$flat_files[ substr( $entry, strlen( $prefix ) ) ] = $abs;
+		}
+		$files = $flat_files;
+	}
 
 	$zip = new ZipArchive();
 	if ( true !== $zip->open( $tmp_path, ZipArchive::CREATE | ZipArchive::OVERWRITE ) ) {
 		throw new RuntimeException( "Cannot write {$tmp_path}" );
 	}
 	// Emit explicit forward-slash directory entries first (0755) for maximum WordPress / ZipArchive / PclZip compatibility.
-	$dirs = [ EEMTS_ZIP_PLUGIN_SLUG => true ];
+	$dirs = $flat ? [] : [ EEMTS_ZIP_PLUGIN_SLUG => true ];
 	foreach ( array_keys( $files ) as $entry ) {
 		$dir = dirname( $entry );
 		while ( '' !== $dir && '.' !== $dir && ! isset( $dirs[ $dir ] ) ) {
@@ -158,13 +170,16 @@ function eemts_zip_build( string $plugin_dir, string $out_dir, int $expected = E
 if ( PHP_SAPI === 'cli' && isset( $argv[0] ) && realpath( $argv[0] ) === __FILE__ ) {
 	$root    = dirname( __DIR__ );
 	$out_dir = $root . '/dist';
+	$flat    = false;
 	foreach ( array_slice( $argv, 1 ) as $arg ) {
 		if ( 0 === strpos( $arg, '--out=' ) ) {
 			$out_dir = substr( $arg, 6 );
+		} elseif ( '--flat' === $arg ) {
+			$flat = true;
 		}
 	}
 	try {
-		$path = eemts_zip_build( $root . '/' . EEMTS_ZIP_PLUGIN_SLUG, $out_dir );
+		$path = eemts_zip_build( $root . '/' . EEMTS_ZIP_PLUGIN_SLUG, $out_dir, EEMTS_ZIP_EXPECTED_FILES, $flat );
 		fwrite( STDOUT, "Built {$path} (" . EEMTS_ZIP_EXPECTED_FILES . " files)\n" );
 		exit( 0 );
 	} catch ( Throwable $e ) {
