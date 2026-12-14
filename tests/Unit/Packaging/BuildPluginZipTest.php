@@ -48,6 +48,8 @@ final class BuildPluginZipTest extends TestCase {
 			[ 'package.json' ],
 			[ 'vite.config.ts' ],
 			[ 'tsconfig.json' ],
+			[ 'assets/icons/desktop.ini' ],
+			[ 'assets/icons/Thumbs.db' ],
 		];
 	}
 
@@ -209,6 +211,91 @@ final class BuildPluginZipTest extends TestCase {
 		[ $zip_path, $files ] = $this->small_archive();
 		$this->assert_self_check_fails( $zip_path, $files + [ 'eemts-ministry-tracker/c.php' => $files['eemts-ministry-tracker/a.php'] ], 'file missing from archive' );
 		$this->assert_self_check_fails( $zip_path, array_slice( $files, 0, 1, true ), 'extra file in archive' );
+	}
+
+	/** A minimal but valid PNG of the given size (getimagesize reads it from the IHDR chunk). */
+	private static function png( int $w, int $h ): string {
+		$chunk = static fn ( string $type, string $data ): string => pack( 'N', strlen( $data ) ) . $type . $data . pack( 'N', crc32( $type . $data ) );
+		$rows  = str_repeat( "\0" . str_repeat( "\0", $w ), $h ); // Filter byte + one grey byte per pixel.
+		return "\x89PNG\r\n\x1a\n"
+			. $chunk( 'IHDR', pack( 'NNCCCCC', $w, $h, 8, 0, 0, 0, 0 ) )
+			. $chunk( 'IDAT', (string) gzcompress( $rows ) )
+			. $chunk( 'IEND', '' );
+	}
+
+	/** A plugin folder whose assets/icons/ holds a valid set; returns the plugin path. */
+	private function plugin_with_icons(): string {
+		$this->scratch = sys_get_temp_dir() . '/eemts-zip-test-' . bin2hex( random_bytes( 4 ) );
+		$plugin        = $this->scratch . '/eemts-ministry-tracker';
+		mkdir( $plugin . '/assets/icons', 0777, true );
+		$sizes = [
+			'ee-badge.png'        => [ 250, 250 ],
+			'ee-emblem-dark.png'  => [ 250, 250 ],
+			'ee-emblem-light.png' => [ 250, 250 ],
+			'ee-logo-dark.png'    => [ 360, 84 ],
+			'ee-logo-light.png'   => [ 250, 250 ],
+			'eemts-icon-192.png'  => [ 192, 192 ],
+			'eemts-icon-512.png'  => [ 512, 512 ],
+		];
+		foreach ( $sizes as $name => [ $w, $h ] ) {
+			file_put_contents( "{$plugin}/assets/icons/{$name}", self::png( $w, $h ) );
+		}
+		return $plugin;
+	}
+
+	private function assert_icons_rejected( string $plugin, string ...$expected ): void {
+		try {
+			eemts_zip_assert_icons( $plugin );
+			$this->fail( 'The icon check should have failed.' );
+		} catch ( \RuntimeException $e ) {
+			foreach ( $expected as $text ) {
+				$this->assertStringContainsString( $text, $e->getMessage() );
+			}
+		}
+	}
+
+	public function test_the_shipped_icons_pass_the_icon_check(): void {
+		eemts_zip_assert_icons( dirname( __DIR__, 3 ) . '/eemts-ministry-tracker' );
+		$this->assertSame( 7, count( EEMTS_ZIP_ICONS ) );
+	}
+
+	public function test_replacement_icons_of_other_sizes_are_accepted(): void {
+		$plugin = $this->plugin_with_icons();
+		file_put_contents( $plugin . '/assets/icons/desktop.ini', '[.ShellClassInfo]' ); // Windows clutter is ignored.
+		eemts_zip_assert_icons( $plugin );
+		$this->addToAssertionCount( 1 );
+	}
+
+	public function test_an_added_or_renamed_icon_is_rejected_by_name(): void {
+		$plugin = $this->plugin_with_icons();
+		rename( $plugin . '/assets/icons/ee-badge.png', $plugin . '/assets/icons/real-badge.png' );
+		$this->assert_icons_rejected( $plugin, 'real-badge.png is not one of the bundled icon names', 'ee-badge.png is missing' );
+	}
+
+	public function test_an_icon_name_in_the_wrong_case_is_rejected(): void {
+		$plugin = $this->plugin_with_icons();
+		unlink( $plugin . '/assets/icons/ee-logo-light.png' );
+		file_put_contents( $plugin . '/assets/icons/EE-Logo-Light.png', self::png( 250, 250 ) );
+		$this->assert_icons_rejected( $plugin, 'ee-logo-light.png is missing', 'EE-Logo-Light.png is not one of' );
+	}
+
+	public function test_a_renamed_jpeg_is_rejected(): void {
+		$plugin = $this->plugin_with_icons();
+		file_put_contents( $plugin . '/assets/icons/ee-logo-dark.png', "\xFF\xD8\xFF\xE0\0\x10JFIF\0" . str_repeat( "\0", 64 ) );
+		$this->assert_icons_rejected( $plugin, 'ee-logo-dark.png is not a real PNG' );
+	}
+
+	public function test_icon_shapes_are_enforced(): void {
+		$plugin = $this->plugin_with_icons();
+		file_put_contents( $plugin . '/assets/icons/ee-badge.png', self::png( 250, 200 ) );
+		file_put_contents( $plugin . '/assets/icons/eemts-icon-192.png', self::png( 200, 200 ) );
+		file_put_contents( $plugin . '/assets/icons/eemts-icon-512.png', self::png( 512, 500 ) );
+		$this->assert_icons_rejected(
+			$plugin,
+			'ee-badge.png must be square, but it is 250x200',
+			'eemts-icon-192.png must be exactly 192x192 pixels, but it is 200x200',
+			'eemts-icon-512.png must be exactly 512x512 pixels, but it is 512x500'
+		);
 	}
 
 	public function test_structure_walk_matches_pclzip_rules(): void {

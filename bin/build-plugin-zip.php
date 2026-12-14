@@ -18,6 +18,22 @@ const EEMTS_ZIP_EXPECTED_FILES  = 63;
 const EEMTS_ZIP_REACT_BUNDLE    = 'assets/react/eemts-react.min.js';
 
 /**
+ * The bundled icons in assets/icons/. Replace them with real artwork by overwriting these files (same
+ * names, real PNGs) and rebuilding; never by editing a finished ZIP. Shape rules come from how each is
+ * used: the badge is forced to 56x56 in emails and is the favicon, and the PWA manifest declares the
+ * app icons as exactly 192x192 and 512x512. Emails embed every icon as image/png.
+ */
+const EEMTS_ZIP_ICONS = [
+	'ee-badge.png'        => 'square',
+	'ee-emblem-dark.png'  => 'any',
+	'ee-emblem-light.png' => 'any',
+	'ee-logo-dark.png'    => 'any',
+	'ee-logo-light.png'   => 'any',
+	'eemts-icon-192.png'  => '192x192',
+	'eemts-icon-512.png'  => '512x512',
+];
+
+/**
  * True when a path (relative to the plugin folder, forward slashes) must never ship.
  */
 function eemts_zip_should_exclude( string $rel_path ): bool {
@@ -40,6 +56,7 @@ function eemts_zip_should_exclude( string $rel_path ): bool {
 		'composer.json', 'composer.lock', 'phpunit.xml', 'phpunit.xml.dist', '.phpunit.result.cache',
 		'.gitignore', '.gitattributes', '.editorconfig', '.ds_store', 'thumbs.db', 'package.json',
 		'package-lock.json', 'audit_report.md', 'patchwork.json', 'vite.config.ts', 'tsconfig.json',
+		'desktop.ini',
 	];
 	if ( in_array( $basename, $excluded_files, true ) ) {
 		return true;
@@ -86,6 +103,45 @@ function eemts_zip_assert_react_bundle( string $plugin_dir ): void {
 	}
 	if ( ! preg_match( '/build:\s*[`"\x27]production[`"\x27]/', (string) file_get_contents( $bundle ) ) ) {
 		throw new RuntimeException( 'React bundle is a development build: run `npm run build` before packaging.' );
+	}
+}
+
+/**
+ * The icons in assets/icons/ must be exactly the EEMTS_ZIP_ICONS files (names are case-sensitive on the
+ * server), each a real PNG of the right shape. Reports every problem at once.
+ */
+function eemts_zip_assert_icons( string $plugin_dir ): void {
+	$dir      = rtrim( str_replace( '\\', '/', $plugin_dir ), '/' ) . '/assets/icons';
+	$present  = is_dir( $dir ) ? array_values( array_filter(
+		(array) scandir( $dir ),
+		static fn ( $f ): bool => is_file( "{$dir}/{$f}" ) && ! eemts_zip_should_exclude( "assets/icons/{$f}" )
+	) ) : [];
+	$problems = [];
+
+	foreach ( array_diff( $present, array_keys( EEMTS_ZIP_ICONS ) ) as $extra ) {
+		$problems[] = "{$extra} is not one of the bundled icon names (replace an existing file instead of adding one)";
+	}
+	foreach ( EEMTS_ZIP_ICONS as $name => $rule ) {
+		if ( ! in_array( $name, $present, true ) ) {
+			$problems[] = "{$name} is missing (names must match exactly, including lower case)";
+			continue;
+		}
+		$path = "{$dir}/{$name}";
+		$info = "\x89PNG\r\n\x1a\n" === (string) file_get_contents( $path, false, null, 0, 8 ) ? getimagesize( $path ) : false;
+		if ( false === $info || IMAGETYPE_PNG !== $info[2] ) {
+			$problems[] = "{$name} is not a real PNG (save or export it as PNG; renaming a JPG or WebP is not enough)";
+			continue;
+		}
+		[ $w, $h ] = $info;
+		if ( 'square' === $rule && $w !== $h ) {
+			$problems[] = "{$name} must be square, but it is {$w}x{$h}";
+		} elseif ( 'any' !== $rule && 'square' !== $rule && "{$w}x{$h}" !== $rule ) {
+			$problems[] = "{$name} must be exactly {$rule} pixels, but it is {$w}x{$h}";
+		}
+	}
+
+	if ( $problems ) {
+		throw new RuntimeException( "Icons in assets/icons/ need fixing:\n  - " . implode( "\n  - ", $problems ) );
 	}
 }
 
@@ -210,6 +266,7 @@ function eemts_zip_build( string $plugin_dir, string $out_dir, int $expected = E
 		throw new RuntimeException( 'Empty files would ship: ' . implode( ', ', $empty ) );
 	}
 	eemts_zip_assert_react_bundle( $plugin_dir );
+	eemts_zip_assert_icons( $plugin_dir );
 	if ( $expected > 0 && count( $files ) !== $expected ) {
 		throw new RuntimeException( sprintf( 'Expected %d files but found %d. Update the count (CLAUDE.md §2.5) if a file was added or removed on purpose.', $expected, count( $files ) ) );
 	}
