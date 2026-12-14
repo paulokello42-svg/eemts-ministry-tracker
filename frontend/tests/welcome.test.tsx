@@ -274,8 +274,10 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 		expect(onContinue).toHaveBeenCalledTimes(1);
 	});
 
-	it('15. matches section 4 copy verbatim, puts both headline lines in one <h1>, draws the gold underline only when EE stories is present, and has no About link', () => {
-		const { container } = render(<WelcomeScreen returning={false} logoUrl="" onContinue={vi.fn()} />);
+	it('15. matches section 4 copy verbatim, puts both headline lines in one <h1> on separate rows, has no underline on EE stories, uses one EE logo with zero AI defaults, and uses the EEMTS primary button', () => {
+		const { container } = render(
+			<WelcomeScreen returning={false} logoUrl="/assets/icons/ee-logo-light.png" onContinue={vi.fn()} />,
+		);
 
 		const section = container.querySelector('section.eemts-welcome')!;
 		const h1 = container.querySelector('h1')!;
@@ -283,43 +285,33 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 		expect(section.getAttribute('role')).toBeNull();
 		expect(section.getAttribute('aria-live')).toBeNull();
 
-		// Exact copy checks
+		// Exact copy checks (two rows inside one h1, no underline on EE stories)
 		expect(container.querySelector('.eemts-welcome-eyebrow')?.textContent).toBe('Welcome to');
 		expect(h1.textContent?.replace(/\s+/g, ' ').trim()).toBe('Evangelism Explosion Ministry Tracking System');
 		expect(h1.querySelector('br')).not.toBeNull();
+		expect(h1.querySelectorAll('.eemts-welcome-line')).toHaveLength(2);
 		expect(container.querySelector('.eemts-welcome-body')?.textContent).toBe(
 			'This platform helps you manage and track your ministry activities, and coaches you to gather, build and share EE stories.',
 		);
-		expect(container.querySelector('.eemts-welcome-underline')?.textContent).toBe('EE stories');
+		expect(container.querySelector('.eemts-welcome-underline')).toBeNull();
 
 		// No About link or replay link
 		expect(container.querySelectorAll('a')).toHaveLength(0);
 		expect(screen.queryByText(/About/i)).toBeNull();
 
-		// Radial splash curtain and decorative hero stage are strictly aria-hidden, and CTA uses EEMTS primary button brand class
-		const splash = container.querySelector('.eemts-welcome-splash');
-		const hero = container.querySelector('.eemts-welcome-hero');
-		expect(splash?.getAttribute('aria-hidden')).toBe('true');
-		expect(hero?.getAttribute('aria-hidden')).toBe('true');
-		expect(hero?.getAttribute('translate')).toBe('no');
-		expect(container.querySelectorAll('.eemts-welcome-card')).toHaveLength(2);
-		expect(container.querySelectorAll('.eemts-welcome-medallion')).toHaveLength(5);
-		expect(container.querySelector('.eemts-welcome-pill')).not.toBeNull();
-		expect(screen.getByRole('button', { name: /Get Started/ }).classList.contains('eemts-btn-primary')).toBe(true);
+		// Strictly ONE official EE logo and ZERO AI default/placeholder cards or badges
+		expect(container.querySelectorAll('.eemts-welcome-logo')).toHaveLength(1);
+		expect(container.querySelectorAll('img')).toHaveLength(1);
+		expect(container.querySelector('img')?.getAttribute('src')).toBe('/assets/icons/ee-logo-light.png');
+		expect(container.querySelectorAll('.eemts-welcome-card')).toHaveLength(0);
+		expect(container.querySelector('.eemts-welcome-pill')).toBeNull();
+		expect(container.querySelectorAll('.eemts-welcome-medallion')).toHaveLength(0);
 
-		// Translated copy without "EE stories" draws no gold underline
-		cleanup();
-		window.EEMTS_I18N = {
-			getLocale: () => 'fr',
-			d: (text: string) =>
-				text.includes('EE stories')
-					? 'Cette plateforme vous aide à gérer vos activités de ministère et à partager des témoignages.'
-					: text,
-		};
-		const frRender = render(<WelcomeScreen returning={false} logoUrl="" onContinue={vi.fn()} />);
-		expect(frRender.container.querySelector('.eemts-welcome-underline')).toBeNull();
-		expect(frRender.container.querySelector('.eemts-welcome-body')?.textContent).toBe(
-			'Cette plateforme vous aide à gérer vos activités de ministère et à partager des témoignages.',
-		);
+		// Pure geometric orbital motion graphics are strictly aria-hidden, and CTA uses official EEMTS primary button class
+		const motionFx = container.querySelector('.eemts-welcome-motion-fx');
+		expect(motionFx?.getAttribute('aria-hidden')).toBe('true');
+		expect(container.querySelectorAll('.eemts-welcome-orbit')).toHaveLength(3);
+		expect(container.querySelectorAll('.eemts-welcome-sphere')).toHaveLength(5);
+		expect(screen.getByRole('button', { name: /Get Started/ }).classList.contains('eemts-btn-primary')).toBe(true);
 	});
 });

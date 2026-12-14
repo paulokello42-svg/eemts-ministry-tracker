@@ -58,9 +58,9 @@ delay or block it.
 
 * Every string goes through `tr()` from `frontend/src/i18n.ts`, each as one whole string. Never split a
   sentence into translated fragments.
-* The gold underline (section 6) is purely visual, drawn on a `<span>` around the words `EE stories` in English.
-  If a translation does not contain those exact words, draw no underline. Never break the translated sentence to
-  place it.
+* No underline on `EE stories` — render the body copy cleanly without decorative underlines.
+* Zero AI-generated default/placeholder copy or fake preview cards anywhere on the welcome screen or in EEMTS.
+  Only user-defined / authorized copy and official brand assets are rendered.
 * The punctuation is final. Do not add an exclamation mark or emoji, or change the wording.
 
 ## 5. Button logic
@@ -93,48 +93,44 @@ export function isReturningDevice(): boolean {
 
 ## 6. Look
 
-* **Opening reveal (radial splash):** starts on a full-bleed EE Blue (`#003595` → `#002770`) curtain with the
-  EE World Fish emblem inside a crisp white circular disc; the disc radially expands to unveil the main canvas
-  while the brand mark settles into the header. Skipped immediately on tap/key or under `prefers-reduced-motion`.
-* **Canvas & ambient glow:** clean light/dark-aware EEMTS surface (`--ee-bg`: `#f3f5f7` light, `#0b1120` dark),
-  with soft radial EE Blue and Gold ambient glows (`opacity` 6–12%) drifting gently on a 20 s loop behind the
-  upper preview stage. Pause drift when the tab is hidden (`document.visibilityState`) and under reduced motion.
-* **Layout (2-zone vertical split on mobile, balanced 2-column hero on desktop `>= 900px`):**
-  * padding respects `env(safe-area-inset-*)`;
-  * top bar: brand logo (`view-transition-name: eemts-auth-logo`) at top-inline-start and shared language picker
-    (`>= 48px` hit target) at top-inline-end;
-  * **Upper zone (~50–55% height on phones / inline-end column on desktop):** choreographed, decorative
-    (`aria-hidden="true"`) EEMTS ministry UI preview stage — borderless soft-elevated preview cards (`16px`
-    radius, `--ee-surface` light / `#131c31` dark, no colored accent stripes), a gold-tinted milestone pill
-    (`12px` radius), and a symmetrical floating arc of 5 circular brand medallions anchored by the EE World Fish
-    emblem;
-  * **Lower zone (~45% height on phones / inline-start column on desktop):** **start-aligned** (`text-align: start`;
-    left in LTR, right in RTL) editorial copy column (`max-width: 520px`) with the bottom-anchored CTA;
-  * gaps: eyebrow to headline `8px`, headline to body `14px`, body to CTA `28px`.
-* **Text & underline:**
-  * Eyebrow: `clamp(13px, 2vw, 16px)`, weight 600, letter spacing `.04em`, `--ee-blue` (`#003595` light / `#5896ff` dark).
-  * Headline: `clamp(28px, 6.2vw, 46px)`, weight 800, line height 1.12, `--ee-text` (`#231f20` light / `#f1f5f9` dark).
-  * Body: `clamp(15px, 2.3vw, 18px)`, weight 400, line height 1.6, max width `36em`, `--ee-text` at high contrast
-    (>= 4.5:1 in both light and dark mode).
-  * Underline: `--ee-gold` (`#d3b337`), 3 px under `EE stories` (English only, section 4).
+* **Default Theme:** Light Mode by default (`#f3f5f7` / `#ffffff`), switching to Dark Mode (`#0b1120`) only when
+  the user's OS/browser prefers dark (`prefers-color-scheme: dark`) or the user manually selects Dark Mode in
+  Profile Preferences. **No grey borders in dark mode** anywhere in EEMTS — borders are light-mode only.
+* **Opening reveal & Video 2 motion graphics stage:**
+  * Opens on a luminous soft-aura canvas (`#ffffff` / `#f3f5f7` light with subtle EE Blue/Gold/Green radial glow;
+    `#0b1120` dark with subtle `#16223d` bloom) with a smooth radial aura burst from center.
+  * **Strictly ONE official EE logo** (`src` in light mode, `data-dark-src` in dark mode, with
+    `view-transition-name: eemts-auth-logo`) emerges from the center and rises smoothly into the focal heart of
+    the upper motion stage — no duplicate logo and no placeholder SVG when the official logo is present.
+  * Surrounding the single EE logo, pure geometric Video-2-inspired orbital motion graphics (`aria-hidden="true"`,
+    ZERO fabricated text or fake AI cards): translucent concentric orbital rings, frosted glass floating arcs,
+    and 5 brand-palette luminous spheres (`#003595`, `#4f87a9`, `#81a7a1`, `#d3b337`, `#d2cba4`) sweeping in along
+    curved multi-waypoint trajectories before settling into a calm breathing constellation (paused when tab is
+    hidden and stopped under reduced motion).
+* **Layout (Video 2 balanced single-column portrait composition on mobile and desktop):**
+  * Centered frame (`max-width: 580px`), vertically balanced, padding respects `env(safe-area-inset-*)`;
+  * Top bar: shared language picker (`>= 48px` hit target) at top-inline-end (borderless in dark mode);
+  * **Upper stage:** Single EE logo + Video 2 orbital motion graphics;
+  * **Lower editorial block:** **start-aligned** (`text-align: start`; left in LTR, right in RTL) copy directly
+    below the hero stage with the bottom-anchored official EEMTS primary button.
+* **Typography (Open Sans, smooth & clean — never thick or blocky):**
+  * Anti-aliased (`-webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility`).
+  * Eyebrow: `clamp(14px, 2vw, 16px)`, weight `500`, letter spacing `.02em`, `--ee-blue`.
+  * Headline: `clamp(19px, 4.9vw, 40px)`, **weight `400`** (smooth, clean, editorial), line height `1.18`,
+    letter spacing `-0.025em`, `--ee-text`. Both `Evangelism Explosion` and `Ministry Tracking System` sit on
+    **two separate rows**, each forced to stay on **one single line** (`white-space: nowrap`).
+  * Body: `clamp(15px, 2.2vw, 17px)`, weight `400`, line height `1.62`, `--ee-text` at high contrast. **No
+    underline** on `EE stories`.
 * **Button (official EEMTS primary button, `BRAND_TOKENS.md §5`):**
   * single accessible `<button type="button" className="eemts-btn-primary eemts-welcome-cta">` using the official
-    EEMTS primary button styling: `#003595` background, `1px solid #00246b` border, `#ffffff` weight `700` label +
-    arrow icon, `12px` brand button radius (`--ee-pill-radius`), `inset 0 1px 0 rgba(255, 255, 255, 0.28)` top
-    highlight + tinted EE Blue drop shadow, `#002770` → `#002b7a` hover gradient with `#001f5c` border, at least
-    `48px` tall;
-  * full width on phones, auto width (`min-width: 240px`) from `768px`;
-  * pressed state: `scale(0.975)`;
-  * no blue focus ring (CLAUDE.md §3B): show focus with a `2px` high-contrast neutral outline (`var(--ee-text)`)
-    offset `3px`, using `:focus-visible` only.
-* **Logo:**
-  * Uses the active theme logo (`src` in light mode, `data-dark-src` in dark mode) if configured on
-    `.eemts-auth-custom-logo`; otherwise the built-in EE World Fish SVG lockup.
-* **Type:** Open Sans only.
-* **RTL:** use logical properties throughout (`text-align: start`, `padding-inline`, `inset-inline`, `margin-block`).
-  The arrow icon flips in RTL.
+    EEMTS primary button styling: `#003595` background, `1px solid #00246b` border (borderless in dark mode),
+    `#ffffff` weight `600` label + arrow icon, `12px` brand radius, top inset highlight + tinted EE Blue shadow,
+    `#002770` → `#002b7a` hover gradient, `scale(0.975)` active press, at least `48px` tall;
+  * full width on phones, clean auto width (`min-width: 240px`) from `768px`;
+  * no visible focus box on initial programmatic focus (keyboard `Tab` navigation only).
+* **RTL:** logical properties throughout; arrow icon flips in RTL.
 * **Brand rule:** colours only from `BRAND_TOKENS.md`. No Tailwind default palette, no `999px` stadium pills,
-  no `3px` accent stripes on cards, and no hex value outside `BRAND_TOKENS.md` (`frontend/tests/brand.test.ts` enforces this).
+  no `3px` accent stripes, no grey borders in dark mode, and no hex outside `BRAND_TOKENS.md`.
 
 ## 7. Motion
 
@@ -143,34 +139,30 @@ animate `width`, `height`, `top`, `left`, `margin` or `filter`.
 
 | Start | Duration | Element | Motion |
 |---|---|---|---|
-| 0 ms | n/a | Blue splash curtain | Already painted (`#003595` → `#002770`) with centered white emblem disc. No white flash. |
-| 160 ms | 520 ms | Radial logo reveal | Centered disc radially expands (`scale` / `clip-path`) and curtain fades `1→0`, unveiling the EEMTS canvas. |
-| 400 ms | 500 ms | Preview card 1 (Workshop) | Glides into upper stage (`translateY(-22px) scale(.94) → 0`, `opacity 0→1`). |
-| 520 ms | 500 ms | Preview card 2 (Implementation) | Glides into upper stage (`translateY(-16px) scale(.94) → 0`, `opacity 0→1`). |
-| 640 ms | 460 ms | Milestone pill | Pops softly into place (`translateY(12px) scale(.92) → 0`, `opacity 0→1`). |
-| 720 ms | 520 ms | 5-emblem arc | Medallions fan out smoothly into their symmetrical arc (`translateY(20px) scale(.86) → 0`, staggered `45 ms`). |
-| 820 ms | 400 ms | Eyebrow | Opacity `0→1`, `translateY 12px→0`. |
-| 920 ms | 500 ms | Headline line 1 | Masked rise: inside `overflow:hidden` wrapper, `translateY 100%→0`. |
-| 1040 ms | 500 ms | Headline line 2 | Same, `120 ms` after line 1. |
-| 1200 ms | 400 ms | Body | Opacity `0→1`, `translateY 12px→0`. |
-| 1380 ms | 500 ms | Gold underline | Scale X `0→1` from inline-start (only when drawn, section 4). |
-| 1320 ms | 350 ms | Bottom CTA (`eemts-btn-primary`) | Opacity `0→1`, `translateY 16px→0`. |
-| 2500 ms | 700 ms | Button shine | One soft light sweep across the CTA, **once**. It never loops. |
+| 0 ms | 750 ms | Radial aura splash | Luminous radial wave expands smoothly from center (`scale(.35→1.85)`, `opacity 0→.55→0`). |
+| 0 ms | 720 ms | Single EE logo | Emerges from center and rises smoothly into the upper focal spot (`translateY(72px) scale(1.22) → 0 scale(1)`). |
+| 220 ms | 1100 ms | Orbital rings & frosted arcs | Sweep in along curved multi-waypoint paths and settle gently around the logo. |
+| 300 ms | 1150 ms | 5 brand-palette spheres | Arc smoothly from dispersed outer waypoints into a harmonic constellation, then softly breathe (paused on hidden tab). |
+| 880 ms | 420 ms | Eyebrow | Opacity `0→1`, `translateY 12px→0`. |
+| 980 ms | 520 ms | Headline line 1 | Masked single-line rise (`translateY 100%→0`). |
+| 1100 ms | 520 ms | Headline line 2 | Masked single-line rise (`120 ms` after line 1). |
+| 1260 ms | 420 ms | Body | Opacity `0→1`, `translateY 12px→0`. |
+| 1360 ms | 360 ms | Bottom CTA (`eemts-btn-primary`) | Opacity `0→1`, `translateY 16px→0`. |
+| 2400 ms | 700 ms | Button shine | One soft light sweep across the CTA, **once**. It never loops. |
 
 * **Skip:** a pointer down anywhere on the welcome (except the language picker) or any key during the entrance
-  immediately dismisses the splash curtain and jumps every element to its end state at once. A press on the button
-  itself both skips and activates it.
+  jumps every element to its end state at once. A press on the button itself both skips and activates it.
 * **The button works from the start.** It is in the DOM and keyboard-reachable at 0 ms, even before it is visible.
   Enter or Space activates it at any time.
 * **Exit (after the button is pressed), 450 ms:**
   * The welcome content moves `translateY 0→-24px` and `opacity 1→0`.
   * The sign-in card comes in with `translateY 24px→0` and `opacity 0→1`.
-  * The logo appears to travel into the card through `document.startViewTransition` with a shared
+  * The single EE logo travels into the card through `document.startViewTransition` with a shared
     `view-transition-name: eemts-auth-logo`.
   * Without View Transitions support, cross-fade with the same timings.
   * After the exit, move focus to the email field, or to the PIN field for a remembered account.
-* **Reduced motion** (`prefers-reduced-motion: reduce`): no splash curtain, no movement, no drift, no shine, no view
-  transition. All content appears with one 150 ms opacity fade. The exit is a 150 ms cross-fade.
+* **Reduced motion** (`prefers-reduced-motion: reduce`): no splash wave, no orbital movement, no drift, no shine,
+  no view transition. All content appears with one 150 ms opacity fade. The exit is a 150 ms cross-fade.
 
 ## 8. Accessibility
 

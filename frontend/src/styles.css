@@ -57,7 +57,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-pill-nav .eemts-rx-pill-
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-pill-nav .eemts-rx-pill-tab.active {
 	background-color: #16223d;
-	border-color: #253452;
+	border-color: transparent;
 	color: #ffffff;
 }
 .eemts-portal-body .eemts-rx-search-input {
@@ -281,11 +281,11 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-analytics .eemts-gaug
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-delta-card {
 	background: #0f172a;
-	border-color: #253452;
+	border-color: transparent;
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-guidance-summary {
 	background: #131c31;
-	border-color: #253452 !important;
+	border-color: transparent !important;
 }
 @media (max-width: 420px) {
 	.eemts-portal-body .eemts-rx-delta-row dd {
@@ -465,12 +465,12 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-btn-danger-outline:fo
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-alert-success {
 	background-color: #14272a;
-	border-color: #253452;
+	border-color: transparent;
 	color: #9fd0c7;
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-alert-warning {
 	background-color: var(--ee-gold-soft, rgba(211, 179, 55, 0.16));
-	border-color: #253452;
+	border-color: transparent;
 	color: #f1f5f9;
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-alert-danger {
@@ -631,7 +631,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-alert-danger {
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-check,
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-radio {
 	background-color: #0f172a;
-	border-color: #253452;
+	border-color: transparent;
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-check:checked,
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-radio:checked {
@@ -850,12 +850,12 @@ html[dir="rtl"] .eemts-portal-body .eemts-ui-select[aria-invalid="true"] {
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-control {
 	background-color: #0f172a;
-	border-color: #253452;
+	border-color: transparent;
 	color: #f1f5f9;
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-control:focus,
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-control:focus-visible {
-	border-color: #3b4d70;
+	border-color: transparent;
 	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-control[aria-invalid="true"] {
@@ -867,7 +867,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-control::placeholder 
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-control::file-selector-button {
 	color: #f1f5f9;
 	background-color: #18233c;
-	border-color: #253452;
+	border-color: transparent;
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-select {
 	background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23cbd5e1' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
@@ -1188,7 +1188,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-drawer-body,
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-drawer-footer {
 	background-color: #131c31 !important;
 	background-image: none !important;
-	border-color: #253452 !important;
+	border-color: transparent !important;
 	color: #f1f5f9 !important;
 }
 body.eemts-portal-body.eemts-ui-scroll-lock {
@@ -1259,67 +1259,89 @@ body.eemts-portal-body.eemts-ui-scroll-lock {
 }
 
 /* ---- Animated Welcome Screen before sign-in (WELCOME_SCREEN_SPEC.md) ---- */
-/* Paint EE Blue on #eemts-auth-screen before the auth-gate chunk mounts so it flows directly into the radial splash with zero white flash. */
+/* Paint the luminous welcome canvas on #eemts-auth-screen before the auth-gate chunk mounts. */
 html:not(.eemts-session-active) .eemts-portal-body #eemts-auth-screen:not(:has(.eemts-rx-auth)):not(:has(.eemts-auth-recovery)) {
-	background: linear-gradient(180deg, #003595 0%, #002770 100%);
+	background: radial-gradient(ellipse 90% 60% at 50% 24%, #ebf0f9 0%, #f3f5f7 60%, #ffffff 100%);
+}
+html[data-eemts-theme="dark"]:not(.eemts-session-active) .eemts-portal-body #eemts-auth-screen:not(:has(.eemts-rx-auth)):not(:has(.eemts-auth-recovery)) {
+	background: radial-gradient(ellipse 90% 60% at 50% 24%, #16223d 0%, #0b1120 62%, #0b1120 100%);
 }
 .eemts-portal-body #eemts-auth-screen:has(.eemts-welcome) {
 	padding: 0;
 }
 
-@keyframes eemtsWelcomeSplashCurtain {
-	0%, 56% { opacity: 1; visibility: visible; }
-	100% { opacity: 0; visibility: hidden; }
-}
-@keyframes eemtsWelcomeSplashRing {
-	0% { opacity: 0.96; transform: scale(1); }
-	70% { opacity: 0.92; transform: scale(15); }
-	100% { opacity: 0; transform: scale(18); }
-}
-@keyframes eemtsWelcomeSplashDisc {
-	0% { opacity: 1; transform: scale(0.92); }
-	35% { opacity: 1; transform: scale(1.06); }
-	100% { opacity: 0; transform: scale(0.84); }
-}
-@keyframes eemtsWelcomeDrift1 {
+@keyframes eemtsWelcomeAuraDrift1 {
 	0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-	50% { transform: translate3d(32px, 22px, 0) scale(1.07); }
+	50% { transform: translate3d(28px, 18px, 0) scale(1.08); }
 }
-@keyframes eemtsWelcomeDrift2 {
+@keyframes eemtsWelcomeAuraDrift2 {
 	0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-	50% { transform: translate3d(-28px, -18px, 0) scale(1.05); }
+	50% { transform: translate3d(-26px, -16px, 0) scale(1.06); }
 }
-@keyframes eemtsWelcomeCardIn1 {
-	from { opacity: 0; transform: translate3d(-14px, -22px, 0) scale(0.94); }
-	to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+@keyframes eemtsWelcomeSplashWave {
+	0% { opacity: 0; transform: scale(0.35); }
+	35% { opacity: 0.55; }
+	100% { opacity: 0; transform: scale(1.9); }
 }
-@keyframes eemtsWelcomeCardIn2 {
-	from { opacity: 0; transform: translate3d(16px, -16px, 0) scale(0.94); }
-	to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+@keyframes eemtsWelcomeLogoRise {
+	0% { opacity: 0; transform: translate3d(0, 72px, 0) scale(1.24); }
+	32% { opacity: 1; transform: translate3d(0, 44px, 0) scale(1.14); }
+	100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
-@keyframes eemtsWelcomePillIn {
-	from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.92); }
-	to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+@keyframes eemtsWelcomeHaloIn {
+	0% { opacity: 0; transform: scale(0.5); }
+	100% { opacity: 1; transform: scale(1); }
 }
-@keyframes eemtsWelcomeMedallionIn {
-	from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.84); }
-	to { opacity: 1; transform: translate3d(0, var(--eemts-arc-y, 0px), 0) scale(1); }
+@keyframes eemtsWelcomeOrbitBloom {
+	0% { opacity: 0; transform: scale(0.45) rotate(-24deg); }
+	100% { opacity: 1; transform: scale(1) rotate(0deg); }
 }
-@keyframes eemtsWelcomeLogoIn {
-	from { opacity: 0; transform: translateY(-8px) scale(0.95); }
-	to { opacity: 1; transform: translateY(0) scale(1); }
+@keyframes eemtsWelcomeOrbitSpin {
+	from { transform: rotate(0deg); }
+	to { transform: rotate(360deg); }
+}
+@keyframes eemtsWelcomeGlass1 {
+	0% { opacity: 0; transform: translate3d(-64px, -44px, 0) rotate(-14deg) scale(0.86); }
+	55% { opacity: 0.9; transform: translate3d(-12px, 6px, 0) rotate(-5deg) scale(1.02); }
+	100% { opacity: 0.78; transform: translate3d(0, 0, 0) rotate(-7deg) scale(1); }
+}
+@keyframes eemtsWelcomeGlass2 {
+	0% { opacity: 0; transform: translate3d(68px, 46px, 0) rotate(16deg) scale(0.86); }
+	55% { opacity: 0.9; transform: translate3d(10px, -6px, 0) rotate(6deg) scale(1.02); }
+	100% { opacity: 0.78; transform: translate3d(0, 0, 0) rotate(8deg) scale(1); }
+}
+@keyframes eemtsWelcomeSphere1 {
+	0% { opacity: 0; transform: translate3d(0, 80px, 0) scale(0.35); }
+	45% { opacity: 1; transform: translate3d(-118px, 16px, 0) scale(1.08); }
+	100% { opacity: 1; transform: translate3d(-108px, -34px, 0) scale(1); }
+}
+@keyframes eemtsWelcomeSphere2 {
+	0% { opacity: 0; transform: translate3d(0, 80px, 0) scale(0.35); }
+	45% { opacity: 1; transform: translate3d(118px, -8px, 0) scale(1.08); }
+	100% { opacity: 1; transform: translate3d(106px, -40px, 0) scale(1); }
+}
+@keyframes eemtsWelcomeSphere3 {
+	0% { opacity: 0; transform: translate3d(0, 86px, 0) scale(0.35); }
+	45% { opacity: 1; transform: translate3d(-84px, 68px, 0) scale(1.06); }
+	100% { opacity: 1; transform: translate3d(-78px, 44px, 0) scale(1); }
+}
+@keyframes eemtsWelcomeSphere4 {
+	0% { opacity: 0; transform: translate3d(0, 86px, 0) scale(0.35); }
+	45% { opacity: 1; transform: translate3d(88px, 64px, 0) scale(1.06); }
+	100% { opacity: 1; transform: translate3d(82px, 40px, 0) scale(1); }
+}
+@keyframes eemtsWelcomeSphere5 {
+	0% { opacity: 0; transform: translate3d(0, 92px, 0) scale(0.35); }
+	45% { opacity: 1; transform: translate3d(14px, -86px, 0) scale(1.08); }
+	100% { opacity: 1; transform: translate3d(0, -76px, 0) scale(1); }
 }
 @keyframes eemtsWelcomeRiseFade {
-	from { opacity: 0; transform: translateY(12px); }
+	from { opacity: 0; transform: translateY(14px); }
 	to { opacity: 1; transform: translateY(0); }
 }
 @keyframes eemtsWelcomeLineMask {
-	from { transform: translateY(100%); }
+	from { transform: translateY(108%); }
 	to { transform: translateY(0); }
-}
-@keyframes eemtsWelcomeUnderline {
-	from { transform: scaleX(0); }
-	to { transform: scaleX(1); }
 }
 @keyframes eemtsWelcomeCtaIn {
 	from { opacity: 0; transform: translateY(16px); }
@@ -1358,61 +1380,24 @@ html:not(.eemts-session-active) .eemts-portal-body #eemts-auth-screen:not(:has(.
 	max-width: 100%;
 	box-sizing: border-box;
 	overflow-x: hidden;
-	background: radial-gradient(ellipse 90% 55% at 50% 18%, #ebf0f9 0%, #f3f5f7 62%, #f3f5f7 100%);
+	background: radial-gradient(ellipse 95% 58% at 50% 24%, #ebf0f9 0%, #f3f5f7 56%, #ffffff 100%);
 	color: var(--ee-text, #231f20);
 	font-family: var(--ee-font-sans, 'Open Sans', sans-serif);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	text-rendering: optimizeLegibility;
 	padding-block-start: calc(16px + env(safe-area-inset-top));
-	padding-block-end: calc(28px + env(safe-area-inset-bottom));
+	padding-block-end: calc(32px + env(safe-area-inset-bottom));
 	padding-inline-start: max(20px, calc(20px + env(safe-area-inset-left)));
 	padding-inline-end: max(20px, calc(20px + env(safe-area-inset-right)));
 	isolation: isolate;
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome {
-	background: radial-gradient(ellipse 90% 55% at 50% 18%, #16223d 0%, #0b1120 62%, #0b1120 100%);
+	background: radial-gradient(ellipse 95% 58% at 50% 24%, #16223d 0%, #0b1120 60%, #0b1120 100%);
 	color: #f1f5f9;
 }
 
-/* Opening EE Blue radial logo reveal curtain */
-.eemts-portal-body .eemts-welcome .eemts-welcome-splash {
-	position: fixed;
-	inset: 0;
-	z-index: 30;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	pointer-events: none;
-	overflow: hidden;
-	background: linear-gradient(180deg, #003595 0%, #002770 100%);
-	animation: eemtsWelcomeSplashCurtain 680ms cubic-bezier(0.2, 0.8, 0.2, 1) 0ms forwards;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-splash-ring {
-	position: absolute;
-	width: 96px;
-	height: 96px;
-	border-radius: 50%;
-	background: #f3f5f7;
-	will-change: transform, opacity;
-	animation: eemtsWelcomeSplashRing 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 160ms forwards;
-}
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-splash-ring {
-	background: #0b1120;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-splash-disc {
-	position: relative;
-	z-index: 1;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 84px;
-	height: 84px;
-	border-radius: 50%;
-	background: #ffffff;
-	color: #003595;
-	box-shadow: 0 12px 32px rgba(0, 31, 92, 0.28);
-	animation: eemtsWelcomeSplashDisc 420ms cubic-bezier(0.2, 0.8, 0.2, 1) 180ms forwards;
-}
-
-/* Soft ambient radial brand glow behind the hero preview stage */
+/* Luminous Video-2 ambient atmosphere */
 .eemts-portal-body .eemts-welcome .eemts-welcome-bg {
 	position: absolute;
 	inset: 0;
@@ -1420,449 +1405,370 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-s
 	pointer-events: none;
 	z-index: 0;
 }
-.eemts-portal-body .eemts-welcome .eemts-welcome-orb {
+.eemts-portal-body .eemts-welcome .eemts-welcome-aura {
 	position: absolute;
 	border-radius: 50%;
-	filter: blur(76px);
+	filter: blur(80px);
 	will-change: transform;
 }
-.eemts-portal-body .eemts-welcome .eemts-welcome-orb-1 {
+.eemts-portal-body .eemts-welcome .eemts-welcome-aura-1 {
 	width: 380px;
 	height: 380px;
-	inset-block-start: -80px;
-	inset-inline-start: 10%;
-	background: #003595;
-	opacity: 0.08;
-	animation: eemtsWelcomeDrift1 20s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+	inset-block-start: -60px;
+	inset-inline-start: 18%;
+	background: #d6e2f5;
+	opacity: 0.7;
+	animation: eemtsWelcomeAuraDrift1 20s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
 }
-.eemts-portal-body .eemts-welcome .eemts-welcome-orb-2 {
+.eemts-portal-body .eemts-welcome .eemts-welcome-aura-2 {
 	width: 320px;
 	height: 320px;
-	inset-block-start: 18%;
-	inset-inline-end: 6%;
-	background: #d3b337;
-	opacity: 0.09;
-	animation: eemtsWelcomeDrift2 20s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+	inset-block-start: 10%;
+	inset-inline-end: 14%;
+	background: #fbf6e2;
+	opacity: 0.85;
+	animation: eemtsWelcomeAuraDrift2 22s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
 }
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-orb-1 {
-	background: #5896ff;
-	opacity: 0.12;
+.eemts-portal-body .eemts-welcome .eemts-welcome-aura-3 {
+	width: 300px;
+	height: 300px;
+	inset-block-start: 28%;
+	inset-inline-start: 38%;
+	background: #eef5f4;
+	opacity: 0.72;
+	animation: eemtsWelcomeAuraDrift1 26s cubic-bezier(0.2, 0.8, 0.2, 1) infinite reverse;
 }
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-orb-2 {
-	background: #e6c64c;
-	opacity: 0.08;
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-aura-1 {
+	background: #003595;
+	opacity: 0.28;
 }
-.eemts-portal-body .eemts-welcome.is-paused .eemts-welcome-orb {
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-aura-2 {
+	background: #4f87a9;
+	opacity: 0.16;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-aura-3 {
+	background: #34635c;
+	opacity: 0.14;
+}
+.eemts-portal-body .eemts-welcome.is-paused .eemts-welcome-aura,
+.eemts-portal-body .eemts-welcome.is-paused .eemts-welcome-orbit {
 	animation-play-state: paused;
 }
 
-/* Top bar: brand mark at inline-start, language picker at inline-end */
+/* Top bar: language picker only at inline-end */
 .eemts-portal-body .eemts-welcome .eemts-welcome-topbar {
 	position: relative;
 	z-index: 3;
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
+	justify-content: flex-end;
 	width: 100%;
 	max-width: 1040px;
 	margin-inline: auto;
-	margin-block-end: 12px;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-logo {
-	display: flex;
-	align-items: center;
-	view-transition-name: eemts-auth-logo;
-	animation: eemtsWelcomeLogoIn 420ms cubic-bezier(0.2, 0.8, 0.2, 1) 340ms both;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-logo-img {
-	height: 38px;
-	width: auto;
-	max-width: min(190px, 56vw);
-	object-fit: contain;
-	display: block;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-logo-lockup {
-	display: inline-flex;
-	align-items: center;
-	gap: 9px;
-	color: var(--ee-blue, #003595);
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-brand-name {
-	font-size: 1.05rem;
-	font-weight: 800;
-	letter-spacing: -0.02em;
-	color: var(--ee-blue, #003595);
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-lang-btn {
 	min-width: 48px;
 	min-height: 48px;
 }
-.eemts-portal-body .eemts-welcome .eemts-welcome-lang-btn:focus {
-	outline: none;
-	box-shadow: none;
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-lang-btn {
+	background: #131c31 !important;
+	border: 0 !important;
+	border-color: transparent !important;
+	color: #f1f5f9 !important;
 }
-.eemts-portal-body .eemts-welcome .eemts-welcome-lang-btn:focus-visible {
-	outline: 2px solid var(--ee-text, #231f20) !important;
-	outline-offset: 3px !important;
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-lang-btn:hover {
+	background: #18233c !important;
+}
+.eemts-portal-body .eemts-welcome .eemts-welcome-lang-btn:focus {
+	outline: none !important;
 	box-shadow: none !important;
 }
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-lang-btn:focus-visible {
+.eemts-portal-body .eemts-welcome.is-kb-nav .eemts-welcome-lang-btn:focus-visible {
+	outline: 2px solid var(--ee-text, #231f20) !important;
+	outline-offset: 3px !important;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome.is-kb-nav .eemts-welcome-lang-btn:focus-visible {
 	outline-color: #f1f5f9 !important;
 }
 
-/* 2-zone responsive stage: upper hero preview + lower start-aligned editorial copy */
-.eemts-portal-body .eemts-welcome .eemts-welcome-stage {
+/* Centered portrait-balanced composition (Video 2 vertical rhythm on mobile and desktop) */
+.eemts-portal-body .eemts-welcome .eemts-welcome-frame {
 	position: relative;
 	z-index: 1;
 	flex: 1;
 	display: flex;
 	flex-direction: column;
-	justify-content: space-between;
-	gap: 28px;
+	justify-content: center;
+	gap: 32px;
 	width: 100%;
-	max-width: 520px;
+	max-width: 580px;
 	margin-inline: auto;
-	padding-block: 8px 4px;
+	padding-block: 8px 16px;
 	view-transition-name: eemts-welcome-content;
 }
-@media (min-width: 900px) {
-	.eemts-portal-body .eemts-welcome .eemts-welcome-stage {
-		display: grid;
-		grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-		align-items: center;
-		gap: 56px;
-		max-width: 1040px;
-		padding-block: 24px;
-	}
-	.eemts-portal-body .eemts-welcome .eemts-welcome-editorial {
-		order: 1;
-	}
-	.eemts-portal-body .eemts-welcome .eemts-welcome-hero {
-		order: 2;
-	}
-}
 
-/* Upper decorative EEMTS ministry preview collage */
-.eemts-portal-body .eemts-welcome .eemts-welcome-hero {
+/* Upper Video-2 orbital motion graphics stage around ONE official EE logo */
+.eemts-portal-body .eemts-welcome .eemts-welcome-motion-stage {
+	position: relative;
 	display: flex;
-	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	gap: 12px;
 	width: 100%;
-	max-width: 440px;
-	margin-inline: auto;
-	padding-block: 8px 4px;
+	height: clamp(210px, 34vh, 280px);
+	pointer-events: none;
 }
-.eemts-portal-body .eemts-welcome .eemts-welcome-card {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	width: 100%;
-	max-width: 360px;
-	padding: 12px 14px;
-	border: 0;
-	border-radius: 16px;
-	background: var(--ee-surface, #ffffff);
-	box-shadow: 0 8px 24px rgba(16, 24, 40, 0.06);
-	box-sizing: border-box;
-}
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-card {
-	background: #131c31;
-	box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-card.is-card-1 {
-	align-self: flex-start;
-	animation: eemtsWelcomeCardIn1 500ms cubic-bezier(0.2, 0.8, 0.2, 1) 400ms both;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-card.is-card-2 {
-	align-self: flex-end;
-	animation: eemtsWelcomeCardIn2 500ms cubic-bezier(0.2, 0.8, 0.2, 1) 520ms both;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-card-icon {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 38px;
-	height: 38px;
-	border-radius: 12px;
-	flex-shrink: 0;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-card-icon.is-blue {
-	background: var(--ee-blue-soft, #ebf0f9);
-	color: var(--ee-blue, #003595);
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-card-icon.is-green {
-	background: var(--ee-muted-green-soft, #eef5f4);
-	color: var(--ee-muted-green-deep, #34635c);
-}
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-card-icon.is-blue {
-	background: #16223d;
-	color: #9db8ec;
-}
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-card-icon.is-green {
-	background: #14272a;
-	color: #9fd0c7;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-card-lines {
-	display: flex;
-	flex-direction: column;
-	min-width: 0;
-	flex: 1;
-	text-align: start;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-card-title {
-	font-size: 0.86rem;
-	font-weight: 700;
-	color: var(--ee-text, #231f20);
-	line-height: 1.25;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-card-sub {
-	font-size: 0.74rem;
-	font-weight: 500;
-	color: var(--ee-muted, #7b858b);
-	line-height: 1.3;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-card-chip {
-	display: inline-flex;
-	align-items: center;
-	padding: 4px 10px;
-	border-radius: 12px;
-	font-size: 0.7rem;
-	font-weight: 700;
-	flex-shrink: 0;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-card-chip.is-blue {
-	background: #ebf0f9;
-	color: #003595;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-card-chip.is-green {
-	background: #eef5f4;
-	color: #34635c;
-}
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-card-chip.is-blue {
-	background: #16223d;
-	color: #9db8ec;
-}
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-card-chip.is-green {
-	background: #14272a;
-	color: #9fd0c7;
-}
-
-/* Floating gold milestone pill (12px brand radius) */
-.eemts-portal-body .eemts-welcome .eemts-welcome-pill {
-	display: inline-flex;
-	align-items: center;
-	gap: 7px;
-	padding: 7px 14px;
-	border-radius: 12px;
-	background: #fbf6e2;
-	border: 1px solid #ebd98e;
-	color: #231f20;
-	font-size: 0.76rem;
-	font-weight: 600;
-	box-shadow: 0 4px 14px rgba(16, 24, 40, 0.045);
-	animation: eemtsWelcomePillIn 460ms cubic-bezier(0.2, 0.8, 0.2, 1) 640ms both;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-pill svg {
-	color: #d3b337;
-	flex-shrink: 0;
-}
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-pill {
-	background: #2b2614;
-	border-color: #3a4663;
-	color: #f0dc8a;
-}
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-pill svg {
-	color: #e6c64c;
-}
-
-/* Symmetrical 5-medallion floating arc */
-.eemts-portal-body .eemts-welcome .eemts-welcome-arc {
+.eemts-portal-body .eemts-welcome .eemts-welcome-motion-fx {
+	position: absolute;
+	inset: 0;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	gap: 12px;
-	padding-block: 10px 14px;
-	max-width: 100%;
+	overflow: visible;
 }
-.eemts-portal-body .eemts-welcome .eemts-welcome-medallion {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
+.eemts-portal-body .eemts-welcome .eemts-welcome-splash-wave {
+	position: absolute;
+	width: 150px;
+	height: 150px;
 	border-radius: 50%;
-	box-shadow: 0 8px 22px rgba(16, 24, 40, 0.08);
-	flex-shrink: 0;
+	background: radial-gradient(circle, rgba(0, 53, 149, 0.24) 0%, rgba(211, 179, 55, 0.14) 55%, transparent 72%);
+	animation: eemtsWelcomeSplashWave 750ms cubic-bezier(0.2, 0.8, 0.2, 1) 0ms forwards;
 }
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-medallion {
-	box-shadow: 0 10px 24px rgba(0, 0, 0, 0.38);
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-splash-wave {
+	background: radial-gradient(circle, rgba(88, 150, 255, 0.34) 0%, rgba(230, 198, 76, 0.16) 55%, transparent 72%);
 }
-.eemts-portal-body .eemts-welcome .eemts-welcome-medallion.is-m1 {
-	width: 44px;
-	height: 44px;
-	--eemts-arc-y: -12px;
-	background: #ebf0f9;
-	color: #003595;
-	animation: eemtsWelcomeMedallionIn 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 720ms both;
+.eemts-portal-body .eemts-welcome .eemts-welcome-halo {
+	position: absolute;
+	width: 126px;
+	height: 126px;
+	border-radius: 50%;
+	background: radial-gradient(circle, rgba(255, 255, 255, 0.92) 0%, rgba(235, 240, 249, 0.5) 62%, transparent 74%);
+	box-shadow: 0 12px 36px rgba(0, 53, 149, 0.08);
+	animation: eemtsWelcomeHaloIn 680ms cubic-bezier(0.2, 0.8, 0.2, 1) 180ms both;
 }
-.eemts-portal-body .eemts-welcome .eemts-welcome-medallion.is-m2 {
-	width: 52px;
-	height: 52px;
-	--eemts-arc-y: 2px;
-	background: #f8f6ee;
-	color: #231f20;
-	animation: eemtsWelcomeMedallionIn 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 765ms both;
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-halo {
+	background: radial-gradient(circle, rgba(22, 34, 61, 0.92) 0%, rgba(19, 28, 49, 0.45) 62%, transparent 74%);
+	box-shadow: 0 14px 40px rgba(0, 0, 0, 0.42);
 }
-.eemts-portal-body .eemts-welcome .eemts-welcome-medallion.is-m3 {
-	width: 68px;
-	height: 68px;
-	--eemts-arc-y: 12px;
-	background: #ffffff;
-	color: #003595;
-	border: 1px solid #e4e8ec;
-	animation: eemtsWelcomeMedallionIn 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 810ms both;
+
+/* Sweeping frosted translucent glass planes (pure abstract geometry, zero text) */
+.eemts-portal-body .eemts-welcome .eemts-welcome-glass {
+	position: absolute;
+	border-radius: 16px;
+	background: rgba(255, 255, 255, 0.62);
+	backdrop-filter: blur(10px);
+	-webkit-backdrop-filter: blur(10px);
+	box-shadow: 0 10px 28px rgba(16, 24, 40, 0.045);
 }
-.eemts-portal-body .eemts-welcome .eemts-welcome-medallion.is-m4 {
-	width: 52px;
-	height: 52px;
-	--eemts-arc-y: 2px;
-	background: #eef5f4;
-	color: #34635c;
-	animation: eemtsWelcomeMedallionIn 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 855ms both;
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-glass {
+	background: rgba(19, 28, 49, 0.56);
+	box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
 }
-.eemts-portal-body .eemts-welcome .eemts-welcome-medallion.is-m5 {
-	width: 44px;
-	height: 44px;
-	--eemts-arc-y: -12px;
-	background: #fbf6e2;
-	color: #d3b337;
-	animation: eemtsWelcomeMedallionIn 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 900ms both;
+.eemts-portal-body .eemts-welcome .eemts-welcome-glass-1 {
+	width: 132px;
+	height: 54px;
+	inset-block-start: 18%;
+	inset-inline-start: 14%;
+	animation: eemtsWelcomeGlass1 980ms cubic-bezier(0.2, 0.8, 0.2, 1) 240ms both;
 }
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-medallion.is-m1 {
-	background: #16223d;
-	color: #9db8ec;
+.eemts-portal-body .eemts-welcome .eemts-welcome-glass-2 {
+	width: 144px;
+	height: 50px;
+	inset-block-end: 14%;
+	inset-inline-end: 12%;
+	animation: eemtsWelcomeGlass2 1020ms cubic-bezier(0.2, 0.8, 0.2, 1) 320ms both;
 }
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-medallion.is-m2 {
-	background: #172036;
-	color: #f1f5f9;
+
+/* Concentric orbital paths + gliding accent nodes */
+.eemts-portal-body .eemts-welcome .eemts-welcome-orbit {
+	position: absolute;
+	border-radius: 50%;
+	border: 1px solid rgba(0, 53, 149, 0.1);
 }
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-medallion.is-m3 {
-	background: #131c31;
-	color: #5896ff;
-	border-color: #253452;
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-orbit {
+	border-color: rgba(88, 150, 255, 0.14);
 }
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-medallion.is-m4 {
-	background: #14272a;
-	color: #9fd0c7;
+.eemts-portal-body .eemts-welcome .eemts-welcome-orbit-1 {
+	width: 156px;
+	height: 156px;
+	animation:
+		eemtsWelcomeOrbitBloom 760ms cubic-bezier(0.2, 0.8, 0.2, 1) 220ms both,
+		eemtsWelcomeOrbitSpin 24s linear 980ms infinite;
 }
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-medallion.is-m5 {
-	background: #2b2614;
-	color: #e6c64c;
+.eemts-portal-body .eemts-welcome .eemts-welcome-orbit-2 {
+	width: 214px;
+	height: 214px;
+	animation:
+		eemtsWelcomeOrbitBloom 840ms cubic-bezier(0.2, 0.8, 0.2, 1) 300ms both,
+		eemtsWelcomeOrbitSpin 34s linear 1140ms infinite reverse;
 }
-@media (max-width: 380px) {
-	.eemts-portal-body .eemts-welcome .eemts-welcome-arc {
-		gap: 6px;
-	}
-	.eemts-portal-body .eemts-welcome .eemts-welcome-medallion.is-m1,
-	.eemts-portal-body .eemts-welcome .eemts-welcome-medallion.is-m5 {
-		width: 38px;
-		height: 38px;
-	}
-	.eemts-portal-body .eemts-welcome .eemts-welcome-medallion.is-m2,
-	.eemts-portal-body .eemts-welcome .eemts-welcome-medallion.is-m4 {
-		width: 44px;
-		height: 44px;
-	}
-	.eemts-portal-body .eemts-welcome .eemts-welcome-medallion.is-m3 {
-		width: 58px;
-		height: 58px;
+.eemts-portal-body .eemts-welcome .eemts-welcome-orbit-3 {
+	width: 266px;
+	height: 266px;
+	animation:
+		eemtsWelcomeOrbitBloom 900ms cubic-bezier(0.2, 0.8, 0.2, 1) 380ms both,
+		eemtsWelcomeOrbitSpin 46s linear 1280ms infinite;
+}
+.eemts-portal-body .eemts-welcome .eemts-welcome-dot {
+	position: absolute;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+}
+.eemts-portal-body .eemts-welcome .eemts-welcome-dot.is-blue {
+	inset-block-start: -4px;
+	inset-inline-start: 50%;
+	background: #003595;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-dot.is-blue {
+	background: #5896ff;
+}
+.eemts-portal-body .eemts-welcome .eemts-welcome-dot.is-gold {
+	inset-block-start: 20%;
+	inset-inline-end: -3px;
+	background: #d3b337;
+}
+.eemts-portal-body .eemts-welcome .eemts-welcome-dot.is-green {
+	inset-block-end: 18%;
+	inset-inline-start: -3px;
+	background: #81a7a1;
+}
+.eemts-portal-body .eemts-welcome .eemts-welcome-dot.is-sky {
+	inset-block-start: -4px;
+	inset-inline-end: 34%;
+	background: #4f87a9;
+}
+.eemts-portal-body .eemts-welcome .eemts-welcome-dot.is-tan {
+	inset-block-end: -4px;
+	inset-inline-start: 38%;
+	background: #d2cba4;
+}
+
+/* 5 EE-brand luminous spheres sweeping along curved Video-2 trajectories */
+.eemts-portal-body .eemts-welcome .eemts-welcome-sphere {
+	position: absolute;
+	border-radius: 50%;
+	will-change: transform, opacity;
+}
+.eemts-portal-body .eemts-welcome .eemts-welcome-sphere.is-s1 {
+	width: 22px;
+	height: 22px;
+	background: radial-gradient(circle at 32% 32%, #ebf0f9 0%, #4f87a9 100%);
+	box-shadow: 0 6px 18px rgba(0, 53, 149, 0.16);
+	animation: eemtsWelcomeSphere1 1050ms cubic-bezier(0.2, 0.8, 0.2, 1) 300ms both;
+}
+.eemts-portal-body .eemts-welcome .eemts-welcome-sphere.is-s2 {
+	width: 18px;
+	height: 18px;
+	background: radial-gradient(circle at 32% 32%, #fbf6e2 0%, #d3b337 100%);
+	box-shadow: 0 6px 16px rgba(211, 179, 55, 0.22);
+	animation: eemtsWelcomeSphere2 1080ms cubic-bezier(0.2, 0.8, 0.2, 1) 360ms both;
+}
+.eemts-portal-body .eemts-welcome .eemts-welcome-sphere.is-s3 {
+	width: 16px;
+	height: 16px;
+	background: radial-gradient(circle at 32% 32%, #eef5f4 0%, #81a7a1 100%);
+	box-shadow: 0 6px 16px rgba(52, 99, 92, 0.18);
+	animation: eemtsWelcomeSphere3 1100ms cubic-bezier(0.2, 0.8, 0.2, 1) 420ms both;
+}
+.eemts-portal-body .eemts-welcome .eemts-welcome-sphere.is-s4 {
+	width: 20px;
+	height: 20px;
+	background: radial-gradient(circle at 32% 32%, #d6e2f5 0%, #003595 100%);
+	box-shadow: 0 6px 18px rgba(0, 53, 149, 0.22);
+	animation: eemtsWelcomeSphere4 1120ms cubic-bezier(0.2, 0.8, 0.2, 1) 480ms both;
+}
+.eemts-portal-body .eemts-welcome .eemts-welcome-sphere.is-s5 {
+	width: 14px;
+	height: 14px;
+	background: radial-gradient(circle at 32% 32%, #f8f6ee 0%, #d2cba4 100%);
+	box-shadow: 0 4px 12px rgba(16, 24, 40, 0.1);
+	animation: eemtsWelcomeSphere5 1140ms cubic-bezier(0.2, 0.8, 0.2, 1) 520ms both;
+}
+
+/* Strictly ONE official EE logo at the focal heart */
+.eemts-portal-body .eemts-welcome .eemts-welcome-logo {
+	position: relative;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--ee-blue, #003595);
+	view-transition-name: eemts-auth-logo;
+	animation: eemtsWelcomeLogoRise 720ms cubic-bezier(0.2, 0.8, 0.2, 1) 0ms both;
+}
+.eemts-portal-body .eemts-welcome .eemts-welcome-logo-img {
+	width: 74px;
+	height: 74px;
+	max-width: min(220px, 60vw);
+	object-fit: contain;
+	display: block;
+}
+@media (min-width: 768px) {
+	.eemts-portal-body .eemts-welcome .eemts-welcome-logo-img {
+		width: 86px;
+		height: 86px;
 	}
 }
 
-/* Lower start-aligned editorial block + bottom CTA */
+/* Start-aligned clean editorial typography block */
 .eemts-portal-body .eemts-welcome .eemts-welcome-editorial {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
 	text-align: start;
 	width: 100%;
-	max-width: 520px;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-eyebrow {
 	margin: 0 0 8px 0;
-	font-size: clamp(13px, 2vw, 16px);
-	font-weight: 600;
-	letter-spacing: 0.04em;
+	font-size: clamp(14px, 2vw, 16px);
+	font-weight: 500;
+	letter-spacing: 0.02em;
 	color: var(--ee-blue, #003595);
-	animation: eemtsWelcomeRiseFade 400ms cubic-bezier(0.2, 0.8, 0.2, 1) 820ms both;
+	animation: eemtsWelcomeRiseFade 420ms cubic-bezier(0.2, 0.8, 0.2, 1) 880ms both;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-heading {
-	margin: 0 0 14px 0;
-	font-size: clamp(28px, 6.2vw, 46px);
-	font-weight: 800;
-	line-height: 1.12;
-	letter-spacing: -0.02em;
+	margin: 0 0 16px 0;
+	font-size: clamp(19px, 4.9vw, 40px);
+	font-weight: 400;
+	line-height: 1.18;
+	letter-spacing: -0.025em;
 	color: var(--ee-text, #231f20);
 	max-width: 100%;
-	overflow-wrap: break-word;
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-heading {
 	color: #f1f5f9;
 }
+.eemts-portal-body .eemts-welcome .eemts-welcome-heading br {
+	display: none;
+}
 .eemts-portal-body .eemts-welcome .eemts-welcome-line-mask {
-	display: inline-block;
+	display: block;
 	overflow: hidden;
-	vertical-align: bottom;
 	max-width: 100%;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-line {
 	display: inline-block;
+	white-space: nowrap;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-line-1 {
-	animation: eemtsWelcomeLineMask 500ms cubic-bezier(0.2, 0.8, 0.2, 1) 920ms both;
+	animation: eemtsWelcomeLineMask 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 980ms both;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-line-2 {
-	animation: eemtsWelcomeLineMask 500ms cubic-bezier(0.2, 0.8, 0.2, 1) 1040ms both;
+	animation: eemtsWelcomeLineMask 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 1100ms both;
 }
 
 .eemts-portal-body .eemts-welcome .eemts-welcome-body {
 	margin: 0 0 28px 0;
-	font-size: clamp(15px, 2.3vw, 18px);
+	font-size: clamp(15px, 2.2vw, 17px);
 	font-weight: 400;
-	line-height: 1.6;
+	line-height: 1.62;
 	max-width: 36em;
 	color: var(--ee-text, #231f20);
-	opacity: 0.84;
-	animation: eemtsWelcomeRiseFade 400ms cubic-bezier(0.2, 0.8, 0.2, 1) 1200ms both;
+	opacity: 0.78;
+	animation: eemtsWelcomeRiseFade 420ms cubic-bezier(0.2, 0.8, 0.2, 1) 1260ms both;
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-body {
 	color: #f1f5f9;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-underline {
-	position: relative;
-	display: inline-block;
-	font-weight: 600;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-underline::after {
-	content: '';
-	position: absolute;
-	inset-inline: 0;
-	inset-block-end: -2px;
-	height: 3px;
-	background: #d3b337;
-	border-radius: 2px;
-	transform-origin: left center;
-	animation: eemtsWelcomeUnderline 500ms cubic-bezier(0.2, 0.8, 0.2, 1) 1380ms both;
-}
-html[dir="rtl"] .eemts-portal-body .eemts-welcome .eemts-welcome-underline::after {
-	transform-origin: right center;
 }
 
 /* Official EEMTS Primary Button (BRAND_TOKENS.md §5: eemts-btn-primary) */
@@ -1870,7 +1776,7 @@ html[dir="rtl"] .eemts-portal-body .eemts-welcome .eemts-welcome-underline::afte
 	width: 100%;
 	display: flex;
 	justify-content: flex-start;
-	animation: eemtsWelcomeCtaIn 350ms cubic-bezier(0.2, 0.8, 0.2, 1) 1320ms both;
+	animation: eemtsWelcomeCtaIn 360ms cubic-bezier(0.2, 0.8, 0.2, 1) 1360ms both;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-cta {
 	position: relative;
@@ -1882,19 +1788,22 @@ html[dir="rtl"] .eemts-portal-body .eemts-welcome .eemts-welcome-underline::afte
 	width: 100%;
 	min-height: 48px;
 	padding-block: 12px;
-	padding-inline: 24px;
+	padding-inline: 26px;
 	border: 1px solid #00246b;
 	border-radius: 12px;
 	background: linear-gradient(180deg, #003595 0%, #003595 100%);
 	color: #ffffff;
 	font-family: inherit;
-	font-size: 0.98rem;
-	font-weight: 700;
+	font-size: 0.96rem;
+	font-weight: 600;
 	line-height: 1.25;
 	letter-spacing: -0.005em;
 	cursor: pointer;
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 4px 14px rgba(0, 53, 149, 0.24);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 4px 14px rgba(0, 53, 149, 0.22);
 	transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 180ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-cta {
+	border-color: transparent;
 }
 @media (min-width: 768px) {
 	.eemts-portal-body .eemts-welcome .eemts-welcome-cta {
@@ -1908,6 +1817,9 @@ html[dir="rtl"] .eemts-portal-body .eemts-welcome .eemts-welcome-underline::afte
 	color: #ffffff;
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 6px 18px rgba(0, 53, 149, 0.3);
 }
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-cta:hover {
+	border-color: transparent;
+}
 .eemts-portal-body .eemts-welcome .eemts-welcome-cta::after {
 	content: '';
 	position: absolute;
@@ -1916,21 +1828,21 @@ html[dir="rtl"] .eemts-portal-body .eemts-welcome .eemts-welcome-underline::afte
 	background: linear-gradient(110deg, transparent 22%, rgba(255, 255, 255, 0.26) 50%, transparent 78%);
 	opacity: 0;
 	transform: translateX(-120%);
-	animation: eemtsWelcomeShine 700ms cubic-bezier(0.2, 0.8, 0.2, 1) 2500ms 1 both;
+	animation: eemtsWelcomeShine 700ms cubic-bezier(0.2, 0.8, 0.2, 1) 2400ms 1 both;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-cta:active {
 	transform: scale(0.975);
 }
-.eemts-portal-body .eemts-welcome .eemts-welcome-cta:focus {
-	outline: none;
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 4px 14px rgba(0, 53, 149, 0.24);
-}
+.eemts-portal-body .eemts-welcome .eemts-welcome-cta:focus,
 .eemts-portal-body .eemts-welcome .eemts-welcome-cta:focus-visible {
+	outline: none !important;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 4px 14px rgba(0, 53, 149, 0.22) !important;
+}
+.eemts-portal-body .eemts-welcome.is-kb-nav .eemts-welcome-cta:focus-visible {
 	outline: 2px solid var(--ee-text, #231f20) !important;
 	outline-offset: 3px !important;
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 4px 14px rgba(0, 53, 149, 0.24) !important;
 }
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-cta:focus-visible {
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome.is-kb-nav .eemts-welcome-cta:focus-visible {
 	outline-color: #f1f5f9 !important;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-cta-arrow {
@@ -1939,24 +1851,20 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-c
 	flex-shrink: 0;
 }
 
-/* Pointer down / keypress skip: dismiss splash immediately and jump every entrance element to its end state */
-.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-splash,
-.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-splash {
+/* Pointer down / keypress skip: jump every entrance element to its resting state */
+.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-splash-wave,
+.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-splash-wave {
 	display: none !important;
 }
 .eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-logo,
-.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-card,
-.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-pill,
+.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-halo,
 .eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-eyebrow,
 .eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-line,
-.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-body,
 .eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-cta-wrap,
 .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-logo,
-.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-card,
-.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-pill,
+.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-halo,
 .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-eyebrow,
 .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-line,
-.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-body,
 .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-cta-wrap {
 	animation: none !important;
 	opacity: 1 !important;
@@ -1964,18 +1872,41 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-c
 }
 .eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-body,
 .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-body {
-	opacity: 0.84 !important;
-}
-.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-medallion,
-.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-medallion {
 	animation: none !important;
-	opacity: 1 !important;
-	transform: translate3d(0, var(--eemts-arc-y, 0px), 0) !important;
+	opacity: 0.78 !important;
+	transform: none !important;
 }
-.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-underline::after,
-.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-underline::after {
+.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-glass-1,
+.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-glass-1 {
 	animation: none !important;
-	transform: scaleX(1) !important;
+	opacity: 0.78 !important;
+	transform: rotate(-7deg) !important;
+}
+.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-glass-2,
+.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-glass-2 {
+	animation: none !important;
+	opacity: 0.78 !important;
+	transform: rotate(8deg) !important;
+}
+.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-sphere.is-s1,
+.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-sphere.is-s1 {
+	animation: none !important; opacity: 1 !important; transform: translate3d(-108px, -34px, 0) !important;
+}
+.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-sphere.is-s2,
+.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-sphere.is-s2 {
+	animation: none !important; opacity: 1 !important; transform: translate3d(106px, -40px, 0) !important;
+}
+.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-sphere.is-s3,
+.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-sphere.is-s3 {
+	animation: none !important; opacity: 1 !important; transform: translate3d(-78px, 44px, 0) !important;
+}
+.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-sphere.is-s4,
+.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-sphere.is-s4 {
+	animation: none !important; opacity: 1 !important; transform: translate3d(82px, 40px, 0) !important;
+}
+.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-sphere.is-s5,
+.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-sphere.is-s5 {
+	animation: none !important; opacity: 1 !important; transform: translate3d(0, -76px, 0) !important;
 }
 .eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-cta::after,
 .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-cta::after {
@@ -1984,7 +1915,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-c
 }
 
 /* Exit & sign-in card handoff */
-.eemts-portal-body .eemts-welcome.is-exiting .eemts-welcome-stage {
+.eemts-portal-body .eemts-welcome.is-exiting .eemts-welcome-frame {
 	animation: eemtsWelcomeExit 450ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
 .eemts-portal-body .eemts-rx-auth .eemts-auth-brand {
@@ -1995,51 +1926,51 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-c
 	animation: eemtsWelcomeCardIn 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-/* Reduced motion: 150 ms opacity fade only, no splash, no movement, no drift, no shine, no view transition */
-.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-orb {
+/* Reduced motion: 150 ms opacity fade only, no orbital spin, no splash, no shine, no view transition */
+.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-aura,
+.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-orbit {
 	animation: none !important;
+	opacity: 1 !important;
+	transform: none !important;
 }
-.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-stage {
+.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-frame {
 	animation: eemtsWelcomeReducedIn 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-logo,
-.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-stage {
+.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-frame {
 	view-transition-name: none;
 }
-.eemts-portal-body .eemts-welcome.is-reduced-motion.is-exiting .eemts-welcome-stage {
+.eemts-portal-body .eemts-welcome.is-reduced-motion.is-exiting .eemts-welcome-frame {
 	animation: eemtsWelcomeReducedOut 150ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.eemts-portal-body .eemts-welcome .eemts-welcome-splash {
+	.eemts-portal-body .eemts-welcome .eemts-welcome-splash-wave {
 		display: none !important;
 	}
-	.eemts-portal-body .eemts-welcome .eemts-welcome-orb,
+	.eemts-portal-body .eemts-welcome .eemts-welcome-aura,
+	.eemts-portal-body .eemts-welcome .eemts-welcome-orbit,
 	.eemts-portal-body .eemts-welcome .eemts-welcome-logo,
-	.eemts-portal-body .eemts-welcome .eemts-welcome-card,
-	.eemts-portal-body .eemts-welcome .eemts-welcome-pill,
-	.eemts-portal-body .eemts-welcome .eemts-welcome-medallion,
+	.eemts-portal-body .eemts-welcome .eemts-welcome-halo,
+	.eemts-portal-body .eemts-welcome .eemts-welcome-glass,
+	.eemts-portal-body .eemts-welcome .eemts-welcome-sphere,
 	.eemts-portal-body .eemts-welcome .eemts-welcome-eyebrow,
 	.eemts-portal-body .eemts-welcome .eemts-welcome-line,
 	.eemts-portal-body .eemts-welcome .eemts-welcome-body,
 	.eemts-portal-body .eemts-welcome .eemts-welcome-cta-wrap,
-	.eemts-portal-body .eemts-welcome .eemts-welcome-cta::after,
-	.eemts-portal-body .eemts-welcome .eemts-welcome-underline::after {
+	.eemts-portal-body .eemts-welcome .eemts-welcome-cta::after {
 		animation: none !important;
 	}
-	.eemts-portal-body .eemts-welcome .eemts-welcome-medallion {
-		transform: translate3d(0, var(--eemts-arc-y, 0px), 0) !important;
-	}
 	.eemts-portal-body .eemts-welcome .eemts-welcome-logo,
-	.eemts-portal-body .eemts-welcome .eemts-welcome-stage,
+	.eemts-portal-body .eemts-welcome .eemts-welcome-frame,
 	.eemts-portal-body .eemts-rx-auth .eemts-auth-brand,
 	.eemts-portal-body .eemts-rx-auth .eemts-auth-card {
 		view-transition-name: none;
 	}
-	.eemts-portal-body .eemts-welcome .eemts-welcome-stage {
+	.eemts-portal-body .eemts-welcome .eemts-welcome-frame {
 		animation: eemtsWelcomeReducedIn 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 	}
-	.eemts-portal-body .eemts-welcome.is-exiting .eemts-welcome-stage {
+	.eemts-portal-body .eemts-welcome.is-exiting .eemts-welcome-frame {
 		animation: eemtsWelcomeReducedOut 150ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 	}
 	.eemts-portal-body .eemts-rx-auth.is-from-welcome .eemts-auth-card {

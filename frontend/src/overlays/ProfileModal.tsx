@@ -413,11 +413,39 @@ export function ProfileModal({
 		}
 	};
 
-	const handleThemeSwitch = (target: 'light' | 'dark') => {
-		const isDark = document.documentElement.getAttribute('data-eemts-theme') === 'dark';
-		if ((target === 'dark' && !isDark) || (target === 'light' && isDark)) {
-			document.getElementById('eemts-theme-toggle-btn')?.click();
+	const [themePref, setThemePref] = useState<'system' | 'light' | 'dark'>(() => {
+		try {
+			const saved = localStorage.getItem('eemts_theme');
+			if (saved === 'light' || saved === 'dark') return saved;
+		} catch {
+			// ignore
 		}
+		return 'system';
+	});
+
+	const handleThemeSwitch = (target: 'system' | 'light' | 'dark') => {
+		setThemePref(target);
+		try {
+			if (target === 'system') {
+				localStorage.removeItem('eemts_theme');
+			} else {
+				localStorage.setItem('eemts_theme', target);
+			}
+		} catch {
+			// ignore
+		}
+		const wantDark =
+			target === 'dark' ||
+			(target === 'system' &&
+				typeof window.matchMedia === 'function' &&
+				window.matchMedia('(prefers-color-scheme: dark)').matches);
+		if (wantDark) {
+			document.documentElement.setAttribute('data-eemts-theme', 'dark');
+		} else {
+			document.documentElement.removeAttribute('data-eemts-theme');
+		}
+		window.dispatchEvent(new CustomEvent('eemts:theme-changed', { detail: { theme: wantDark ? 'dark' : 'light' } }));
+		getLegacy().renderCurrentViews?.();
 	};
 
 	const handleSavePreferences = async () => {
@@ -871,11 +899,29 @@ export function ProfileModal({
 									{tr('Appearance Theme')}
 								</div>
 								<div className="tw-flex tw-gap-2" role="group" aria-labelledby={ids.themeLbl}>
-									<Button variant="outline" size="sm" className="tw-grow" onClick={() => handleThemeSwitch('light')}>
+									<Button
+										variant={themePref === 'light' ? 'primary' : 'outline'}
+										size="sm"
+										className="tw-grow"
+										onClick={() => handleThemeSwitch('light')}
+									>
 										{tr('Light Mode')}
 									</Button>
-									<Button variant="outline" size="sm" className="tw-grow" onClick={() => handleThemeSwitch('dark')}>
+									<Button
+										variant={themePref === 'dark' ? 'primary' : 'outline'}
+										size="sm"
+										className="tw-grow"
+										onClick={() => handleThemeSwitch('dark')}
+									>
 										{tr('Dark Mode')}
+									</Button>
+									<Button
+										variant={themePref === 'system' ? 'primary' : 'outline'}
+										size="sm"
+										className="tw-grow"
+										onClick={() => handleThemeSwitch('system')}
+									>
+										{tr('System')}
 									</Button>
 								</div>
 							</div>

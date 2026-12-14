@@ -1,10 +1,11 @@
 /**
  * Full-screen animated welcome screen before sign-in (WELCOME_SCREEN_SPEC.md).
- * Choreographed EE Blue radial logo reveal -> light/dark-aware EEMTS surface ->
- * decorative ministry preview stage + start-aligned editorial copy + EEMTS primary CTA.
+ * Zero AI defaults/placeholder cards; strictly ONE official EE logo at the heart of
+ * Video-2-inspired orbital motion graphics, smooth 2-row single-line typography,
+ * no underline on "EE stories", and official EEMTS primary button styling.
  * Also exports AuthLanguagePicker so WelcomeScreen and AuthGate share one locale picker.
  */
-import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Icon } from '../components/Icon';
 import { tr } from '../i18n';
 import { LEGACY_EVENTS } from '../legacy';
@@ -12,29 +13,7 @@ import { prefersReducedMotion, readLoginLocales } from './welcome';
 
 const BODY_COPY =
 	'This platform helps you manage and track your ministry activities, and coaches you to gather, build and share EE stories.';
-const UNDERLINE_PHRASE = 'EE stories';
-const CTA_APPEAR_MS = 1320;
-
-function EeGlobeMark({ className, size }: { className?: string; size?: number }) {
-	return (
-		<svg
-			viewBox="0 0 100 100"
-			width={size}
-			height={size}
-			className={className}
-			role="img"
-			aria-label="EEI World Fish"
-		>
-			<circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" strokeWidth="5.5" />
-			<ellipse cx="50" cy="50" rx="22" ry="44" fill="none" stroke="currentColor" strokeWidth="4" />
-			<line x1="6" y1="50" x2="94" y2="50" stroke="currentColor" strokeWidth="4" />
-			<path d="M14 28 Q50 38 86 28" fill="none" stroke="currentColor" strokeWidth="4" />
-			<path d="M14 72 Q50 62 86 72" fill="none" stroke="currentColor" strokeWidth="4" />
-			<path d="M22 68 C35 45, 58 30, 82 26 C72 48, 52 63, 22 68 Z" fill="var(--ee-surface, #ffffff)" stroke="currentColor" strokeWidth="5.5" />
-			<path d="M16 62 L27 66 L20 77" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
-		</svg>
-	);
-}
+const CTA_APPEAR_MS = 1360;
 
 export function AuthLanguagePicker({
 	locale,
@@ -120,18 +99,6 @@ export function AuthLanguagePicker({
 	);
 }
 
-function renderBodyCopy(translated: string): ReactNode {
-	const idx = translated.indexOf(UNDERLINE_PHRASE);
-	if (idx === -1) return translated;
-	return (
-		<>
-			{translated.slice(0, idx)}
-			<span className="eemts-welcome-underline">{UNDERLINE_PHRASE}</span>
-			{translated.slice(idx + UNDERLINE_PHRASE.length)}
-		</>
-	);
-}
-
 export interface WelcomeScreenProps {
 	returning: boolean;
 	logoUrl: string;
@@ -143,6 +110,7 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 	const [reducedMotion, setReducedMotion] = useState<boolean>(() => prefersReducedMotion());
 	const [skipped, setSkipped] = useState(false);
 	const [paused, setPaused] = useState<boolean>(() => typeof document !== 'undefined' && document.visibilityState === 'hidden');
+	const [kbNav, setKbNav] = useState(false);
 	const [locale, setLocale] = useState<string>(() => window.EEMTS_I18N?.getLocale?.() || 'en-US');
 
 	const ctaRef = useRef<HTMLButtonElement>(null);
@@ -161,7 +129,7 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 		return undefined;
 	}, []);
 
-	// Pause ambient drift when tab is hidden
+	// Pause ambient motion when tab is hidden
 	useEffect(() => {
 		const onVis = () => setPaused(document.visibilityState === 'hidden');
 		document.addEventListener('visibilitychange', onVis);
@@ -175,18 +143,21 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 		return () => window.removeEventListener(LEGACY_EVENTS.translationsUpdated, onTrans);
 	}, []);
 
-	// Any key during the entrance immediately dismisses the splash and jumps every element to its end state
+	// Track keyboard navigation (so programmatic initial focus never draws an unwanted border box)
+	// and jump entrance animations to end state on any keypress
 	useEffect(() => {
-		if (skipped || reducedMotion) return;
 		const onKeyDown = (ev: KeyboardEvent) => {
-			if (langRef.current && ev.target instanceof Node && langRef.current.contains(ev.target)) return;
-			setSkipped(true);
+			if (ev.key === 'Tab' || ev.key.startsWith('Arrow')) setKbNav(true);
+			if (!skipped && !reducedMotion) {
+				if (langRef.current && ev.target instanceof Node && langRef.current.contains(ev.target)) return;
+				setSkipped(true);
+			}
 		};
 		window.addEventListener('keydown', onKeyDown);
 		return () => window.removeEventListener('keydown', onKeyDown);
 	}, [skipped, reducedMotion]);
 
-	// Focus CTA when it appears (1320 ms, or immediately under reduced motion), unless user focused something else
+	// Focus CTA when it appears (1360 ms, or immediately under reduced motion), unless user focused something else
 	useEffect(() => {
 		if (exiting) return;
 		const delay = reducedMotion ? 0 : CTA_APPEAR_MS;
@@ -200,6 +171,7 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 	}, [reducedMotion, exiting]);
 
 	const handlePointerDown = (ev: PointerEvent<HTMLElement>) => {
+		if (kbNav) setKbNav(false);
 		if (skipped || reducedMotion) return;
 		if (langRef.current && ev.target instanceof Node && langRef.current.contains(ev.target)) return;
 		setSkipped(true);
@@ -222,6 +194,7 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 		skipped ? 'is-skipped' : '',
 		reducedMotion ? 'is-reduced-motion' : '',
 		paused ? 'is-paused' : '',
+		kbNav ? 'is-kb-nav' : '',
 		exiting ? 'is-exiting' : '',
 	]
 		.filter(Boolean)
@@ -229,88 +202,71 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 
 	return (
 		<section className={classes} aria-labelledby="eemts-welcome-heading" onPointerDown={handlePointerDown}>
-			{/* Opening radial EE Blue logo reveal (dismissed immediately on skip or reduced motion) */}
-			<div className="eemts-welcome-splash" aria-hidden="true">
-				<span className="eemts-welcome-splash-ring" />
-				<span className="eemts-welcome-splash-disc">
-					<EeGlobeMark className="eemts-welcome-splash-globe" size={44} />
-				</span>
-			</div>
-
-			{/* Subtle ambient brand glow behind the hero preview stage */}
+			{/* Soft multi-tone luminous atmosphere behind the upper motion stage */}
 			<div className="eemts-welcome-bg" aria-hidden="true">
-				<span className="eemts-welcome-orb eemts-welcome-orb-1" />
-				<span className="eemts-welcome-orb eemts-welcome-orb-2" />
+				<span className="eemts-welcome-aura eemts-welcome-aura-1" />
+				<span className="eemts-welcome-aura eemts-welcome-aura-2" />
+				<span className="eemts-welcome-aura eemts-welcome-aura-3" />
 			</div>
 
-			{/* Top bar: brand mark at inline-start, shared language picker at inline-end */}
+			{/* Top bar: language switcher at inline-end (single EE logo lives in the motion stage below) */}
 			<div className="eemts-welcome-topbar">
-				<div className="eemts-welcome-logo">
-					{logoUrl ? (
-						<img src={logoUrl} alt={orgName} className="eemts-welcome-logo-img" />
-					) : (
-						<div className="eemts-welcome-logo-lockup">
-							<EeGlobeMark className="eemts-welcome-brand-globe" size={34} />
-							<span className="eemts-welcome-brand-name" translate="no">EEMTS</span>
-						</div>
-					)}
-				</div>
 				<div className="eemts-welcome-lang" ref={langRef}>
 					<AuthLanguagePicker locale={locale} onLocaleChange={setLocale} variant="welcome" />
 				</div>
 			</div>
 
-			{/* 2-zone split: upper choreographed preview stage + lower start-aligned editorial copy & CTA */}
-			<div className="eemts-welcome-stage">
-				{/* Decorative product preview collage (aria-hidden + translate="no" so only Section 4 copy is announced/translated) */}
-				<div className="eemts-welcome-hero" aria-hidden="true" translate="no">
-					<div className="eemts-welcome-card is-card-1">
-						<span className="eemts-welcome-card-icon is-blue">
-							<Icon name="calendar" className="eemts-icon-sm" />
+			{/* Centered Video-2-inspired vertical composition: pure geometric motion stage + clean editorial copy */}
+			<div className="eemts-welcome-frame">
+				{/* Upper motion graphics stage: radial splash wave + orbital paths + 5 brand spheres converging around ONE EE logo */}
+				<div className="eemts-welcome-motion-stage">
+					<div className="eemts-welcome-motion-fx" aria-hidden="true">
+						<span className="eemts-welcome-splash-wave" />
+						<span className="eemts-welcome-glass eemts-welcome-glass-1" />
+						<span className="eemts-welcome-glass eemts-welcome-glass-2" />
+						<span className="eemts-welcome-orbit eemts-welcome-orbit-1">
+							<span className="eemts-welcome-dot is-blue" />
 						</span>
-						<div className="eemts-welcome-card-lines">
-							<span className="eemts-welcome-card-title">Training Workshop</span>
-							<span className="eemts-welcome-card-sub">Regional Leaders • Active</span>
-						</div>
-						<span className="eemts-welcome-card-chip is-blue">Live</span>
+						<span className="eemts-welcome-orbit eemts-welcome-orbit-2">
+							<span className="eemts-welcome-dot is-gold" />
+							<span className="eemts-welcome-dot is-green" />
+						</span>
+						<span className="eemts-welcome-orbit eemts-welcome-orbit-3">
+							<span className="eemts-welcome-dot is-sky" />
+							<span className="eemts-welcome-dot is-tan" />
+						</span>
+						<span className="eemts-welcome-sphere is-s1" />
+						<span className="eemts-welcome-sphere is-s2" />
+						<span className="eemts-welcome-sphere is-s3" />
+						<span className="eemts-welcome-sphere is-s4" />
+						<span className="eemts-welcome-sphere is-s5" />
+						<span className="eemts-welcome-halo" />
 					</div>
 
-					<div className="eemts-welcome-card is-card-2">
-						<span className="eemts-welcome-card-icon is-green">
-							<Icon name="church" className="eemts-icon-sm" />
-						</span>
-						<div className="eemts-welcome-card-lines">
-							<span className="eemts-welcome-card-title">Church Implementation</span>
-							<span className="eemts-welcome-card-sub">Equipping Teams • On Track</span>
-						</div>
-						<span className="eemts-welcome-card-chip is-green">Active</span>
-					</div>
-
-					<div className="eemts-welcome-pill">
-						<Icon name="sparkles" className="eemts-icon-xs" />
-						<span>Gather, Build &amp; Share EE Stories</span>
-					</div>
-
-					<div className="eemts-welcome-arc">
-						<span className="eemts-welcome-medallion is-m1 is-blue">
-							<Icon name="globe" className="eemts-icon-sm" />
-						</span>
-						<span className="eemts-welcome-medallion is-m2 is-tan">
-							<Icon name="presentation" className="eemts-icon-sm" />
-						</span>
-						<span className="eemts-welcome-medallion is-m3 is-center">
-							<EeGlobeMark className="eemts-welcome-arc-globe" size={38} />
-						</span>
-						<span className="eemts-welcome-medallion is-m4 is-green">
-							<Icon name="bookOpenCheck" className="eemts-icon-sm" />
-						</span>
-						<span className="eemts-welcome-medallion is-m5 is-gold">
-							<Icon name="sparkles" className="eemts-icon-sm" />
-						</span>
+					{/* Strictly ONE official EE logo */}
+					<div className="eemts-welcome-logo">
+						{logoUrl ? (
+							<img src={logoUrl} alt={orgName} className="eemts-welcome-logo-img" />
+						) : (
+							<svg
+								viewBox="0 0 100 100"
+								className="eemts-welcome-logo-img"
+								role="img"
+								aria-label={orgName}
+							>
+								<circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" strokeWidth="5.5" />
+								<ellipse cx="50" cy="50" rx="22" ry="44" fill="none" stroke="currentColor" strokeWidth="4" />
+								<line x1="6" y1="50" x2="94" y2="50" stroke="currentColor" strokeWidth="4" />
+								<path d="M14 28 Q50 38 86 28" fill="none" stroke="currentColor" strokeWidth="4" />
+								<path d="M14 72 Q50 62 86 72" fill="none" stroke="currentColor" strokeWidth="4" />
+								<path d="M22 68 C35 45, 58 30, 82 26 C72 48, 52 63, 22 68 Z" fill="var(--ee-surface, #ffffff)" stroke="currentColor" strokeWidth="5.5" />
+								<path d="M16 62 L27 66 L20 77" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
+							</svg>
+						)}
 					</div>
 				</div>
 
-				{/* Lower start-aligned editorial text block + official EEMTS primary button */}
+				{/* Lower start-aligned smooth editorial copy + official EEMTS primary CTA */}
 				<div className="eemts-welcome-editorial">
 					<p className="eemts-welcome-eyebrow">{eyebrow}</p>
 
@@ -324,7 +280,7 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 						</span>
 					</h1>
 
-					<p className="eemts-welcome-body">{renderBodyCopy(body)}</p>
+					<p className="eemts-welcome-body">{body}</p>
 
 					<div className="eemts-welcome-cta-wrap">
 						<button
