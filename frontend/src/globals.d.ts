@@ -17,7 +17,7 @@ declare global {
 
 	interface EemtsUi {
 		escapeHtml(value: unknown): string;
-		toast(message: string, tone?: 'success' | 'danger' | 'warning' | 'info'): void;
+		toast(message: string, tone?: 'primary' | 'success' | 'danger' | 'warning' | 'info'): void;
 		renderNationBadge(nation: string, extraClass?: string): string;
 		/** ISO 3166-1 alpha-2 code for a nation name, or '' when unknown. */
 		getNationIso2(nation: string): string;

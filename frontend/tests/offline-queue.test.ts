@@ -1,14 +1,10 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { initOfflineRuntime } from '../src/runtime/offline-queue';
 
 /**
- * Runs the real legacy assets/js/offline-queue.js against a small in-memory
- * IndexedDB, so the replay rules that decide whether a fieldworker's queued
- * submission is kept or deleted are tested as shipped.
+ * Runs the native TypeScript offline queue runtime (frontend/src/runtime/offline-queue.ts)
+ * against a small in-memory IndexedDB, verifying replay, refusal, and review rules.
  */
-const pluginDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../eemts-ministry-tracker');
 
 type Row = Record<string, unknown> & { id?: number };
 
@@ -87,15 +83,13 @@ const toast = vi.fn();
 const pending = () => [...(idb.stores.get('pending_ops')?.values() ?? [])];
 const httpError = (status: number, code = '') => Object.assign(new Error(`HTTP ${status}`), { status, code });
 
-for (const file of ['assets/js/offline-queue.js', 'assets/js/offline-queue.min.js']) {
-	describe(`offline queue replay (${file})`, () => {
+describe('offline queue replay (runtime/offline-queue.ts)', () => {
 		beforeEach(async () => {
 			idb = fakeIndexedDb();
 			vi.stubGlobal('indexedDB', idb);
 			toast.mockClear();
 			(window as unknown as { EEMTS_UI: unknown }).EEMTS_UI = { toast };
-			new Function(readFileSync(resolve(pluginDir, file), 'utf8'))();
-			offline = (window as unknown as { EEMTS_Offline: Offline }).EEMTS_Offline;
+			offline = initOfflineRuntime(true) as unknown as Offline;
 			await offline.enqueue('/workshops', { code: 'KEN-WS-001' });
 			await offline.enqueue('/implementations', { code: 'KEN-IM-001' });
 		});
@@ -334,4 +328,3 @@ for (const file of ['assets/js/offline-queue.js', 'assets/js/offline-queue.min.j
 			});
 		});
 	});
-}

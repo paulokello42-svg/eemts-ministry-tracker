@@ -52,7 +52,7 @@ export default defineConfig(({ mode }) => {
 							{ name: 'vendor-react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 40 },
 							{
 								name: 'shared-core',
-								test: /[\\/]frontend[\\/]src[\\/](ui[\\/]|components[\\/]|chrome[\\/]|forms[\\/](common|stock[\\/]model)\.tsx?$|(i18n|legacy|governance|useLegacyState|usePaneOpened|mount|features)\.tsx?$)/,
+								test: /[\\/]frontend[\\/]src[\\/](runtime[\\/]|ui[\\/]|components[\\/]|chrome[\\/]|forms[\\/](common|stock[\\/]model)\.tsx?$|(i18n|legacy|governance|useLegacyState|usePaneOpened|mount|features)\.tsx?$)/,
 								priority: 30,
 							},
 							{ name: 'shared-records', test: /[\\/]frontend[\\/]src[\\/]records[\\/]/, priority: 25 },

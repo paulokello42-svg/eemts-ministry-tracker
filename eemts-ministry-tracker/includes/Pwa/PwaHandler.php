@@ -138,25 +138,13 @@ class PwaHandler {
 	private static function serve_service_worker(): void {
 		$ver        = EEMTS_VERSION;
 		$portal_url = self::get_portal_url();
-		$js_files   = [
-			'ui.min.js',
-			'i18n.min.js',
-			'offline-queue.min.js',
-			'stories.min.js',
-			'governance-hub.min.js',
-			'modals.min.js',
-			'state.min.js',
-		];
 		$shell_urls = [
 			EEMTS_PLUGIN_URL . 'assets/css/eemts-portal.min.css?ver=' . $ver,
 			EEMTS_PLUGIN_URL . 'assets/icons/eemts-icon-192.png',
 			EEMTS_PLUGIN_URL . 'assets/icons/eemts-icon-512.png',
 			'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
 		];
-		foreach ( $js_files as $jf ) {
-			$shell_urls[] = EEMTS_PLUGIN_URL . 'assets/js/' . $jf . '?ver=' . $ver;
-		}
-		// React migration bundle, when any screen is enabled site-wide (see Frontend\ReactScreens).
+		// React ES-module bundle and all lazy chunks (includes the unified TypeScript runtime).
 		$react_urls = \EEMTS\Frontend\ReactScreens::precache_urls();
 		$shell_urls = array_merge( $shell_urls, $react_urls );
 		// The React bundle and its ES chunks keep fixed file names, so all their mtimes version the shell cache.

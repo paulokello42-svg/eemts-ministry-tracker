@@ -1,22 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEGACY_EVENTS } from '../src/legacy';
+import { initI18nRuntime } from '../src/runtime/i18n';
 
 /**
- * Runs the real legacy assets/js/i18n.js: its page-wide translation pass must not
- * rewrite text React owns (that detached React's text nodes), while still
- * translating legacy markup, including legacy islands hosted inside React screens.
+ * Runs the native TypeScript i18n runtime (frontend/src/runtime/i18n.ts): its page-wide
+ * translation pass must not rewrite text React owns, while still translating legacy islands.
  */
-const pluginDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../eemts-ministry-tracker');
-const SOURCE = readFileSync(resolve(pluginDir, 'assets/js/i18n.js'), 'utf8');
-
-type I18n = {
-	init: (locales: unknown, dict: unknown, opts: unknown) => void;
-	translateDomTree: (root?: Element) => Promise<void>;
-	d: (text: string) => string;
-};
+type I18n = ReturnType<typeof initI18nRuntime>;
 
 let i18n: I18n;
 const endpoint = vi.fn(async (_locale: string, texts: string[]) => ({ translations: Object.fromEntries(texts.map((t) => [t, `ES:${t}`])) }));
@@ -24,8 +14,7 @@ const endpoint = vi.fn(async (_locale: string, texts: string[]) => ({ translatio
 beforeEach(() => {
 	localStorage.setItem('eemts_locale', 'es-ES');
 	endpoint.mockClear();
-	new Function(SOURCE)();
-	i18n = (window as unknown as { EEMTS_I18N: I18n }).EEMTS_I18N;
+	i18n = initI18nRuntime(true);
 	i18n.init({ 'en-US': { label: 'English', dir: 'ltr' }, 'es-ES': { label: 'Español', dir: 'ltr' } }, { 'es-ES': {} }, { translateEndpoint: endpoint, dynamicTranslateReady: true });
 	document.body.innerHTML = `
 		<h2 id="legacy">Calendar</h2>

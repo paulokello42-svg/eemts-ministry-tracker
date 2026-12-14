@@ -7,7 +7,9 @@ import { FEATURE_IDS } from '../src/features';
 import { SCREEN_IDS } from '../src/screens';
 
 const pluginDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../eemts-ministry-tracker');
+const runtimeDir = resolve(dirname(fileURLToPath(import.meta.url)), '../src/runtime');
 const plugin = (rel: string): string => readFileSync(resolve(pluginDir, rel), 'utf8');
+const runtime = (rel: string): string => readFileSync(resolve(runtimeDir, rel), 'utf8');
 
 /**
  * Cross-language contract between the React layer, the PHP switchboard and the legacy shell/JS.
@@ -30,40 +32,32 @@ describe('React ↔ PHP ↔ legacy contract', () => {
 		expect(FEATURE_IDS.filter((f) => (SCREEN_IDS as readonly string[]).includes(f))).toEqual([]);
 	});
 
-	it('modals.js hands the Workshop form to React first and exposes notifySaved', () => {
-		for (const file of ['assets/js/modals.js', 'assets/js/modals.min.js']) {
-			const js = plugin(file);
-			expect(js, file).toMatch(/openInReact\(\s*["']openWorkshop["']/);
-			expect(js, file).toMatch(/openInReact\(\s*["']openImplementation["']/);
-			expect(js, file).toMatch(/notifySaved/);
-		}
-		expect(plugin('assets/js/ui.min.js')).toMatch(/getLanguageCatalog/);
+	it('runtime/modals.ts hands the Workshop and Implementation forms to React and exposes notifySaved', () => {
+		const js = runtime('modals.ts');
+		expect(js).toMatch(/openInReact\(\s*["']openWorkshop["']/);
+		expect(js).toMatch(/openInReact\(\s*["']openImplementation["']/);
+		expect(js).toMatch(/notifySaved/);
+		expect(runtime('ui.ts')).toMatch(/getLanguageCatalog/);
 	});
 
-	it('modals.js hands the stock forms to React first and keeps their legacy openers for the fallback', () => {
-		for (const file of ['assets/js/modals.js', 'assets/js/modals.min.js']) {
-			const js = plugin(file);
-			for (const method of ['openRestock', 'openAddBooks', 'openHfkGuidance']) {
-				expect(js, `${file} ${method}`).toMatch(new RegExp(`openInReact\\(\\s*["']${method}["']`));
-				expect(js, `${file} ${method}Modal export`).toMatch(new RegExp(`${method}Modal[,:}\\s]`));
-			}
+	it('runtime/modals.ts hands the stock forms to React and REST routes honour exact=1 and idempotency', () => {
+		const js = runtime('modals.ts');
+		for (const method of ['openRestock', 'openAddBooks', 'openHfkGuidance']) {
+			expect(js, method).toMatch(new RegExp(`openInReact\\(\\s*["']${method}["']`));
+			expect(js, `${method}Modal export`).toMatch(new RegExp(`${method}Modal[,:}\\s]`));
 		}
 		const routes = plugin('includes/Api/RestRoutes.php');
 		expect(routes, 'GET /inventory must honour exact=1 (the approval cards rely on it)').toMatch(/get_param\(\s*'exact'\s*\)/);
 		expect(routes, 'direct add-books must store its idempotent response').toMatch(/store_idempotency_response\(\s*\$request,\s*'add_books',\s*\$direct_out\s*\)/);
 	});
 
-	it('the offline status bar exists in the shell and state.js registers how queued items are sent', () => {
+	it('the offline status bar exists in the shell and runtime/state.ts registers how queued items are sent', () => {
 		const shell = plugin('templates/portal-shell.php');
-		for (const file of ['assets/js/offline-queue.js', 'assets/js/offline-queue.min.js']) {
-			const js = plugin(file);
-			expect(js, `${file} uses #eemts-low-conn-bar`).toContain('eemts-low-conn-bar');
-			expect(js, `${file} hands offline review to React overlays`).toContain('openOfflineReview');
-		}
+		const offlineJs = runtime('offline-queue.ts');
+		expect(offlineJs).toContain('eemts-low-conn-bar');
+		expect(offlineJs).toContain('openOfflineReview');
 		expect(shell.split('id="eemts-low-conn-bar"').length - 1, 'one id="eemts-low-conn-bar" in the shell').toBe(1);
-		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
-			expect(plugin(file), file).toMatch(/EEMTS_Offline\.setPoster\(/);
-		}
+		expect(runtime('state.ts')).toMatch(/EEMTS_Offline\.setPoster\(/);
 	});
 
 	it('every screen id has a #pane-<id> in the portal shell', () => {
@@ -73,77 +67,67 @@ describe('React ↔ PHP ↔ legacy contract', () => {
 		}
 	});
 
-	it('the shell loads the React bundle after state.min.js and passes the screen config', () => {
+	it('the shell loads only the unified React ES-module bundle with zero legacy assets/js tags and passes the screen config', () => {
 		const shell = plugin('templates/portal-shell.php');
-		const stateAt = shell.indexOf("assets/js/state.min.js");
-		const reactAt = shell.indexOf('ReactScreens::script_tag()');
-		expect(stateAt).toBeGreaterThan(-1);
-		expect(reactAt).toBeGreaterThan(stateAt);
+		const pwa = plugin('includes/Pwa/PwaHandler.php');
+		expect(shell).not.toContain('assets/js/');
+		expect(pwa).not.toContain('assets/js/');
+		expect(shell).toContain('ReactScreens::script_tag()');
 		expect(shell).toContain('react: <?php echo wp_json_encode( \\EEMTS\\Frontend\\ReactScreens::client_config() ); ?>');
 	});
 
-	it('state.js exposes the bridge and emits the lifecycle events React listens to', () => {
-		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
-			const js = plugin(file);
-			expect(js, file).toContain('window.EEMTS_Legacy');
-			for (const name of [LEGACY_EVENTS.contextReady, LEGACY_EVENTS.dataUpdated, LEGACY_EVENTS.pinsChanged, CALENDAR_JUMP_EVENT]) {
-				expect(js, `${file} never emits ${name}`).toMatch(new RegExp(`emitLegacyEvent\\(['"]${name}['"]`));
-			}
+	it('runtime/state.ts exposes the bridge and emits the lifecycle events React listens to', () => {
+		const js = runtime('state.ts');
+		expect(js).toContain('window.EEMTS_Legacy');
+		for (const name of [LEGACY_EVENTS.contextReady, LEGACY_EVENTS.dataUpdated, LEGACY_EVENTS.pinsChanged, CALENDAR_JUMP_EVENT]) {
+			expect(js, `state.ts never emits ${name}`).toMatch(new RegExp(`emitLegacyEvent\\(['"]${name}['"]`));
 		}
 	});
 
-	it('governance-hub.js exposes the read-only hub bridge and emits eemts:governance-updated', () => {
+	it('runtime/governance-hub.ts exposes the read-only hub bridge and emits eemts:governance-updated', () => {
 		const types = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../src/governance.ts'), 'utf8');
 		const block = types.match(/export interface GovernanceHub \{([\s\S]*?)\n\}/);
 		expect(block).not.toBeNull();
 		const methods = [...block![1]!.matchAll(/^\t([a-zA-Z]+)\(/gm)].map((m) => m[1]!);
 		expect(methods).toContain('getCurrent');
-		for (const file of ['assets/js/governance-hub.js', 'assets/js/governance-hub.min.js']) {
-			const js = plugin(file);
-			const at = js.search(/window\.EEMTS_GovernanceHub\s*=\s*\{/);
-			expect(at, file).toBeGreaterThan(-1);
-			for (const name of methods) {
-				expect(js.slice(at), `${file} hub is missing ${name}`).toMatch(new RegExp(`\\b${name}\\s*:`));
-			}
-			expect(js, file).toMatch(new RegExp(`CustomEvent\\(['"]${LEGACY_EVENTS.governanceUpdated}['"]`));
+		const js = runtime('governance-hub.ts');
+		const at = js.search(/return\s*\{\s*\n\s*isConditionalConsent/);
+		expect(at).toBeGreaterThan(-1);
+		for (const name of methods) {
+			expect(js.slice(at), `governance-hub.ts is missing ${name}`).toMatch(new RegExp(`\\b${name}\\s*:`));
 		}
+		expect(js).toMatch(new RegExp(`CustomEvent\\(['"]${LEGACY_EVENTS.governanceUpdated}['"]`));
 	});
 
-	it('state.js implements every bridge helper and row action the screens call', () => {
+	it('runtime/state.ts implements every bridge helper and row action the screens call', () => {
 		const types = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../src/legacy.ts'), 'utf8');
 		const block = types.match(/export interface LegacyActions \{([\s\S]*?)\n\}/);
 		expect(block).not.toBeNull();
 		const actionNames = [...block![1]!.matchAll(/^\t([a-zA-Z]+)\(/gm)].map((m) => m[1]!);
 		expect(actionNames.length).toBeGreaterThanOrEqual(11);
-		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
-			const js = plugin(file);
-			const at = js.search(/window\.EEMTS_Legacy\s*=\s*\{/);
-			expect(at, file).toBeGreaterThan(-1);
-			const bridge = js.slice(at);
-			for (const name of ['getState', 'apiFetch', 'refreshWorkspace', 'renderCurrentViews', 'filterByTimeframe', 'isHfkRecord', 'getCategoryLabels', 'getAnalyticsInput', 'actions', ...actionNames]) {
-				expect(bridge, `${file} bridge is missing ${name}`).toMatch(new RegExp(`\\b${name}\\s*:`));
-			}
+		const js = runtime('state.ts');
+		const at = js.search(/const legacyBridge\s*=\s*\{/);
+		expect(at).toBeGreaterThan(-1);
+		const bridge = js.slice(at);
+		for (const name of ['getState', 'apiFetch', 'refreshWorkspace', 'renderCurrentViews', 'filterByTimeframe', 'isHfkRecord', 'getCategoryLabels', 'getAnalyticsInput', 'actions', ...actionNames]) {
+			expect(bridge, `state.ts bridge is missing ${name}`).toMatch(new RegExp(`\\b${name}\\s*:`));
 		}
 	});
 });
 
-describe('UI audit P0 regression guards (legacy JS, PHP, CSS)', () => {
+describe('UI audit P0 regression guards (runtime TS, PHP, CSS)', () => {
 	it('governance hub: church profile uses its own apiGet, HFK approvals read req_code, consent accepts context, loadScope runs without legacy #eemts-governance-root', () => {
-		for (const file of ['assets/js/governance-hub.js', 'assets/js/governance-hub.min.js']) {
-			const js = plugin(file);
-			expect(js, file).not.toMatch(/\bapiFetch\(/);
-			expect(js, file).not.toMatch(/request_code/);
-			expect(js, file).toMatch(/status\s*===\s*["']context["']/);
-			expect(js, `${file} loadScope must not abort when #eemts-governance-root is absent`).not.toMatch(/getElementById\(["']eemts-governance-root["']\);\s*if\s*\(\s*!root\s*\)\s*return/);
-		}
+		const js = runtime('governance-hub.ts');
+		expect(js).not.toMatch(/\bapiFetch\(/);
+		expect(js).not.toMatch(/request_code/);
+		expect(js).toMatch(/status\s*===\s*["']context["']/);
+		expect(js).not.toMatch(/getElementById\(["']eemts-governance-root["']\);\s*if\s*\(\s*!root\s*\)\s*return/);
 	});
 
-	it('state.js never queues sign-in, PIN, passkey or 2FA requests offline', () => {
-		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
-			const js = plugin(file);
-			expect(js, file).toMatch(/!navigator\.onLine\s*&&\s*options\.method\s*===\s*["']POST["']\s*&&\s*path\.indexOf\(["']\/auth\/["']\)\s*===\s*0\)/);
-			expect(js, file).not.toMatch(/EEMTS_GovernanceHub\.refresh\b/);
-		}
+	it('runtime/state.ts never queues sign-in, PIN, passkey or 2FA requests offline', () => {
+		const js = runtime('state.ts');
+		expect(js).toMatch(/!navigator\.onLine\s*&&\s*options\.method\s*===\s*["']POST["']\s*&&\s*path\.indexOf\(["']\/auth\/["']\)\s*===\s*0\)/);
+		expect(js).not.toMatch(/EEMTS_GovernanceHub\.refresh\b/);
 	});
 
 	it('PHP: dark email logo is embedded, program save reads story_collection_config, SW caches only the portal page', () => {
@@ -162,53 +146,43 @@ describe('UI audit P0 regression guards (legacy JS, PHP, CSS)', () => {
 	});
 });
 
-describe('UI audit P1 regression guards (legacy JS)', () => {
-	it('i18n.js leaves React text alone and announces new translations', () => {
-		for (const file of ['assets/js/i18n.js', 'assets/js/i18n.min.js']) {
-			const js = plugin(file);
-			expect(js, file).toMatch(/data-eemts-react-root/);
-			expect(js, file).toContain(LEGACY_EVENTS.translationsUpdated);
-		}
+describe('UI audit P1 regression guards (runtime TS)', () => {
+	it('runtime/i18n.ts leaves React text alone and announces new translations', () => {
+		const js = runtime('i18n.ts');
+		expect(js).toMatch(/data-eemts-react-root/);
+		expect(js).toContain(LEGACY_EVENTS.translationsUpdated);
 	});
 
-	it('state.js delegates record inspection to React overlays and refreshWorkspace records loadError', () => {
-		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
-			const js = plugin(file);
-			expect(js, file).toMatch(/EEMTS_ReactOverlays\.openRecord/);
-			expect(js, file).toMatch(/state\.loadError\s*=/);
-		}
+	it('runtime/state.ts delegates record inspection to React overlays and refreshWorkspace records loadError', () => {
+		const js = runtime('state.ts');
+		expect(js).toMatch(/EEMTS_ReactOverlays\.openRecord/);
+		expect(js).toMatch(/state\.loadError\s*=/);
 	});
 
-	it('governance hub reads the signed-in context from the state.js bridge', () => {
-		for (const file of ['assets/js/governance-hub.js', 'assets/js/governance-hub.min.js']) {
-			expect(plugin(file), file).not.toMatch(/EEMTS_STATE\b/);
-		}
+	it('governance hub reads the signed-in context from the state bridge', () => {
+		expect(runtime('governance-hub.ts')).not.toMatch(/EEMTS_STATE\b/);
 	});
 });
 
 describe('UI audit P1 regression guards (auth and Story Studio)', () => {
-	it('AuthGate owns login steps and backup codes, and state.js leaves auth screen to React without wiping saved scope', () => {
+	it('AuthGate owns login steps and backup codes, and runtime/state.ts leaves auth screen to React without wiping saved scope', () => {
 		const authGate = readFileSync(resolve(pluginDir, '../frontend/src/auth/AuthGate.tsx'), 'utf8');
 		expect(authGate).toContain('setStep');
 		expect(authGate.toLowerCase()).toContain('backup');
-		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
-			const js = plugin(file);
-			expect(js, file).toMatch(/function wireAuthControls\(\)\s*\{[\s\S]{0,160}eemts-react-owned/);
-			expect(js, file).not.toMatch(/rememberConfiguredAccount\(res\.context\);\s*if\s*\(res\.context\?\.email\)\s*localStorage\.removeItem\(scopeStorageKey/);
-		}
+		const js = runtime('state.ts');
+		expect(js).toMatch(/function wireAuthControls\(\)\s*\{[\s\S]{0,160}eemts-react-owned/);
+		expect(js).not.toMatch(/rememberConfiguredAccount\(res\.context\);\s*if\s*\(res\.context\?\.email\)\s*localStorage\.removeItem\(scopeStorageKey/);
 	});
 
-	it('Story Studio: React StoryManagerModal saves/restores drafts and beats, and stories.js delegates cleanly', () => {
+	it('Story Studio: React StoryManagerModal saves/restores drafts and beats, and runtime/stories.ts delegates cleanly', () => {
 		const studio = readFileSync(resolve(pluginDir, '../frontend/src/overlays/StoryManagerModal.tsx'), 'utf8');
 		expect(studio).toContain('loadStoryDraft');
 		expect(studio).toContain('saveStoryDraft');
 		expect(studio).toContain('clearStoryDraft');
-		for (const file of ['assets/js/stories.js', 'assets/js/stories.min.js']) {
-			const js = plugin(file);
-			expect(js, file).toContain('openStoryManager');
-			expect(js, file).toContain('evaluateVitality');
-			expect(js, file).toContain('startVoiceDictation');
-		}
+		const js = runtime('stories.ts');
+		expect(js).toContain('openStoryManager');
+		expect(js).toContain('evaluateVitality');
+		expect(js).toContain('startVoiceDictation');
 	});
 });
 
@@ -239,9 +213,7 @@ describe('UI audit P1 regression guards (admin console and service worker)', () 
 		expect(php).toMatch(/caches\.open\(EEMTS_CDN_CACHE\)\]\)/);
 		expect(php).toContain('ReactScreens::CSS_FILE');
 		expect(php).toMatch(/CLEAR_API_CACHE[\s\S]{0,300}cache\.delete\(PORTAL_URL\)/);
-		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
-			expect(plugin(file), file).toMatch(/controller\.postMessage\(\{\s*type:\s*["']CLEAR_API_CACHE["']\s*\}\)/);
-		}
+		expect(runtime('state.ts')).toMatch(/controller\.postMessage\(\{\s*type:\s*["']CLEAR_API_CACHE["']\s*\}\)/);
 	});
 });
 
@@ -277,20 +249,16 @@ describe('UI audit P1-14 accessibility guards (portal shell and WP Admin)', () =
 		for (const m of shell.matchAll(/<button\b[^>]*class="btn-close[^"]*"[^>]*>/g)) expect(m[0]).toContain('aria-label=');
 	});
 
-	it('state.js boot and auth-routing paths never dereference removed shell IDs without null guards or React-owned early returns', () => {
+	it('runtime/state.ts boot and auth-routing paths never dereference removed shell IDs without null guards or React-owned early returns', () => {
 		const shell = plugin('templates/portal-shell.php');
 		const shellIds = new Set([...shell.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
-		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
-			const js = plugin(file);
-			// enterWorkspace must not blindly set .onclick on removed legacy pane buttons
-			for (const removedId of ['btn-add-workshop', 'btn-add-implementation', 'btn-refresh-restocks', 'btn-export-ws', 'btn-export-impl']) {
-				expect(shellIds.has(removedId)).toBe(false);
-				expect(js, `${file} unguarded #${removedId}`).not.toMatch(new RegExp(`getElementById\\(["']${removedId}["']\\)\\.`));
-			}
-			// ND Setup Wizard & IFW Pending Gate must return early when React owns #eemts-auth-screen
-			expect(js, `${file} startNdSetupWizard guard`).toMatch(/function startNdSetupWizard\(ctx\)\s*\{[\s\S]{0,180}eemts-react-owned/);
-			expect(js, `${file} showIfwPendingGate guard`).toMatch(/function showIfwPendingGate\(ctx\)\s*\{[\s\S]{0,180}eemts-react-owned/);
+		const js = runtime('state.ts');
+		for (const removedId of ['btn-add-workshop', 'btn-add-implementation', 'btn-refresh-restocks', 'btn-export-ws', 'btn-export-impl']) {
+			expect(shellIds.has(removedId)).toBe(false);
+			expect(js, `state.ts unguarded #${removedId}`).not.toMatch(new RegExp(`getElementById\\(["']${removedId}["']\\)\\.`));
 		}
+		expect(js, 'state.ts startNdSetupWizard guard').toMatch(/function startNdSetupWizard\(ctx\)\s*\{[\s\S]{0,180}eemts-react-owned/);
+		expect(js, 'state.ts showIfwPendingGate guard').toMatch(/function showIfwPendingGate\(ctx\)\s*\{[\s\S]{0,180}eemts-react-owned/);
 	});
 
 	it('dark mode gives filled blue badges dark ink', () => {
@@ -318,18 +286,12 @@ describe('UI audit P1-14 accessibility guards (command palette and record drawer
 		expect(recordDrawer).toContain('onBack=');
 	});
 
-	it('legacy code sees an open React modal through its data-eemts-react-modal marker (React off Bootstrap)', () => {
+	it('runtime sees an open React modal through its data-eemts-react-modal marker (React off Bootstrap)', () => {
 		const modal = readFileSync(resolve(pluginDir, '../frontend/src/ui/Modal.tsx'), 'utf8');
 		expect(modal).toMatch(/export const REACT_MODAL_ATTR = 'data-eemts-react-modal';/);
 		expect(modal).not.toMatch(/className="modal\b|(?<![\w-])modal-(?:backdrop|open|dialog|content|header|body|footer|title)\b/);
-		for (const file of ['assets/js/ui.js', 'assets/js/ui.min.js']) {
-			// The confirm dialog stacks above a React modal.
-			expect(plugin(file), file).toMatch(/hasParentModal\s*=\s*document\.querySelectorAll\(["']\.modal\.show, \[data-eemts-react-modal\]["']\)/);
-		}
-		for (const file of ['assets/js/i18n.js', 'assets/js/i18n.min.js']) {
-			// Page translation leaves a React modal's text to React.
-			expect(plugin(file), file).toMatch(/closest\(["']\[data-eemts-react-root\], \[data-eemts-react-forms\], \[data-eemts-react-modal\]["']\)/);
-		}
+		expect(runtime('ui.ts')).toMatch(/hasParentModal\s*=\s*document\.querySelectorAll\(["']\.modal\.show, \[data-eemts-react-modal\]["']\)/);
+		expect(runtime('i18n.ts')).toMatch(/closest\(["']\[data-eemts-react-root\], \[data-eemts-react-forms\], \[data-eemts-react-modal\]["']\)/);
 	});
 });
 

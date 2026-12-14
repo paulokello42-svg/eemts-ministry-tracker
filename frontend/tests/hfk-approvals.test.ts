@@ -1,14 +1,11 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { initGovernanceRuntime } from '../src/runtime/governance-hub';
 
 /**
- * Runs the real legacy assets/js/governance-hub.js: the nation page's "Hope for Kids Restock"
- * approvals modal must offer the same actions as the Restocks tab, per status and role,
- * and send them to POST /inventory/restock/process (the server still decides).
+ * Runs the native TypeScript governance runtime (frontend/src/runtime/governance-hub.ts):
+ * the nation page's "Hope for Kids Restock" approvals modal must offer the same actions as
+ * the Restocks tab, per status and role, and send them to POST /inventory/restock/process.
  */
-const pluginDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../eemts-ministry-tracker');
 
 type Row = Record<string, unknown>;
 const ROWS: Row[] = [
@@ -24,8 +21,7 @@ const GOV = {
 	upcoming: [], children: [], stories: [], team: [], profile: {},
 };
 
-for (const file of ['assets/js/governance-hub.js', 'assets/js/governance-hub.min.js']) {
-	describe(`HFK restock approvals modal (${file})`, () => {
+describe('HFK restock approvals modal (runtime/governance-hub.ts)', () => {
 		let state: { context: Record<string, unknown>; restocks: Row[] };
 		let posts: Array<{ url: string; body: Record<string, unknown> }>;
 		let postResult: () => Promise<Response>;
@@ -59,8 +55,7 @@ for (const file of ['assets/js/governance-hub.js', 'assets/js/governance-hub.min
 				return new Response(JSON.stringify(GOV), { status: 200 });
 			}));
 			const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-			new Function(readFileSync(resolve(pluginDir, file), 'utf8'))();
-			const hub = w.EEMTS_GovernanceHub as { init: () => void; getCurrent: () => unknown };
+			const hub = initGovernanceRuntime(true);
 			hub.init();
 			await vi.waitFor(() => expect(hub.getCurrent()).toBeTruthy());
 			spy.mockRestore();
@@ -145,4 +140,3 @@ for (const file of ['assets/js/governance-hub.js', 'assets/js/governance-hub.min
 			expect(posts).toHaveLength(0);
 		});
 	});
-}

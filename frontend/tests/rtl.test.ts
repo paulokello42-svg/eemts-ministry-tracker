@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { initI18nRuntime } from '../src/runtime/i18n';
 
 /**
  * Arabic right-to-left (P1-10): EEMTS no longer loads Bootstrap CDN CSS/JS; RTL mirroring is handled
@@ -69,37 +70,33 @@ describe('portal shell: Bootstrap CDN removed and pre-paint RTL direction preser
 	});
 });
 
-for (const file of ['assets/js/i18n.js', 'assets/js/i18n.min.js']) {
-	describe(`language change updates dir/lang cleanly without Bootstrap CDN (${file})`, () => {
-		type I18n = { init: (l: unknown, d: unknown, o?: unknown) => void; setLocale: (l: string) => void };
-		let i18n: I18n;
+describe('language change updates dir/lang cleanly without Bootstrap CDN (runtime/i18n.ts)', () => {
+	let i18n: ReturnType<typeof initI18nRuntime>;
 
-		beforeEach(() => {
-			document.head.innerHTML = '';
-			document.documentElement.setAttribute('dir', 'ltr');
-			new Function(read(file))();
-			i18n = (window as unknown as { EEMTS_I18N: I18n }).EEMTS_I18N;
-			i18n.init(LOCALES, { 'en-US': {}, ar: {}, fr: {} });
-		});
-		afterEach(() => {
-			localStorage.clear();
-			document.head.innerHTML = '';
-			document.documentElement.setAttribute('dir', 'ltr');
-		});
-
-		it('switches document direction between rtl and ltr cleanly with no Bootstrap stylesheet', () => {
-			i18n.setLocale('ar');
-			expect(document.documentElement.getAttribute('dir')).toBe('rtl');
-			expect(document.documentElement.getAttribute('lang')).toBe('ar');
-			expect(document.head.querySelectorAll('link[rel="stylesheet"]')).toHaveLength(0);
-
-			i18n.setLocale('fr');
-			expect(document.documentElement.getAttribute('dir')).toBe('ltr');
-			expect(document.documentElement.getAttribute('lang')).toBe('fr');
-			expect(document.head.querySelectorAll('link[rel="stylesheet"]')).toHaveLength(0);
-		});
+	beforeEach(() => {
+		document.head.innerHTML = '';
+		document.documentElement.setAttribute('dir', 'ltr');
+		i18n = initI18nRuntime(true);
+		i18n.init(LOCALES, { 'en-US': {}, ar: {}, fr: {} });
 	});
-}
+	afterEach(() => {
+		localStorage.clear();
+		document.head.innerHTML = '';
+		document.documentElement.setAttribute('dir', 'ltr');
+	});
+
+	it('switches document direction between rtl and ltr cleanly with no Bootstrap stylesheet', () => {
+		i18n.setLocale('ar');
+		expect(document.documentElement.getAttribute('dir')).toBe('rtl');
+		expect(document.documentElement.getAttribute('lang')).toBe('ar');
+		expect(document.head.querySelectorAll('link[rel="stylesheet"]')).toHaveLength(0);
+
+		i18n.setLocale('fr');
+		expect(document.documentElement.getAttribute('dir')).toBe('ltr');
+		expect(document.documentElement.getAttribute('lang')).toBe('fr');
+		expect(document.head.querySelectorAll('link[rel="stylesheet"]')).toHaveLength(0);
+	});
+});
 
 describe('portal CSS mirrors in right-to-left', () => {
 	for (const file of ['assets/css/eemts-portal.css', 'assets/css/eemts-portal.min.css']) {

@@ -119,6 +119,7 @@ function stringTexts(file: string): string[] {
 			const callee = n.callee as AstNode | undefined;
 			const method = callee?.type === 'MemberExpression' ? String((callee.property as AstNode | undefined)?.name ?? '') : String(callee?.name ?? '');
 			if (NOT_CLASS_CALL.test(method)) return;
+			if (method === 'setAttribute' && Array.isArray(n.arguments) && n.arguments[0]?.type === 'Literal' && NOT_CLASS_ATTR.test(String(n.arguments[0].value ?? ''))) return;
 			for (const key of Object.keys(n)) if (key !== 'type') visit(n[key]);
 		} else if (n.type !== 'JSXText') {
 			for (const key of Object.keys(n)) if (key !== 'type') visit(n[key]);

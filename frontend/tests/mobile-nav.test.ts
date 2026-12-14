@@ -2,14 +2,16 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bindMobileNavSheets, syncMobileNav } from '../src/runtime/state';
 
 /**
  * The phone bottom bar (P1-11): 5 slots that fit a 320px screen, a More sheet for the other tabs
- * and a + sheet for the create actions. Runs the shipped syncMobileNav / bindMobileNavSheets from
- * state.js and state.min.js against the real portal-shell.php markup, with a small Bootstrap stand-in.
+ * and a + sheet for the create actions. Runs syncMobileNav / bindMobileNavSheets from
+ * frontend/src/runtime/state.ts against the real portal-shell.php markup.
  */
 const pluginDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../eemts-ministry-tracker');
 const read = (rel: string) => readFileSync(resolve(pluginDir, rel), 'utf8');
+const runtimeState = () => readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../src/runtime/state.ts'), 'utf8');
 const SHELL = read('templates/portal-shell.php');
 const noPhp = (html: string) => html.replace(/<\?php[\s\S]*?\?>/g, '');
 
@@ -23,11 +25,8 @@ function slice(src: string, from: string, to: string): string {
 const TABS_HTML = noPhp(slice(SHELL, '<ul class="nav eemts-pill-nav" id="eemtsMainTabs"', '</ul>') + '</ul>');
 const NAV_HTML = noPhp(slice(SHELL, '<nav id="eemts-mobile-bottom-nav"', '<!-- Subtle Executive Workspace Footer -->'));
 
-type Helpers = { syncMobileNav: (tabId?: string) => void; bindMobileNavSheets: () => void };
-function loadHelpers(file: string): Helpers {
-	const src = read(file);
-	const body = slice(src, 'function syncMobileNav(', 'function drawerReturnSelector(');
-	return new Function(`${body}; return { syncMobileNav, bindMobileNavSheets };`)() as Helpers;
+function loadHelpers() {
+	return { syncMobileNav, bindMobileNavSheets };
 }
 
 /** Bootstrap 5.3 stand-in: Tab.show marks the tab active and fires shown.bs.tab; Offcanvas fires show/hidden. */
@@ -98,9 +97,8 @@ describe('mobile bottom bar markup', () => {
 	});
 });
 
-for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
-	describe(`mobile bottom bar behaviour (${file})`, () => {
-		let h: Helpers;
+describe('mobile bottom bar behaviour (runtime/state.ts)', () => {
+		let h: ReturnType<typeof loadHelpers>;
 		let bs: ReturnType<typeof fakeBootstrap>;
 		const el = (id: string) => document.getElementById(id)!;
 		const item = (sheet: string, attr: string, value: string) => document.querySelector<HTMLButtonElement>(`#${sheet} [${attr}="${value}"]`)!;
@@ -115,7 +113,7 @@ for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
 			bs = fakeBootstrap();
 			(window as unknown as { bootstrap: unknown }).bootstrap = bs;
 			(globalThis as unknown as { bootstrap: unknown }).bootstrap = bs;
-			h = loadHelpers(file);
+			h = loadHelpers();
 			document.querySelectorAll('#eemtsMainTabs .nav-link').forEach((t) => {
 				t.addEventListener('shown.bs.tab', (ev) => h.syncMobileNav((ev.target as HTMLElement).id));
 			});
@@ -189,17 +187,14 @@ for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
 			expect(document.activeElement).toBe(el('mbn-btn-quick'));
 		});
 	});
-}
 
 describe('sticky scope bar never doubles the stuck mobile filter bar', () => {
-	for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
-		it(file, () => {
-			const js = read(file);
-			const scope = js.match(/const syncStickyVisibility[\s\S]*?syncStickyScopeBar\s*=\s*syncStickyVisibility/)![0];
-			expect(scope).toMatch(/classList\.contains\(\s*["']is-mobile-stuck["']\s*\)/);
-			expect(scope).toMatch(/--eemts-topbar-h/);
-			const directional = js.match(/const syncMobileDirectionalSticky[\s\S]*?addEventListener\(\s*["']scroll["']\s*,\s*syncMobileDirectionalSticky/)![0];
-			expect(directional).toMatch(/syncStickyScopeBar\(\)/);
-		});
-	}
+	it('runtime/state.ts', () => {
+		const js = runtimeState();
+		const scope = js.match(/const syncStickyVisibility[\s\S]*?syncStickyScopeBar\s*=\s*syncStickyVisibility/)![0];
+		expect(scope).toMatch(/classList\.contains\(\s*["']is-mobile-stuck["']\s*\)/);
+		expect(scope).toMatch(/--eemts-topbar-h/);
+		const directional = js.match(/const syncMobileDirectionalSticky[\s\S]*?addEventListener\(\s*["']scroll["']\s*,\s*syncMobileDirectionalSticky/)![0];
+		expect(directional).toMatch(/syncStickyScopeBar\(\)/);
+	});
 });

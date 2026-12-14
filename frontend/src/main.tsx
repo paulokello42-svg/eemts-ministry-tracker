@@ -1,10 +1,11 @@
 /**
- * Entry point of the EEMTS React layer (built to assets/react/eemts-react.min.js).
+ * Entry point of the EEMTS React portal (built to assets/react/eemts-react.min.js).
  *
- * portal-shell.php loads this bundle right after state.min.js, and only when at least one screen is
- * enabled for the page, so with no screens enabled the portal is byte-for-byte the legacy app.
+ * Initializes the native TypeScript portal runtime (UI, I18n, Offline Queue, Stories, Governance Hub,
+ * Modals, State), mounts all React screens, forms, overlays, chrome, and AuthGate, then boots the portal.
  */
 import './styles.css';
+import { bootPortal, initPortalRuntime } from './runtime';
 import { mountAuthGateLazy } from './auth/mountAuthGate';
 import { mountGreetingFilterBar } from './chrome/GreetingFilterBar';
 import { mountMobileBottomNav } from './chrome/MobileBottomNav';
@@ -17,6 +18,8 @@ import { mountScreens } from './mount';
 import { mountOverlays } from './overlays/OverlaysHost';
 import { SCREENS } from './screens';
 import { mountConfirm } from './ui';
+
+initPortalRuntime();
 
 const enabled = window.EEMTS_CONFIG?.react?.screens ?? [];
 const mounted = mountScreens(enabled, SCREENS);
@@ -40,3 +43,12 @@ window.EEMTS_React = {
 	version: window.EEMTS_CONFIG?.version ?? '',
 	mounted: () => [...mounted.map((m) => m.id), ...(formsOn ? ['forms'] : [])],
 };
+
+// Boot session/bootstrap fetch once React listeners (AuthGate, OverlaysHost, TopNavbar) are mounted.
+if (document.getElementById('eemts-auth-screen') || document.getElementById('eemts-workspace')) {
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', () => { void bootPortal(); }, { once: true });
+	} else {
+		void bootPortal();
+	}
+}

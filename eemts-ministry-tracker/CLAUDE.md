@@ -94,7 +94,7 @@ Both **Anthropic (Claude)** and **Antigravity** must adhere to these operational
      4. `CHANGELOG.md` (new top release section)
    * Also update `window.EEMTS_registerModuleVersion('<module>', 'X.Y.Z')` in `ui.js`, `governance-hub.js`, `calendar-hub.js`, and `state.js`.
 5. **Exact Archive Structure:**
-   * Distributable ZIPs (`eemts-ministry-tracker-vX.Y.Z.zip`) must contain **77 files** rooted under `eemts-ministry-tracker/`: 42 base PHP/JS/CSS/doc/root files, 9 single-line `.min.js`/`.min.css` files, 7 PNGs in `assets/icons/`, and the 19 built React ES module files in `assets/react/` (`eemts-react.min.js`, `eemts-react.min.css`, plus 17 fixed chunks in `assets/react/chunks/`). If you add or remove a file, update this count, Gate 1 and `EEMTS_ZIP_EXPECTED_FILES` in `bin/build-plugin-zip.php`.
+   * Distributable ZIPs (`eemts-ministry-tracker-vX.Y.Z.zip`) must contain **63 files** rooted under `eemts-ministry-tracker/`: 35 base PHP/CSS/doc/root files, 2 single-line `.min.css` files (`eemts-portal.min.css`, `eemts-admin.min.css`), 7 PNGs in `assets/icons/`, and the 19 built React ES module files in `assets/react/` (`eemts-react.min.js`, `eemts-react.min.css`, plus 17 fixed chunks in `assets/react/chunks/`). If you add or remove a file, update this count, Gate 1 and `EEMTS_ZIP_EXPECTED_FILES` in `bin/build-plugin-zip.php`.
 
 ---
 

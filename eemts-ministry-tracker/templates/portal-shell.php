@@ -314,14 +314,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 		</div>
 	</footer>
 
-	<!-- Active Runtime Bridges (7 core modules; 4 legacy UI renderers retired) + ES Module React Entry -->
-	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/ui.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
-	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/i18n.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
-	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/offline-queue.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
-	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/stories.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
-	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/governance-hub.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
-	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/modals.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
-	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/state.min.js?ver=' . EEMTS_VERSION ); ?>"></script>
-	<?php echo \EEMTS\Frontend\ReactScreens::script_tag(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_url(); must follow state.min.js. ?>
+	<!-- Unified ES-Module React Entry (includes native TypeScript runtime; zero legacy <script> tags) -->
+	<?php echo \EEMTS\Frontend\ReactScreens::script_tag(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_url(). ?>
 </body>
 </html>

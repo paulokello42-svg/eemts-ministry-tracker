@@ -61,7 +61,7 @@ final class BuildPluginZipTest extends TestCase {
 			[ 'eemts-ministry-tracker.php' ],
 			[ 'uninstall.php' ],
 			[ 'includes/Auth/SessionManager.php' ],
-			[ 'assets/js/state.min.js' ],
+			[ 'assets/css/eemts-portal.min.css' ],
 			[ 'assets/icons/icon-192.png' ],
 			[ 'templates/portal-shell.php' ],
 			[ 'CLAUDE.md' ],

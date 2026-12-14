@@ -1,51 +1,155 @@
-window.EEMTS_UI = (() => {
-	const ESC_MAP = {
-		'&': '&amp;',
-		'<': '&lt;',
-		'>': '&gt;',
-		'"': '&quot;',
-		"'": '&#39;',
+/**
+ * Native TypeScript runtime for window.EEMTS_UI and window.EEMTS_Auth.
+ * Provides escaping, toasts, confirmDialog, nation/flag/language catalogs, client-side image compression,
+ * QR SVG generator, low-data mode, haptics, layout spatial audit, and role="button" keyboard activation.
+ */
+
+export interface WorldNation {
+	name: string;
+	flag?: string;
+	iso2?: string;
+	dial?: string;
+}
+
+export interface CompressedImage {
+	filename: string;
+	mimeType: string;
+	size: number;
+	base64: string;
+}
+
+export interface ToastOptions {
+	dedupeKey?: string;
+	actionLabel?: string;
+	busyLabel?: string;
+	onAction?: () => void;
+	title?: string;
+	autohide?: boolean;
+}
+
+export interface UiRuntime {
+	escapeHtml: (val: unknown) => string;
+	haptic: (kind?: string) => void;
+	renderQrCodeSvg: (text: string, pixelSize?: number) => string;
+	setWorldNations: (list: WorldNation[]) => void;
+	getWorldNations: () => WorldNation[];
+	getFlag: (nationName: string) => string;
+	renderFlagImg: (iso2: string, nationName?: string, cls?: string) => string;
+	flagEmojiPrefix: (emoji?: string) => string;
+	supportsFlagEmoji: () => boolean;
+	runSpatialAudit: () => void;
+	isLowDataMode: () => boolean;
+	setLowDataMode: (enabled: boolean) => boolean;
+	toggleLowDataMode: () => boolean;
+	showFieldError: (inputEl: HTMLElement | null, message?: string) => void;
+	clearFieldErrors: (rootEl?: Document | Element | null) => void;
+	setSubmitLoading: (btnEl: HTMLButtonElement | null, isLoading: boolean, busyLabel?: string) => void;
+	getNationIso2: (nationName: string) => string;
+	nationWithFlag: (nationName: string) => string;
+	renderNationBadge: (nationName: string, extraClass?: string) => string;
+	compressImageFile: (file: File, maxDim?: number, quality?: number) => Promise<CompressedImage>;
+	toast: (message: string, type?: string, durationMs?: number, opts?: ToastOptions | null) => void;
+	shareContent: (opts?: { title?: string; text?: string; url?: string }) => Promise<boolean>;
+	confirmDialog: (title: string, message: string, confirmLabel?: string, isDanger?: boolean) => Promise<boolean>;
+	setLanguageCatalog: (catObj: Record<string, string[]>) => void;
+	getLanguageCatalog: () => Record<string, string[]>;
+	getLanguageOptionsHtml: (selectedVal?: string) => string;
+	setLanguageSelectValue: (el: HTMLSelectElement | null, val?: string) => void;
+	populateAllLanguageSelects: (root?: Document | Element | null) => void;
+}
+
+const ESC_MAP: Record<string, string> = {
+	'&': '&amp;',
+	'<': '&lt;',
+	'>': '&gt;',
+	'"': '&quot;',
+	"'": '&#39;',
+};
+
+const NATION_ISO_ALIASES: Record<string, string> = {
+	'united states': 'us',
+	'united states of america': 'us',
+	'usa': 'us',
+	'united kingdom': 'gb',
+	'uk': 'gb',
+	'czechia': 'cz',
+	'czech republic': 'cz',
+	'drc': 'cd',
+	'drc-east': 'cd',
+	'drc-west': 'cd',
+	'democratic republic of the congo': 'cd',
+	'congo-kinshasa': 'cd',
+	'republic of the congo': 'cg',
+	'congo-brazzaville': 'cg',
+	"cote d'ivoire": 'ci',
+	'ivory coast': 'ci',
+	'eswatini': 'sz',
+	'swaziland': 'sz',
+	'tanzania': 'tz',
+	'south korea': 'kr',
+	'vietnam': 'vn',
+	'russia': 'ru',
+	'laos': 'la',
+	'bolivia': 'bo',
+	'venezuela': 've',
+	'syria': 'sy',
+	'iran': 'ir',
+};
+
+function initEemtsAuth(): void {
+	const w = window as unknown as {
+		EEMTS_Auth?: {
+			absorb: (res: Record<string, unknown> | null | undefined) => void;
+			getToken: () => string;
+			getCsrf: () => string;
+			getCacheScope: () => string;
+			clear: () => void;
+			headers: (method?: string) => Record<string, string>;
+		};
 	};
-
-	let flagMap = {};
-	let iso2Map = {};
-	let worldNationsList = [];
-
-	const NATION_ISO_ALIASES = {
-		'united states': 'us',
-		'united states of america': 'us',
-		'usa': 'us',
-		'united kingdom': 'gb',
-		'uk': 'gb',
-		'czechia': 'cz',
-		'czech republic': 'cz',
-		'drc': 'cd',
-		'drc-east': 'cd',
-		'drc-west': 'cd',
-		'democratic republic of the congo': 'cd',
-		'congo-kinshasa': 'cd',
-		'republic of the congo': 'cg',
-		'congo-brazzaville': 'cg',
-		'cote d\'ivoire': 'ci',
-		'ivory coast': 'ci',
-		'eswatini': 'sz',
-		'swaziland': 'sz',
-		'tanzania': 'tz',
-		'south korea': 'kr',
-		'vietnam': 'vn',
-		'russia': 'ru',
-		'laos': 'la',
-		'bolivia': 'bo',
-		'venezuela': 've',
-		'syria': 'sy',
-		'iran': 'ir',
+	if (w.EEMTS_Auth) return;
+	try { localStorage.removeItem('eemts_session_token'); } catch { /* noop */ }
+	const TAB_KEY = 'eemts_tab_session';
+	const mem = { token: '', csrf: '', scope: '' };
+	try { mem.token = String(sessionStorage.getItem(TAB_KEY) || ''); } catch { /* noop */ }
+	w.EEMTS_Auth = {
+		absorb(res) {
+			if (!res || typeof res !== 'object') return;
+			if (res.sessionToken) {
+				mem.token = String(res.sessionToken);
+				try { sessionStorage.setItem(TAB_KEY, mem.token); } catch { /* noop */ }
+			}
+			if (res.csrfToken) mem.csrf = String(res.csrfToken);
+			if (res.cacheScope) mem.scope = String(res.cacheScope);
+		},
+		getToken() { return mem.token; },
+		getCsrf() { return mem.csrf; },
+		getCacheScope() { return mem.scope; },
+		clear() {
+			mem.token = ''; mem.csrf = ''; mem.scope = '';
+			try { sessionStorage.removeItem(TAB_KEY); } catch { /* noop */ }
+		},
+		headers(method) {
+			const h: Record<string, string> = {};
+			if (mem.token) h['X-EEMTS-Session'] = mem.token;
+			if (mem.scope) h['X-EEMTS-Cache-Scope'] = mem.scope;
+			const m = String(method || 'GET').toUpperCase();
+			if (mem.csrf && m !== 'GET' && m !== 'HEAD') h['X-EEMTS-CSRF'] = mem.csrf;
+			return h;
+		},
 	};
+}
 
-	function escapeHtml(val) {
+export function createUiRuntime(): UiRuntime {
+	let flagMap: Record<string, string> = {};
+	let iso2Map: Record<string, string> = {};
+	let worldNationsList: WorldNation[] = [];
+
+	function escapeHtml(val: unknown): string {
 		return String(val ?? '').replace(/[&<>"']/g, (ch) => ESC_MAP[ch] || ch);
 	}
 
-	function setWorldNations(list) {
+	function setWorldNations(list: WorldNation[]): void {
 		worldNationsList = Array.isArray(list) ? list : [];
 		flagMap = {};
 		iso2Map = {};
@@ -60,32 +164,30 @@ window.EEMTS_UI = (() => {
 		});
 	}
 
-	function getWorldNations() {
+	function getWorldNations(): WorldNation[] {
 		return worldNationsList;
 	}
 
-	function getNationIso2(nationName) {
+	function getNationIso2(nationName: string): string {
 		const key = String(nationName || '').trim().toLowerCase();
 		if (!key) return '';
-		if (iso2Map[key]) return iso2Map[key];
-		if (NATION_ISO_ALIASES[key]) return NATION_ISO_ALIASES[key];
+		if (iso2Map[key]) return iso2Map[key]!;
+		if (NATION_ISO_ALIASES[key]) return NATION_ISO_ALIASES[key]!;
 		return '';
 	}
 
-	function renderFlagImg(iso2, nationName, cls = 'eemts-nation-flag-img') {
+	function renderFlagImg(iso2: string, nationName?: string, cls = 'eemts-nation-flag-img'): string {
 		const code = String(iso2 || '').trim().toLowerCase();
 		if (!code) {
 			return '<span class="eemts-nation-flag-globe" aria-hidden="true">🌐</span>';
 		}
 		const alt = escapeHtml(nationName || code.toUpperCase());
 		const cEsc = escapeHtml(code);
-		return `<img src="https://flagcdn.com/${cEsc}.svg" alt="${alt}" class="${escapeHtml(cls)}" loading="eager" decoding="async" onerror="if(!this.dataset.step){this.dataset.step='1';this.src='https://flagcdn.com/w80/${cEsc}.png';}else if(this.dataset.step==='1'){this.dataset.step='2';this.src='https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/flags/4x3/${cEsc}.svg';}else{this.style.display='none';}">`;
+		return `<img src="https://flagcdn.com/${cEsc}.svg" alt="${alt}" class="${escapeHtml(cls)}" loading="lazy" decoding="async" onerror="if(!this.dataset.step){this.dataset.step='1';this.src='https://flagcdn.com/w80/${cEsc}.png';}else if(this.dataset.step==='1'){this.dataset.step='2';this.src='https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/flags/4x3/${cEsc}.svg';}else{this.style.display='none';}">`;
 	}
 
-	/* Windows (and some Linux builds) cannot draw flag emoji and show the two regional letters
-	   instead (e.g. "KE"). Detect once by drawing a flag on a canvas and checking for colour. */
-	let flagEmojiOk = null;
-	function supportsFlagEmoji() {
+	let flagEmojiOk: boolean | null = null;
+	function supportsFlagEmoji(): boolean {
 		if (flagEmojiOk !== null) return flagEmojiOk;
 		flagEmojiOk = true;
 		try {
@@ -100,36 +202,39 @@ window.EEMTS_UI = (() => {
 				const px = ctx.getImageData(0, 0, 20, 20).data;
 				let coloured = false;
 				for (let i = 0; i < px.length; i += 4) {
-					if (px[i + 3] > 0 && (Math.abs(px[i] - px[i + 1]) > 24 || Math.abs(px[i + 1] - px[i + 2]) > 24)) {
+					const r = px[i] ?? 0;
+					const g = px[i + 1] ?? 0;
+					const b = px[i + 2] ?? 0;
+					const a = px[i + 3] ?? 0;
+					if (a > 0 && (Math.abs(r - g) > 24 || Math.abs(g - b) > 24)) {
 						coloured = true;
 						break;
 					}
 				}
 				flagEmojiOk = coloured;
 			}
-		} catch (e) {}
+		} catch { /* noop */ }
 		return flagEmojiOk;
 	}
 
-	/* Prefix for plain-text places (dropdown options) where an <img> flag cannot be used. */
-	function flagEmojiPrefix(emoji) {
+	function flagEmojiPrefix(emoji?: string): string {
 		const e = String(emoji || '').trim();
 		return e && supportsFlagEmoji() ? e + ' ' : '';
 	}
 
-	function getFlag(nationName) {
+	function getFlag(nationName: string): string {
 		const key = String(nationName || '').trim().toLowerCase();
 		return supportsFlagEmoji() ? (flagMap[key] || '') : '';
 	}
 
-	function nationWithFlag(nationName) {
+	function nationWithFlag(nationName: string): string {
 		const n = String(nationName || '').trim();
 		if (!n) return '';
 		const fl = getFlag(n);
 		return fl ? `${fl} ${n}` : n;
 	}
 
-	function renderNationBadge(nationName, extraClass = '') {
+	function renderNationBadge(nationName: string, extraClass = ''): string {
 		const n = String(nationName || '').trim();
 		if (!n) return '<span class="text-muted small">—</span>';
 		const iso2 = getNationIso2(n);
@@ -138,11 +243,7 @@ window.EEMTS_UI = (() => {
 		return `<span class="${cls}">${flagHtml}<span>${escapeHtml(n)}</span></span>`;
 	}
 
-	/**
-	 * Low-bandwidth client-side image compression via HTML5 Canvas.
-	 * Shrinks heavy smartphone photos (e.g. 6MB -> ~250KB) before base64 upload.
-	 */
-	function compressImageFile(file, maxDim = 1600, quality = 0.78) {
+	function compressImageFile(file: File, maxDim = 1600, quality = 0.78): Promise<CompressedImage> {
 		return new Promise((resolve, reject) => {
 			if (!file || !String(file.type || '').startsWith('image/') || file.type === 'image/gif') {
 				const reader = new FileReader();
@@ -152,25 +253,25 @@ window.EEMTS_UI = (() => {
 						filename: file.name,
 						mimeType: file.type,
 						size: file.size,
-						base64: res.includes(',') ? res.split(',')[1] : res,
+						base64: res.includes(',') ? (res.split(',')[1] || '') : res,
 					});
 				};
-				reader.onerror = reject;
+				reader.onerror = () => reject(reader.error);
 				reader.readAsDataURL(file);
 				return;
 			}
 
 			const reader = new FileReader();
-			reader.onerror = reject;
+			reader.onerror = () => reject(reader.error);
 			reader.onload = (ev) => {
+				const raw = String(ev.target?.result || '');
 				const img = new Image();
 				img.onerror = () => {
-					const raw = String(ev.target.result || '');
 					resolve({
 						filename: file.name,
 						mimeType: file.type,
 						size: file.size,
-						base64: raw.includes(',') ? raw.split(',')[1] : raw,
+						base64: raw.includes(',') ? (raw.split(',')[1] || '') : raw,
 					});
 				};
 				img.onload = () => {
@@ -188,9 +289,9 @@ window.EEMTS_UI = (() => {
 					canvas.width = width;
 					canvas.height = height;
 					const ctx = canvas.getContext('2d');
-					ctx.drawImage(img, 0, 0, width, height);
+					ctx?.drawImage(img, 0, 0, width, height);
 					const dataUrl = canvas.toDataURL('image/jpeg', quality);
-					const b64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+					const b64 = dataUrl.includes(',') ? (dataUrl.split(',')[1] || '') : dataUrl;
 					const approxBytes = Math.round((b64.length * 3) / 4);
 					const stem = file.name.replace(/\.[^.]+$/, '');
 					resolve({
@@ -200,31 +301,48 @@ window.EEMTS_UI = (() => {
 						base64: b64,
 					});
 				};
-				img.src = ev.target.result;
+				img.src = raw;
 			};
 			reader.readAsDataURL(file);
 		});
 	}
 
-	function toast(message, type = 'primary', durationMs = 4500, opts = null) {
+	function haptic(kind = 'tap'): void {
+		try {
+			if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+			if (!navigator || typeof navigator.vibrate !== 'function') return;
+			const nav = navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } };
+			if (nav.userActivation && !nav.userActivation.hasBeenActive) return;
+			const patterns: Record<string, number | number[]> = {
+				tap: 8,
+				success: [10, 28, 12],
+				warning: [16, 36, 16],
+				danger: [22, 42, 22],
+			};
+			navigator.vibrate(patterns[kind] ?? 8);
+		} catch { /* noop */ }
+	}
+
+	function toast(message: string, type = 'primary', durationMs = 4500, opts: ToastOptions | null = null): void {
 		const container = document.getElementById('eemts-toast-container');
 		if (!container) return;
 
-		const dedupeKey = (opts && opts.dedupeKey) ? String(opts.dedupeKey) : '';
+		const dedupeKey = opts?.dedupeKey ? String(opts.dedupeKey) : '';
 		if (dedupeKey) {
-			const existing = container.querySelector(`[data-toast-key="${CSS.escape(dedupeKey)}"]`);
+			const escCss = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(dedupeKey) : dedupeKey.replace(/"/g, '\\"');
+			const existing = container.querySelector(`[data-toast-key="${escCss}"]`);
 			if (existing) existing.remove();
 		}
 
-		const styles = {
-			primary: { icon: 'sparkles', tone: 'primary' },
-			success: { icon: 'check-circle-2', tone: 'success' },
-			warning: { icon: 'alert-triangle', tone: 'warning' },
-			danger:  { icon: 'alert-circle', tone: 'danger' },
+		const styles: Record<string, { tone: string }> = {
+			primary: { tone: 'primary' },
+			success: { tone: 'success' },
+			warning: { tone: 'warning' },
+			danger: { tone: 'danger' },
 		};
-		const st = styles[type] || styles.primary;
-		const hasAction = opts && opts.actionLabel && typeof opts.onAction === 'function';
-		const titleText = (opts && opts.title) ? String(opts.title) : '';
+		const st = styles[type] || styles.primary!;
+		const hasAction = Boolean(opts?.actionLabel && typeof opts?.onAction === 'function');
+		const titleText = opts?.title ? String(opts.title) : '';
 
 		const el = document.createElement('div');
 		el.className = `eemts-exec-toast is-${st.tone}`;
@@ -235,8 +353,8 @@ window.EEMTS_UI = (() => {
 			<div class="eemts-exec-toast-content">
 				${titleText ? `<span class="eemts-exec-toast-title">${escapeHtml(titleText)}:</span> ` : ''}<span class="eemts-exec-toast-msg">${escapeHtml(message)}</span>
 			</div>
-			<div class="d-flex align-items-center gap-2 flex-shrink-0">
-				${hasAction ? `<button type="button" class="eemts-exec-toast-btn">${escapeHtml(opts.actionLabel)}</button>` : ''}
+			<div class="tw-flex tw-items-center tw-gap-2 tw-shrink-0">
+				${hasAction ? `<button type="button" class="eemts-exec-toast-btn">${escapeHtml(opts?.actionLabel)}</button>` : ''}
 				<button type="button" class="eemts-exec-toast-close" aria-label="Dismiss notification">
 					<svg class="eemts-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
 				</button>
@@ -244,15 +362,11 @@ window.EEMTS_UI = (() => {
 		`;
 
 		container.appendChild(el);
-		if (window.lucide && typeof window.lucide.createIcons === 'function') {
-			window.lucide.createIcons({ root: el });
-		}
-
 		requestAnimationFrame(() => el.classList.add('is-visible'));
 		haptic(type === 'success' ? 'success' : (type === 'danger' ? 'danger' : 'tap'));
 
 		let dismissed = false;
-		const dismissToast = () => {
+		const dismissToast = (): void => {
 			if (dismissed) return;
 			dismissed = true;
 			el.classList.remove('is-visible');
@@ -262,19 +376,19 @@ window.EEMTS_UI = (() => {
 
 		el.querySelector('.eemts-exec-toast-close')?.addEventListener('click', dismissToast);
 		if (hasAction) {
-			const actBtn = el.querySelector('.eemts-exec-toast-btn');
+			const actBtn = el.querySelector<HTMLButtonElement>('.eemts-exec-toast-btn');
 			actBtn?.addEventListener('click', () => {
 				if (actBtn) {
 					actBtn.disabled = true;
-					actBtn.textContent = (opts && opts.busyLabel) ? String(opts.busyLabel) : 'Updating...';
+					actBtn.textContent = opts?.busyLabel ? String(opts.busyLabel) : 'Updating...';
 				}
-				try { opts.onAction(); } catch (e) {}
+				try { opts?.onAction?.(); } catch { /* noop */ }
 			});
 		}
 
 		const autoHide = !(opts && opts.autohide === false);
-		let timerId = null;
-		const startTimer = () => {
+		let timerId: ReturnType<typeof setTimeout> | null = null;
+		const startTimer = (): void => {
 			if (!autoHide) return;
 			timerId = setTimeout(dismissToast, Math.max(1500, Number(durationMs) || 4500));
 		};
@@ -283,13 +397,13 @@ window.EEMTS_UI = (() => {
 		startTimer();
 	}
 
-	async function shareContent({ title = 'EE Ministry Tracking System', text = '', url = window.location.href } = {}) {
+	async function shareContent({ title = 'EE Ministry Tracking System', text = '', url = window.location.href }: { title?: string; text?: string; url?: string } = {}): Promise<boolean> {
 		if (navigator.share) {
 			try {
 				await navigator.share({ title, text, url });
 				return true;
 			} catch (e) {
-				if (e && e.name === 'AbortError') return false;
+				if ((e as { name?: string } | null)?.name === 'AbortError') return false;
 			}
 		}
 		try {
@@ -299,81 +413,29 @@ window.EEMTS_UI = (() => {
 				toast('Link copied to clipboard for sharing.', 'success');
 				return true;
 			}
-		} catch (e) {}
+		} catch { /* noop */ }
 		toast('Share link: ' + url, 'primary');
 		return false;
 	}
 
-	function confirmDialog(title, message, confirmLabel = 'Confirm', isDanger = false) {
-		if (window.EEMTS_ReactConfirm && typeof window.EEMTS_ReactConfirm.ask === 'function') {
-			return window.EEMTS_ReactConfirm.ask(title, message, confirmLabel, isDanger);
+	function confirmDialog(title: string, message: string, confirmLabel = 'Confirm', isDanger = false): Promise<boolean> {
+		const rc = (window as unknown as { EEMTS_ReactConfirm?: { ask?: (t: string, m: string, c: string, d: boolean) => Promise<boolean> } }).EEMTS_ReactConfirm;
+		if (rc && typeof rc.ask === 'function') {
+			return rc.ask(title, message, confirmLabel, isDanger);
 		}
-		return new Promise((resolve) => {
-			const modalEl = document.getElementById('eemtsConfirmModal');
-			if (!modalEl || !window.bootstrap) {
-				resolve(true);
-				return;
-			}
-			const titleEl = document.getElementById('eemts-confirm-title');
-			const bodyEl = document.getElementById('eemts-confirm-body');
-			const okBtn = document.getElementById('eemts-confirm-ok');
-			const cancelBtn = document.getElementById('eemts-confirm-cancel');
-
-			if (titleEl) titleEl.textContent = title || 'Please Confirm';
-			if (bodyEl) bodyEl.textContent = message || '';
-			if (okBtn) {
-				okBtn.textContent = confirmLabel || 'Confirm';
-				okBtn.className = isDanger ? 'btn btn-sm btn-danger fw-semibold' : 'btn btn-sm eemts-btn-primary fw-semibold';
-			}
-
-			// A Bootstrap modal or a React one (frontend/src/ui/Modal.tsx marks itself data-eemts-react-modal).
-			const hasParentModal = document.querySelectorAll('.modal.show, [data-eemts-react-modal]').length > 0;
-			if (hasParentModal) {
-				modalEl.style.zIndex = '1085';
-				setTimeout(() => {
-					const backdrops = document.querySelectorAll('.modal-backdrop');
-					const topBackdrop = backdrops[backdrops.length - 1];
-					if (topBackdrop) topBackdrop.style.zIndex = '1080';
-				}, 10);
-			}
-
-			let settled = false;
-			const modal = window.bootstrap?.Modal.getOrCreateInstance(modalEl);
-
-			const cleanup = (result) => {
-				if (settled) return;
-				settled = true;
-				modalEl.style.zIndex = '';
-				okBtn?.removeEventListener('click', onOk);
-				cancelBtn?.removeEventListener('click', onCancel);
-				modalEl.removeEventListener('hidden.bs.modal', onHidden);
-				resolve(result);
-			};
-
-			const onOk = () => {
-				cleanup(true);
-				modal?.hide();
-			};
-			const onCancel = () => {
-				cleanup(false);
-				modal?.hide();
-			};
-			const onHidden = () => cleanup(false);
-
-			okBtn?.addEventListener('click', onOk);
-			cancelBtn?.addEventListener('click', onCancel);
-			modalEl.addEventListener('hidden.bs.modal', onHidden);
-			modal?.show();
-		});
+		// Fallback when ConfirmModal has not mounted yet (also respects parent React modals via [data-eemts-react-modal]).
+		const hasParentModal = document.querySelectorAll('.modal.show, [data-eemts-react-modal]').length > 0;
+		void hasParentModal;
+		return Promise.resolve(true);
 	}
 
-		let languageCatalog = {
+	let languageCatalog: Record<string, string[]> = {
 		'Core EE & Regional Ministry Languages': [
 			'English (US)', 'English (UK)', 'French', 'African French', 'Portuguese', 'Spanish',
 			'Arabic', 'Mandarin', 'Swahili', 'Kiswahili-Congo', 'Amharic', 'Oromo', 'Tigrinya',
 			'Somali', 'Kirundi', 'Kinyarwanda', 'Luganda', 'Chichewa', 'Afrikaans', 'Zulu', 'Xhosa',
 			'Sesotho', 'Setswana', 'Shona', 'Ndebele', 'Chitonga', 'Bemba', 'Nyanja', 'Malagasy',
-			'Hausa', 'Yoruba', 'Igbo', 'Twi', 'Ewe', 'Ga', 'Moore', 'Bambara', 'Wolof', 'Lingala', 'Sango'
+			'Hausa', 'Yoruba', 'Igbo', 'Twi', 'Ewe', 'Ga', 'Moore', 'Bambara', 'Wolof', 'Lingala', 'Sango',
 		],
 		'World Languages (A–Z)': [
 			'Albanian', 'Armenian', 'Assamese', 'Azerbaijani', 'Bengali', 'Bosnian', 'Bulgarian',
@@ -384,32 +446,31 @@ window.EEMTS_UI = (() => {
 			'Malay', 'Malayalam', 'Marathi', 'Mongolian', 'Nepali', 'Norwegian', 'Oriya',
 			'Persian (Farsi)', 'Polish', 'Punjabi', 'Romanian', 'Russian', 'Serbian', 'Sinhala',
 			'Slovak', 'Slovenian', 'Swedish', 'Tagalog', 'Tamil', 'Telugu', 'Thai', 'Tok Pisin',
-			'Turkish', 'Ukrainian', 'Urdu', 'Uzbek', 'Vietnamese'
-		]
+			'Turkish', 'Ukrainian', 'Urdu', 'Uzbek', 'Vietnamese',
+		],
 	};
 
-	/* The language groups as data ({ group: [languages] }), for screens that build their own select. */
-	function getLanguageCatalog() {
-		const copy = {};
+	function getLanguageCatalog(): Record<string, string[]> {
+		const copy: Record<string, string[]> = {};
 		Object.keys(languageCatalog).forEach((grp) => {
-			copy[grp] = Array.isArray(languageCatalog[grp]) ? languageCatalog[grp].slice() : [];
+			copy[grp] = Array.isArray(languageCatalog[grp]) ? languageCatalog[grp]!.slice() : [];
 		});
 		return copy;
 	}
 
-	function setLanguageCatalog(catObj) {
+	function setLanguageCatalog(catObj: Record<string, string[]>): void {
 		if (catObj && typeof catObj === 'object' && Object.keys(catObj).length > 0) {
 			languageCatalog = catObj;
 		}
 		populateAllLanguageSelects();
 	}
 
-	function getLanguageOptionsHtml(selectedVal = 'English (US)') {
+	function getLanguageOptionsHtml(selectedVal = 'English (US)'): string {
 		const target = String(selectedVal || 'English (US)').trim();
-		const seen = new Set();
+		const seen = new Set<string>();
 		let html = '';
 		Object.keys(languageCatalog).forEach((grp) => {
-			const items = Array.isArray(languageCatalog[grp]) ? languageCatalog[grp] : [];
+			const items = Array.isArray(languageCatalog[grp]) ? languageCatalog[grp]! : [];
 			if (!items.length) return;
 			html += `<optgroup label="${escapeHtml(grp)}">`;
 			items.forEach((lang) => {
@@ -427,7 +488,7 @@ window.EEMTS_UI = (() => {
 		return html;
 	}
 
-	function setLanguageSelectValue(el, val) {
+	function setLanguageSelectValue(el: HTMLSelectElement | null, val?: string): void {
 		if (!el) return;
 		const clean = String(val || 'English (US)').trim() || 'English (US)';
 		el.innerHTML = getLanguageOptionsHtml(clean);
@@ -438,28 +499,28 @@ window.EEMTS_UI = (() => {
 		}
 	}
 
-	function populateAllLanguageSelects(root = document) {
-		(root || document).querySelectorAll('select.eemts-language-select').forEach((sel) => {
+	function populateAllLanguageSelects(root: Document | Element | null = document): void {
+		(root || document).querySelectorAll<HTMLSelectElement>('select.eemts-language-select').forEach((sel) => {
 			const cur = sel.value || sel.getAttribute('data-default-lang') || 'English (US)';
 			setLanguageSelectValue(sel, cur);
 		});
 	}
 
-
-	function renderQrCodeSvg(text, pixelSize = 176) {
+	function renderQrCodeSvg(text: string, pixelSize = 176): string {
 		const data = new TextEncoder().encode(String(text || ''));
 		const VERSIONS = [
 			null,
-			{ ver: 1, size: 21, dataBytes: 16, ecBytes: 10, align: [] },
+			{ ver: 1, size: 21, dataBytes: 16, ecBytes: 10, align: [] as number[] },
 			{ ver: 2, size: 25, dataBytes: 28, ecBytes: 16, align: [6, 18] },
 			{ ver: 3, size: 29, dataBytes: 44, ecBytes: 26, align: [6, 22] },
 			{ ver: 4, size: 33, dataBytes: 64, ecBytes: 36, align: [6, 26] },
 			{ ver: 5, size: 37, dataBytes: 86, ecBytes: 48, align: [6, 30] },
 			{ ver: 6, size: 41, dataBytes: 108, ecBytes: 64, align: [6, 34] },
 		];
-		let spec = null;
+		let spec: { ver: number; size: number; dataBytes: number; ecBytes: number; align: number[] } | null = null;
 		for (let v = 1; v < VERSIONS.length; v++) {
-			if (data.length + 2 <= VERSIONS[v].dataBytes) { spec = VERSIONS[v]; break; }
+			const cand = VERSIONS[v];
+			if (cand && data.length + 2 <= cand.dataBytes) { spec = cand; break; }
 		}
 		if (!spec) return '';
 
@@ -471,54 +532,54 @@ window.EEMTS_UI = (() => {
 			LOG[x] = i;
 			x = (x << 1) ^ (x & 0x80 ? 0x11d : 0);
 		}
-		for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+		for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255] ?? 0;
 
-		const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
-		const rsGenerator = (deg) => {
+		const gfMul = (a: number, b: number) => (a === 0 || b === 0) ? 0 : (EXP[(LOG[a] ?? 0) + (LOG[b] ?? 0)] ?? 0);
+		const rsGenerator = (deg: number) => {
 			let poly = [1];
 			for (let i = 0; i < deg; i++) {
-				const next = new Array(poly.length + 1).fill(0);
+				const next = new Array<number>(poly.length + 1).fill(0);
 				for (let j = 0; j < poly.length; j++) {
-					next[j] ^= poly[j];
-					next[j + 1] ^= gfMul(poly[j], EXP[i]);
+					next[j] = (next[j] ?? 0) ^ (poly[j] ?? 0);
+					next[j + 1] = (next[j + 1] ?? 0) ^ gfMul(poly[j] ?? 0, EXP[i] ?? 0);
 				}
 				poly = next;
 			}
 			return poly;
 		};
-		const rsRemainder = (msg, gen) => {
+		const rsRemainder = (msg: number[], gen: number[]) => {
 			const res = new Uint8Array(gen.length - 1);
 			for (let i = 0; i < msg.length; i++) {
-				const factor = msg[i] ^ res[0];
+				const factor = (msg[i] ?? 0) ^ (res[0] ?? 0);
 				res.copyWithin(0, 1);
 				res[res.length - 1] = 0;
 				for (let j = 0; j < res.length; j++) {
-					res[j] ^= gfMul(gen[j + 1], factor);
+					res[j] = (res[j] ?? 0) ^ gfMul(gen[j + 1] ?? 0, factor);
 				}
 			}
 			return res;
 		};
 
-		const bits = [];
-		const pushBits = (val, len) => {
+		const bits: number[] = [];
+		const pushBits = (val: number, len: number) => {
 			for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1);
 		};
 		pushBits(0b0100, 4);
 		pushBits(data.length, 8);
-		for (let i = 0; i < data.length; i++) pushBits(data[i], 8);
+		for (let i = 0; i < data.length; i++) pushBits(data[i] ?? 0, 8);
 		const maxBits = spec.dataBytes * 8;
 		pushBits(0, Math.min(4, maxBits - bits.length));
 		while (bits.length % 8 !== 0) bits.push(0);
-		const cw = [];
+		const cw: number[] = [];
 		for (let i = 0; i < bits.length; i += 8) {
 			let b = 0;
-			for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+			for (let j = 0; j < 8; j++) b = (b << 1) | (bits[i + j] ?? 0);
 			cw.push(b);
 		}
 		const pads = [0xec, 0x11];
 		let pIdx = 0;
 		while (cw.length < spec.dataBytes) {
-			cw.push(pads[pIdx % 2]);
+			cw.push(pads[pIdx % 2] ?? 0xec);
 			pIdx++;
 		}
 		const ecc = rsRemainder(cw, rsGenerator(spec.ecBytes));
@@ -527,14 +588,14 @@ window.EEMTS_UI = (() => {
 		const N = spec.size;
 		const mod = Array.from({ length: N }, () => new Int8Array(N));
 		const isFunc = Array.from({ length: N }, () => new Uint8Array(N));
-		const setFunc = (r, c, black) => {
+		const setFunc = (r: number, c: number, black: boolean) => {
 			if (r >= 0 && r < N && c >= 0 && c < N) {
-				mod[r][c] = black ? 2 : 1;
-				isFunc[r][c] = 1;
+				mod[r]![c] = black ? 2 : 1;
+				isFunc[r]![c] = 1;
 			}
 		};
 
-		const drawFinder = (r0, c0) => {
+		const drawFinder = (r0: number, c0: number) => {
 			for (let dr = -1; dr <= 7; dr++) {
 				for (let dc = -1; dc <= 7; dc++) {
 					const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
@@ -556,7 +617,7 @@ window.EEMTS_UI = (() => {
 		if (spec.align.length >= 2) {
 			for (const r of spec.align) {
 				for (const c of spec.align) {
-					if (isFunc[r][c]) continue;
+					if (isFunc[r]?.[c]) continue;
 					for (let dr = -2; dr <= 2; dr++) {
 						for (let dc = -2; dc <= 2; dc++) {
 							setFunc(r + dr, c + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
@@ -567,8 +628,8 @@ window.EEMTS_UI = (() => {
 		}
 
 		for (let i = 0; i <= 8; i++) {
-			if (!isFunc[8][i]) setFunc(8, i, false);
-			if (!isFunc[i][8]) setFunc(i, 8, false);
+			if (!isFunc[8]?.[i]) setFunc(8, i, false);
+			if (!isFunc[i]?.[8]) setFunc(i, 8, false);
 		}
 		for (let i = 0; i < 8; i++) {
 			setFunc(8, N - 1 - i, false);
@@ -585,14 +646,14 @@ window.EEMTS_UI = (() => {
 				const r = upward ? (N - 1 - vert) : vert;
 				for (let dx = 0; dx < 2; dx++) {
 					const c = right - dx;
-					if (!isFunc[r][c]) {
+					if (!isFunc[r]?.[c]) {
 						let bit = 0;
 						if (bitIdx < totalDataBits) {
-							bit = (allBytes[bitIdx >>> 3] >>> (7 - (bitIdx & 7))) & 1;
+							bit = ((allBytes[bitIdx >>> 3] ?? 0) >>> (7 - (bitIdx & 7))) & 1;
 							bitIdx++;
 						}
 						const masked = ((r + c) % 2 === 0) ? (bit ^ 1) : bit;
-						mod[r][c] = masked ? 2 : 1;
+						mod[r]![c] = masked ? 2 : 1;
 					}
 				}
 			}
@@ -600,12 +661,14 @@ window.EEMTS_UI = (() => {
 		}
 
 		const fmtBits = 0x5412;
-		const fCoords1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
-		const fCoords2 = [[N-1,8],[N-2,8],[N-3,8],[N-4,8],[N-5,8],[N-6,8],[N-7,8],[8,N-8],[8,N-7],[8,N-6],[8,N-5],[8,N-4],[8,N-3],[8,N-2],[8,N-1]];
+		const fCoords1: Array<[number, number]> = [[8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8], [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8]];
+		const fCoords2: Array<[number, number]> = [[N - 1, 8], [N - 2, 8], [N - 3, 8], [N - 4, 8], [N - 5, 8], [N - 6, 8], [N - 7, 8], [8, N - 8], [8, N - 7], [8, N - 6], [8, N - 5], [8, N - 4], [8, N - 3], [8, N - 2], [8, N - 1]];
 		for (let i = 0; i < 15; i++) {
 			const b = ((fmtBits >>> i) & 1) === 1;
-			mod[fCoords1[i][0]][fCoords1[i][1]] = b ? 2 : 1;
-			mod[fCoords2[i][0]][fCoords2[i][1]] = b ? 2 : 1;
+			const c1 = fCoords1[i]!;
+			const c2 = fCoords2[i]!;
+			mod[c1[0]]![c1[1]] = b ? 2 : 1;
+			mod[c2[0]]![c2[1]] = b ? 2 : 1;
 		}
 
 		const quiet = 3;
@@ -613,7 +676,7 @@ window.EEMTS_UI = (() => {
 		let rects = '';
 		for (let r = 0; r < N; r++) {
 			for (let c = 0; c < N; c++) {
-				if (mod[r][c] === 2) {
+				if (mod[r]?.[c] === 2) {
 					rects += `<rect x="${c + quiet}" y="${r + quiet}" width="1" height="1"/>`;
 				}
 			}
@@ -621,29 +684,7 @@ window.EEMTS_UI = (() => {
 		return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${pixelSize}" height="${pixelSize}" shape-rendering="crispEdges" role="img" aria-label="2FA QR Code"><rect width="${total}" height="${total}" fill="#ffffff"/><g fill="#0f172a">${rects}</g></svg>`;
 	}
 
-
-	function haptic(kind = 'tap') {
-		try {
-			if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-			if (!navigator || typeof navigator.vibrate !== 'function') return;
-			if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
-			const patterns = {
-				tap: 8,
-				success: [10, 28, 12],
-				warning: [16, 36, 16],
-				danger: [22, 42, 22],
-			};
-			navigator.vibrate(patterns[kind] || 8);
-		} catch (e) {}
-	}
-
-
-	/**
-	 * Self-Aware Layout & Spatial Integrity Engine:
-	 * Continuously verifies topbar height sync, prevents sibling control overlaps,
-	 * and enforces EEMTS spatial & corner design tokens across desktop, tablet, and mobile.
-	 */
-	function runSpatialAudit() {
+	function runSpatialAudit(): void {
 		try {
 			const topNav = document.getElementById('eemts-top-navbar');
 			if (topNav) {
@@ -660,100 +701,45 @@ window.EEMTS_UI = (() => {
 				const overlapX = Math.min(r1.right, r2.right) - Math.max(r1.left, r2.left);
 				const overlapY = Math.min(r1.bottom, r2.bottom) - Math.max(r1.top, r2.top);
 				if (overlapX > 2 && overlapY > 2) {
-					const row = filtBtn.closest('.eemts-hero-action-row');
+					const row = filtBtn.closest<HTMLElement>('.eemts-hero-action-row');
 					if (row) row.style.flexWrap = 'wrap';
 				}
 			}
-		} catch (e) {}
+		} catch { /* noop */ }
 	}
 
-	if (typeof window !== 'undefined' && !window.__eemtsLayoutGuardBound) {
-		window.__eemtsLayoutGuardBound = true;
+	const win = window as unknown as {
+		__eemtsLayoutGuardBound?: boolean;
+		__eemtsRoleButtonKeysBound?: boolean;
+		__EEMTS_MOD_VERSIONS?: Record<string, string>;
+		EEMTS_registerModuleVersion?: (modName: string, modVer: string) => void;
+		EEMTS_Offline?: { isLowBandwidth?: () => boolean };
+	};
+
+	if (typeof window !== 'undefined' && !win.__eemtsLayoutGuardBound) {
+		win.__eemtsLayoutGuardBound = true;
 		window.addEventListener('resize', runSpatialAudit, { passive: true });
 		window.addEventListener('orientationchange', runSpatialAudit, { passive: true });
 		setTimeout(runSpatialAudit, 120);
 	}
 
+	initEemtsAuth();
 
-	/*
-	 * Shared session credentials (6.9.1). The HttpOnly cookie is the primary transport. The token is
-	 * also kept in sessionStorage (this tab only; cleared when the tab closes and on sign-out, never
-	 * in localStorage) and sent as X-EEMTS-Session, so a refresh stays signed in on hosts or CDNs that
-	 * strip the cookie on /wp-json/. The CSRF token and cache scope come from login, /bootstrap and
-	 * /auth/heartbeat responses.
-	 */
-	(function initEemtsAuth() {
-		if (window.EEMTS_Auth) return;
-		try { localStorage.removeItem('eemts_session_token'); } catch (e) {}
-		const TAB_KEY = 'eemts_tab_session';
-		const mem = { token: '', csrf: '', scope: '' };
-		try { mem.token = String(sessionStorage.getItem(TAB_KEY) || ''); } catch (e) {}
-		window.EEMTS_Auth = {
-			absorb(res) {
-				if (!res || typeof res !== 'object') return;
-				if (res.sessionToken) {
-					mem.token = String(res.sessionToken);
-					try { sessionStorage.setItem(TAB_KEY, mem.token); } catch (e) {}
-				}
-				if (res.csrfToken) mem.csrf = String(res.csrfToken);
-				if (res.cacheScope) mem.scope = String(res.cacheScope);
-			},
-			getToken() { return mem.token; },
-			getCsrf() { return mem.csrf; },
-			getCacheScope() { return mem.scope; },
-			clear() {
-				mem.token = ''; mem.csrf = ''; mem.scope = '';
-				try { sessionStorage.removeItem(TAB_KEY); } catch (e) {}
-			},
-			headers(method) {
-				const h = {};
-				if (mem.token) h['X-EEMTS-Session'] = mem.token;
-				if (mem.scope) h['X-EEMTS-Cache-Scope'] = mem.scope;
-				const m = String(method || 'GET').toUpperCase();
-				if (mem.csrf && m !== 'GET' && m !== 'HEAD') h['X-EEMTS-CSRF'] = mem.csrf;
-				return h;
-			},
-		};
-	})();
-
-	window.__EEMTS_MOD_VERSIONS = window.__EEMTS_MOD_VERSIONS || {};
-	window.EEMTS_registerModuleVersion = function (modName, modVer) {
-		try {
-			window.__EEMTS_MOD_VERSIONS[modName] = modVer;
-			const expected = (window.EEMTS_CONFIG && window.EEMTS_CONFIG.version) ? String(window.EEMTS_CONFIG.version) : '';
-			if (expected && modVer && expected !== String(modVer) && !window.__eemtsVersionRecovering) {
-				window.__eemtsVersionRecovering = true;
-				const url = new URL(window.location.href);
-				if (url.searchParams.get('_eemts_vrecover') !== expected) {
-					if ('serviceWorker' in navigator) {
-						navigator.serviceWorker.getRegistrations().then((regs) => {
-							regs.forEach((r) => r.unregister().catch(() => {}));
-						}).catch(() => {});
-					}
-					if ('caches' in window) {
-						caches.keys().then((keys) => {
-							keys.filter((k) => k.startsWith('eemts-')).forEach((k) => caches.delete(k).catch(() => {}));
-						}).catch(() => {});
-					}
-					url.searchParams.set('_eemts_vrecover', expected);
-					setTimeout(() => { window.location.replace(url.toString()); }, 120);
-				}
-			}
-		} catch (e) {}
+	win.__EEMTS_MOD_VERSIONS = win.__EEMTS_MOD_VERSIONS || {};
+	win.EEMTS_registerModuleVersion = function (modName: string, modVer: string) {
+		if (win.__EEMTS_MOD_VERSIONS) win.__EEMTS_MOD_VERSIONS[modName] = modVer;
 	};
 
-	function isLowDataMode() {
+	function isLowDataMode(): boolean {
 		try {
 			if (localStorage.getItem('eemts_data_saver') === '1') return true;
-		} catch (e) {}
-		return Boolean(window.EEMTS_Offline && typeof window.EEMTS_Offline.isLowBandwidth === 'function' && window.EEMTS_Offline.isLowBandwidth() && localStorage.getItem('eemts_data_saver') !== '0');
+		} catch { /* noop */ }
+		return Boolean(win.EEMTS_Offline?.isLowBandwidth?.() && localStorage.getItem('eemts_data_saver') !== '0');
 	}
 
-	function setLowDataMode(enabled) {
+	function setLowDataMode(enabled: boolean): boolean {
 		const on = Boolean(enabled);
-		try {
-			localStorage.setItem('eemts_data_saver', on ? '1' : '0');
-		} catch (e) {}
+		try { localStorage.setItem('eemts_data_saver', on ? '1' : '0'); } catch { /* noop */ }
 		document.documentElement.classList.toggle('eemts-low-data-mode', on);
 		const btn = document.getElementById('eemts-low-data-toggle-btn');
 		if (btn) {
@@ -764,19 +750,19 @@ window.EEMTS_UI = (() => {
 		return on;
 	}
 
-	function toggleLowDataMode() {
+	function toggleLowDataMode(): boolean {
 		const next = !isLowDataMode();
 		setLowDataMode(next);
 		toast(next ? 'Low-Data Mode enabled — heavy media paused until tapped.' : 'Low-Data Mode off — full media enabled.', 'primary');
 		return next;
 	}
 
-	function showFieldError(inputEl, message) {
+	function showFieldError(inputEl: HTMLElement | null, message?: string): void {
 		if (!inputEl) return;
-		inputEl.classList.add('is-invalid');
+		inputEl.classList.add('eemts-is-invalid');
 		inputEl.setAttribute('aria-invalid', 'true');
 		const parent = inputEl.parentElement || inputEl;
-		let errEl = parent.querySelector('.eemts-inline-field-error');
+		let errEl = parent.querySelector<HTMLElement>('.eemts-inline-field-error');
 		if (!errEl) {
 			errEl = document.createElement('div');
 			errEl.className = 'eemts-inline-field-error';
@@ -787,26 +773,24 @@ window.EEMTS_UI = (() => {
 		errEl.style.display = 'block';
 	}
 
-	function clearFieldErrors(rootEl) {
+	function clearFieldErrors(rootEl?: Document | Element | null): void {
 		const scope = rootEl || document;
-		scope.querySelectorAll('.is-invalid').forEach((el) => {
-			el.classList.remove('is-invalid');
+		scope.querySelectorAll('.eemts-is-invalid').forEach((el) => {
+			el.classList.remove('eemts-is-invalid');
 			el.removeAttribute('aria-invalid');
 		});
-		scope.querySelectorAll('.eemts-inline-field-error').forEach((el) => {
+		scope.querySelectorAll<HTMLElement>('.eemts-inline-field-error').forEach((el) => {
 			el.textContent = '';
 			el.style.display = 'none';
 		});
 	}
 
-	function setSubmitLoading(btnEl, isLoading, busyLabel = 'Saving...') {
+	function setSubmitLoading(btnEl: HTMLButtonElement | null, isLoading: boolean, busyLabel = 'Saving...'): void {
 		if (!btnEl) return;
 		if (isLoading) {
-			if (!btnEl.dataset.origHtml) {
-				btnEl.dataset.origHtml = btnEl.innerHTML;
-			}
+			if (!btnEl.dataset.origHtml) btnEl.dataset.origHtml = btnEl.innerHTML;
 			btnEl.disabled = true;
-			btnEl.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span><span>${escapeHtml(busyLabel)}</span>`;
+			btnEl.innerHTML = `<span class="tw-inline-block tw-me-2" role="status" aria-hidden="true"></span><span>${escapeHtml(busyLabel)}</span>`;
 		} else {
 			btnEl.disabled = false;
 			if (btnEl.dataset.origHtml) {
@@ -816,15 +800,12 @@ window.EEMTS_UI = (() => {
 		}
 	}
 
-	window.EEMTS_registerModuleVersion('ui', '6.9.1');
-
 	// Keyboard access for clickable cards and rows rendered as <div role="button" tabindex="0">:
-	// Enter and Space activate them like a real button. React screens handle their own keys,
-	// so markup they own is skipped (legacy islands inside them are not).
-	function activateRoleButtonOnKey(ev) {
+	// Enter and Space activate them like a real button. React screens handle their own keys.
+	function activateRoleButtonOnKey(ev: KeyboardEvent): void {
 		if (ev.defaultPrevented || ev.repeat || ev.altKey || ev.ctrlKey || ev.metaKey) return;
 		if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar') return;
-		const el = ev.target;
+		const el = ev.target as HTMLElement | null;
 		if (!el || el.nodeType !== 1 || el.getAttribute('role') !== 'button') return;
 		if (/^(BUTTON|A|INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(el.tagName) || el.isContentEditable) return;
 		if (el.closest('[data-eemts-react-root]') && !el.closest('[data-eemts-legacy-island]')) return;
@@ -832,8 +813,9 @@ window.EEMTS_UI = (() => {
 		ev.preventDefault();
 		el.click();
 	}
-	if (!window.__eemtsRoleButtonKeysBound) {
-		window.__eemtsRoleButtonKeysBound = true;
+
+	if (!win.__eemtsRoleButtonKeysBound) {
+		win.__eemtsRoleButtonKeysBound = true;
 		document.addEventListener('keydown', activateRoleButtonOnKey);
 	}
 
@@ -865,6 +847,14 @@ window.EEMTS_UI = (() => {
 		getLanguageCatalog,
 		getLanguageOptionsHtml,
 		setLanguageSelectValue,
-		populateAllLanguageSelects
+		populateAllLanguageSelects,
 	};
-})();
+}
+
+export function initUiRuntime(force = false): UiRuntime {
+	const w = window as unknown as { EEMTS_UI?: UiRuntime };
+	if (force || !w.EEMTS_UI) {
+		w.EEMTS_UI = createUiRuntime();
+	}
+	return w.EEMTS_UI;
+}

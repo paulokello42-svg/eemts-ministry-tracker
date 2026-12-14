@@ -14,7 +14,7 @@
 declare( strict_types=1 );
 
 const EEMTS_ZIP_PLUGIN_SLUG     = 'eemts-ministry-tracker';
-const EEMTS_ZIP_EXPECTED_FILES  = 77;
+const EEMTS_ZIP_EXPECTED_FILES  = 63;
 const EEMTS_ZIP_REACT_BUNDLE    = 'assets/react/eemts-react.min.js';
 
 /**
