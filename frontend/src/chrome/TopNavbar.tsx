@@ -1,0 +1,646 @@
+/**
+ * React Unified Floating Pill Top Navigation Bar (#eemts-top-navbar).
+ * Replaces the legacy Bootstrap navbar markup with native React tabs, live world clock,
+ * theme/low-data toggles, language popover, notifications popover, and user profile menu.
+ * 0 Bootstrap classes; 0 Bootstrap JS; strict BRAND_TOKENS.md compliance.
+ */
+import { Component, StrictMode, useCallback, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { Icon } from '../components/Icon';
+import { tr } from '../i18n';
+import { getLegacy } from '../legacy';
+import { OWNED_CLASS, ROOT_ATTR } from '../mount';
+import { showPortalTabByPaneId } from '../overlays/chromeController';
+import { Button } from '../ui';
+import { useLegacyState } from '../useLegacyState';
+import { canUserAdmin, countPendingRestocks, deriveScopeInfo, useActivePortalTab, type PortalTabId } from './chromeHelpers';
+
+type OpenMenu = 'clock' | 'lang' | 'notif' | 'user' | null;
+
+const WORLD_HUBS = [
+	{ label: 'UTC (Global)', tz: 'UTC' },
+	{ label: 'East Africa (Kampala)', tz: 'Africa/Kampala' },
+	{ label: 'West Africa (Lagos)', tz: 'Africa/Lagos' },
+	{ label: 'USA HQ (Arden, NC)', tz: 'America/New_York' },
+	{ label: 'Europe (London)', tz: 'Europe/London' },
+	{ label: 'Asia (Singapore)', tz: 'Asia/Singapore' },
+	{ label: 'Oceania (Sydney)', tz: 'Australia/Sydney' },
+] as const;
+
+interface NotifItem {
+	id: string;
+	title: string;
+	body: string;
+	target: string;
+	severity: string;
+}
+
+function readCustomLogoUrl(doc: Document): string {
+	const img = doc.querySelector<HTMLImageElement>('#eemts-top-navbar .eemts-topbar-custom-logo');
+	return img?.getAttribute('src') || '';
+}
+
+function readLocalesFromSelect(): Array<{ code: string; label: string }> {
+	const sel = document.getElementById('eemts-locale-select') as HTMLSelectElement | null;
+	if (!sel || !sel.options.length) return [{ code: 'en-US', label: 'English (US)' }];
+	return Array.from(sel.options).map((o) => ({ code: o.value, label: o.textContent || o.value }));
+}
+
+function readDismissedNotifs(): string[] {
+	try {
+		const parsed = JSON.parse(localStorage.getItem('eemts_dismissed_notifs') || '[]');
+		return Array.isArray(parsed) ? parsed.map(String) : [];
+	} catch {
+		return [];
+	}
+}
+
+export function TopNavbar({ customLogoUrl = '' }: { customLogoUrl?: string }) {
+	const state = useLegacyState((s) => s);
+	const activeTab = useActivePortalTab();
+	const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
+	const [now, setNow] = useState<Date>(() => new Date());
+	const [isDark, setIsDark] = useState<boolean>(() => document.documentElement.getAttribute('data-eemts-theme') === 'dark');
+	const [lowData, setLowData] = useState<boolean>(() => {
+		try {
+			return localStorage.getItem('eemts_low_data_mode') === '1';
+		} catch {
+			return false;
+		}
+	});
+	const [locale, setLocale] = useState<string>(() => window.EEMTS_I18N?.getLocale?.() || 'en-US');
+	const [notifs, setNotifs] = useState<NotifItem[]>([]);
+	const [notifLoading, setNotifLoading] = useState(false);
+	const [dismissedIds, setDismissedIds] = useState<string[]>(() => readDismissedNotifs());
+	const [quietHours, setQuietHours] = useState<boolean>(() => {
+		try {
+			return localStorage.getItem('eemts_notif_quiet_hours') === '1';
+		} catch {
+			return false;
+		}
+	});
+	const [offlineCount, setOfflineCount] = useState(0);
+	const [isOnline, setIsOnline] = useState<boolean>(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+
+	const actionsRef = useRef<HTMLDivElement>(null);
+
+	// Tick live world clock every second
+	useEffect(() => {
+		const id = window.setInterval(() => setNow(new Date()), 1000);
+		return () => window.clearInterval(id);
+	}, []);
+
+	// Sync theme, online status, and locale events
+	useEffect(() => {
+		const onTheme = () => setIsDark(document.documentElement.getAttribute('data-eemts-theme') === 'dark');
+		const onOnline = () => setIsOnline(true);
+		const onOffline = () => setIsOnline(false);
+		const onTrans = () => setLocale(window.EEMTS_I18N?.getLocale?.() || 'en-US');
+		window.addEventListener('eemts:theme-changed', onTheme);
+		window.addEventListener('online', onOnline);
+		window.addEventListener('offline', onOffline);
+		window.addEventListener('eemts:translations-updated', onTrans);
+		return () => {
+			window.removeEventListener('eemts:theme-changed', onTheme);
+			window.removeEventListener('online', onOnline);
+			window.removeEventListener('offline', onOffline);
+			window.removeEventListener('eemts:translations-updated', onTrans);
+		};
+	}, []);
+
+	// Close open popover on outside click or Escape
+	useEffect(() => {
+		if (!openMenu) return;
+		const onDocClick = (ev: MouseEvent) => {
+			if (actionsRef.current && !actionsRef.current.contains(ev.target as Node)) {
+				setOpenMenu(null);
+			}
+		};
+		const onKey = (ev: KeyboardEvent) => {
+			if (ev.key === 'Escape') setOpenMenu(null);
+		};
+		document.addEventListener('mousedown', onDocClick);
+		document.addEventListener('keydown', onKey);
+		return () => {
+			document.removeEventListener('mousedown', onDocClick);
+			document.removeEventListener('keydown', onKey);
+		};
+	}, [openMenu]);
+
+	// Keep --eemts-topbar-h synced for sticky bars
+	useEffect(() => {
+		const nav = document.getElementById('eemts-top-navbar');
+		if (nav && nav.offsetHeight > 0) {
+			document.documentElement.style.setProperty('--eemts-topbar-h', `${nav.offsetHeight}px`);
+		}
+	}, [activeTab]);
+
+	const fetchNotifs = useCallback(async () => {
+		if (!state.context) return;
+		setNotifLoading(true);
+		try {
+			const res = (await getLegacy().apiFetch('/notifications')) as { items?: NotifItem[] } | null;
+			setNotifs(Array.isArray(res?.items) ? res.items : []);
+		} catch {
+			// Offline or unavailable; leave existing list
+		} finally {
+			setNotifLoading(false);
+		}
+	}, [state.context]);
+
+	useEffect(() => {
+		if (state.context) {
+			void fetchNotifs();
+		}
+	}, [state.context, state.hasLoadedData, fetchNotifs]);
+
+	useEffect(() => {
+		const getAll = window.EEMTS_Offline?.getAll as (() => Promise<unknown[]>) | undefined;
+		if (openMenu === 'user' && typeof getAll === 'function') {
+			getAll()
+				.then((all) => setOfflineCount(Array.isArray(all) ? all.length : 0))
+				.catch(() => setOfflineCount(0));
+		}
+	}, [openMenu]);
+
+	const ctx = (state.context ?? {}) as Record<string, unknown>;
+	const fullName = String(ctx.name || 'Leader');
+	const firstName = fullName.trim().split(/\s+/)[0] || 'Leader';
+	const roleLabel = String(ctx.role || 'Role');
+	const avatarUrl = String(ctx.avatarUrl || '');
+	const initials = useMemo(() => {
+		const parts = fullName.trim().split(/\s+/);
+		return ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase() || 'EE';
+	}, [fullName]);
+
+	const canAdmin = canUserAdmin(state.context);
+	const scope = useMemo(() => deriveScopeInfo(state), [state]);
+	const pendingRestocks = useMemo(() => countPendingRestocks(state), [state]);
+	const activeWsCount = useMemo(
+		() => (state.workshops || []).filter((w) => w.status === 'Scheduled' || w.status === 'Currently Ongoing').length,
+		[state.workshops],
+	);
+	const activeImplCount = useMemo(
+		() => (state.implementations || []).filter((im) => im.status === 'Scheduled' || im.status === 'Currently Ongoing').length,
+		[state.implementations],
+	);
+
+	const activeNotifs = useMemo(
+		() => notifs.filter((n) => !n.id || !dismissedIds.includes(n.id)),
+		[notifs, dismissedIds],
+	);
+
+	const tzChip = useMemo(() => {
+		const offMin = -now.getTimezoneOffset();
+		const sign = offMin >= 0 ? '+' : '-';
+		return `GMT${sign}${Math.floor(Math.abs(offMin) / 60)}`;
+	}, [now]);
+
+	const localClockStr = useMemo(
+		() => now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }),
+		[now],
+	);
+
+	const locales = useMemo(() => readLocalesFromSelect(), [openMenu, locale]);
+	const shortLang = locale.split('-')[0]?.toUpperCase() || 'EN';
+	const portalTitle = window.EEMTS_CONFIG?.portalTitle || 'EEMTS';
+
+	const tabs: Array<{ id: PortalTabId; label: string; badge?: number; hidden?: boolean }> = [
+		{ id: 'analytics', label: tr('Dashboard') },
+		{ id: 'workshops', label: tr('Workshops'), badge: activeWsCount },
+		{ id: 'implementations', label: tr('Implementations'), badge: activeImplCount },
+		{ id: 'calendar', label: tr('Calendar') },
+		{ id: 'restocks', label: scope.governanceTabLabel, badge: pendingRestocks },
+		{ id: 'stories', label: tr('Stories') },
+		{ id: 'admin', label: tr('Admin'), hidden: !canAdmin },
+	];
+
+	const handleToggleLowData = () => {
+		const legacyBtn = document.querySelector<HTMLElement>('#eemts-low-data-toggle-btn');
+		if (legacyBtn) {
+			legacyBtn.click();
+			try {
+				setLowData(localStorage.getItem('eemts_low_data_mode') === '1');
+			} catch {
+				setLowData((v) => !v);
+			}
+		} else {
+			setLowData((v) => {
+				const next = !v;
+				try {
+					localStorage.setItem('eemts_low_data_mode', next ? '1' : '0');
+				} catch {
+					// ignore
+				}
+				return next;
+			});
+		}
+	};
+
+	const handleToggleTheme = () => {
+		const legacyBtn = document.querySelector<HTMLElement>('#eemts-theme-toggle-btn');
+		if (legacyBtn) {
+			legacyBtn.click();
+		} else {
+			const nextDark = !isDark;
+			if (nextDark) {
+				document.documentElement.setAttribute('data-eemts-theme', 'dark');
+			} else {
+				document.documentElement.removeAttribute('data-eemts-theme');
+			}
+			setIsDark(nextDark);
+		}
+	};
+
+	const handleSelectLocale = (code: string) => {
+		const i18n = window.EEMTS_I18N as { setLocale?: (c: string) => void } | undefined;
+		i18n?.setLocale?.(code);
+		setLocale(code);
+		setOpenMenu(null);
+	};
+
+	const handleClearNotifs = () => {
+		const next = Array.from(new Set([...dismissedIds, ...activeNotifs.map((n) => n.id).filter(Boolean)])).slice(-100);
+		setDismissedIds(next);
+		try {
+			localStorage.setItem('eemts_dismissed_notifs', JSON.stringify(next));
+		} catch {
+			// ignore
+		}
+	};
+
+	const handleNotifClick = (item: NotifItem) => {
+		setOpenMenu(null);
+		if (item.target === 'strategic_plan') {
+			window.EEMTS_ReactOverlays?.openStrategicPlan?.();
+			return;
+		}
+		const tabMap: Record<string, PortalTabId> = {
+			workshops: 'workshops',
+			implementations: 'implementations',
+			restocks: 'restocks',
+			stories: 'stories',
+		};
+		const pane = tabMap[item.target];
+		if (pane) showPortalTabByPaneId(pane);
+	};
+
+	const handleToggleQuietHours = (checked: boolean) => {
+		setQuietHours(checked);
+		try {
+			localStorage.setItem('eemts_notif_quiet_hours', checked ? '1' : '0');
+		} catch {
+			// ignore
+		}
+		window.EEMTS_UI?.toast(checked ? 'Quiet hours (21:00–07:00) enabled.' : 'Quiet hours disabled.', 'info');
+	};
+
+	return (
+		<div className="eemts-container eemts-topbar-inner eemts-rx-topbar">
+			{/* Left: EE Brand Logo */}
+			<a
+				className="eemts-brand-link tw-no-underline"
+				href="#pane-analytics"
+				onClick={(ev) => {
+					ev.preventDefault();
+					showPortalTabByPaneId('analytics');
+					window.scrollTo({ top: 0, behavior: 'smooth' });
+				}}
+			>
+				{customLogoUrl ? (
+					<img src={customLogoUrl} alt={portalTitle} className="eemts-topbar-custom-logo" />
+				) : (
+					<>
+						<span className="eemts-brand-mark">
+							<svg viewBox="0 0 100 100" width="32" height="32" className="eemts-ee-svg-globe" role="img" aria-label="EEI World Fish">
+								<circle cx="50" cy="50" r="44" fill="none" stroke="#003595" strokeWidth="5.5" />
+								<ellipse cx="50" cy="50" rx="22" ry="44" fill="none" stroke="#003595" strokeWidth="4" />
+								<line x1="6" y1="50" x2="94" y2="50" stroke="#003595" strokeWidth="4" />
+								<path d="M14 28 Q50 38 86 28" fill="none" stroke="#003595" strokeWidth="4" />
+								<path d="M14 72 Q50 62 86 72" fill="none" stroke="#003595" strokeWidth="4" />
+								<path d="M22 68 C35 45, 58 30, 82 26 C72 48, 52 63, 22 68 Z" fill="#ffffff" stroke="#003595" strokeWidth="5.5" />
+								<path d="M16 62 L27 66 L20 77" fill="none" stroke="#003595" strokeWidth="4.5" strokeLinecap="round" />
+							</svg>
+						</span>
+						<span className="eemts-brand-name tw-hidden xl:tw-inline">EEMTS</span>
+					</>
+				)}
+			</a>
+
+			{/* Center: Floating Pill Capsule Navigation */}
+			<nav className="eemts-pill-nav-wrap" aria-label="Primary Portal Navigation">
+				<ul className="eemts-pill-nav tw-flex tw-flex-wrap tw-list-none tw-m-0 tw-p-0" role="tablist">
+					{tabs
+						.filter((t) => !t.hidden)
+						.map((tab) => {
+							const isActive = activeTab === tab.id;
+							return (
+								<li key={tab.id} role="presentation">
+									<button
+										type="button"
+										role="tab"
+										aria-selected={isActive}
+										className={`eemts-rx-pill-tab${isActive ? ' active' : ''}`}
+										onClick={() => showPortalTabByPaneId(tab.id)}
+									>
+										<span>{tab.label}</span>
+										{typeof tab.badge === 'number' && tab.badge > 0 && (
+											<span className="eemts-tab-live-pill eemts-tabular">{tab.badge}</span>
+										)}
+									</button>
+								</li>
+							);
+						})}
+				</ul>
+			</nav>
+
+			{/* Right: Action Controls + Avatar Menu */}
+			<div className="eemts-topbar-actions" ref={actionsRef}>
+				{/* World Clock */}
+				<div className="eemts-ui-menu-anchor">
+					<button
+						type="button"
+						className="eemts-chip-pill eemts-clock-btn tw-border tw-border-eemts-border"
+						aria-expanded={openMenu === 'clock'}
+						title="Live Local & World Time"
+						aria-label="Live Local and World Time"
+						onClick={() => setOpenMenu((m) => (m === 'clock' ? null : 'clock'))}
+					>
+						<Icon name="clock" className="eemts-icon-sm" />
+						<span className="tw-hidden md:tw-inline eemts-tabular">{localClockStr}</span>
+						<span className="eemts-tz-tag tw-hidden md:tw-inline">{tzChip}</span>
+					</button>
+					{openMenu === 'clock' && (
+						<div className="eemts-ui-menu is-end is-open eemts-dropdown-menu eemts-clock-menu tw-p-3 tw-mt-2" style={{ minWidth: 255 }}>
+							<div className="eemts-ui-small tw-font-bold eemts-text-blue tw-mb-2 tw-flex tw-items-center tw-gap-1">
+								<Icon name="globe" />
+								<span>Global EE World Clock</span>
+							</div>
+							<div className="eemts-ui-small tw-flex tw-flex-col tw-gap-1">
+								{WORLD_HUBS.map((h) => {
+									let tStr = '--:--';
+									try {
+										tStr = now.toLocaleTimeString([], { timeZone: h.tz, hour: '2-digit', minute: '2-digit', hour12: true });
+									} catch {
+										// ignore unsupported tz
+									}
+									return (
+										<div key={h.tz} className="tw-flex tw-justify-between tw-py-1 tw-border-b tw-border-eemts-border">
+											<span className="tw-text-eemts-muted">{h.label}</span>
+											<strong className="tw-text-eemts-text eemts-tabular">{tStr}</strong>
+										</div>
+									);
+								})}
+							</div>
+						</div>
+					)}
+				</div>
+
+				{/* Low-Data Mode Toggle */}
+				<button
+					type="button"
+					className={`eemts-icon-circle-btn${lowData ? ' is-active' : ''}`}
+					title={lowData ? 'Low-Data Mode Active (Click to disable)' : 'Enable Low-Data Mode (Save mobile bandwidth)'}
+					aria-label="Toggle Low-Data Mode"
+					aria-pressed={lowData}
+					onClick={handleToggleLowData}
+				>
+					<Icon name="gauge" className="eemts-icon-sm" />
+				</button>
+
+				{/* Dark / Light Mode Toggle */}
+				<button
+					type="button"
+					className="eemts-icon-circle-btn"
+					title="Switch Dark / Light Mode"
+					aria-label="Toggle Dark Mode"
+					aria-pressed={isDark}
+					onClick={handleToggleTheme}
+				>
+					<Icon name={isDark ? 'sun' : 'moon'} className="eemts-icon-sm" />
+				</button>
+
+				{/* System Language Popover */}
+				<div className="eemts-ui-menu-anchor">
+					<button
+						type="button"
+						className="eemts-icon-circle-btn eemts-lang-icon-btn"
+						aria-expanded={openMenu === 'lang'}
+						title="System Language"
+						aria-label="System Language"
+						onClick={() => setOpenMenu((m) => (m === 'lang' ? null : 'lang'))}
+					>
+						<Icon name="globe" className="eemts-icon-sm" />
+					</button>
+					{openMenu === 'lang' && (
+						<div className="eemts-ui-menu is-end is-open eemts-dropdown-menu eemts-lang-menu tw-p-0 tw-mt-2">
+							<div className="tw-flex tw-justify-between tw-items-center tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border">
+								<span className="tw-font-bold eemts-ui-small tw-text-eemts-text">{tr('System Language')}</span>
+								<span className="eemts-ui-badge tw-bg-eemts-primary-soft tw-text-eemts-primary">{shortLang}</span>
+							</div>
+							<div style={{ maxHeight: 310, overflowY: 'auto' }}>
+								{locales.map((l) => {
+									const isAct = l.code === locale;
+									return (
+										<button
+											key={l.code}
+											type="button"
+											className={`eemts-notif-item tw-justify-between tw-items-center${isAct ? ' is-active-lang' : ''}`}
+											onClick={() => handleSelectLocale(l.code)}
+										>
+											<span className={`eemts-ui-small ${isAct ? 'tw-font-bold eemts-text-blue' : 'tw-font-semibold tw-text-eemts-text'}`}>
+												{l.label}
+											</span>
+											<span className={`tw-text-[0.7rem] ${isAct ? 'tw-font-bold eemts-text-blue' : 'tw-text-eemts-muted'}`}>
+												{isAct ? '✓ Active' : l.code.split('-')[0]?.toUpperCase()}
+											</span>
+										</button>
+									);
+								})}
+							</div>
+						</div>
+					)}
+				</div>
+
+				{/* Quick Command Search (Ctrl+K) */}
+				<button
+					type="button"
+					className="eemts-icon-circle-btn"
+					title="Quick Search (Ctrl+K)"
+					aria-label="Quick Search"
+					onClick={() => window.EEMTS_ReactOverlays?.openCommandSearch?.()}
+				>
+					<Icon name="search" className="eemts-icon-sm" />
+				</button>
+
+				{/* Notifications Bell */}
+				<div className="eemts-ui-menu-anchor">
+					<button
+						type="button"
+						className="eemts-icon-circle-btn tw-relative"
+						aria-expanded={openMenu === 'notif'}
+						title="Notifications & Required Actions"
+						aria-label="Notifications"
+						onClick={() => {
+							const next = openMenu === 'notif' ? null : 'notif';
+							setOpenMenu(next);
+							if (next === 'notif') void fetchNotifs();
+						}}
+					>
+						<Icon name="bell" className="eemts-icon-sm" />
+						{activeNotifs.length > 0 && (
+							<span className="eemts-notif-badge eemts-tabular">
+								{activeNotifs.length > 9 ? '9+' : activeNotifs.length}
+							</span>
+						)}
+					</button>
+					{openMenu === 'notif' && (
+						<div className="eemts-ui-menu is-end is-open eemts-dropdown-menu tw-p-0 tw-mt-2 eemts-notif-menu">
+							<div className="tw-flex tw-justify-between tw-items-center tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border tw-gap-2">
+								<span className="tw-font-bold eemts-ui-small tw-text-eemts-text">{tr('Notifications')}</span>
+								<div className="tw-flex tw-items-center tw-gap-2">
+									<span className="eemts-delta-pill eemts-delta-blue eemts-tabular">{activeNotifs.length} pending</span>
+									{activeNotifs.length > 0 && (
+										<Button size="sm" variant="link" className="tw-p-0 tw-no-underline tw-text-[0.74rem]" onClick={handleClearNotifs}>
+											Clear all
+										</Button>
+									)}
+								</div>
+							</div>
+							<div className="tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border tw-flex tw-justify-between tw-items-center tw-bg-eemts-bg">
+								<span className="tw-text-eemts-muted tw-text-[0.72rem]">Quiet Hours (21:00–07:00)</span>
+								<input
+									type="checkbox"
+									className="eemts-ui-check tw-m-0"
+									checked={quietHours}
+									aria-label="Enable Quiet Hours"
+									onChange={(ev) => handleToggleQuietHours(ev.target.checked)}
+								/>
+							</div>
+							<div style={{ maxHeight: 330, overflowY: 'auto' }}>
+								{notifLoading && !activeNotifs.length ? (
+									<div className="tw-p-3 tw-text-center eemts-ui-small tw-text-eemts-muted">Checking notifications...</div>
+								) : !activeNotifs.length ? (
+									<div className="tw-p-3 tw-text-center eemts-ui-small tw-text-eemts-muted">All caught up! No pending actions right now.</div>
+								) : (
+									activeNotifs.map((it) => (
+										<button
+											key={it.id || `${it.target}-${it.title}`}
+											type="button"
+											className="eemts-notif-item"
+											onClick={() => handleNotifClick(it)}
+										>
+											<span className={`eemts-notif-dot is-${it.severity || 'info'}`} />
+											<div className="tw-flex-1 tw-text-start">
+												<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{it.title}</div>
+												<div className="tw-text-eemts-muted tw-text-[0.74rem] tw-leading-snug">{it.body}</div>
+											</div>
+										</button>
+									))
+								)}
+							</div>
+						</div>
+					)}
+				</div>
+
+				{/* User Avatar Dropdown Pill */}
+				<div className="eemts-ui-menu-anchor">
+					<button
+						type="button"
+						className="eemts-avatar-pill eemts-ui-caret"
+						aria-expanded={openMenu === 'user'}
+						onClick={() => setOpenMenu((m) => (m === 'user' ? null : 'user'))}
+					>
+						{avatarUrl ? (
+							<img src={avatarUrl} alt="Profile" className="eemts-avatar-photo" />
+						) : (
+							<span className="eemts-avatar-initials">{initials}</span>
+						)}
+						<span className="tw-hidden md:tw-inline">{firstName}</span>
+					</button>
+					{openMenu === 'user' && (
+						<ul className="eemts-ui-menu is-end is-open eemts-dropdown-menu eemts-user-menu tw-mt-2">
+							<li className="tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border">
+								<div className="tw-font-bold eemts-ui-small tw-text-eemts-text">{fullName}</div>
+								<div className="tw-text-eemts-muted tw-text-[0.74rem]">{roleLabel}</div>
+							</li>
+							<li className="tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border">
+								{offlineCount > 0 ? (
+									<span className="eemts-badge-gold eemts-tabular">{offlineCount} queued offline</span>
+								) : !isOnline ? (
+									<span className="eemts-soft-badge">Offline Mode (Cache Active)</span>
+								) : lowData ? (
+									<span className="eemts-delta-pill eemts-delta-blue">Low-Bandwidth Mode</span>
+								) : (
+									<span className="eemts-badge-green-soft">Online &amp; Synced</span>
+								)}
+							</li>
+							<li>
+								<button
+									type="button"
+									className="eemts-ui-menu-item tw-font-semibold eemts-ui-small tw-py-2 tw-flex tw-items-center tw-gap-2"
+									onClick={() => {
+										setOpenMenu(null);
+										window.EEMTS_ReactOverlays?.openProfile?.();
+									}}
+								>
+									<Icon name="userCircle" className="eemts-icon-sm" />
+									<span>My Profile</span>
+								</button>
+							</li>
+							<li>
+								<button
+									type="button"
+									className="eemts-ui-menu-item tw-text-eemts-danger tw-font-semibold eemts-ui-small tw-py-2 tw-flex tw-items-center tw-gap-2"
+									onClick={() => {
+										setOpenMenu(null);
+										document.querySelector<HTMLElement>('#eemts-logout-btn')?.click();
+									}}
+								>
+									<Icon name="logOut" className="eemts-icon-sm" />
+									<span>{tr('Logout')}</span>
+								</button>
+							</li>
+						</ul>
+					)}
+				</div>
+			</div>
+		</div>
+	);
+}
+
+class TopbarBoundary extends Component<{ hostEl: HTMLElement; children: ReactNode }, { failed: boolean }> {
+	override state = { failed: false };
+	static getDerivedStateFromError(): { failed: boolean } {
+		return { failed: true };
+	}
+	override componentDidCatch(error: Error, info: ErrorInfo): void {
+		this.props.hostEl.classList.remove(OWNED_CLASS);
+		console.error('[EEMTS React] TopNavbar failed; showing legacy navbar instead.', error, info.componentStack);
+	}
+	override render(): ReactNode {
+		return this.state.failed ? null : this.props.children;
+	}
+}
+
+export function mountTopNavbar(doc: Document = document): Root | null {
+	const header = doc.getElementById('eemts-top-navbar');
+	if (!header) return null;
+	const customLogoUrl = readCustomLogoUrl(doc);
+	let host = header.querySelector<HTMLElement>(`:scope > [${ROOT_ATTR}="top-navbar"]`);
+	if (!host) {
+		host = doc.createElement('div');
+		host.setAttribute(ROOT_ATTR, 'top-navbar');
+		header.prepend(host);
+	}
+	header.classList.add(OWNED_CLASS);
+	const root = createRoot(host);
+	root.render(
+		<StrictMode>
+			<TopbarBoundary hostEl={header}>
+				<TopNavbar customLogoUrl={customLogoUrl} />
+			</TopbarBoundary>
+		</StrictMode>,
+	);
+	return root;
+}

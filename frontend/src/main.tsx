@@ -5,6 +5,11 @@
  * enabled for the page, so with no screens enabled the portal is byte-for-byte the legacy app.
  */
 import './styles.css';
+import { mountGreetingFilterBar } from './chrome/GreetingFilterBar';
+import { mountMobileBottomNav } from './chrome/MobileBottomNav';
+import { mountPortalFooter } from './chrome/PortalFooter';
+import { mountStickyScopeBar } from './chrome/StickyScopeBar';
+import { mountTopNavbar } from './chrome/TopNavbar';
 import { mountUpcomingEventsStrip } from './chrome/UpcomingEventsStrip';
 import { mountForms } from './forms/FormsHost';
 import { mountScreens } from './mount';
@@ -20,6 +25,11 @@ if (formsOn) mountForms();
 if (mounted.length > 0 || formsOn) {
 	mountConfirm();
 	mountOverlays();
+	mountTopNavbar();
+	mountGreetingFilterBar();
+	mountStickyScopeBar();
+	mountMobileBottomNav();
+	mountPortalFooter();
 	if (mounted.some((m) => m.id === 'analytics')) mountUpcomingEventsStrip();
 }
 

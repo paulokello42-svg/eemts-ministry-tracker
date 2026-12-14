@@ -1,0 +1,231 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GreetingFilterBar, mountGreetingFilterBar } from '../src/chrome/GreetingFilterBar';
+import { MobileBottomNav, mountMobileBottomNav } from '../src/chrome/MobileBottomNav';
+import { PortalFooter, mountPortalFooter } from '../src/chrome/PortalFooter';
+import { StickyScopeBar, mountStickyScopeBar } from '../src/chrome/StickyScopeBar';
+import { TopNavbar, mountTopNavbar } from '../src/chrome/TopNavbar';
+import { OWNED_CLASS, ROOT_ATTR } from '../src/mount';
+import { __resetLegacyStoreForTests } from '../src/useLegacyState';
+import { makeLegacy, makeUi } from './fakeLegacy';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+function setupShellDom() {
+	document.body.innerHTML = `
+		<header id="eemts-top-navbar">
+			<ul id="eemtsMainTabs" role="tablist">
+				<li><button id="tab-btn-analytics" class="nav-link active" data-bs-toggle="tab" data-bs-target="#pane-analytics" type="button">Dashboard</button></li>
+				<li><button id="tab-btn-workshops" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-workshops" type="button">Workshops</button></li>
+				<li><button id="tab-btn-implementations" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-implementations" type="button">Implementations</button></li>
+				<li><button id="tab-btn-calendar" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-calendar" type="button">Calendar</button></li>
+				<li><button id="tab-btn-restocks" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-restocks" type="button">Nation</button></li>
+				<li><button id="tab-btn-stories" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-stories" type="button">Stories</button></li>
+				<li id="nav-item-admin"><button id="tab-btn-admin" class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-admin" type="button">Admin</button></li>
+			</ul>
+			<select id="eemts-locale-select">
+				<option value="en-US">English (US)</option>
+				<option value="fr">French</option>
+				<option value="ar">Arabic</option>
+			</select>
+			<button id="eemts-theme-toggle-btn" type="button"></button>
+			<button id="eemts-low-data-toggle-btn" type="button"></button>
+			<button id="eemts-logout-btn" type="button"></button>
+		</header>
+		<div class="eemts-greeting-bar">
+			<button id="btn-reset-all-filters" type="button"></button>
+			<button id="btn-reset-dates" type="button"></button>
+			<button id="btn-hero-install-app" type="button"></button>
+			<select id="filter-continent"><option value="ALL_GLOBAL">All Continents</option><option value="Africa">Africa</option></select>
+			<select id="filter-region"><option value="ALL_CONTINENT">All Regions</option></select>
+			<select id="filter-nation"><option value="ALL_REGION">All Nations</option><option value="Kenya">Kenya</option></select>
+			<select id="filter-program"><option value="0">All Programs</option><option value="1">Hope for Kids</option></select>
+			<select id="filter-year"><option value="ALL">All Years</option><option value="2026">2026</option></select>
+			<input id="filter-date-from" type="date" value="" />
+			<input id="filter-date-to" type="date" value="" />
+		</div>
+		<div id="eemts-sticky-scope-bar" style="display:none;"></div>
+		<div class="tab-content">
+			<div id="pane-analytics" class="tab-pane active"></div>
+			<div id="pane-workshops" class="tab-pane"></div>
+			<div id="pane-implementations" class="tab-pane"></div>
+			<div id="pane-calendar" class="tab-pane"></div>
+			<div id="pane-restocks" class="tab-pane"></div>
+			<div id="pane-stories" class="tab-pane"></div>
+			<div id="pane-admin" class="tab-pane"></div>
+		</div>
+		<nav id="eemts-mobile-bottom-nav"></nav>
+		<footer id="eemts-portal-footer"><span class="eemts-footer-meta">Developed by EEI Tech</span></footer>
+	`;
+}
+
+describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, StickyScopeBar, MobileBottomNav, PortalFooter)', () => {
+	beforeEach(() => {
+		delete (window as unknown as Record<string, unknown>).bootstrap;
+		window.EEMTS_UI = makeUi();
+		window.EEMTS_CONFIG = {
+			version: '6.9.1',
+			restUrl: '/wp-json/eemts/v1',
+			nonce: 'n',
+			orgName: 'Evangelism Explosion International',
+			portalTitle: 'EE Ministry Tracking System',
+		};
+		setupShellDom();
+	});
+
+	afterEach(() => {
+		cleanup();
+		__resetLegacyStoreForTests();
+		delete window.EEMTS_Legacy;
+		delete window.EEMTS_UI;
+		delete window.EEMTS_ReactOverlays;
+		delete window.EEMTS_Modals;
+		delete window.EEMTS_I18N;
+		delete window.EEMTS_CONFIG;
+		document.body.innerHTML = '';
+	});
+
+	it('TopNavbar switches tabs, opens World Clock / Language / User menus, and triggers Profile & Logout', () => {
+		const openProfile = vi.fn().mockReturnValue(true);
+		const openCommandSearch = vi.fn().mockReturnValue(true);
+		const logoutSpy = vi.fn();
+		const setLocale = vi.fn();
+		document.getElementById('eemts-logout-btn')!.addEventListener('click', logoutSpy);
+		window.EEMTS_ReactOverlays = { openProfile, openCommandSearch } as unknown as EemtsReactOverlays;
+		window.EEMTS_I18N = { d: (s: string) => s, getLocale: () => 'en-US', setLocale } as unknown as EemtsI18n;
+		window.EEMTS_Legacy = makeLegacy({
+			context: { name: 'Grace Mwangi', role: 'National Director', isAdmin: true },
+			workshops: [{ status: 'Scheduled' }, { status: 'Completed' }],
+			implementations: [{ status: 'Currently Ongoing' }],
+			restocks: [{ status: 'Pending' }],
+			activeNation: 'Kenya',
+		}).bridge;
+
+		const { container } = render(<TopNavbar />);
+
+		// Tab counts & Admin visibility
+		expect(container.textContent).toContain('Nation');
+		expect(container.textContent).toContain('Admin');
+		fireEvent.click(screen.getByRole('tab', { name: /Workshops/ }));
+		expect(document.getElementById('tab-btn-workshops')!.classList.contains('active')).toBe(true);
+		expect(document.getElementById('pane-workshops')!.getAttribute('data-eemts-pane-open')).toBe('1');
+
+		// World Clock popover
+		fireEvent.click(screen.getByRole('button', { name: 'Live Local and World Time' }));
+		expect(screen.getByText('Global EE World Clock')).toBeTruthy();
+
+		// Language popover
+		fireEvent.click(screen.getByRole('button', { name: 'System Language' }));
+		fireEvent.click(screen.getByRole('button', { name: /French/ }));
+		expect(setLocale).toHaveBeenCalledWith('fr');
+
+		// Command search button
+		fireEvent.click(screen.getByRole('button', { name: 'Quick Search' }));
+		expect(openCommandSearch).toHaveBeenCalledTimes(1);
+
+		// User menu -> Profile & Logout
+		fireEvent.click(screen.getByRole('button', { name: /Grace/ }));
+		expect(screen.getByText('Grace Mwangi')).toBeTruthy();
+		fireEvent.click(screen.getByRole('button', { name: /My Profile/ }));
+		expect(openProfile).toHaveBeenCalledTimes(1);
+
+		fireEvent.click(screen.getByRole('button', { name: /Grace/ }));
+		fireEvent.click(screen.getByRole('button', { name: /Logout/ }));
+		expect(logoutSpy).toHaveBeenCalledTimes(1);
+	});
+
+	it('GreetingFilterBar syncs backing filter controls, opens New Record menu, and supports Reset', () => {
+		const openWorkshopModal = vi.fn();
+		const resetSpy = vi.fn();
+		const contChangeSpy = vi.fn();
+		document.getElementById('btn-reset-all-filters')!.addEventListener('click', resetSpy);
+		document.getElementById('filter-continent')!.addEventListener('change', contChangeSpy);
+		window.EEMTS_Modals = { openWorkshopModal };
+		window.EEMTS_Legacy = makeLegacy({
+			context: { name: 'David Okafor', canEnterRecords: true },
+			activeContinent: 'Africa',
+			activeRegion: 'ALL_CONTINENT',
+			activeNation: 'ALL_REGION',
+			activeProgramId: 1,
+			programs: [{ id: 1, name: 'Hope for Kids' }],
+		}).bridge;
+
+		render(<GreetingFilterBar />);
+
+		expect(screen.getByRole('heading', { name: /David!/ })).toBeTruthy();
+		expect(screen.getByText(/Africa · Hope for Kids/)).toBeTruthy();
+
+		// Open Filters drawer and change Continent
+		fireEvent.click(screen.getByRole('button', { name: /Filters/ }));
+		fireEvent.change(screen.getByLabelText('Continent'), { target: { value: 'Africa' } });
+		expect(contChangeSpy).toHaveBeenCalledTimes(1);
+
+		// Reset button calls backing #btn-reset-all-filters
+		fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+		expect(resetSpy).toHaveBeenCalledTimes(1);
+
+		// New Record dropdown -> Add Workshop
+		fireEvent.click(screen.getByRole('button', { name: /New Record/ }));
+		fireEvent.click(screen.getByRole('button', { name: /Add Workshop/ }));
+		expect(openWorkshopModal).toHaveBeenCalledWith(null, 1, 'ALL_REGION');
+	});
+
+	it('StickyScopeBar, MobileBottomNav, and PortalFooter work natively and mount cleanly', () => {
+		const openMobileMore = vi.fn().mockReturnValue(true);
+		const openMobileQuick = vi.fn().mockReturnValue(true);
+		const openPolicy = vi.fn().mockReturnValue(true);
+		window.EEMTS_ReactOverlays = { openMobileMore, openMobileQuick, openPolicy } as unknown as EemtsReactOverlays;
+		window.EEMTS_Legacy = makeLegacy({
+			context: { name: 'Leader', canEnterRecords: true },
+			activeNation: 'Uganda',
+			activeProgramId: 1,
+			activeYear: '2026',
+			programs: [{ id: 1, name: 'EE Adult' }],
+			restocks: [{ status: 'Pending' }, { status: 'Requested' }],
+		}).bridge;
+
+		render(
+			<>
+				<StickyScopeBar />
+				<MobileBottomNav />
+				<PortalFooter author="EEI Tech" />
+			</>,
+		);
+
+		expect(screen.getByText('Uganda')).toBeTruthy();
+		expect(screen.getByText('EE Adult')).toBeTruthy();
+		expect(screen.getByText('Year 2026')).toBeTruthy();
+
+		// MobileBottomNav actions
+		fireEvent.click(screen.getByRole('button', { name: 'New record or request' }));
+		expect(openMobileQuick).toHaveBeenCalledTimes(1);
+		fireEvent.click(screen.getByRole('button', { name: /More: 2 pending/ }));
+		expect(openMobileMore).toHaveBeenCalledTimes(1);
+
+		// PortalFooter Policy button
+		fireEvent.click(screen.getByRole('button', { name: /Terms, Privacy & Safeguarding/ }));
+		expect(openPolicy).toHaveBeenCalledTimes(1);
+
+		// Verify all 5 mount helpers attach OWNED_CLASS + ROOT_ATTR cleanly
+		cleanup();
+		const roots: Array<ReturnType<typeof mountTopNavbar>> = [];
+		act(() => {
+			roots.push(
+				mountTopNavbar(document),
+				mountGreetingFilterBar(document),
+				mountStickyScopeBar(document),
+				mountMobileBottomNav(document),
+				mountPortalFooter(document),
+			);
+		});
+		expect(document.getElementById('eemts-top-navbar')!.classList.contains(OWNED_CLASS)).toBe(true);
+		expect(document.querySelector('.eemts-greeting-bar')!.classList.contains(OWNED_CLASS)).toBe(true);
+		expect(document.getElementById('eemts-sticky-scope-bar')!.classList.contains(OWNED_CLASS)).toBe(true);
+		expect(document.getElementById('eemts-mobile-bottom-nav')!.classList.contains(OWNED_CLASS)).toBe(true);
+		expect(document.getElementById('eemts-portal-footer')!.classList.contains(OWNED_CLASS)).toBe(true);
+		expect(document.querySelector(`[${ROOT_ATTR}="top-navbar"]`)).not.toBeNull();
+		act(() => {
+			roots.forEach((r) => r?.unmount());
+		});
+	});
+});

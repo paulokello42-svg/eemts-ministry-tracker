@@ -23,6 +23,43 @@
 }
 
 /* ---- Shared React helpers (scoped inside .eemts-portal-body per GEMINI.md Rule 2) ---- */
+.eemts-portal-body .eemts-pill-nav .eemts-rx-pill-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	border: 1px solid transparent;
+	border-radius: 12px;
+	padding: 8px 18px;
+	font-size: 0.85rem;
+	font-weight: 500;
+	color: var(--ee-muted, #7b858b);
+	background: transparent;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.eemts-portal-body .eemts-pill-nav .eemts-rx-pill-tab:hover {
+	color: var(--ee-text, #231f20);
+	background: var(--ee-bg, #f3f5f7);
+}
+.eemts-portal-body .eemts-pill-nav .eemts-rx-pill-tab.active {
+	background: var(--ee-blue-soft, #ebf0f9);
+	color: var(--ee-blue, #003595);
+	font-weight: 600;
+	border-color: var(--ee-blue-tint, #d6e2f5);
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-pill-nav .eemts-rx-pill-tab {
+	color: #94a3b8;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-pill-nav .eemts-rx-pill-tab:hover {
+	background-color: #18233c;
+	color: #f1f5f9;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-pill-nav .eemts-rx-pill-tab.active {
+	background-color: #16223d;
+	border-color: #253452;
+	color: #ffffff;
+}
 .eemts-portal-body .eemts-rx-search-input {
 	width: 220px;
 }
