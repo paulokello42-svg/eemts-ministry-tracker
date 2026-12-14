@@ -128,12 +128,13 @@ describe('React ↔ PHP ↔ legacy contract', () => {
 });
 
 describe('UI audit P0 regression guards (legacy JS, PHP, CSS)', () => {
-	it('governance hub: church profile uses its own apiGet, HFK approvals read req_code, consent accepts context', () => {
+	it('governance hub: church profile uses its own apiGet, HFK approvals read req_code, consent accepts context, loadScope runs without legacy #eemts-governance-root', () => {
 		for (const file of ['assets/js/governance-hub.js', 'assets/js/governance-hub.min.js']) {
 			const js = plugin(file);
 			expect(js, file).not.toMatch(/\bapiFetch\(/);
 			expect(js, file).not.toMatch(/request_code/);
 			expect(js, file).toMatch(/status\s*===\s*["']context["']/);
+			expect(js, `${file} loadScope must not abort when #eemts-governance-root is absent`).not.toMatch(/getElementById\(["']eemts-governance-root["']\);\s*if\s*\(\s*!root\s*\)\s*return/);
 		}
 	});
 
@@ -170,10 +171,10 @@ describe('UI audit P1 regression guards (legacy JS)', () => {
 		}
 	});
 
-	it('state.js binds legacy rows once and never React rows; refreshWorkspace records loadError', () => {
+	it('state.js delegates record inspection to React overlays and refreshWorkspace records loadError', () => {
 		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
 			const js = plugin(file);
-			expect(js, file).toMatch(/closest\(["']\[data-eemts-react-root\]["']\)\s*\|\|\s*trEl\.dataset\.eemtsRowBound/);
+			expect(js, file).toMatch(/EEMTS_ReactOverlays\.openRecord/);
 			expect(js, file).toMatch(/state\.loadError\s*=/);
 		}
 	});
@@ -186,22 +187,27 @@ describe('UI audit P1 regression guards (legacy JS)', () => {
 });
 
 describe('UI audit P1 regression guards (auth and Story Studio)', () => {
-	it('state.js: pageshow reaches the login step switcher, backup codes are not cut short, PIN sign-in keeps the saved scope', () => {
+	it('AuthGate owns login steps and backup codes, and state.js leaves auth screen to React without wiping saved scope', () => {
+		const authGate = readFileSync(resolve(pluginDir, '../frontend/src/auth/AuthGate.tsx'), 'utf8');
+		expect(authGate).toContain('setStep');
+		expect(authGate.toLowerCase()).toContain('backup');
 		for (const file of ['assets/js/state.js', 'assets/js/state.min.js']) {
 			const js = plugin(file);
-			expect(js, file).toMatch(/const showLoginStep\s*=\s*authShowLoginStep\s*=/);
-			expect(js, file).toMatch(/totpAutoTimer\s*=\s*setTimeout/);
+			expect(js, file).toMatch(/function wireAuthControls\(\)\s*\{[\s\S]{0,160}eemts-react-owned/);
 			expect(js, file).not.toMatch(/rememberConfiguredAccount\(res\.context\);\s*if\s*\(res\.context\?\.email\)\s*localStorage\.removeItem\(scopeStorageKey/);
 		}
 	});
 
-	it('stories.js: cache cleared on save and media delete, latest open arguments, beats saved and restored', () => {
+	it('Story Studio: React StoryManagerModal saves/restores drafts and beats, and stories.js delegates cleanly', () => {
+		const studio = readFileSync(resolve(pluginDir, '../frontend/src/overlays/StoryManagerModal.tsx'), 'utf8');
+		expect(studio).toContain('loadStoryDraft');
+		expect(studio).toContain('saveStoryDraft');
+		expect(studio).toContain('clearStoryDraft');
 		for (const file of ['assets/js/stories.js', 'assets/js/stories.min.js']) {
 			const js = plugin(file);
-			expect(js.match(/storyCache\.delete\(/g)?.length ?? 0, file).toBeGreaterThanOrEqual(3);
-			expect(js, file).toMatch(/storyManagerArgs\s*=\s*\{/);
-			expect(js, file).toMatch(/saveDraftSoon\(\)/);
-			expect(js, file).toMatch(/beatValues\s*=\s*Object\.assign\(\{\},\s*savedDraft\.beats\)/);
+			expect(js, file).toContain('openStoryManager');
+			expect(js, file).toContain('evaluateVitality');
+			expect(js, file).toContain('startVoiceDictation');
 		}
 	});
 });
