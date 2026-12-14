@@ -70,4 +70,21 @@ describe('EEMTS brand tokens (BRAND_TOKENS.md + tailwind.config.js)', () => {
 		expect(css).not.toMatch(/\bbutton\s*,\s*input\s*,\s*optgroup/);
 		expect(css).not.toMatch(/border-width:\s*0;\s*border-style:\s*solid/);
 	});
+
+	it.skipIf(!existsSync(cssPath))('resolves every tw-* utility used in React sources to an emitted rule in eemts-react.min.css', () => {
+		const css = readFileSync(cssPath, 'utf8');
+		const emitted = new Set<string>();
+		for (const m of css.matchAll(/\.eemts-portal-body\s+\.((?:\\.|[a-zA-Z0-9_\-])+)/g)) {
+			emitted.add(m[1]!.replace(/\\(.)/g, '$1'));
+		}
+		const unresolved = new Set<string>();
+		for (const f of sourceFiles(join(root, 'frontend/src')).filter((p) => /\.tsx?$/.test(p))) {
+			const src = readFileSync(f, 'utf8');
+			for (const m of src.matchAll(/(?:^|[\s"'`])((?:(?:sm|md|lg|xl|xxl|dark|hover|focus|focus-visible|active|disabled):)*tw-[a-zA-Z0-9_\[\]\/\.\-%#:]+)/g)) {
+				const cls = m[1]!;
+				if (!emitted.has(cls)) unresolved.add(cls);
+			}
+		}
+		expect([...unresolved].sort()).toEqual([]);
+	});
 });

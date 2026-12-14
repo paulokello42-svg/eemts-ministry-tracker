@@ -180,7 +180,7 @@ export function StrategicPlanModal({ open, onClose }: { open: boolean; onClose: 
 							return (
 								<div
 									key={pid}
-									className="tw-flex tw-justify-between tw-items-center tw-bg-eemts-surface tw-border tw-border-solid tw-border-eemts-border tw-rounded-eemts-md tw-px-4 tw-py-2 tw-gap-3"
+									className="tw-flex tw-justify-between tw-items-center tw-bg-eemts-surface tw-border tw-border-solid tw-border-eemts-border tw-rounded-eemts-pill tw-px-4 tw-py-2 tw-gap-3"
 								>
 									<div className="tw-min-w-0">
 										<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-truncate">{String(p.name || '')}</div>

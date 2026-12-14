@@ -704,7 +704,7 @@ export function ProfileModal({
 								{passkeys.map((pk) => (
 									<div
 										key={pk.id}
-										className="tw-flex tw-justify-between tw-items-center tw-p-2 tw-rounded-eemts-md tw-bg-eemts-surface tw-border tw-border-solid tw-border-eemts-border eemts-ui-small"
+										className="tw-flex tw-justify-between tw-items-center tw-p-2 tw-rounded-eemts-pill tw-bg-eemts-surface tw-border tw-border-solid tw-border-eemts-border eemts-ui-small"
 									>
 										<span>
 											<strong>{pk.deviceLabel}</strong>
@@ -749,12 +749,12 @@ export function ProfileModal({
 						</div>
 
 						{totpSetup && (
-							<div className="tw-p-4 tw-rounded-eemts-md tw-bg-eemts-bg tw-border tw-border-solid tw-border-eemts-border tw-mt-3">
+							<div className="tw-p-4 tw-rounded-eemts-pill tw-bg-eemts-bg tw-border tw-border-solid tw-border-eemts-border tw-mt-3">
 								<div className="tw-grid tw-grid-cols-12 tw-gap-4 tw-items-center">
 									{qrSvg && (
 										<div className="tw-col-span-12 sm:tw-col-span-4 tw-text-center">
 											<div
-												className="tw-inline-flex tw-p-2 tw-rounded-eemts-md tw-bg-eemts-surface tw-border tw-border-solid tw-border-eemts-border"
+												className="tw-inline-flex tw-p-2 tw-rounded-eemts-pill tw-bg-eemts-surface tw-border tw-border-solid tw-border-eemts-border"
 												dangerouslySetInnerHTML={{ __html: qrSvg }}
 											/>
 											<div className="tw-text-eemts-muted tw-mt-1" style={{ fontSize: '0.7rem' }}>
@@ -818,7 +818,7 @@ export function ProfileModal({
 						)}
 
 						{disableOpen && (
-							<div className="tw-p-4 tw-rounded-eemts-md tw-bg-eemts-bg tw-border tw-border-solid tw-border-eemts-border tw-mt-3">
+							<div className="tw-p-4 tw-rounded-eemts-pill tw-bg-eemts-bg tw-border tw-border-solid tw-border-eemts-border tw-mt-3">
 								<Label htmlFor={ids.disablePin}>Enter your current 4-digit Login PIN to disable 2FA:</Label>
 								<div className="tw-flex tw-gap-2">
 									<input

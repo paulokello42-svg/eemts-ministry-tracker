@@ -49,7 +49,7 @@ export function PolicyModal({ open, onClose }: { open: boolean; onClose: () => v
 			</div>
 
 			<div
-				className="tw-bg-eemts-surface tw-p-4 md:tw-p-6 tw-rounded-eemts-lg tw-border tw-border-solid tw-border-eemts-border eemts-ui-small"
+				className="tw-bg-eemts-surface tw-p-4 md:tw-p-6 tw-rounded-eemts-card tw-border tw-border-solid tw-border-eemts-border eemts-ui-small"
 				style={{ lineHeight: 1.65 }}
 			>
 				{tab === 'terms' && (

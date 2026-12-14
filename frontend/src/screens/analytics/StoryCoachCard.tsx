@@ -353,7 +353,7 @@ export function StoryCoachCard() {
 							<>
 								{isKidsProgram && (
 									<div
-										className="tw-p-2 tw-px-4 tw-rounded-eemts-md tw-mb-4 eemts-ui-small tw-flex tw-items-center tw-justify-between tw-gap-2 tw-bg-eemts-green-soft tw-border tw-border-solid tw-border-eemts-green-border tw-text-eemts-text"
+										className="tw-p-2 tw-px-4 tw-rounded-eemts-pill tw-mb-4 eemts-ui-small tw-flex tw-items-center tw-justify-between tw-gap-2 tw-bg-eemts-green-soft tw-border tw-border-solid tw-border-eemts-green-border dark:tw-border-eemts-border tw-text-eemts-text"
 									>
 										<span>
 											<strong>{`${activeProgramLabel} Tip:`}</strong> Confirm parent/guardian consent before capturing child photos.

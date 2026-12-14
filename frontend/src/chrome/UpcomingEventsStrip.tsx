@@ -394,7 +394,7 @@ export function UpcomingEventsStrip() {
 			{loading ? (
 				<div className="tw-grid tw-grid-cols-1 md:tw-grid-cols-3 tw-gap-3" aria-busy="true" aria-label="Loading upcoming events">
 					{[0, 1, 2].map((i) => (
-						<div key={i} className="eemts-skel tw-h-36 tw-rounded-xl" />
+						<div key={i} className="eemts-skel tw-h-36 tw-rounded-eemts-card" />
 					))}
 				</div>
 			) : !displaySlice.length ? (
@@ -432,7 +432,7 @@ export function UpcomingEventsStrip() {
 								<div className="eemts-cal-list-date eemts-tabular">
 									<div className="tw-font-bold eemts-text-blue">{startShort}</div>
 									<div className="tw-text-eemts-muted tw-text-[0.7rem]">to</div>
-									<div className="tw-font-semibold tw-text-eemts-ink">{endShort}</div>
+									<div className="tw-font-semibold tw-text-eemts-text">{endShort}</div>
 								</div>
 								<div className="eemts-cal-list-meta">
 									<div className="tw-flex tw-items-center tw-gap-1 tw-text-eemts-muted eemts-ui-small tw-mb-1">

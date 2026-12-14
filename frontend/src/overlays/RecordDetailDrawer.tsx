@@ -45,7 +45,7 @@ function RecordRowCard({
 	return (
 		<button
 			type="button"
-			className="tw-p-4 tw-rounded-eemts-md eemts-drawer-subcard tw-flex tw-justify-between tw-items-center tw-gap-2 eemts-dd-rec-item tw-w-full tw-text-start tw-border-0"
+			className="tw-p-4 tw-rounded-eemts-pill eemts-drawer-subcard tw-flex tw-justify-between tw-items-center tw-gap-2 eemts-dd-rec-item tw-w-full tw-text-start tw-border-0"
 			onClick={onClick}
 		>
 			<div className="tw-min-w-0">
@@ -211,7 +211,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 						)}
 					</div>
 
-					<div className="tw-p-4 tw-rounded-eemts-md tw-mb-4 eemts-drawer-card">
+					<div className="tw-p-4 tw-rounded-eemts-pill tw-mb-4 eemts-drawer-card">
 						<div className="tw-flex tw-justify-between tw-items-center tw-py-1 tw-border-0 tw-border-b tw-border-solid tw-border-eemts-border tw-gap-2">
 							<span className="tw-text-eemts-muted eemts-ui-small">Host Church / Org</span>
 							<div className="tw-text-end">
@@ -273,7 +273,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 					</div>
 
 					{hasContact && (
-						<div className="tw-p-4 tw-rounded-eemts-md tw-mb-4 eemts-drawer-subcard">
+						<div className="tw-p-4 tw-rounded-eemts-pill tw-mb-4 eemts-drawer-subcard">
 							<div className="eemts-section-eyebrow tw-mb-1">TEACHER / LOCAL COORDINATOR</div>
 							<div className="tw-font-semibold tw-text-eemts-text">{String(row.coordName || 'Coordinator')}</div>
 							<div className="eemts-ui-small tw-text-eemts-muted">
@@ -400,7 +400,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 					<div className="tw-flex tw-flex-col tw-gap-2 tw-mb-6">
 						{progEntries.length ? (
 							progEntries.map(([pn, stObj]) => (
-								<div key={pn} className="tw-p-4 tw-rounded-eemts-md eemts-drawer-subcard tw-flex tw-justify-between tw-items-center">
+								<div key={pn} className="tw-p-4 tw-rounded-eemts-pill eemts-drawer-subcard tw-flex tw-justify-between tw-items-center">
 									<div>
 										<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{pn}</div>
 										<div className="tw-text-eemts-muted" style={{ fontSize: '0.72rem' }}>
@@ -447,7 +447,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 				const activeImpls = implTimed.filter((i) => i.status !== 'Halted');
 				body = (
 					<>
-						<div className="tw-p-4 tw-rounded-eemts-md tw-mb-4 eemts-drawer-subcard">
+						<div className="tw-p-4 tw-rounded-eemts-pill tw-mb-4 eemts-drawer-subcard">
 							<div className="tw-font-bold eemts-ui-small tw-text-eemts-text tw-mb-1">
 								{`Trained Churches Awaiting Class Launch (${awaiting.length})`}
 							</div>
@@ -458,7 +458,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 						<div className="tw-flex tw-flex-col tw-gap-2 tw-mb-6">
 							{awaiting.length ? (
 								awaiting.slice(0, 12).map((ch, idx) => (
-									<div key={`${ch.name || ''}-${idx}`} className="tw-p-4 tw-rounded-eemts-md eemts-drawer-subcard tw-flex tw-justify-between tw-items-center tw-gap-2">
+									<div key={`${ch.name || ''}-${idx}`} className="tw-p-4 tw-rounded-eemts-pill eemts-drawer-subcard tw-flex tw-justify-between tw-items-center tw-gap-2">
 										<div>
 											<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{ch.name || ''}</div>
 											<div className="tw-text-eemts-muted" style={{ fontSize: '0.72rem' }}>

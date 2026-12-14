@@ -160,7 +160,7 @@ export function ManageProgramsModal({ open, onClose }: { open: boolean; onClose:
 							return (
 								<label
 									key={pid}
-									className="tw-flex tw-items-center tw-justify-between tw-bg-eemts-surface tw-border tw-border-solid tw-border-eemts-border tw-rounded-eemts-md tw-px-4 tw-py-2 tw-mb-0 tw-cursor-pointer tw-gap-3"
+									className="tw-flex tw-items-center tw-justify-between tw-bg-eemts-surface tw-border tw-border-solid tw-border-eemts-border tw-rounded-eemts-pill tw-px-4 tw-py-2 tw-mb-0 tw-cursor-pointer tw-gap-3"
 								>
 									<div className="tw-flex tw-items-center tw-gap-3 tw-min-w-0">
 										<input

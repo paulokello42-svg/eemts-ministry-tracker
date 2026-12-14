@@ -75,7 +75,7 @@ function MultiplicationChain({ chain }: { chain: string[] }) {
 	const cleaned = chain.map((c) => String(c || '').trim()).filter(Boolean);
 	if (!cleaned.length) return null;
 	return (
-		<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-p-3 tw-rounded-eemts-md tw-bg-eemts-green-soft tw-border tw-border-solid tw-border-eemts-green-border">
+		<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-p-3 tw-rounded-eemts-pill tw-bg-eemts-green-soft tw-border tw-border-solid tw-border-eemts-green-border dark:tw-border-eemts-border">
 			{cleaned.map((step, i) => (
 				<div key={i} className="tw-inline-flex tw-items-center tw-gap-2">
 					<span className="eemts-badge-green">{`Gen ${i + 1}`}</span>
@@ -646,7 +646,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 										)}
 
 										{st.consent_status === 'context' && st.consent_notes && (
-											<div className="eemts-ui-small tw-p-2 tw-rounded-eemts-md tw-mb-4 eemts-consent-context-note">
+											<div className="eemts-ui-small tw-p-2 tw-rounded-eemts-pill tw-mb-4 eemts-consent-context-note">
 												<strong>Permission Context:</strong> {st.consent_notes}
 											</div>
 										)}
@@ -662,7 +662,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 										)}
 
 										{activeLocale !== 'en-US' && st.caption && (
-											<div className="tw-p-4 tw-rounded-eemts-md tw-mb-4 eemts-ui-small eemts-translated-callout">
+											<div className="tw-p-4 tw-rounded-eemts-pill tw-mb-4 eemts-ui-small eemts-translated-callout">
 												<div className="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2 tw-mb-1">
 													<strong className="eemts-text-blue">{`Translated (${activeLocale})`}</strong>
 													<span className="eemts-provenance-pill">
@@ -717,7 +717,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 												))}
 											</div>
 										) : driveIdMatch?.[1] ? (
-											<div className="tw-mt-2 tw-rounded-eemts-md tw-overflow-hidden tw-border tw-border-solid tw-border-eemts-border">
+											<div className="tw-mt-2 tw-rounded-eemts-pill tw-overflow-hidden tw-border tw-border-solid tw-border-eemts-border">
 												<iframe
 													src={`https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(driveIdMatch[1])}#grid`}
 													style={{ width: '100%', height: 320, border: 0 }}
@@ -894,7 +894,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 														{mList.map((m) => (
 															<div
 																key={m.id}
-																className="tw-flex tw-items-center tw-justify-between tw-border tw-border-solid tw-border-eemts-border tw-rounded-eemts-md tw-p-2 tw-bg-eemts-surface tw-gap-2"
+																className="tw-flex tw-items-center tw-justify-between tw-border tw-border-solid tw-border-eemts-border tw-rounded-eemts-pill tw-p-2 tw-bg-eemts-surface tw-gap-2"
 															>
 																<div className="tw-flex tw-items-center tw-gap-2 tw-min-w-0">
 																	{String(m.mime_type || '').startsWith('image/') && (
@@ -1199,7 +1199,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 														{photos.map((p, idx) => (
 															<div
 																key={`${p.file.name}-${idx}`}
-																className="tw-flex tw-items-center tw-gap-2 tw-p-2 tw-rounded-eemts-md tw-bg-eemts-surface tw-border tw-border-solid tw-border-eemts-border"
+																className="tw-flex tw-items-center tw-gap-2 tw-p-2 tw-rounded-eemts-pill tw-bg-eemts-surface tw-border tw-border-solid tw-border-eemts-border"
 															>
 																{p.url && (
 																	<img
