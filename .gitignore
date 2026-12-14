@@ -10,3 +10,7 @@ Thumbs.db
 
 # React migration toolchain (the built bundle in eemts-ministry-tracker/assets/react/ IS committed)
 /node_modules/
+
+# Playwright end-to-end output
+/playwright-report/
+/test-results/

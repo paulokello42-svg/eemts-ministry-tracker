@@ -1,0 +1,145 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Call to function is_array\(\) with non\-empty\-list\<string\|null\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: eemts-ministry-tracker/includes/Admin/AdminMenu.php
+
+		-
+			message: '#^Dead catch \- Throwable is never thrown in the try block\.$#'
+			identifier: catch.neverThrown
+			count: 1
+			path: eemts-ministry-tracker/includes/Api/RestRoutes.php
+
+		-
+			message: '#^Result of \|\| is always true\.$#'
+			identifier: booleanOr.alwaysTrue
+			count: 1
+			path: eemts-ministry-tracker/includes/Api/RestRoutes.php
+
+		-
+			message: '#^Static method EEMTS\\Api\\RestRoutes\:\:update_church_book_custody\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: eemts-ministry-tracker/includes/Api/RestRoutes.php
+
+		-
+			message: '#^Ternary operator condition is always true\.$#'
+			identifier: ternary.alwaysTrue
+			count: 2
+			path: eemts-ministry-tracker/includes/Api/RestRoutes.php
+
+		-
+			message: '#^Variable \$allowed_regions in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: eemts-ministry-tracker/includes/Api/RestRoutes.php
+
+		-
+			message: '#^Comparison operation "\>\=" between int\<24, 31\> and 24 is always true\.$#'
+			identifier: greaterOrEqual.alwaysTrue
+			count: 1
+			path: eemts-ministry-tracker/includes/Auth/SessionManager.php
+
+		-
+			message: '#^Action callback returns int but should not return anything\.$#'
+			identifier: return.void
+			count: 2
+			path: eemts-ministry-tracker/includes/Database/Installer.php
+
+		-
+			message: '#^Offset ''Africa'' on array\{Africa\: int, Asia\: int, Europe\: int, Oceania\: int, Eurasia\: int, ''Latin America''\: int, ''North America''\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: eemts-ministry-tracker/includes/Database/Installer.php
+
+		-
+			message: '#^Offset ''africa'' on array\{africa\: int, asia\: int, europe\: int, oceania\: int, eurasia\: int, latin\-america\: int, north\-america\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: eemts-ministry-tracker/includes/Database/Installer.php
+
+		-
+			message: '#^Offset ''asia'' on array\{africa\: int, asia\: int, europe\: int, oceania\: int, eurasia\: int, latin\-america\: int, north\-america\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: eemts-ministry-tracker/includes/Database/Installer.php
+
+		-
+			message: '#^Offset ''eurasia'' on array\{africa\: int, asia\: int, europe\: int, oceania\: int, eurasia\: int, latin\-america\: int, north\-america\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: eemts-ministry-tracker/includes/Database/Installer.php
+
+		-
+			message: '#^Offset ''europe'' on array\{africa\: int, asia\: int, europe\: int, oceania\: int, eurasia\: int, latin\-america\: int, north\-america\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: eemts-ministry-tracker/includes/Database/Installer.php
+
+		-
+			message: '#^Offset ''latin\-america'' on array\{africa\: int, asia\: int, europe\: int, oceania\: int, eurasia\: int, latin\-america\: int, north\-america\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: eemts-ministry-tracker/includes/Database/Installer.php
+
+		-
+			message: '#^Offset ''north\-america'' on array\{africa\: int, asia\: int, europe\: int, oceania\: int, eurasia\: int, latin\-america\: int, north\-america\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: eemts-ministry-tracker/includes/Database/Installer.php
+
+		-
+			message: '#^Offset ''oceania'' on array\{africa\: int, asia\: int, europe\: int, oceania\: int, eurasia\: int, latin\-america\: int, north\-america\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: eemts-ministry-tracker/includes/Database/Installer.php
+
+		-
+			message: '#^Action callback returns int but should not return anything\.$#'
+			identifier: return.void
+			count: 1
+			path: eemts-ministry-tracker/includes/Mail/SmtpMailer.php
+
+		-
+			message: '#^Anonymous function has an unused use \$message_id\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: eemts-ministry-tracker/includes/Mail/SmtpMailer.php
+
+		-
+			message: '#^Action callback returns array\{imported_media\: int, existing_media\: int, updated_text\: bool, error\?\: string\} but should not return anything\.$#'
+			identifier: return.void
+			count: 1
+			path: eemts-ministry-tracker/includes/Storage/DriveBackupWorker.php
+
+		-
+			message: '#^Call to an undefined method DOMNameSpaceNode\|DOMNode\:\:getAttribute\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: eemts-ministry-tracker/includes/Storage/DriveBackupWorker.php
+
+		-
+			message: '#^Variable \$binary in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.variable
+			count: 2
+			path: eemts-ministry-tracker/includes/Storage/DriveBackupWorker.php
+
+		-
+			message: '#^Variable \$binary on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: eemts-ministry-tracker/includes/Storage/DriveBackupWorker.php
+
+		-
+			message: '#^Variable \$real_mime in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.variable
+			count: 1
+			path: eemts-ministry-tracker/includes/Storage/DriveBackupWorker.php
+
+		-
+			message: '#^Offset ''image/gif''\|''image/jpeg''\|''image/png''\|''image/webp'' on array\{''image/jpeg''\: ''jpg'', ''image/png''\: ''png'', ''image/webp''\: ''webp'', ''image/gif''\: ''gif'', ''video/mp4''\: ''mp4'', ''video/quicktime''\: ''mov'', ''video/webm''\: ''webm''\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: eemts-ministry-tracker/includes/Storage/LocalMediaStore.php

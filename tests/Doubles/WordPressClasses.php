@@ -104,6 +104,8 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
 		/** @var array<string, string> Header names are normalised like core: lowercase, "-" -> "_". */
 		private array $headers = [];
 		private string $body = '';
+		/** @var array<string, mixed> Like $_FILES. */
+		private array $files = [];
 
 		public function __construct( string $method = 'GET', string $route = '' ) {
 			$this->method = strtoupper( $method );
@@ -159,6 +161,16 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
 
 		public function get_body(): string {
 			return $this->body;
+		}
+
+		/** @param array<string, mixed> $files */
+		public function set_file_params( array $files ): void {
+			$this->files = $files;
+		}
+
+		/** @return array<string, mixed> */
+		public function get_file_params(): array {
+			return $this->files;
 		}
 	}
 }

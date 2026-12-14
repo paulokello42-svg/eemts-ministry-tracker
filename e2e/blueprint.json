@@ -1,0 +1,10 @@
+{
+	"$schema": "https://playground.wordpress.net/blueprint-schema.json",
+	"preferredVersions": { "php": "8.3", "wp": "latest" },
+	"features": { "networking": true },
+	"steps": [
+		{ "step": "setSiteOptions", "options": { "permalink_structure": "/%postname%/" } },
+		{ "step": "activatePlugin", "pluginPath": "eemts-ministry-tracker/eemts-ministry-tracker.php" },
+		{ "step": "runPHP", "code": "<?php require '/wordpress/wp-load.php'; require '/wordpress/wp-content/e2e/setup/setup.php';" }
+	]
+}

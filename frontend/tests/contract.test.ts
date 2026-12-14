@@ -72,7 +72,7 @@ describe('React ↔ PHP ↔ legacy contract', () => {
 		const pwa = plugin('includes/Pwa/PwaHandler.php');
 		expect(shell).not.toContain('assets/js/');
 		expect(pwa).not.toContain('assets/js/');
-		expect(shell).toContain('ReactScreens::script_tag()');
+		expect(shell).toContain('ReactScreens::script_tag( $eemts_csp_nonce )');
 		expect(shell).toContain('react: <?php echo wp_json_encode( \\EEMTS\\Frontend\\ReactScreens::client_config() ); ?>');
 	});
 

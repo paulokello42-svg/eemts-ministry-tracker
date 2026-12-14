@@ -183,7 +183,35 @@ export function createUiRuntime(): UiRuntime {
 		}
 		const alt = escapeHtml(nationName || code.toUpperCase());
 		const cEsc = escapeHtml(code);
-		return `<img src="https://flagcdn.com/${cEsc}.svg" alt="${alt}" class="${escapeHtml(cls)}" loading="lazy" decoding="async" onerror="if(!this.dataset.step){this.dataset.step='1';this.src='https://flagcdn.com/w80/${cEsc}.png';}else if(this.dataset.step==='1'){this.dataset.step='2';this.src='https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/flags/4x3/${cEsc}.svg';}else{this.style.display='none';}">`;
+		installFlagFallback();
+		return `<img src="https://flagcdn.com/${cEsc}.svg" alt="${alt}" class="${escapeHtml(cls)}" loading="lazy" decoding="async" data-eemts-flag="${cEsc}">`;
+	}
+
+	// 6.9.6 (CSP): no inline onerror handler. One capture-phase listener walks a failed flag
+	// through the same fallbacks as <FlagImg>: flagcdn SVG, flagcdn w80 PNG, flag-icons SVG, hidden.
+	let flagFallbackInstalled = false;
+	function installFlagFallback(): void {
+		if (flagFallbackInstalled || typeof document === 'undefined') return;
+		flagFallbackInstalled = true;
+		document.addEventListener(
+			'error',
+			(ev) => {
+				const img = ev.target;
+				if (!(img instanceof HTMLImageElement)) return;
+				const code = img.dataset.eemtsFlag;
+				if (!code || !/^[a-z0-9-]+$/.test(code)) return;
+				if (!img.dataset.step) {
+					img.dataset.step = '1';
+					img.src = `https://flagcdn.com/w80/${code}.png`;
+				} else if (img.dataset.step === '1') {
+					img.dataset.step = '2';
+					img.src = `https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/flags/4x3/${code}.svg`;
+				} else {
+					img.style.display = 'none';
+				}
+			},
+			true,
+		);
 	}
 
 	let flagEmojiOk: boolean | null = null;

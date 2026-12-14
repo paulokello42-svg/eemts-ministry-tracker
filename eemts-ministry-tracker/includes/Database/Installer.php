@@ -11,9 +11,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Installer {
 
 	private const DB_VERSION_OPTION = 'eemts_db_version';
-	private const DB_VERSION        = '6.9.5';
+	private const DB_VERSION        = '6.9.6';
 
 	public static function activate(): void {
+		self::migrate_integrity_6_9_6(); // idempotent; also lets "Verify & Repair Schema" finish a manual user merge
 		self::create_tables();
 		self::seed_defaults();
 		self::write_security_shields();
@@ -32,6 +33,9 @@ class Installer {
 	public static function maybe_upgrade(): void {
 		self::ensure_cron_scheduled();
 		if ( get_option( self::DB_VERSION_OPTION ) !== self::DB_VERSION ) {
+			// Must run before create_tables(): dbDelta cannot add a UNIQUE key over duplicate rows or
+			// turn an existing plain index into a unique one.
+			self::migrate_integrity_6_9_6();
 			self::create_tables();
 			self::seed_defaults();
 			self::write_security_shields();
@@ -62,6 +66,143 @@ class Installer {
 				update_option( 'eemts_workshops_table_verified_692', '1', true );
 			}
 		}
+	}
+
+	/**
+	 * DATA INTEGRITY (6.9.6, audit P2-4 / P2-5): removes duplicate rows, then makes these keys unique:
+	 *  - inventory (nation, programme, language, material type): duplicate stock lines are merged
+	 *    into the oldest row with their quantities summed (every reader already sums them);
+	 *  - passkey credential_id: the oldest binding is kept, with the highest signature counter;
+	 *  - users.email: inactive rows are dropped when the email has an active row, and active rows
+	 *    that grant exactly the same roles, scopes and programmes are collapsed into the one with a
+	 *    PIN (then 2FA, then most sign-ins). Active rows that grant DIFFERENT access are never merged
+	 *    automatically (that could pair one row's role with another row's scope); they are listed in
+	 *    the `eemts_duplicate_user_emails` option for System Health, and users.email becomes unique
+	 *    on the first upgrade or schema repair after an administrator merges them.
+	 * Idempotent; safe on a fresh install (tables that do not exist yet are skipped).
+	 */
+	public static function migrate_integrity_6_9_6(): void {
+		global $wpdb;
+		$p = $wpdb->prefix;
+
+		// Inventory stock lines.
+		$inv = "{$p}eemts_inventory";
+		if ( self::table_exists( $inv ) ) {
+			$groups = (array) $wpdb->get_results(
+				"SELECT nation_id, program_id, LOWER(TRIM(language)) AS lang, UPPER(TRIM(material_type)) AS mat,
+				        MIN(id) AS keep_id, SUM(init_qty) AS total, COUNT(*) AS cnt
+				 FROM {$inv} GROUP BY nation_id, program_id, LOWER(TRIM(language)), UPPER(TRIM(material_type)) HAVING COUNT(*) > 1",
+				ARRAY_A
+			);
+			foreach ( $groups as $g ) {
+				$wpdb->query( $wpdb->prepare( "UPDATE {$inv} SET init_qty = %d WHERE id = %d", (int) $g['total'], (int) $g['keep_id'] ) );
+				$wpdb->query(
+					$wpdb->prepare(
+						"DELETE FROM {$inv} WHERE nation_id = %d AND program_id = %d AND LOWER(TRIM(language)) = %s AND UPPER(TRIM(material_type)) = %s AND id <> %d",
+						(int) $g['nation_id'],
+						(int) $g['program_id'],
+						(string) $g['lang'],
+						(string) $g['mat'],
+						(int) $g['keep_id']
+					)
+				);
+			}
+			if ( null === self::index_is_unique( $inv, 'uniq_stock_line' ) ) {
+				$wpdb->query( "ALTER TABLE {$inv} ADD UNIQUE KEY uniq_stock_line (nation_id,program_id,language,material_type)" );
+			}
+		}
+
+		// Passkey credential IDs.
+		$pk = "{$p}eemts_user_passkeys";
+		if ( self::table_exists( $pk ) ) {
+			$dups = (array) $wpdb->get_results(
+				"SELECT credential_id, MIN(id) AS keep_id, MAX(sign_count) AS max_count FROM {$pk} GROUP BY credential_id HAVING COUNT(*) > 1",
+				ARRAY_A
+			);
+			foreach ( $dups as $d ) {
+				$wpdb->query( $wpdb->prepare( "UPDATE {$pk} SET sign_count = %d WHERE id = %d", (int) $d['max_count'], (int) $d['keep_id'] ) );
+				$wpdb->query( $wpdb->prepare( "DELETE FROM {$pk} WHERE credential_id = %s AND id <> %d", (string) $d['credential_id'], (int) $d['keep_id'] ) );
+			}
+			if ( false === self::index_is_unique( $pk, 'credential_id' ) ) {
+				$wpdb->query( "ALTER TABLE {$pk} DROP INDEX credential_id" );
+			}
+			if ( true !== self::index_is_unique( $pk, 'credential_id' ) ) {
+				$wpdb->query( "ALTER TABLE {$pk} ADD UNIQUE KEY credential_id (credential_id(191))" );
+			}
+		}
+
+		// User emails.
+		$users = "{$p}eemts_users";
+		if ( self::table_exists( $users ) ) {
+			$conflicts = self::dedupe_user_emails( $users );
+			update_option( 'eemts_duplicate_user_emails', $conflicts, false );
+			if ( empty( $conflicts ) && true !== self::index_is_unique( $users, 'email' ) ) {
+				if ( false === self::index_is_unique( $users, 'email' ) ) {
+					$wpdb->query( "ALTER TABLE {$users} DROP INDEX email" );
+				}
+				$wpdb->query( "ALTER TABLE {$users} ADD UNIQUE KEY email (email)" );
+			}
+		}
+	}
+
+	/**
+	 * Collapses duplicate user rows that are safe to collapse (see migrate_integrity_6_9_6) and
+	 * returns the emails whose active rows grant different access and need a manual merge.
+	 *
+	 * @return list<string>
+	 */
+	public static function dedupe_user_emails( string $users ): array {
+		global $wpdb;
+		$emails    = (array) $wpdb->get_col( "SELECT email FROM {$users} GROUP BY email HAVING COUNT(*) > 1" );
+		$conflicts = [];
+		foreach ( $emails as $email ) {
+			$rows = (array) $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT id, is_active, role, jurisdiction_scope, program_ids, nation, is_comms, pin_hash, totp_enabled, login_count
+					 FROM {$users} WHERE email = %s
+					 ORDER BY is_active DESC, (pin_hash <> '') DESC, totp_enabled DESC, login_count DESC, id ASC",
+					(string) $email
+				),
+				ARRAY_A
+			);
+			if ( count( $rows ) < 2 ) {
+				continue;
+			}
+			$active = array_values( array_filter( $rows, static fn ( array $r ): bool => 1 === (int) $r['is_active'] ) );
+			$pool   = ! empty( $active ) ? $active : $rows;
+			$grants = array_unique(
+				array_map(
+					static fn ( array $r ): string => implode( '|', [ trim( (string) $r['role'] ), trim( (string) $r['jurisdiction_scope'] ), trim( (string) $r['program_ids'] ), strtolower( trim( (string) $r['nation'] ) ), (int) $r['is_comms'] ] ),
+					$pool
+				)
+			);
+			if ( count( $active ) > 1 && count( $grants ) > 1 ) {
+				$conflicts[] = (string) $email;
+				// Still drop inactive rows: they grant nothing and can shadow the active PIN.
+				$wpdb->query( $wpdb->prepare( "DELETE FROM {$users} WHERE email = %s AND is_active = 0", (string) $email ) );
+				continue;
+			}
+			$keep_id = (int) $rows[0]['id']; // best row by the ORDER BY above
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$users} WHERE email = %s AND id <> %d", (string) $email, $keep_id ) );
+		}
+		return $conflicts;
+	}
+
+	private static function table_exists( string $table ): bool {
+		global $wpdb;
+		return $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) === $table;
+	}
+
+	/**
+	 * true = the index exists and is unique, false = it exists and is not unique, null = no such index.
+	 */
+	private static function index_is_unique( string $table, string $index ): ?bool {
+		global $wpdb;
+		$rows = (array) $wpdb->get_results( $wpdb->prepare( "SHOW INDEX FROM {$table} WHERE Key_name = %s", $index ), ARRAY_A );
+		if ( empty( $rows ) ) {
+			return null;
+		}
+		return 0 === (int) ( $rows[0]['Non_unique'] ?? 1 );
 	}
 
 	/**
@@ -209,6 +350,60 @@ class Installer {
 		}
 	}
 
+	/**
+	 * PRIVACY (6.9.6, audit P2-6): default retention, in days, for logs that hold personal data.
+	 * Override per site with a wp-config.php constant (EEMTS_AUDIT_RETENTION_DAYS, ...) or the
+	 * `eemts_log_retention_days` filter (int $days, string $log). 0 keeps that log forever.
+	 */
+	public const LOG_RETENTION_DAYS = [
+		'audit'     => 365, // sign-ins, approvals, admin changes
+		'mail'      => 90,  // recipient addresses, subjects, bodies
+		'telemetry' => 365, // portal usage events
+	];
+
+	/** Effective retention in days for one log ('audit', 'mail' or 'telemetry'); 0 = keep forever. */
+	public static function log_retention_days( string $log ): int {
+		$days  = (int) ( self::LOG_RETENTION_DAYS[ $log ] ?? 0 );
+		$const = 'EEMTS_' . strtoupper( $log ) . '_RETENTION_DAYS';
+		if ( defined( $const ) ) {
+			$days = (int) constant( $const );
+		}
+		if ( function_exists( 'apply_filters' ) ) {
+			$days = (int) apply_filters( 'eemts_log_retention_days', $days, $log );
+		}
+		return max( 0, $days );
+	}
+
+	/**
+	 * Deletes audit, mail and telemetry rows older than their retention, in batches of 5,000 rows a
+	 * table a run so a large backlog never locks a table for long. Mail still queued or retrying is
+	 * never deleted. Returns the rows deleted per log.
+	 *
+	 * @return array<string, int>
+	 */
+	public static function prune_retained_logs(): array {
+		global $wpdb;
+		$p       = $wpdb->prefix;
+		$targets = [
+			'audit'     => [ "{$p}eemts_audit_logs", 'logged_at', '' ],
+			'mail'      => [ "{$p}eemts_mail_logs", 'created_at', " AND status NOT IN ('queued', 'retrying')" ],
+			'telemetry' => [ "{$p}eemts_telemetry_events", 'event_at', '' ],
+		];
+		$deleted = [];
+		foreach ( $targets as $log => [ $table, $col, $extra ] ) {
+			$days            = self::log_retention_days( $log );
+			$deleted[ $log ] = 0;
+			if ( $days <= 0 ) {
+				continue;
+			}
+			$cutoff          = gmdate( 'Y-m-d H:i:s', time() - $days * 86400 );
+			$deleted[ $log ] = (int) $wpdb->query(
+				$wpdb->prepare( "DELETE FROM {$table} WHERE {$col} < %s{$extra} ORDER BY {$col} ASC LIMIT 5000", $cutoff )
+			);
+		}
+		return $deleted;
+	}
+
 	public static function run_daily_maintenance(): void {
 		global $wpdb;
 		$p       = $wpdb->prefix;
@@ -223,6 +418,7 @@ class Installer {
 			if ( class_exists( '\EEMTS\Auth\SessionManager' ) ) {
 				\EEMTS\Auth\SessionManager::purge_expired_sessions();
 			}
+			self::prune_retained_logs();
 			$overdue_cnt = (int) $wpdb->get_var(
 				$wpdb->prepare(
 					"SELECT COUNT(id) FROM {$p}eemts_implementations WHERE status = 'Currently Ongoing' AND grad_date IS NOT NULL AND grad_date <> '' AND grad_date < %s",
@@ -421,7 +617,7 @@ class Installer {
 			login_count INT UNSIGNED NOT NULL DEFAULT 0,
 			last_login_at DATETIME NULL,
 			PRIMARY KEY  (id),
-			KEY email (email)
+			UNIQUE KEY email (email)
 		) {$charset};";
 
 		$sql[] = "CREATE TABLE {$p}eemts_code_sequences (
@@ -573,6 +769,7 @@ class Installer {
 			material_type VARCHAR(20) NOT NULL DEFAULT 'AB',
 			init_qty BIGINT NOT NULL DEFAULT 0,
 			PRIMARY KEY  (id),
+			UNIQUE KEY uniq_stock_line (nation_id,program_id,language,material_type),
 			KEY nation_program (nation_id, program_id),
 			KEY idx_nat_prog_mat (nation_id, program_id, material_type)
 		) {$charset};";
@@ -852,7 +1049,7 @@ class Installer {
 			last_used_at DATETIME NULL,
 			PRIMARY KEY  (id),
 			KEY user_email (user_email),
-			KEY credential_id (credential_id)
+			UNIQUE KEY credential_id (credential_id(191))
 		) {$charset};";
 
 		$sql[] = "CREATE TABLE {$p}eemts_sessions (

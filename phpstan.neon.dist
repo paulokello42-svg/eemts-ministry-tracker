@@ -1,0 +1,21 @@
+# PHPStan for the EEMTS plugin (6.9.6, audit P2-10). Run: composer analyse
+includes:
+	- vendor/szepeviktor/phpstan-wordpress/extension.neon
+	- phpstan-baseline.neon
+
+parameters:
+	level: 5
+	phpVersion: 80100
+	paths:
+		- eemts-ministry-tracker/includes
+		- eemts-ministry-tracker/eemts-ministry-tracker.php
+		- eemts-ministry-tracker/uninstall.php
+	bootstrapFiles:
+		- tests/phpstan/bootstrap.php
+	dynamicConstantNames:
+		- EEMTS_TRUSTED_PROXY_HEADER
+		- EEMTS_AUDIT_RETENTION_DAYS
+		- EEMTS_MAIL_RETENTION_DAYS
+		- EEMTS_TELEMETRY_RETENTION_DAYS
+	treatPhpDocTypesAsCertain: false
+	reportUnmatchedIgnoredErrors: true

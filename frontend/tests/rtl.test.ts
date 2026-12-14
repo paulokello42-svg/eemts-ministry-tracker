@@ -33,9 +33,9 @@ describe('portal shell: Bootstrap CDN removed and pre-paint RTL direction preser
 	});
 
 	const script = (() => {
-		const m = SHELL.match(/<script>\s*\/\/ Before first paint[\s\S]*?<\/script>/);
+		const m = SHELL.match(/<script nonce="[^"]*">\s*\/\/ Before first paint[\s\S]*?<\/script>/);
 		if (!m) throw new Error('pre-paint script not found');
-		return m[0].replace(/^<script>|<\/script>$/g, '').replace(/<\?php echo wp_json_encode\( \$eemts_rtl_locales \); \?>/, '["ar"]');
+		return m[0].replace(/^<script nonce="[^"]*">|<\/script>$/g, '').replace(/<\?php echo wp_json_encode\( \$eemts_rtl_locales \); \?>/, '["ar"]');
 	})();
 	const runPrePaint = () => new Function(script)();
 

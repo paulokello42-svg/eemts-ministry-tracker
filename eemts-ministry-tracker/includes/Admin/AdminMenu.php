@@ -3063,6 +3063,7 @@ class AdminMenu {
 						$dir_writable = wp_mkdir_p( $stories_dir ) && is_writable( $stories_dir );
 						$shield_ok    = file_exists( trailingslashit( $stories_dir ) . 'index.php' ) && file_exists( trailingslashit( $stories_dir ) . '.htaccess' );
 						$cron_mail    = wp_next_scheduled( 'eemts_process_mail_queue' );
+						$stale_mail   = \EEMTS\Mail\SmtpMailer::stale_queue_summary( 15 );
 						$cron_drive   = wp_next_scheduled( 'eemts_ingest_drive_story_folder' );
 					?>
 						<div class="eemts-adm-page-head" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
@@ -3143,6 +3144,57 @@ class AdminMenu {
 											<td><strong>WP-Cron Background Workers</strong></td>
 											<td><span class="eemts-adm-pill <?php echo defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ? 'eemts-adm-pill-warn' : 'eemts-adm-pill-ok'; ?>"><?php echo defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ? 'EXTERNAL CRON' : 'ACTIVE'; ?></span></td>
 											<td>Mail Queue: <?php echo $cron_mail ? 'Scheduled' : 'On-Demand'; ?> &bull; Drive Sync: <?php echo $cron_drive ? 'Scheduled' : 'On-Demand'; ?></td>
+										</tr>
+										<tr>
+											<td><strong>Mail Queue Freshness</strong></td>
+											<td><span class="eemts-adm-pill <?php echo $stale_mail['count'] > 0 ? 'eemts-adm-pill-warn' : 'eemts-adm-pill-ok'; ?>"><?php echo $stale_mail['count'] > 0 ? 'DELAYED' : 'OK'; ?></span></td>
+											<td>
+												<?php if ( $stale_mail['count'] > 0 ) : ?>
+													<?php echo esc_html( sprintf( '%d email(s) have waited more than 15 minutes (oldest due %s UTC). WP-Cron only runs when the site gets visits: set up a real server cron (see the Admin Guide, "Background jobs").', $stale_mail['count'], $stale_mail['oldestDueUtc'] ) ); ?>
+												<?php else : ?>
+													No queued email has waited more than 15 minutes.
+												<?php endif; ?>
+											</td>
+										</tr>
+										<?php $dup_emails = array_filter( (array) get_option( 'eemts_duplicate_user_emails', [] ) ); ?>
+										<tr>
+											<td><strong>Unique User Emails</strong></td>
+											<td><span class="eemts-adm-pill <?php echo empty( $dup_emails ) ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-warn'; ?>"><?php echo empty( $dup_emails ) ? 'OK' : 'MERGE NEEDED'; ?></span></td>
+											<td>
+												<?php if ( empty( $dup_emails ) ) : ?>
+													Every portal user has exactly one account row.
+												<?php else : ?>
+													<?php echo esc_html( sprintf( 'These emails have more than one active account with different roles or areas, so EEMTS did not merge them: %s. In Roles & Users, give each person one account with all of their roles and areas, then click "Verify & Repair Schema / Indexes".', implode( ', ', $dup_emails ) ) ); ?>
+												<?php endif; ?>
+											</td>
+										</tr>
+										<tr>
+											<td><strong>Log Retention</strong></td>
+											<td><span class="eemts-adm-pill eemts-adm-pill-ok">DAILY</span></td>
+											<td><?php
+												$ret_txt = [];
+												foreach ( [ 'audit' => 'Audit log', 'mail' => 'Mail log', 'telemetry' => 'Usage telemetry' ] as $ret_key => $ret_lbl ) {
+													$ret_days  = \EEMTS\Database\Installer::log_retention_days( $ret_key );
+													$ret_txt[] = $ret_lbl . ': ' . ( $ret_days > 0 ? $ret_days . ' days' : 'kept forever' );
+												}
+												echo esc_html( implode( ' • ', $ret_txt ) . ' • System logs: 30 days' );
+											?></td>
+										</tr>
+										<?php
+										$tr_usage = \EEMTS\I18n\Translator::translation_usage_today();
+										$tr_over  = $tr_usage['budget'] > 0 && $tr_usage['count'] >= $tr_usage['budget'];
+										$tr_near  = $tr_usage['budget'] > 0 && ! $tr_over && $tr_usage['count'] >= (int) ( $tr_usage['budget'] * 0.8 );
+										?>
+										<tr>
+											<td><strong>Translation Budget</strong></td>
+											<td><span class="eemts-adm-pill <?php echo $tr_over ? 'eemts-adm-pill-err' : ( $tr_near ? 'eemts-adm-pill-warn' : 'eemts-adm-pill-ok' ); ?>"><?php echo $tr_over ? 'REACHED' : ( $tr_near ? 'NEAR LIMIT' : 'OK' ); ?></span></td>
+											<td><?php
+												if ( $tr_usage['budget'] > 0 ) {
+													echo esc_html( sprintf( '%s of %s machine-translated strings used today (UTC). Past the budget, text stays in the source language until tomorrow. Change it with the eemts_translate_daily_budget option (0 = unlimited).', number_format_i18n( $tr_usage['count'] ), number_format_i18n( $tr_usage['budget'] ) ) );
+												} else {
+													echo esc_html( sprintf( '%s strings machine-translated today. No daily budget is set (eemts_translate_daily_budget = 0).', number_format_i18n( $tr_usage['count'] ) ) );
+												}
+											?></td>
 										</tr>
 									</tbody>
 								</table>
@@ -4643,8 +4695,6 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( 'Unauthorized' );
 		}
-		global $wpdb;
-		$table      = $wpdb->prefix . 'eemts_inventory';
 		$nation_id  = (int) ( $_POST['nation_id'] ?? 0 );
 		$program_id = (int) ( $_POST['program_id'] ?? 0 );
 		$mat_type   = strtoupper( sanitize_text_field( wp_unslash( $_POST['material_type'] ?? 'AB' ) ) );
@@ -4652,29 +4702,8 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		$language   = sanitize_text_field( wp_unslash( $_POST['language'] ?? 'English (US)' ) );
 		$init_qty   = max( 0, (int) ( $_POST['init_qty'] ?? 0 ) );
 
-		$existing = (int) $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT id FROM {$table} WHERE nation_id = %d AND program_id = %d AND material_type = %s AND language = %s",
-				$nation_id,
-				$program_id,
-				$mat_type,
-				$language
-			)
-		);
-		if ( $existing > 0 ) {
-			$wpdb->update( $table, [ 'init_qty' => $init_qty ], [ 'id' => $existing ], [ '%d' ], [ '%d' ] );
-		} else {
-			$wpdb->insert(
-				$table,
-				[
-					'nation_id'     => $nation_id,
-					'program_id'    => $program_id,
-					'material_type' => $mat_type,
-					'language'      => $language,
-					'init_qty'      => $init_qty,
-				]
-			);
-		}
+		// 6.9.6: one atomic upsert on the uniq_stock_line key (audit P2-4).
+		\EEMTS\Api\RestRoutes::upsert_stock_line( $nation_id, $program_id, $language, $mat_type, $init_qty, false );
 
 		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=inventory&updated=1' ) );
 		exit;
@@ -5446,39 +5475,12 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 	}
 
 	private static function upsert_inventory_row_php( int $nid, int $pid, string $lang, string $mtyp, int $qty, string $inv_mode, int &$inserted, int &$deduped ): void {
-		global $wpdb;
-		$t_inv        = $wpdb->prefix . 'eemts_inventory';
-		$existing_row = $wpdb->get_row(
-			$wpdb->prepare(
-				"SELECT id, init_qty FROM {$t_inv} WHERE nation_id = %d AND program_id = %d AND LOWER(language) = %s AND UPPER(material_type) = %s LIMIT 1",
-				$nid,
-				$pid,
-				strtolower( $lang ),
-				strtoupper( $mtyp )
-			)
-		);
-		if ( $existing_row ) {
-			$new_qty = ( 'add' === $inv_mode ) ? ( (int) $existing_row->init_qty + $qty ) : $qty;
-			$wpdb->update(
-				$t_inv,
-				[ 'init_qty' => max( 0, $new_qty ) ],
-				[ 'id' => (int) $existing_row->id ],
-				[ '%d' ],
-				[ '%d' ]
-			);
-			$deduped++;
-		} else {
-			$wpdb->insert(
-				$t_inv,
-				[
-					'nation_id'     => $nid,
-					'program_id'    => $pid,
-					'language'      => $lang,
-					'material_type' => strtoupper( $mtyp ),
-					'init_qty'      => max( 0, $qty ),
-				]
-			);
+		// 6.9.6: one atomic upsert on the uniq_stock_line key (audit P2-4).
+		$affected = \EEMTS\Api\RestRoutes::upsert_stock_line( $nid, $pid, $lang, $mtyp, $qty, 'add' === $inv_mode, true );
+		if ( 1 === $affected ) {
 			$inserted++;
+		} else {
+			$deduped++;
 		}
 	}
 
@@ -6401,11 +6403,6 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=diagnostics&updated=1' ) );
 		exit;
 	}
-	/**
-	 * Returns standardized audit actor metadata for WP Admin operations.
-	 *
-	 * @return array{email: string, name: string, role: string}
-	 */
 
 	public static function post_delete_role(): void {
 		check_admin_referer( 'eemts_delete_role_nonce' );

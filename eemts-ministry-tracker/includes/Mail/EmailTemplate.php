@@ -328,7 +328,7 @@ class EmailTemplate {
 	 * Applies admin-configured subject/lead overrides and {{placeholder}} replacements.
 	 *
 	 * @param array<string, string> $vars
-	 * @return array{subject: string, lead: string, has_custom_lead: bool}
+	 * @return array{subject: string, lead: string, callout_body: string, cta_label: string, help_line: string}
 	 */
 	private static function resolve_template_copy(
 		string $template_key,

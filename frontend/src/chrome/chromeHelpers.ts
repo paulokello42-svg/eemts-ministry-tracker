@@ -1,3 +1,4 @@
+import { allTimeLabel } from '../runtime/dataWindow';
 /**
  * Shared helpers for the React Outer Workspace Chrome components
  * (TopNavbar, GreetingFilterBar, StickyScopeBar, MobileBottomNav, PortalFooter).
@@ -67,7 +68,7 @@ export function deriveScopeInfo(state: LegacyState): {
 	const year = String(state.activeYear || 'ALL');
 	const dateFrom = String(state.dateFrom || '');
 	const dateTo = String(state.dateTo || '');
-	let periodLabel = 'All Time';
+	let periodLabel = windowedAllTimeLabel(state);
 	if (dateFrom || dateTo) {
 		periodLabel = `${dateFrom || 'Start'} to ${dateTo || 'Now'}`;
 	} else if (year && year !== 'ALL') {
@@ -83,6 +84,11 @@ export function deriveScopeInfo(state: LegacyState): {
 	if (dateFrom || dateTo) activeFilterCount++;
 
 	return { scopeLabel, governanceTabLabel, programLabel, periodLabel, activeFilterCount };
+}
+
+/** 6.9.6 (audit P2-7): "All Time", or "Since YYYY" while older years are not loaded. */
+export function windowedAllTimeLabel(state: LegacyState): string {
+	return allTimeLabel(state);
 }
 
 export function countPendingRestocks(state: LegacyState): number {

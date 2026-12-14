@@ -59,10 +59,26 @@ Because EEMTS is strictly for **internal affiliated use**, Administrators must v
 1. Select **Gemini Free Tier LLM** (default model `gemini-2.5-flash-lite` with automatic fallback), **Google Cloud Translation v2**, or **Self-Hosted Ollama**.
 2. Paste your API key (encrypted at rest) and review the **EE Protected Terminology Glossary** so official EE acronyms (`TB = Teacher's Book`, `XEE®`, `OJT`, `HFK`, `EE4G`) are never mistranslated.
 3. Click **Test Live Translation** to confirm live French translation before rolling out to global users.
-4. **Privacy (6.9.5+):** only interface text is sent for translation. Names, churches, places, notes, and stories are never sent, and text containing an email address, phone number, link, or social handle, or longer than 400 characters, is refused by the server and shown in its original language.
+4. **Daily budget (6.9.6+):** EEMTS sends at most **20,000 strings a day** (UTC) to the translation provider. Past that, untranslated text stays in its original language until the next day, the site administrator gets one email, and **Monitoring → System Health → Translation Budget** shows *REACHED*. Change the budget with the `eemts_translate_daily_budget` option (for example `wp option update eemts_translate_daily_budget 50000`; `0` removes the limit).
+5. **Privacy (6.9.5+):** only interface text is sent for translation. Names, churches, places, notes, and stories are never sent, and text containing an email address, phone number, link, or social handle, or longer than 400 characters, is refused by the server and shown in its original language.
 
 ### G. Communication & AI → Cloud Backup (Optional)
 Primary story files are always stored immediately on your WordPress server (`wp-content/uploads/eemts-stories/`). To mirror story folders and media asynchronously to Google Drive, enable secondary backup, enter your Master Drive Folder ID, and paste your Google Service Account JSON (ensure the Drive folder is shared as Editor with the service account email).
+
+### H. Background Jobs (Server Cron)
+EEMTS sends queued email every 5 minutes and runs Google Drive backups and daily maintenance through WP-Cron. WP-Cron only runs when someone visits the site, so on a quiet site email and backups can wait for hours. **Monitoring → System Health → Mail Queue Freshness** shows *DELAYED* when queued mail is more than 15 minutes overdue.
+
+For dependable timing, turn off the visit-triggered runner and call WP-Cron from the server every 5 minutes:
+1. In `wp-config.php`, above "That's all, stop editing":
+   ```php
+   define( 'DISABLE_WP_CRON', true );
+   ```
+2. Add one server cron entry (cPanel → **Cron Jobs**, or `crontab -e` as the web user). Use either line:
+   ```bash
+   */5 * * * * cd /path/to/wordpress && wp cron event run --due-now --quiet
+   */5 * * * * curl -fsS "https://your-site.example.org/wp-cron.php?doing_wp_cron" > /dev/null 2>&1
+   ```
+3. After 15 minutes, check that **Mail Queue Freshness** shows *OK* and **WP-Cron** lists upcoming EEMTS events.
 
 ---
 
@@ -90,4 +106,15 @@ Primary story files are always stored immediately on your WordPress server (`wp-
 - **Passkeys After Upgrading to 6.9.1:** Fingerprint / Face ID passkeys enrolled before 6.9.1 cannot be cryptographically verified and are removed during the upgrade. Users sign in with their 4-digit PIN and re-enroll from **My Profile → Enable on This Device**.
 - **WordPress Privacy Tools:** EEMTS registers automatically with **WP Admin → Settings → Privacy → Policy Guide** and **Tools → Export/Erase Personal Data**.
 - **Safe Uninstall Protection:** Under **Monitoring → System Health → Data Governance**, *"Delete all EEMTS database tables and settings if plugin is uninstalled"* is **unchecked by default** to prevent accidental loss of global ministry records during updates.
+- **Content Security Policy (6.9.6+):** the portal page allows scripts only from your site, the plugin's asset URL, Chart.js on jsDelivr and Google Sign-In, and inline scripts only with a per-request nonce. Images and network requests are limited to your site, the flag CDNs and Google. If you serve plugin files or uploads from a separate CDN host, use the **Branding & Logos** image URLs (their hosts are allowed automatically) and check the browser console for `Content-Security-Policy` messages after enabling the CDN.
+- **Request Limits (6.9.6+):** signed-in users get `429 Too Many Requests` past these limits (per user, or per IP when signed out): translation 120 per 10 minutes, story saves 60 per hour, Google Drive sync 20 per hour (sync all: 3 per hour), bug reports 10 per hour, and any other change 300 per 5 minutes. The offline queue retries a 429 automatically. To change one, filter `eemts_user_rate_limit` (`int $max, string $rule`; return `0` to turn that rule off).
+- **Story Uploads (6.9.6+):** photos and videos are sent as normal file uploads (multipart), not inside JSON, so they no longer need 3–4 times their size in server memory. The portal uses this whenever the files fit your PHP `upload_max_filesize` and `post_max_size`; larger sets fall back to the old method. To allow videos up to the 40 MB story limit, set both to at least `48M`.
+- **Workspace Data Window (6.9.6+):** the portal loads the current year and the four before it, plus every record that is still open. Older years appear in the **Year** filter; choosing one (or **All Years**) loads the full history. Change the window with the `eemts_data_window_years` filter (`0` always loads every year).
+- **Log Retention (6.9.6+):** the daily maintenance job deletes audit log rows after **365 days**, mail log rows after **90 days** (queued and retrying mail is never deleted) and usage telemetry after **365 days**. System logs are kept 30 days. Change a period in `wp-config.php` (`0` keeps that log forever):
+  ```php
+  define( 'EEMTS_AUDIT_RETENTION_DAYS', 730 );
+  define( 'EEMTS_MAIL_RETENTION_DAYS', 60 );
+  define( 'EEMTS_TELEMETRY_RETENTION_DAYS', 365 );
+  ```
+- **Unique Emails, Passkeys and Stock Lines (6.9.6+):** the 6.9.6 upgrade merges duplicate stock lines (adding their quantities), removes duplicate passkey rows and collapses duplicate user rows that grant the same access, then adds unique keys. If one email has two active rows with **different** roles or areas, nothing is merged: **System Health → Unique User Emails** shows *MERGE NEEDED* and lists the emails. Merge each one in **Roles & Users**, then click **Verify & Repair Schema / Indexes** to add the key.
 - **Database Backups:** Schedule automated daily MySQL backups of all `wp_eemts_*` tables and `wp-content/uploads/eemts-stories/` through your hosting control panel.

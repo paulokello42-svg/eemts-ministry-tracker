@@ -97,7 +97,7 @@ describe('StoriesScreen', () => {
 	let legacy: ReturnType<typeof makeLegacy>;
 	let ui: ReturnType<typeof makeUi>;
 
-	const SCOPE = (over: Partial<GovernanceScope> = {}): GovernanceScope => ({ scopeType: 'region', scopeKey: 'East Africa', displayName: 'East Africa', stories: STORIES, ...over });
+	const SCOPE = (over: Partial<GovernanceScope> = {}): GovernanceScope => ({ scopeType: 'region', scopeKey: 'East Africa', displayName: 'East Africa', canEdit: true, stories: STORIES, ...over });
 
 	function mount(scope: GovernanceScope | null = SCOPE()) {
 		hub = makeGovernanceHub(scope);
@@ -190,6 +190,12 @@ describe('StoriesScreen', () => {
 		await waitFor(() => expect(ui.toast).toHaveBeenCalledWith('Not allowed', 'danger'));
 		expect(within(cards()[0]!).getByRole('button', { name: 'Pin as featured story' }).getAttribute('aria-pressed')).toBe('false');
 		expect(hub.setStoryFeatured).not.toHaveBeenCalled();
+	});
+
+	it('6.9.6: people who do not manage the scope see featured marks but no star buttons', () => {
+		mount(SCOPE({ canEdit: false }));
+		expect(screen.queryByRole('button', { name: /featured story/ })).toBeNull();
+		expect(screen.getAllByRole('img', { name: 'Featured story' }).length).toBeGreaterThan(0);
 	});
 
 	it('opens the Story Studio manager for a card', () => {

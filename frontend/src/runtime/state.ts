@@ -3,6 +3,8 @@
  * Native ES-module runtime for EEMTS portal session, API fetch, filters, workspace state, CSV export, and PWA boot.
  * Absorbed from assets/js/state.js into the Vite ES-module bundle so portal-shell.php ships zero legacy <script> tags.
  */
+import { storyBodyToFormData } from './multipart';
+import { allTimeLabel, needsOlderYears, normalizeDataWindow } from './dataWindow';
 
 // Keeps the static shell bottom bar (#eemts-mobile-bottom-nav, shown only if the React bar fails) in step
 // with the active tab and the restock badge. The React MobileBottomNav renders its own state, so its
@@ -42,7 +44,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	const runtime = (() => {
 
 	const cfg = window.EEMTS_CONFIG || {};
-	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.9.5');
+	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.9.6');
 	let deferredPwaPrompt = null;
 	if (!window.__eemtsBeforeInstallBound) { window.__eemtsBeforeInstallBound = true; window.addEventListener('beforeinstallprompt', (e) => {
 		e.preventDefault();
@@ -101,6 +103,9 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		activeYear: 'ALL',
 		dateFrom: '',
 		dateTo: '',
+		// 6.9.6 (audit P2-7): /data sends recent years unless the user asks for older ones.
+		dataWindow: { from: '', olderYears: [] },
+		loadAllYears: false,
 		workshops: [],
 		implementations: [],
 		inventory: { byProgram: [], totals: {} },
@@ -301,7 +306,17 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			return { queued: true };
 		}
 
-		const resp = await fetch(url, { ...options, headers, credentials: 'same-origin' });
+		// 6.9.6 (audit P2-8): story media goes as multipart/form-data while online (no base64 on the server).
+		let sendOptions = options;
+		if (options.method === 'POST' && typeof options.body === 'string' && options.body.indexOf('"base64"') !== -1) {
+			const form = storyBodyToFormData(options.body, Number(cfg.maxUploadBytes || 0));
+			if (form) {
+				sendOptions = { ...options, body: form };
+				delete headers['Content-Type'];
+			}
+		}
+
+		const resp = await fetch(url, { ...sendOptions, headers, credentials: 'same-origin' });
 		if ((resp.status === 403 || resp.status === 401) && !_retried && path !== '/bootstrap') {
 			try {
 				const bResp = await fetch(`${cfg.restUrl}/bootstrap`, { credentials: 'same-origin', cache: 'no-store', headers: AUTH.headers('GET') });
@@ -495,10 +510,19 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			const d = i.startDate || i.distDate;
 			if (d && d.length >= 4) years.add(d.slice(0, 4));
 		});
+		// Older years the /data window left out are listed too; picking one loads every year.
+		const olderYears = (!state.loadAllYears && state.dataWindow && Array.isArray(state.dataWindow.olderYears)) ? state.dataWindow.olderYears : [];
+		olderYears.forEach((y) => years.add(String(y)));
+		const windowed = olderYears.length > 0 && !!(state.dataWindow && state.dataWindow.from);
+		const t = window.EEMTS_I18N.t;
 		const prev = state.activeYear;
 		const sorted = Array.from(years).sort().reverse();
-		ySel.innerHTML = `<option value="ALL">${window.EEMTS_I18N.t('All Years')}</option>`
-			+ sorted.map((y) => `<option value="${window.EEMTS_UI.escapeHtml(y)}">${window.EEMTS_UI.escapeHtml(y)}</option>`).join('');
+		const esc = window.EEMTS_UI.escapeHtml;
+		ySel.innerHTML = (windowed
+			? `<option value="ALL">${esc(t('Since'))} ${esc(state.dataWindow.from.slice(0, 4))}</option>`
+			: `<option value="ALL">${t('All Years')}</option>`)
+			+ sorted.map((y) => `<option value="${esc(y)}">${esc(y)}</option>`).join('')
+			+ (windowed ? `<option value="ALL_HISTORY">${esc(t('All Years'))}</option>` : '');
 		ySel.value = sorted.includes(prev) ? prev : 'ALL';
 	}
 
@@ -858,7 +882,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				: (state.activeContinent !== 'ALL_GLOBAL' ? state.activeContinent : 'Global'));
 		const progObj = (state.programs || []).find((p) => Number(p.id) === Number(state.activeProgramId || 0));
 		const progLabel = progObj ? progObj.name : 'All Programs';
-		let periodLabel = state.activeYear === 'ALL' ? 'All Time' : `Year ${state.activeYear}`;
+		let periodLabel = state.activeYear === 'ALL' ? allTimeLabel(state) : `Year ${state.activeYear}`;
 		if (state.dateFrom || state.dateTo) {
 			periodLabel = `${state.dateFrom || '...'} to ${state.dateTo || '...'}`;
 		}
@@ -878,7 +902,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				? state.activeRegion
 				: (state.activeContinent !== 'ALL_GLOBAL' ? state.activeContinent : 'Global'));
 
-		let periodLabel = state.activeYear === 'ALL' ? 'All Time' : `Year ${state.activeYear}`;
+		let periodLabel = state.activeYear === 'ALL' ? allTimeLabel(state) : `Year ${state.activeYear}`;
 		if (state.dateFrom || state.dateTo) {
 			periodLabel = `${state.dateFrom || '...'} to ${state.dateTo || '...'}`;
 		}
@@ -1588,15 +1612,17 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		const q = new URLSearchParams();
 		nations.forEach((n) => q.append('nations[]', n));
 		if (state.activeProgramId) q.set('program_id', String(state.activeProgramId));
+		const dataQ = new URLSearchParams(q);
+		if (state.loadAllYears) dataQ.set('window', 'all');
 
 		const spYear = state.activeYear !== 'ALL' ? state.activeYear : String(new Date().getFullYear());
 		const spQ = new URLSearchParams(q);
 		spQ.set('year', spYear);
-		const cacheKey = `${state.activeContinent}_${state.activeRegion}_${state.activeNation}_${state.activeProgramId}_${spYear}`;
+		const cacheKey = `${state.activeContinent}_${state.activeRegion}_${state.activeNation}_${state.activeProgramId}_${spYear}${state.loadAllYears ? '_all' : ''}`;
 
 		try {
 			const [dataRes, invRes, rsRes, spRes, dhRes] = await Promise.all([
-				apiFetch(`/data?${q.toString()}`),
+				apiFetch(`/data?${dataQ.toString()}`),
 				apiFetch(`/inventory?${q.toString()}`),
 				apiFetch('/inventory/restock'),
 				apiFetch(`/strategic-plan?${spQ.toString()}`),
@@ -1604,6 +1630,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			]);
 			state.workshops = dataRes.workshops || [];
 			state.implementations = dataRes.implementations || [];
+			state.dataWindow = normalizeDataWindow(dataRes.window);
 			window.EEMTS_DEEP_HIERARCHY = Object.assign({}, dhRes || {}, { workshops: state.workshops });
 			state.inventory = invRes || { byProgram: [], totals: {} };
 			state.restocks = rsRes.requests || [];
@@ -1614,6 +1641,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			window.EEMTS_Offline.saveReadCache(cacheKey, {
 				workshops: state.workshops,
 				implementations: state.implementations,
+				dataWindow: state.dataWindow,
 				inventory: state.inventory,
 				restocks: state.restocks,
 				strategicPlan: state.strategicPlan,
@@ -1623,6 +1651,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			if (cached) {
 				state.workshops = cached.workshops || [];
 				state.implementations = cached.implementations || [];
+				state.dataWindow = normalizeDataWindow(cached.dataWindow);
 				state.inventory = cached.inventory || { byProgram: [], totals: {} };
 				state.restocks = cached.restocks || [];
 				state.strategicPlan = cached.strategicPlan || null;
@@ -2135,9 +2164,16 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 		// Global Year & Custom Date Range Filter bindings
 		document.getElementById('filter-year')?.addEventListener('change', (e) => {
-			state.activeYear = e.target.value;
+			const picked = e.target.value;
+			const loadOlder = needsOlderYears(state, picked, '');
+			state.activeYear = picked === 'ALL_HISTORY' ? 'ALL' : picked;
 			if (window.EEMTS_CalendarHub && typeof window.EEMTS_CalendarHub.jumpToDate === 'function') window.EEMTS_CalendarHub.jumpToDate(state.activeYear);
 			emitLegacyEvent('eemts:calendar-jump', { target: state.activeYear });
+			if (loadOlder) {
+				state.loadAllYears = true;
+				refreshWorkspace().catch(() => {});
+				return;
+			}
 			renderCurrentViews();
 		});
 		document.getElementById('filter-date-from')?.addEventListener('change', (e) => {
@@ -2150,6 +2186,11 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			}
 			if (window.EEMTS_CalendarHub && typeof window.EEMTS_CalendarHub.jumpToDate === 'function') window.EEMTS_CalendarHub.jumpToDate(state.dateFrom);
 			emitLegacyEvent('eemts:calendar-jump', { target: state.dateFrom });
+			if (needsOlderYears(state, '', state.dateFrom)) {
+				state.loadAllYears = true;
+				refreshWorkspace().catch(() => {});
+				return;
+			}
 			renderCurrentViews();
 		});
 		document.getElementById('filter-date-to')?.addEventListener('change', (e) => {

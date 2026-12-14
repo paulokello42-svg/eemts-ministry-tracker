@@ -968,6 +968,62 @@ class Translator {
 		return $dict[ $loc ][ $text ] ?? $text;
 	}
 
+	/** Option holding the daily string budget (0 = unlimited). */
+	public const OPTION_DAILY_BUDGET = 'eemts_translate_daily_budget';
+	/** Option holding today's usage: ['date' => 'Y-m-d', 'count' => int]. */
+	public const OPTION_USAGE = 'eemts_translate_usage';
+	public const DEFAULT_DAILY_BUDGET = 20000;
+
+	public static function daily_translation_budget(): int {
+		$raw = get_option( self::OPTION_DAILY_BUDGET, self::DEFAULT_DAILY_BUDGET );
+		$val = is_numeric( $raw ) ? (int) $raw : self::DEFAULT_DAILY_BUDGET;
+		return max( 0, $val );
+	}
+
+	/**
+	 * Today's machine-translation usage (UTC day).
+	 *
+	 * @return array{date: string, count: int, budget: int}
+	 */
+	public static function translation_usage_today(): array {
+		$today = gmdate( 'Y-m-d' );
+		$usage = get_option( self::OPTION_USAGE, [] );
+		$count = ( is_array( $usage ) && ( $usage['date'] ?? '' ) === $today ) ? (int) ( $usage['count'] ?? 0 ) : 0;
+		return [ 'date' => $today, 'count' => $count, 'budget' => self::daily_translation_budget() ];
+	}
+
+	/**
+	 * Reserve up to $wanted strings from today's budget and return how many
+	 * may go to the provider. Alerts admins once a day when the budget runs out.
+	 */
+	public static function consume_translation_budget( int $wanted ): int {
+		if ( $wanted <= 0 ) {
+			return 0;
+		}
+		$usage  = self::translation_usage_today();
+		$budget = $usage['budget'];
+		if ( 0 === $budget ) {
+			$allowed = $wanted;
+		} else {
+			$allowed = max( 0, min( $wanted, $budget - $usage['count'] ) );
+		}
+		if ( $allowed > 0 ) {
+			update_option( self::OPTION_USAGE, [ 'date' => $usage['date'], 'count' => $usage['count'] + $allowed ], false );
+		}
+		if ( $allowed < $wanted ) {
+			$flag = 'eemts_translate_budget_alerted_' . $usage['date'];
+			if ( ! get_transient( $flag ) ) {
+				set_transient( $flag, 1, DAY_IN_SECONDS );
+				SystemLogger::error(
+					'translation',
+					"Daily machine-translation budget of {$budget} strings reached. Untranslated text is shown in the source language until tomorrow (UTC). Raise the budget in Settings if this is expected.",
+					[ 'budget' => $budget, 'used' => $usage['count'] + $allowed ]
+				);
+			}
+		}
+		return $allowed;
+	}
+
 	public static function is_server_translator_configured(): bool {
 		$provider = (string) get_option( self::OPTION_PROVIDER, 'gemini' );
 		if ( 'ollama' === $provider ) {
@@ -1070,6 +1126,21 @@ class Translator {
 			return $results;
 		}
 
+		// 6.9.6 (P2-2): daily machine-translation budget. Past it, serve the
+		// dictionary or the source text instead of calling the paid provider,
+		// and alert the site admins (SystemLogger::error emails admin_email).
+		$allowed = self::consume_translation_budget( count( $missing ) );
+		if ( $allowed < count( $missing ) ) {
+			$dict = self::get_dictionary()[ $loc ] ?? [];
+			$over = array_slice( $missing, $allowed, null, true );
+			foreach ( $over as $h => $src ) {
+				$results[ $src ] = $dict[ $src ] ?? $src;
+				unset( $missing[ $h ] );
+			}
+			if ( empty( $missing ) ) {
+				return $results;
+			}
+		}
 		$provider = (string) get_option( self::OPTION_PROVIDER, 'gemini' );
 		$chunks   = array_chunk( $missing, 50, true );
 
@@ -1121,7 +1192,7 @@ class Translator {
 	 * as JSON keys—cutting output tokens in half (~2x faster) and preventing quote/apostrophe
 	 * key-mismatch failures.
 	 *
-	 * @return array{0: string, 1: string, 2: array<string, string>}
+	 * @return array{0: string, 1: string, 2: array<int|string, string>}
 	 */
 	private static function build_llm_prompt( array $chunk, string $loc ): array {
 		$target_name = self::SUPPORTED_LOCALES[ $loc ]['llm_name'] ?? $loc;

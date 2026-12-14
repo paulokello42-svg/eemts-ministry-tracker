@@ -8,8 +8,12 @@
         "php": ">=8.1"
     },
     "require-dev": {
+        "brain/monkey": "^2.6",
+        "dealerdirect/phpcodesniffer-composer-installer": "^1",
+        "phpstan/phpstan": "^2",
         "phpunit/phpunit": "^10.5",
-        "brain/monkey": "^2.6"
+        "szepeviktor/phpstan-wordpress": "^2",
+        "wp-coding-standards/wpcs": "^3"
     },
     "autoload-dev": {
         "psr-4": {
@@ -22,14 +26,21 @@
             "php": "8.1.0"
         },
         "sort-packages": true,
-        "optimize-autoloader": false
+        "optimize-autoloader": false,
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true
+        }
     },
     "scripts": {
         "test": "phpunit",
-        "build:zip": "@php bin/build-plugin-zip.php"
+        "build:zip": "@php bin/build-plugin-zip.php",
+        "analyse": "phpstan analyse --memory-limit=2G",
+        "lint:php": "@php bin/phpcs-baseline.php"
     },
     "scripts-descriptions": {
         "test": "Run the PHPUnit + Brain Monkey unit test suite.",
-        "build:zip": "Build the production plugin ZIP into dist/ (excludes tests, vendor and all dev tooling)."
+        "build:zip": "Build the production plugin ZIP into dist/ (excludes tests, vendor and all dev tooling).",
+        "analyse": "PHPStan level 5 with WordPress stubs (phpstan.neon.dist + phpstan-baseline.neon).",
+        "lint:php": "PHPCS WordPress security and database sniffs; fails on findings beyond phpcs-baseline.json."
     }
 }

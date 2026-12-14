@@ -128,7 +128,7 @@ Dark-mode tints for the React-only tinted badges (`frontend/src/styles.css`: the
 
 React form fields and alerts (`frontend/src/ui/`, matching the portal's modal fields and `.alert-*` overrides):
 
-* Controls: `#ffffff` on `--ee-border`, `--ee-text` text; focus keeps the `--ee-border` border with no shadow (§3B.2). Dark: `#0f172a` on `#253452` with `#f1f5f9` text, focus border `#3b4d70`. Invalid border `rgba(194, 32, 38, 0.55)`; the select chevron and invalid icon are inline SVGs in `#343a40` / `#cbd5e1` (dark) and `#c22026`.
+* Controls: `#ffffff` on `--ee-border`, `--ee-text` text; focus keeps the `--ee-border` border; keyboard focus (`:focus-visible`) adds a neutral 2px `--ee-muted` ring for 3:1 contrast (§3B.2, 6.9.6). Dark: `#0f172a` on `#253452` with `#f1f5f9` text, focus border `#3b4d70`. Invalid border `rgba(194, 32, 38, 0.55)`; the select chevron and invalid icon are inline SVGs in `#343a40` / `#cbd5e1` (dark) and `#c22026`.
 * Danger buttons: solid `#c22026`; outline `#ffffff`→`#fdf6f6` on `#f2c2c4` with `--ee-danger` text, filling `#c22026` on hover (dark `#2a1518` on `#5c2328` with `#f5a3a7` text).
 * Success alert: `--ee-muted-green-soft` on `#b7d2ce` with `#34635c` text; dark `#14272a` on `#253452` with `#9fd0c7` text.
 
@@ -165,7 +165,7 @@ Pressed buttons scale to `0.975`, with no motion under `prefers-reduced-motion`.
 
 - a `999px` radius (stadium pills);
 - `3px` accent stripes on cards or rows;
-- a blue focus border or outline. Focus keeps the neutral border (`#b4bec8`, `box-shadow: 0 2px 8px rgba(16, 24, 40, 0.06)`, `outline: none`).
+- a blue focus border or outline. Focus keeps the neutral border (`outline: none`); keyboard focus on fields shows a neutral 2px `--ee-muted` ring (`box-shadow: 0 0 0 2px var(--ee-muted)`), never blue (6.9.6, WCAG 1.4.11).
 
 ## 5. Buttons
 

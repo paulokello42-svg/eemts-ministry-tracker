@@ -136,8 +136,72 @@ class ReactScreens {
 	}
 
 	/** <script type="module"> for the React bundle. Always printed (see style_tag()). */
-	public static function script_tag(): string {
-		return '<script type="module" src="' . esc_url( self::asset_url( self::JS_FILE ) ) . '"></script>' . "\n";
+	public static function script_tag( string $nonce = '' ): string {
+		$nonce_attr = '' !== $nonce ? ' nonce="' . esc_attr( $nonce ) . '"' : '';
+		return '<script type="module"' . $nonce_attr . ' src="' . esc_url( self::asset_url( self::JS_FILE ) ) . '"></script>' . "\n";
+	}
+
+	/** Per-request nonce for the portal shell's own <script> tags (6.9.6, audit P2-3). */
+	public static function csp_nonce(): string {
+		static $nonce = '';
+		if ( '' === $nonce ) {
+			$nonce = rtrim( strtr( base64_encode( random_bytes( 18 ) ), '+/', '-_' ), '=' );
+		}
+		return $nonce;
+	}
+
+	/** scheme://host[:port] of a URL, or '' for a relative or unusable one. */
+	public static function url_origin( string $url ): string {
+		$parts = parse_url( trim( $url ) );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) || ! in_array( strtolower( (string) ( $parts['scheme'] ?? '' ) ), [ 'http', 'https' ], true ) ) {
+			return '';
+		}
+		return strtolower( $parts['scheme'] . '://' . $parts['host'] ) . ( isset( $parts['port'] ) ? ':' . (int) $parts['port'] : '' );
+	}
+
+	/**
+	 * Content-Security-Policy for the portal shell (6.9.6, audit P2-3). Scripts run only from this
+	 * site, the plugin's asset host, Chart.js on jsDelivr (also pinned by SRI) and Google Sign-In;
+	 * inline scripts need the nonce. Images and network calls are limited to the hosts the portal
+	 * uses. Styles stay open: the React screens and legacy islands set many inline styles.
+	 *
+	 * @param list<string> $image_urls Admin-configured brand images (logos, favicon, app icon).
+	 */
+	public static function content_security_policy( string $nonce, array $image_urls = [], string $rest_url = '' ): string {
+		$plugin_origin = self::url_origin( EEMTS_PLUGIN_URL );
+		$rest_origin   = self::url_origin( $rest_url );
+
+		$script = [ "'self'", "'nonce-{$nonce}'", 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/', 'https://accounts.google.com/gsi/client' ];
+		$img    = [ "'self'", 'data:', 'blob:', 'https://flagcdn.com', 'https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/', 'https://drive.google.com', 'https://*.googleusercontent.com' ];
+		$connect = [ "'self'", 'https://accounts.google.com/gsi/' ];
+		if ( '' !== $plugin_origin ) {
+			$script[] = $plugin_origin;
+			$img[]    = $plugin_origin;
+		}
+		if ( '' !== $rest_origin ) {
+			$connect[] = $rest_origin;
+			$img[]     = $rest_origin; // story photos come from GET /media/{id}
+		}
+		foreach ( $image_urls as $u ) {
+			$o = self::url_origin( (string) $u );
+			if ( '' !== $o ) {
+				$img[] = $o;
+			}
+		}
+
+		$directives = [
+			'script-src'      => array_values( array_unique( $script ) ),
+			'img-src'         => array_values( array_unique( $img ) ),
+			'connect-src'     => array_values( array_unique( $connect ) ),
+			'frame-ancestors' => [ "'self'" ],
+			'object-src'      => [ "'none'" ],
+			'base-uri'        => [ "'self'" ],
+		];
+		$out = [];
+		foreach ( $directives as $name => $sources ) {
+			$out[] = $name . ' ' . implode( ' ', $sources );
+		}
+		return implode( '; ', $out );
 	}
 
 	/**

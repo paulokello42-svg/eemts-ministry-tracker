@@ -15,6 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( ! defined( 'DONOTCACHEPAGE' ) ) {
 	define( 'DONOTCACHEPAGE', true );
 }
+$eemts_csp_nonce = \EEMTS\Frontend\ReactScreens::csp_nonce();
 if ( ! headers_sent() ) {
 	if ( function_exists( 'nocache_headers' ) ) {
 		nocache_headers();
@@ -23,7 +24,18 @@ if ( ! headers_sent() ) {
 	header( 'X-Frame-Options: SAMEORIGIN' );
 	header( 'Referrer-Policy: strict-origin-when-cross-origin' );
 	header( 'Permissions-Policy: camera=(self), microphone=(self), geolocation=()' );
-	header( "Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'" );
+	header(
+		'Content-Security-Policy: ' . \EEMTS\Frontend\ReactScreens::content_security_policy(
+			$eemts_csp_nonce,
+			[
+				(string) get_option( 'eemts_brand_logo_color', '' ),
+				(string) get_option( 'eemts_brand_logo_white', '' ),
+				(string) get_option( 'eemts_brand_favicon', '' ),
+				(string) get_option( 'eemts_brand_app_icon', '' ),
+			],
+			(string) rest_url( 'eemts/v1' )
+		)
+	);
 	if ( is_ssl() || ( isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) && 'https' === strtolower( trim( (string) $_SERVER['HTTP_X_FORWARDED_PROTO'] ) ) ) ) {
 		header( 'Strict-Transport-Security: max-age=31536000; includeSubDomains' );
 	}
@@ -85,7 +97,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	<link rel="manifest" href="<?php echo esc_url( add_query_arg( 'eemts_pwa', 'manifest', home_url( '/' ) ) ); ?>">
 	<link rel="icon" href="<?php echo esc_url( $favicon_url !== '' ? $favicon_url : $default_svg_favicon ); ?>">
 	<link rel="apple-touch-icon" href="<?php echo esc_url( $app_icon_url !== '' ? $app_icon_url : ( $favicon_url !== '' ? $favicon_url : EEMTS_PLUGIN_URL . 'assets/icons/eemts-icon-192.png' ) ); ?>">
-	<script>
+	<script nonce="<?php echo esc_attr( $eemts_csp_nonce ); ?>">
 		// Before first paint: the portal language the user chose (i18n.js keeps it in eemts_locale) sets the
 		// page direction immediately, so Arabic never flashes a left-to-right layout.
 		(function () {
@@ -105,7 +117,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 	<link href="<?php echo esc_url( \EEMTS\Frontend\ReactScreens::asset_url( 'assets/css/eemts-portal.min.css' ) ); ?>" rel="stylesheet">
 	<?php echo \EEMTS\Frontend\ReactScreens::style_tag(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_url(); '' unless a React screen is enabled. ?>
-	<script>
+	<script nonce="<?php echo esc_attr( $eemts_csp_nonce ); ?>">
 		(function(){
 			try {
 				var saved = localStorage.getItem('eemts_theme');
@@ -220,6 +232,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 			orgName: <?php echo wp_json_encode( $org_name ); ?>,
 			googleWorkspaceClientId: <?php echo wp_json_encode( trim( (string) get_option( 'eemts_google_workspace_client_id', '' ) ) ); ?>,
 			pwaSwUrl: <?php echo wp_json_encode( add_query_arg( 'eemts_pwa', 'sw', home_url( '/' ) ) ); ?>,
+			maxUploadBytes: <?php echo (int) ( function_exists( 'wp_max_upload_size' ) ? wp_max_upload_size() : 0 ); ?>,
 			chartJs: {
 				url: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
 				integrity: 'sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4'
@@ -368,6 +381,6 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</footer>
 
 	<!-- Unified ES-Module React Entry (includes native TypeScript runtime; zero legacy <script> tags) -->
-	<?php echo \EEMTS\Frontend\ReactScreens::script_tag(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_url(). ?>
+	<?php echo \EEMTS\Frontend\ReactScreens::script_tag( $eemts_csp_nonce ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_url(). ?>
 </body>
 </html>

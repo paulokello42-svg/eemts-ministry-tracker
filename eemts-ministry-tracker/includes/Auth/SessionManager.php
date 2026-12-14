@@ -294,7 +294,7 @@ class SessionManager {
 	 * Builds reliable RFC-compliant email headers using configured Sender Name & Email
 	 * so shared hosts / Gmail do not silently reject default wordpress@domain messages.
 	 *
-	 * @return array<int, string>
+	 * @return array<string, mixed> SmtpMailer::send() result (sent, error, ...).
 	 */
 	public static function deliver_email( string $to, string $subject, string $html_body, bool $capture_debug = false, string $purpose = 'welcome', string $alt_text = '' ): array {
 		EmailTemplate::set_recipient_context( $to );

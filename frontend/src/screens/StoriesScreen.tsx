@@ -100,17 +100,26 @@ const StoryCard = memo(function StoryCard({ story, index, scope, onKind, onStar,
 							</button>
 							{date && <span className="eemts-ui-small tw-text-eemts-muted eemts-tabular tw-ms-1">{date}</span>}
 						</div>
-						<button
-							type="button"
-							className={`eemts-gov-star-btn${featured ? ' is-featured' : ''}`}
-							title={featured ? 'Featured Story (Click to unpin)' : 'Pin as Featured Story'}
-							aria-label={featured ? 'Unpin featured story' : 'Pin as featured story'}
-							aria-pressed={featured}
-							disabled={starBusy}
-							onClick={onStar}
-						>
-							★
-						</button>
+						{scope.canEdit ? (
+							<button
+								type="button"
+								className={`eemts-gov-star-btn${featured ? ' is-featured' : ''}`}
+								title={featured ? 'Featured Story (Click to unpin)' : 'Pin as Featured Story'}
+								aria-label={featured ? 'Unpin featured story' : 'Pin as featured story'}
+								aria-pressed={featured}
+								disabled={starBusy}
+								onClick={onStar}
+							>
+								★
+							</button>
+						) : (
+							// 6.9.6: only the scope's managers can feature stories; others just see the mark.
+							featured && (
+								<span className="eemts-gov-star-btn is-featured" role="img" aria-label="Featured story" title="Featured Story">
+									★
+								</span>
+							)
+						)}
 					</div>
 					<h6 className="eemts-card-title tw-mb-1" translate="no">{String(story.storyTitle || story.hostChurch || story.recordCode)}</h6>
 					<div className="eemts-card-sub tw-mb-1">

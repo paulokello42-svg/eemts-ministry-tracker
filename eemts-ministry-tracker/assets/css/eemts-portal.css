@@ -3328,7 +3328,7 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 .eemts-portal-body textarea:focus-visible {
 	border-color: var(--ee-border) !important;
 	outline: none !important;
-	box-shadow: 0 0 0 3px rgba(123, 133, 139, 0.28) !important;
+	box-shadow: 0 0 0 2px var(--ee-muted) !important; /* 6.9.6: solid ring, >= 3:1 (WCAG 1.4.11) in light and dark */
 }
 
 .eemts-btn-primary:active,
@@ -4314,7 +4314,7 @@ html[data-eemts-theme="dark"] .eemts-btn-outline:hover {
 .eemts-portal-body textarea:focus-visible {
 	outline: none !important;
 	border-color: var(--ee-border) !important;
-	box-shadow: 0 0 0 3px rgba(123, 133, 139, 0.28) !important;
+	box-shadow: 0 0 0 2px var(--ee-muted) !important; /* 6.9.6: solid ring, >= 3:1 (WCAG 1.4.11) in light and dark */
 }
 
 @media (max-width: 767.98px) {

@@ -35,6 +35,7 @@ We collect only the personal and ministry data necessary to verify affiliated us
 - **Ministry Activity Records:** Training workshops/clinics, local church implementation details, local coordinator contact information (name, phone, email), material allocations, restock requests, and annual National Director strategic plans.
 - **Testimonies & Media:** Written impact stories, photographs, optional testimony videos, and timestamped Child Safeguarding & Media Consent confirmations.
 - **Security & Telemetry Logs:** Audit logs of sign-ins, approvals, and administrative updates (`wp_eemts_audit_logs`), plus EEMTS-only error and performance telemetry (`wp_eemts_system_logs`, auto-pruned after 30 days).
+- **How Long Logs Are Kept (6.9.6+):** audit logs are deleted after 365 days, email logs (recipients, subjects and message bodies) after 90 days, and portal usage telemetry after 365 days. Your Administrator can change these periods. Machine-translation results contain only interface text.
 
 ### 3.2 How We Use This Information
 - Authenticate affiliated leaders securely via Welcome Setup links, 4-digit Login PINs, and Authenticator App two-step verification (2FA). 2FA is required for System Administrators, Global and Continent roles, and anyone who can manage users, and optional for everyone else.

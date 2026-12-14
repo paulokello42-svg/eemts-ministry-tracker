@@ -69,6 +69,10 @@ export interface LegacyState {
 	hasLoadedData?: boolean;
 	/** Why the last workspace load failed with no cached copy to show ('' once data loads). */
 	loadError?: string;
+	/** 6.9.6: the /data year window ('' from = every year) and the older years left out of it. */
+	dataWindow?: { from: string; olderYears: string[] };
+	/** 6.9.6: true once the user asked for every year (window=all). */
+	loadAllYears?: boolean;
 	[key: string]: unknown;
 }
 

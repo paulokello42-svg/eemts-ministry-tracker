@@ -59,8 +59,10 @@ class RestRoutes {
 
 	public static function init(): void {
 		add_filter( 'rest_authentication_errors', [ __CLASS__, 'allow_otp_session_rest_auth' ], 120 );
+		add_filter( 'rest_pre_dispatch', [ __CLASS__, 'unpack_multipart_payload' ], 4, 3 );
 		add_filter( 'rest_pre_dispatch', [ __CLASS__, 'enforce_csrf' ], 5, 3 );
 		add_filter( 'rest_pre_dispatch', [ __CLASS__, 'enforce_mfa_enrolment' ], 6, 3 );
+		add_filter( 'rest_pre_dispatch', [ __CLASS__, 'enforce_user_rate_limits' ], 7, 3 );
 		add_filter( 'rest_post_dispatch', [ __CLASS__, 'bump_data_version_after_write' ], 20, 3 );
 		add_action( 'rest_api_init', [ __CLASS__, 'register_routes' ] );
 	}
@@ -118,6 +120,81 @@ class RestRoutes {
 			'Your role requires two-step verification. Finish setting up your Authenticator App to continue.',
 			[ 'status' => 403 ]
 		);
+	}
+
+	/**
+	 * 6.9.6 (P2-2): per-user limits for expensive or abusable signed-in routes.
+	 * Each rule: [method, route regex, max requests, window seconds]. The first
+	 * matching rule wins; the last rule is the generic write ceiling.
+	 */
+	public const USER_RATE_LIMITS = [
+		'translate'   => [ 'POST', '#^/eemts/v1/translate$#', 120, 600 ],
+		'story_save'  => [ 'POST', '#^/eemts/v1/stories/(workshop|implementation)/[A-Za-z0-9\-_]+$#', 60, 3600 ],
+		'drive_sync'  => [ 'POST', '#^/eemts/v1/stories/(workshop|implementation)/[A-Za-z0-9\-_]+/sync-drive$#', 20, 3600 ],
+		'drive_all'   => [ 'POST', '#^/eemts/v1/stories/sync-all-drive$#', 3, 3600 ],
+		'bug_report'  => [ 'POST', '#^/eemts/v1/support/bug-report$#', 10, 3600 ],
+		'write'       => [ 'WRITE', '#^/eemts/v1/(?!telemetry/|logs/client$|auth/heartbeat$)#', 300, 300 ],
+	];
+
+	/**
+	 * Which rate-limit rule applies to a request, or '' for none.
+	 */
+	public static function rate_limit_rule_for( string $method, string $route ): string {
+		$method = strtoupper( $method );
+		foreach ( self::USER_RATE_LIMITS as $name => $rule ) {
+			$rule_method = $rule[0];
+			$is_write    = in_array( $method, [ 'POST', 'PUT', 'PATCH', 'DELETE' ], true );
+			if ( 'WRITE' === $rule_method ? ! $is_write : $rule_method !== $method ) {
+				continue;
+			}
+			if ( preg_match( $rule[1], $route ) ) {
+				return (string) $name;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Fixed-window per-user limiter (keyed by signed-in email, else client IP).
+	 * Returns 429, which the offline queue treats as retryable.
+	 *
+	 * @param mixed            $result
+	 * @param \WP_REST_Server  $server
+	 * @param \WP_REST_Request $request
+	 * @return mixed
+	 */
+	public static function enforce_user_rate_limits( $result, $server, $request ) {
+		if ( null !== $result || ! ( $request instanceof \WP_REST_Request ) ) {
+			return $result;
+		}
+		$route = (string) $request->get_route();
+		if ( strpos( $route, '/eemts/v1/' ) !== 0 || in_array( $route, self::CSRF_EXEMPT_ROUTES, true ) ) {
+			return $result;
+		}
+		$name = self::rate_limit_rule_for( (string) $request->get_method(), $route );
+		if ( '' === $name ) {
+			return $result;
+		}
+		[ , , $max, $window ] = self::USER_RATE_LIMITS[ $name ];
+		$max = (int) apply_filters( 'eemts_user_rate_limit', (int) $max, $name );
+		if ( $max <= 0 ) {
+			return $result;
+		}
+		$who    = SessionManager::get_current_email();
+		$who    = '' !== $who ? 'u:' . strtolower( $who ) : 'ip:' . SessionManager::client_ip();
+		$bucket = (int) floor( time() / $window );
+		$key    = 'eemts_url_' . $name . '_' . md5( $who ) . '_' . $bucket;
+		$count  = (int) get_transient( $key );
+		if ( $count >= $max ) {
+			$retry = max( 1, ( $bucket + 1 ) * $window - time() );
+			return new \WP_Error(
+				'eemts_rate_limited',
+				'Too many requests. Please wait a moment and try again.',
+				[ 'status' => 429, 'retryAfter' => $retry ]
+			);
+		}
+		set_transient( $key, $count + 1, $window );
+		return $result;
 	}
 
 	/**
@@ -1521,71 +1598,108 @@ class RestRoutes {
 		$w_table = $wpdb->prefix . 'eemts_workshops';
 		$i_table = $wpdb->prefix . 'eemts_implementations';
 		$s_table = $wpdb->prefix . 'eemts_stories';
+		$z_table = $wpdb->prefix . 'eemts_zones';
+		$l_table = $wpdb->prefix . 'eemts_program_levels';
 
 		if ( empty( $allowed_nations ) ) {
 			return new \WP_REST_Response( [ 'workshops' => [], 'implementations' => [] ], 200 );
 		}
 
+		// 6.9.6 (audit P2-7): filter, window and page in SQL, and read only the columns the portal uses.
+		$window_from  = self::data_window_from( $request );
 		$placeholders = implode( ',', array_fill( 0, count( $allowed_nations ), '%s' ) );
-		$z_table      = $wpdb->prefix . 'eemts_zones';
-		$l_table      = $wpdb->prefix . 'eemts_program_levels';
-		$w_sql        = "SELECT w.*, n.name AS nation_name, COALESCE(z.name, '') AS zone_name, p.name AS program_name, p.code_prefix AS program_prefix, p.category AS program_category
-						 FROM {$w_table} w
+
+		$w_where  = "FROM {$w_table} w
 						 LEFT JOIN {$n_table} n ON w.nation_id = n.id
-						 LEFT JOIN {$z_table} z ON w.zone_id = z.id
+						 WHERE n.name IN ({$placeholders})" . ( $program_id > 0 ? ' AND w.program_id = %d' : '' );
+		$w_params = $program_id > 0 ? array_merge( $allowed_nations, [ $program_id ] ) : $allowed_nations;
+		$i_where  = "FROM {$i_table} i
+						 LEFT JOIN {$n_table} n ON i.nation_id = n.id
+						 WHERE n.name IN ({$placeholders})" . ( $program_id > 0 ? ' AND i.program_id = %d' : '' );
+		$i_params = $w_params;
+		if ( '' !== $window_from ) {
+			// Older records stay out only when they are finished; anything still open is always loaded.
+			$w_where   .= " AND ( w.start_date IS NULL OR w.start_date >= %s OR w.status NOT IN ('Completed', 'Cancelled') )";
+			$w_params[] = $window_from;
+			$i_where   .= " AND ( i.start_date IS NULL OR i.start_date >= %s OR i.grad_date >= %s OR i.status NOT IN ('Graduated', 'Halted', 'Cancelled', 'Completed') )";
+			$i_params[] = $window_from;
+			$i_params[] = $window_from;
+		}
+
+		$page     = max( 1, (int) $request->get_param( 'page' ) );
+		$per_page = (int) $request->get_param( 'per_page' );
+		$limit    = '';
+		if ( $per_page > 0 ) {
+			$per_page = min( 250, max( 10, $per_page ) );
+			$limit    = sprintf( ' LIMIT %d OFFSET %d', $per_page, ( $page - 1 ) * $per_page );
+		}
+
+		$w_cols = 'w.code, w.program_id, w.zone_id, w.church_id, w.start_date, w.end_date, w.host, w.location, w.churches,
+				   w.participants_count, w.language, w.status, w.tb_used, w.ab_used, w.ab_impl, w.cancel_reason,
+				   w.custom_data_json, w.comms_archived, w.created_by_email';
+		$i_cols = 'i.code, i.program_id, i.zone_id, i.church_id, i.church, i.location, i.coord_name, i.coord_phone, i.coord_email,
+				   i.semester, i.source_workshop_code, i.curriculum_level_id, i.language, i.status, i.start_date, i.grad_date,
+				   i.target_participants, i.enrolled_participants, i.grad_participants, i.materials_issued, i.materials_used,
+				   i.continuing, i.reason_text, i.custom_data_json, i.comms_archived, i.created_by_email';
+
+		$w_join = str_replace(
+			"WHERE n.name IN",
+			"LEFT JOIN {$z_table} z ON w.zone_id = z.id
 						 LEFT JOIN {$p_table} p ON w.program_id = p.id
-						 WHERE n.name IN ({$placeholders})";
-		$w_params     = $allowed_nations;
+						 WHERE n.name IN",
+			$w_where
+		);
+		$i_join = str_replace(
+			"WHERE n.name IN",
+			"LEFT JOIN {$z_table} z ON i.zone_id = z.id
+						 LEFT JOIN {$p_table} p ON i.program_id = p.id
+						 LEFT JOIN {$l_table} lv ON i.curriculum_level_id = lv.id
+						 WHERE n.name IN",
+			$i_where
+		);
 
-		if ( $program_id > 0 ) {
-			$w_sql     .= ' AND w.program_id = %d';
-			$w_params[] = $program_id;
-		}
-		$w_sql .= ' ORDER BY w.id DESC';
-
-		$workshops = $wpdb->get_results( $wpdb->prepare( $w_sql, ...$w_params ) );
-
-		$i_sql    = "SELECT i.*, n.name AS nation_name, COALESCE(z.name, '') AS zone_name, p.name AS program_name, p.code_prefix AS program_prefix, p.category AS program_category, COALESCE(lv.level_name, '') AS level_name
-					 FROM {$i_table} i
-					 LEFT JOIN {$n_table} n ON i.nation_id = n.id
-					 LEFT JOIN {$z_table} z ON i.zone_id = z.id
-					 LEFT JOIN {$p_table} p ON i.program_id = p.id
-					 LEFT JOIN {$l_table} lv ON i.curriculum_level_id = lv.id
-					 WHERE n.name IN ({$placeholders})";
-		$i_params = $allowed_nations;
-
-		if ( $program_id > 0 ) {
-			$i_sql     .= ' AND i.program_id = %d';
-			$i_params[] = $program_id;
-		}
-		$i_sql .= ' ORDER BY i.id DESC';
-
-		$impls = $wpdb->get_results( $wpdb->prepare( $i_sql, ...$i_params ) );
-
-		// Count stories only for records inside the caller's nations (was a full-table GROUP BY on every load).
-		$story_counts = [];
-		$s_rows       = $wpdb->get_results(
+		$workshops = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT s.record_type, s.record_code, COUNT(s.id) AS cnt
-				 FROM {$s_table} s
-				 INNER JOIN {$w_table} w ON s.record_type = 'workshop' AND s.record_code = w.code
-				 INNER JOIN {$n_table} n ON w.nation_id = n.id
-				 WHERE n.name IN ({$placeholders})
-				 GROUP BY s.record_type, s.record_code
-				 UNION ALL
-				 SELECT s.record_type, s.record_code, COUNT(s.id) AS cnt
-				 FROM {$s_table} s
-				 INNER JOIN {$i_table} i ON s.record_type = 'implementation' AND s.record_code = i.code
-				 INNER JOIN {$n_table} n ON i.nation_id = n.id
-				 WHERE n.name IN ({$placeholders})
-				 GROUP BY s.record_type, s.record_code",
-				...array_merge( $allowed_nations, $allowed_nations )
+				"SELECT {$w_cols}, n.name AS nation_name, COALESCE(z.name, '') AS zone_name, p.name AS program_name, p.code_prefix AS program_prefix, p.category AS program_category
+				 {$w_join} ORDER BY w.id DESC{$limit}",
+				...$w_params
 			)
 		);
-		foreach ( (array) $s_rows as $sr ) {
-			$story_counts[ $sr->record_type . ':' . $sr->record_code ] = (int) $sr->cnt;
+		$impls = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT {$i_cols}, n.name AS nation_name, COALESCE(z.name, '') AS zone_name, p.name AS program_name, p.code_prefix AS program_prefix, p.category AS program_category, COALESCE(lv.level_name, '') AS level_name
+				 {$i_join} ORDER BY i.id DESC{$limit}",
+				...$i_params
+			)
+		);
+
+		if ( $per_page > 0 ) {
+			$ws_total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) {$w_where}", ...$w_params ) );
+			$im_total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) {$i_where}", ...$i_params ) );
+		} else {
+			$ws_total = count( (array) $workshops );
+			$im_total = count( (array) $impls );
 		}
 
+		// Story counts only for the records being returned.
+		$story_counts = [];
+		$codes        = array_merge(
+			array_map( static fn ( $r ): string => (string) $r->code, (array) $workshops ),
+			array_map( static fn ( $r ): string => (string) $r->code, (array) $impls )
+		);
+		foreach ( array_chunk( array_values( array_unique( array_filter( $codes ) ) ), 500 ) as $code_chunk ) {
+			$s_rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT record_type, record_code, COUNT(id) AS cnt FROM {$s_table}
+					 WHERE record_code IN (" . implode( ',', array_fill( 0, count( $code_chunk ), '%s' ) ) . ')
+					 GROUP BY record_type, record_code',
+					...$code_chunk
+				)
+			);
+			foreach ( (array) $s_rows as $sr ) {
+				$story_counts[ $sr->record_type . ':' . $sr->record_code ] = (int) $sr->cnt;
+			}
+		}
 		$ws_out = array_map( static function ( $r ) use ( $story_counts ): array {
 			$sc   = $story_counts[ 'workshop:' . $r->code ] ?? 0;
 			$meta = json_decode( (string) $r->custom_data_json, true ) ?: [];
@@ -1667,43 +1781,64 @@ class RestRoutes {
 			];
 		}, (array) $impls );
 
-		$page     = max( 1, (int) $request->get_param( 'page' ) );
-		$per_page = (int) $request->get_param( 'per_page' );
-		$ws_total = count( $ws_out );
-		$im_total = count( $impl_out );
-
+		// Month rollups over the whole windowed scope, not just this page.
 		$monthly_rollups = array_fill( 0, 12, [ 'trained' => 0, 'churches' => 0, 'reached' => 0, 'classes' => 0 ] );
-		foreach ( $ws_out as $w_item ) {
-			if ( 'Completed' === $w_item['status'] && strlen( $w_item['startDate'] ) >= 7 ) {
-				$m_idx = (int) substr( $w_item['startDate'], 5, 2 ) - 1;
-				if ( $m_idx >= 0 && $m_idx < 12 ) {
-					$monthly_rollups[ $m_idx ]['trained']  += (int) $w_item['participants'];
-					$monthly_rollups[ $m_idx ]['churches'] += (int) $w_item['churches'];
-				}
+		$w_months        = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT MONTH(w.start_date) AS m, SUM(w.participants_count) AS trained, SUM(w.churches) AS churches
+				 {$w_where} AND w.status = 'Completed' AND w.start_date IS NOT NULL GROUP BY MONTH(w.start_date)",
+				...$w_params
+			)
+		);
+		foreach ( (array) $w_months as $row ) {
+			$m_idx = (int) $row->m - 1;
+			if ( $m_idx >= 0 && $m_idx < 12 ) {
+				$monthly_rollups[ $m_idx ]['trained']  += (int) $row->trained;
+				$monthly_rollups[ $m_idx ]['churches'] += (int) $row->churches;
 			}
 		}
-		foreach ( $impl_out as $i_item ) {
-			$d_ref = '' !== $i_item['distDate'] ? $i_item['distDate'] : $i_item['startDate'];
-			if ( strlen( $d_ref ) >= 7 ) {
-				$m_idx = (int) substr( $d_ref, 5, 2 ) - 1;
-				if ( $m_idx >= 0 && $m_idx < 12 ) {
-					if ( 'Graduated' === $i_item['status'] ) {
-						$monthly_rollups[ $m_idx ]['reached'] += (int) $i_item['gradChildren'];
-					} elseif ( 'Currently Ongoing' === $i_item['status'] ) {
-						$monthly_rollups[ $m_idx ]['reached'] += (int) $i_item['targetChildren'];
-					}
-					if ( 'Halted' !== $i_item['status'] ) {
-						$monthly_rollups[ $m_idx ]['classes']++;
-					}
-				}
+		$i_months = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT MONTH(COALESCE(i.grad_date, i.start_date)) AS m,
+				        SUM(CASE WHEN i.status = 'Graduated' THEN i.grad_participants WHEN i.status = 'Currently Ongoing' THEN i.target_participants ELSE 0 END) AS reached,
+				        SUM(CASE WHEN i.status <> 'Halted' THEN 1 ELSE 0 END) AS classes
+				 {$i_where} AND COALESCE(i.grad_date, i.start_date) IS NOT NULL GROUP BY MONTH(COALESCE(i.grad_date, i.start_date))",
+				...$i_params
+			)
+		);
+		foreach ( (array) $i_months as $row ) {
+			$m_idx = (int) $row->m - 1;
+			if ( $m_idx >= 0 && $m_idx < 12 ) {
+				$monthly_rollups[ $m_idx ]['reached'] += (int) $row->reached;
+				$monthly_rollups[ $m_idx ]['classes'] += (int) $row->classes;
 			}
 		}
 
-		if ( $per_page > 0 ) {
-			$per_page = min( 250, max( 10, $per_page ) );
-			$offset   = ( $page - 1 ) * $per_page;
-			$ws_out   = array_slice( $ws_out, $offset, $per_page );
-			$impl_out = array_slice( $impl_out, $offset, $per_page );
+		// Years with finished records outside the window, so the year filter can offer them.
+		$older_years = [];
+		if ( '' !== $window_from ) {
+			$older_years = array_map(
+				'strval',
+				(array) $wpdb->get_col(
+					$wpdb->prepare(
+						"SELECT DISTINCT YEAR(w.start_date) AS y FROM {$w_table} w LEFT JOIN {$n_table} n ON w.nation_id = n.id
+						 WHERE n.name IN ({$placeholders})" . ( $program_id > 0 ? ' AND w.program_id = %d' : '' ) . " AND w.start_date < %s AND w.status IN ('Completed', 'Cancelled')
+						 UNION
+						 SELECT DISTINCT YEAR(COALESCE(i.start_date, i.grad_date)) AS y FROM {$i_table} i LEFT JOIN {$n_table} n ON i.nation_id = n.id
+						 WHERE n.name IN ({$placeholders})" . ( $program_id > 0 ? ' AND i.program_id = %d' : '' ) . " AND i.start_date < %s AND ( i.grad_date IS NULL OR i.grad_date < %s ) AND i.status IN ('Graduated', 'Halted', 'Cancelled', 'Completed')
+						 ORDER BY y DESC",
+						...array_merge(
+							$allowed_nations,
+							$program_id > 0 ? [ $program_id ] : [],
+							[ $window_from ],
+							$allowed_nations,
+							$program_id > 0 ? [ $program_id ] : [],
+							[ $window_from, $window_from ]
+						)
+					)
+				)
+			);
+			$older_years = array_values( array_filter( $older_years, static fn ( string $y ): bool => (bool) preg_match( '/^\d{4}$/', $y ) && '0000' !== $y ) );
 		}
 
 		return new \WP_REST_Response( [
@@ -1715,10 +1850,38 @@ class RestRoutes {
 				'workshopsTotal'       => $ws_total,
 				'implementationsTotal' => $im_total,
 			],
+			'window'           => [
+				'from'       => $window_from,
+				'olderYears' => $older_years,
+			],
 			'serverAggregates' => [
 				'monthly' => $monthly_rollups,
 			],
 		], 200 );
+	}
+
+	/** Default /data window in years (6.9.6). Filter `eemts_data_window_years`; 0 loads every year. */
+	public const DATA_WINDOW_YEARS = 5;
+
+	/**
+	 * First date of the /data window ('' = no window). `window=all` loads every year; `from_year=YYYY`
+	 * starts the window at that year; otherwise the window covers the current year and the
+	 * DATA_WINDOW_YEARS - 1 years before it.
+	 */
+	public static function data_window_from( \WP_REST_Request $request ): string {
+		if ( 'all' === strtolower( (string) $request->get_param( 'window' ) ) ) {
+			return '';
+		}
+		$cur_year  = (int) gmdate( 'Y' );
+		$from_year = (int) $request->get_param( 'from_year' );
+		if ( $from_year >= 1900 && $from_year <= $cur_year + 1 ) {
+			return sprintf( '%04d-01-01', $from_year );
+		}
+		$years = (int) apply_filters( 'eemts_data_window_years', self::DATA_WINDOW_YEARS );
+		if ( $years <= 0 ) {
+			return '';
+		}
+		return sprintf( '%04d-01-01', $cur_year - $years + 1 );
 	}
 
 	public static function handle_get_inventory( \WP_REST_Request $request ): \WP_REST_Response {
@@ -2210,37 +2373,35 @@ class RestRoutes {
 	}
 
 	private static function credit_inventory_qty( int $nation_id, int $program_id, string $language, string $mat_type, int $qty ): void {
+		self::upsert_stock_line( $nation_id, $program_id, $language, $mat_type, $qty, true );
+	}
+
+	/**
+	 * DATA INTEGRITY (6.9.6, audit P2-4): writes one stock line in a single atomic statement on the
+	 * `uniq_stock_line` key, so two approvals at the same moment can no longer lose an update or
+	 * create a duplicate line. $add = true adds $qty to the balance; false sets it.
+	 *
+	 * @return int 1 = new line, 2 = existing line changed, 0 = unchanged (MySQL affected rows)
+	 */
+	public static function upsert_stock_line( int $nation_id, int $program_id, string $language, string $mat_type, int $qty, bool $add, bool $floor_zero = false ): int {
 		global $wpdb;
-		$inv_table    = $wpdb->prefix . 'eemts_inventory';
-		$existing_inv = $wpdb->get_row(
+		$inv_table = $wpdb->prefix . 'eemts_inventory';
+		$new_qty   = $add ? 'init_qty + VALUES(init_qty)' : 'VALUES(init_qty)';
+		if ( $floor_zero ) {
+			$new_qty = "GREATEST(0, {$new_qty})";
+			$qty     = max( 0, $qty );
+		}
+		return (int) $wpdb->query(
 			$wpdb->prepare(
-				"SELECT id, init_qty FROM {$inv_table} WHERE nation_id = %d AND program_id = %d AND language = %s AND material_type = %s",
+				"INSERT INTO {$inv_table} (nation_id, program_id, language, material_type, init_qty) VALUES (%d, %d, %s, %s, %d)
+				 ON DUPLICATE KEY UPDATE init_qty = {$new_qty}",
 				$nation_id,
 				$program_id,
 				$language,
-				$mat_type
+				strtoupper( trim( $mat_type ) ),
+				$qty
 			)
 		);
-		if ( $existing_inv ) {
-			$wpdb->update(
-				$inv_table,
-				[ 'init_qty' => (int) $existing_inv->init_qty + $qty ],
-				[ 'id' => (int) $existing_inv->id ],
-				[ '%d' ],
-				[ '%d' ]
-			);
-		} else {
-			$wpdb->insert(
-				$inv_table,
-				[
-					'nation_id'     => $nation_id,
-					'program_id'    => $program_id,
-					'language'      => $language,
-					'material_type' => $mat_type,
-					'init_qty'      => $qty,
-				]
-			);
-		}
 	}
 
 	public static function handle_add_inventory_books( \WP_REST_Request $request ): \WP_REST_Response {
@@ -2541,18 +2702,6 @@ class RestRoutes {
 			$row_data['code'] = $code;
 			$wpdb->insert( $w_table, $row_data );
 			RbacGuard::log_audit( $ctx['email'], $ctx['name'], $ctx['role'], 'CREATE_WORKSHOP', "Created workshop {$code} ({$nation_name})." );
-		}
-
-		if ( $im_church_id > 0 && ( $final_mat_issued > 0 || $final_mat_used > 0 ) ) {
-			self::update_church_book_custody(
-				$im_church_id,
-				(int) $nation_row->id,
-				(int) $prog_row->id,
-				(string) $row_data['language'],
-				'AB',
-				'add' === $mode ? $final_mat_issued : 0,
-				'Graduated' === $status ? $final_mat_used : 0
-			);
 		}
 
 		if ( is_array( $stories ) ) {
@@ -3510,6 +3659,94 @@ class RestRoutes {
 		$st_out_payload = [ 'success' => true, 'code' => $code, 'saved' => $saved ];
 		self::store_idempotency_response( $request, 'stories_' . $type . '_' . $code, $st_out_payload );
 		return new \WP_REST_Response( $st_out_payload, 200 );
+	}
+
+	/**
+	 * 6.9.6 (audit P2-8): story photos and videos can arrive as multipart/form-data instead of base64
+	 * inside JSON. The client sends the usual JSON body as a `payload` field and each file as its own
+	 * part, named by the file entry's `upload` key. This unpacks it before any handler runs, so the
+	 * story, workshop and implementation routes read `stories` exactly as before.
+	 *
+	 * @param mixed            $result
+	 * @param \WP_REST_Server  $server
+	 * @param \WP_REST_Request $request
+	 * @return mixed
+	 */
+	public static function unpack_multipart_payload( $result, $server, $request ) {
+		if ( null !== $result || ! ( $request instanceof \WP_REST_Request ) || 'POST' !== strtoupper( (string) $request->get_method() ) ) {
+			return $result;
+		}
+		if ( strpos( (string) $request->get_route(), '/eemts/v1/' ) !== 0 ) {
+			return $result;
+		}
+		if ( false === stripos( (string) $request->get_header( 'Content-Type' ), 'multipart/form-data' ) ) {
+			return $result;
+		}
+		$payload = $request->get_param( 'payload' );
+		$decoded = is_string( $payload ) ? json_decode( $payload, true ) : null;
+		if ( ! is_array( $decoded ) ) {
+			return $result;
+		}
+		$failed  = [];
+		$decoded = self::attach_upload_parts( $decoded, (array) $request->get_file_params(), $failed );
+		if ( ! empty( $failed ) ) {
+			return new \WP_Error(
+				'eemts_upload_failed',
+				'A photo or video could not be uploaded (it may be larger than this server accepts). Please try a smaller file.',
+				[ 'status' => 413, 'files' => $failed ]
+			);
+		}
+		foreach ( $decoded as $key => $value ) {
+			if ( is_string( $key ) && 'payload' !== $key ) {
+				$request->set_param( $key, $value );
+			}
+		}
+		return $result;
+	}
+
+	/**
+	 * Swaps each story file's `upload` key for the temp path of that uploaded part. A temp path is
+	 * only ever set here: one sent by the client is removed, and LocalMediaStore also refuses any
+	 * path that is not an HTTP upload of this request.
+	 *
+	 * @param array<string, mixed> $body
+	 * @param array<string, mixed> $parts  get_file_params()
+	 * @param list<string>         $failed Receives the names of parts that did not arrive.
+	 * @return array<string, mixed>
+	 */
+	public static function attach_upload_parts( array $body, array $parts, array &$failed = [] ): array {
+		if ( ! is_array( $body['stories'] ?? null ) ) {
+			return $body;
+		}
+		foreach ( $body['stories'] as $si => $st ) {
+			if ( ! is_array( $st ) || ! is_array( $st['files'] ?? null ) ) {
+				continue;
+			}
+			$files = [];
+			foreach ( $st['files'] as $file ) {
+				if ( ! is_array( $file ) ) {
+					continue;
+				}
+				unset( $file['tmp_path'] );
+				$key = isset( $file['upload'] ) ? (string) $file['upload'] : '';
+				unset( $file['upload'] );
+				if ( '' !== $key ) {
+					$part = $parts[ $key ] ?? null;
+					if ( ! is_array( $part ) || (int) ( $part['error'] ?? UPLOAD_ERR_NO_FILE ) !== UPLOAD_ERR_OK || empty( $part['tmp_name'] ) || ! is_string( $part['tmp_name'] ) ) {
+						$failed[] = $key;
+						continue;
+					}
+					$file['tmp_path'] = $part['tmp_name'];
+					if ( empty( $file['filename'] ) ) {
+						$file['filename'] = (string) ( $part['name'] ?? '' );
+					}
+					unset( $file['base64'] );
+				}
+				$files[] = $file;
+			}
+			$body['stories'][ $si ]['files'] = $files;
+		}
+		return $body;
 	}
 
 	public static function handle_delete_story_media( \WP_REST_Request $request ): \WP_REST_Response {
@@ -4865,31 +5102,7 @@ class RestRoutes {
 	}
 
 	private static function credit_or_set_inventory_qty( int $nation_id, int $program_id, string $language, string $mtype, int $qty ): void {
-		global $wpdb;
-		$inv_table = $wpdb->prefix . 'eemts_inventory';
-		$ex_id     = (int) $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT id FROM {$inv_table} WHERE nation_id = %d AND program_id = %d AND language = %s AND material_type = %s",
-				$nation_id,
-				$program_id,
-				$language,
-				$mtype
-			)
-		);
-		if ( $ex_id > 0 ) {
-			$wpdb->update( $inv_table, [ 'init_qty' => $qty ], [ 'id' => $ex_id ], [ '%d' ], [ '%d' ] );
-		} else {
-			$wpdb->insert(
-				$inv_table,
-				[
-					'nation_id'     => $nation_id,
-					'program_id'    => $program_id,
-					'language'      => $language,
-					'material_type' => $mtype,
-					'init_qty'      => $qty,
-				]
-			);
-		}
+		self::upsert_stock_line( $nation_id, $program_id, $language, $mtype, $qty, false );
 	}
 
 	public static function handle_update_nation_programs( \WP_REST_Request $request ): \WP_REST_Response {
@@ -6099,20 +6312,31 @@ class RestRoutes {
 		return new \WP_REST_Response( [ 'deleted' => true ], 200 );
 	}
 
+	/**
+	 * Stars or un-stars a story on a governance scope's Stories Wall.
+	 *
+	 * SECURITY (6.9.6, audit P2-1): only people who manage that scope (can_manage_governance_scope:
+	 * admins, global, the nation's ND or comms, the region's leaders, continental comms/VPs) may change
+	 * it; the scope type is validated, a story can only be starred on a scope it belongs to, and every
+	 * change is audited. Un-starring a story already on the list is always allowed to the scope's
+	 * managers, so stale entries can be cleaned up.
+	 */
 	public static function handle_toggle_featured_story( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
 		$email = SessionManager::get_current_email();
 		$ctx   = RbacGuard::build_context_for_email( $email );
+		if ( isset( $ctx['error'] ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Not authenticated.' ], 401 );
+		}
 		$body  = (array) $request->get_json_params();
 		$stype = sanitize_key( (string) ( $body['scopeType'] ?? '' ) );
 		$skey  = sanitize_text_field( (string) ( $body['scopeKey'] ?? '' ) );
 		$sid   = (int) ( $body['storyId'] ?? 0 );
 
-		$can_star = self::can_manage_governance_scope( $ctx, $stype, $skey )
-			|| ! empty( $ctx['isLeaderOrAbove'] )
-			|| ! empty( $ctx['isComms'] )
-			|| ! empty( $ctx['canEnterRecords'] );
-		if ( ! $can_star || $sid <= 0 ) {
+		if ( ! in_array( $stype, [ 'nation', 'region', 'continent', 'global' ], true ) || '' === $skey || $sid <= 0 ) {
+			return new \WP_REST_Response( [ 'error' => 'Invalid scope or story.' ], 400 );
+		}
+		if ( ! self::can_manage_governance_scope( $ctx, $stype, $skey ) ) {
 			return new \WP_REST_Response( [ 'error' => 'You do not have permission to feature stories in this scope.' ], 403 );
 		}
 
@@ -6130,6 +6354,9 @@ class RestRoutes {
 			$ids  = array_values( array_diff( $ids, [ $sid ] ) );
 			$feat = false;
 		} else {
+			if ( ! self::story_belongs_to_scope( $sid, $stype, $skey ) ) {
+				return new \WP_REST_Response( [ 'error' => 'This story does not belong to this scope.' ], 403 );
+			}
 			$ids[] = $sid;
 			$feat  = true;
 		}
@@ -6146,7 +6373,53 @@ class RestRoutes {
 			] );
 		}
 
+		RbacGuard::log_audit(
+			$email,
+			(string) ( $ctx['name'] ?? '' ),
+			(string) ( $ctx['role'] ?? '' ),
+			$feat ? 'STORY_FEATURED' : 'STORY_UNFEATURED',
+			sprintf( '%s story #%d on the %s scope "%s".', $feat ? 'Featured' : 'Removed featured', $sid, $stype, $skey )
+		);
+
 		return new \WP_REST_Response( [ 'featured' => $feat, 'storyId' => $sid ], 200 );
+	}
+
+	/**
+	 * Whether a story's record lies inside a governance scope (nation, region or continent by name;
+	 * any story for the global scope).
+	 */
+	public static function story_belongs_to_scope( int $story_id, string $scope_type, string $scope_key ): bool {
+		global $wpdb;
+		$p   = $wpdb->prefix;
+		$row = $wpdb->get_row(
+			$wpdb->prepare( "SELECT record_type, record_code FROM {$p}eemts_stories WHERE id = %d LIMIT 1", $story_id ),
+			ARRAY_A
+		);
+		if ( ! is_array( $row ) || '' === (string) ( $row['record_code'] ?? '' ) ) {
+			return false;
+		}
+		if ( 'global' === $scope_type ) {
+			return true;
+		}
+		$is_impl = in_array( strtolower( (string) $row['record_type'] ), [ 'implementation', 'impl' ], true );
+		$table   = $is_impl ? "{$p}eemts_implementations" : "{$p}eemts_workshops";
+		$geo     = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT n.name AS nation, r.name AS region, c.name AS continent
+				 FROM {$table} rec
+				 INNER JOIN {$p}eemts_nations n ON rec.nation_id = n.id
+				 LEFT JOIN {$p}eemts_regions r ON n.region_id = r.id
+				 LEFT JOIN {$p}eemts_continents c ON n.continent_id = c.id
+				 WHERE rec.code = %s LIMIT 1",
+				(string) $row['record_code']
+			),
+			ARRAY_A
+		);
+		if ( ! is_array( $geo ) ) {
+			return false;
+		}
+		$have = strtolower( trim( (string) ( $geo[ $scope_type ] ?? '' ) ) );
+		return '' !== $have && strtolower( trim( $scope_key ) ) === $have;
 	}
 
 	/**

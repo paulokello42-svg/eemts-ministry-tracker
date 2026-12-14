@@ -1,7 +1,9 @@
 # EEMTS continuous integration: every push and pull request to main runs the same gates as a
-# release (see eemts-ministry-tracker/CLAUDE.md): frontend typecheck/build/tests, PHP unit tests,
-# then the self-checking plugin ZIP build. Turn on branch protection for main in the GitHub
-# repository settings and require the "Frontend" and "PHP" checks so only green changes merge.
+# release (see eemts-ministry-tracker/CLAUDE.md): frontend typecheck/lint/build/tests, PHP lint,
+# PHPStan, PHPCS (WordPress security sniffs, baseline-gated), PHP unit tests, the self-checking
+# plugin ZIP build, and a Playwright end-to-end run against WordPress in wp-env. Turn on branch
+# protection for main in the GitHub repository settings and require the "Frontend" and "PHP"
+# checks so only green changes merge.
 name: CI
 
 on:
@@ -33,7 +35,7 @@ jobs:
 
       - run: npm ci
 
-      # Typecheck, production Vite build and Vitest suite.
+      # Typecheck, ESLint, production Vite build and Vitest suite.
       - run: npm run check
 
       - name: Production build marker
@@ -77,6 +79,15 @@ jobs:
       - name: Lint plugin PHP
         run: find eemts-ministry-tracker bin -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
 
+      - name: PHPStan (level 5, WordPress stubs)
+        if: matrix.php == '8.3'
+        run: vendor/bin/phpstan analyse --memory-limit=2G --no-progress
+
+      # Fails only on findings beyond phpcs-baseline.json (see bin/phpcs-baseline.php).
+      - name: PHPCS (WordPress security and database sniffs)
+        if: matrix.php == '8.3'
+        run: php bin/phpcs-baseline.php
+
       - run: vendor/bin/phpunit
 
       # Builds and self-checks the release ZIP (libzip consistency, PclZip-style header walk,
@@ -92,3 +103,39 @@ jobs:
           path: dist/*.zip
           if-no-files-found: error
           retention-days: 30
+
+  # Real browser against real WordPress (audit P2-11): sign in, create a record, offline queue, sign out.
+  # Not yet a required check: make it required once it has passed on main.
+  e2e:
+    name: End-to-end
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+
+      - name: Start WordPress (wp-env)
+        run: |
+          npx wp-env start
+          npx wp-env run cli wp rewrite structure '/%postname%/' --hard
+          npx wp-env run cli wp eval-file wp-content/e2e/setup/setup.php
+
+      - run: npm run e2e
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14

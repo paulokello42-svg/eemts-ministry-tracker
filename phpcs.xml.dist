@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<!--
+	PHPCS for the EEMTS plugin (6.9.6, audit P2-10). Run: composer lint:php
+	Scope: the WordPress Coding Standards sniffs that catch security and database mistakes
+	(escaping, nonces, input sanitising, prepared SQL). Formatting sniffs are not enforced yet.
+-->
+<ruleset name="EEMTS">
+	<description>EEMTS security and database rules from WPCS.</description>
+
+	<file>eemts-ministry-tracker/includes</file>
+	<file>eemts-ministry-tracker/templates</file>
+	<file>eemts-ministry-tracker/eemts-ministry-tracker.php</file>
+	<file>eemts-ministry-tracker/uninstall.php</file>
+
+	<arg name="extensions" value="php"/>
+	<arg name="colors"/>
+	<arg value="sp"/>
+	<arg name="parallel" value="8"/>
+
+	<config name="minimum_wp_version" value="6.2"/>
+	<config name="testVersion" value="8.1-"/>
+
+	<rule ref="WordPress.Security"/>
+	<rule ref="WordPress.DB.PreparedSQL"/>
+	<rule ref="WordPress.DB.PreparedSQLPlaceholders"/>
+	<rule ref="WordPress.DB.RestrictedFunctions"/>
+	<rule ref="WordPress.DB.RestrictedClasses"/>
+	<rule ref="WordPress.PHP.RestrictedPHPFunctions"/>
+	<rule ref="WordPress.PHP.DontExtract"/>
+	<rule ref="WordPress.PHP.DevelopmentFunctions">
+		<!-- error_log is the deliberate last-resort logger when the database is unavailable. -->
+		<exclude name="WordPress.PHP.DevelopmentFunctions.error_log_error_log"/>
+	</rule>
+	<rule ref="WordPress.WP.GlobalVariablesOverride"/>
+	<rule ref="Generic.PHP.BacktickOperator"/>
+	<rule ref="Generic.PHP.DisallowShortOpenTag"/>
+</ruleset>

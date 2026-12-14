@@ -12,18 +12,30 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm run build && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run build && npm run test",
+    "lint": "eslint frontend/src",
+    "e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "dependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@babel/core": "^8.1.7",
+    "@babel/eslint-parser": "^8.1.7",
+    "@babel/preset-react": "^8.1.5",
+    "@babel/preset-typescript": "^8.1.5",
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.66.0",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@wordpress/env": "^12.3.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
     "jsdom": "^31.2.0",
     "tailwindcss": "^3.4.19",
     "typescript": "^7.0.2",

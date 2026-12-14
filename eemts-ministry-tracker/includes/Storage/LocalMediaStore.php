@@ -242,12 +242,28 @@ class LocalMediaStore {
 		return $detected;
 	}
 
+	/** Real size of one incoming story file (multipart temp file, or decoded base64). */
+	public static function incoming_file_size( array $f ): int {
+		$tmp = (string) ( $f['tmp_path'] ?? '' );
+		if ( '' !== $tmp ) {
+			return self::is_php_upload( $tmp ) ? (int) filesize( $tmp ) : 0;
+		}
+		$b64 = (string) ( $f['base64'] ?? '' );
+		return (int) floor( strlen( rtrim( $b64, '=' ) ) * 3 / 4 );
+	}
+
+	/** Only files PHP received in this request may be moved into story storage. */
+	private static function is_php_upload( string $path ): bool {
+		return '' !== $path && is_uploaded_file( $path );
+	}
+
 	public static function save_story_bundle( string $record_type, string $record_code, int $program_id, array $files, array $meta ): array {
 		global $wpdb;
 
+		// 6.9.6: count real bytes, never a size the client states.
 		$total_bytes = 0;
 		foreach ( $files as $f ) {
-			$total_bytes += isset( $f['size'] ) ? (int) $f['size'] : strlen( (string) base64_decode( (string) ( $f['base64'] ?? '' ), true ) );
+			$total_bytes += self::incoming_file_size( is_array( $f ) ? $f : [] );
 		}
 		if ( $total_bytes > self::MAX_BYTES ) {
 			SystemLogger::caution( 'media', "Blocked oversized story upload for {$record_code} (" . round( $total_bytes / 1048576, 2 ) . ' MB)', [ 'record_code' => $record_code, 'bytes' => $total_bytes ] );
@@ -366,18 +382,33 @@ class LocalMediaStore {
 		file_put_contents( trailingslashit( $abs_dir ) . sanitize_file_name( $record_code . '_Story_Context.txt' ), $context_text );
 
 		foreach ( $files as $idx => $f ) {
-			$raw_b64 = (string) ( $f['base64'] ?? '' );
-			if ( $raw_b64 === '' ) {
-				continue;
+			// 6.9.6 (audit P2-8): a multipart upload arrives as a PHP temp file and is moved into place
+			// without loading it into memory. Base64 in JSON still works (offline queue replays).
+			$tmp_path = (string) ( $f['tmp_path'] ?? '' );
+			$binary   = '';
+			if ( '' !== $tmp_path ) {
+				if ( ! self::is_php_upload( $tmp_path ) ) {
+					SystemLogger::caution( 'media', "Ignored a story file on {$record_code} that was not an HTTP upload", [ 'record_code' => $record_code ] );
+					continue;
+				}
+				$sniff = (string) file_get_contents( $tmp_path, false, null, 0, 65536 );
+			} else {
+				$raw_b64 = (string) ( $f['base64'] ?? '' );
+				if ( $raw_b64 === '' ) {
+					continue;
+				}
+				$binary = base64_decode( $raw_b64, true );
+				if ( false === $binary || strlen( $binary ) === 0 ) {
+					continue;
+				}
+				$sniff = $binary;
 			}
-
-			$binary = base64_decode( $raw_b64, true );
-			if ( false === $binary || strlen( $binary ) === 0 ) {
+			if ( '' === $sniff ) {
 				continue;
 			}
 
 			$orig_name = sanitize_file_name( (string) ( $f['filename'] ?? ( 'media_' . ( $idx + 1 ) ) ) );
-			$real_mime = self::detect_safe_mime( $binary, $orig_name );
+			$real_mime = self::detect_safe_mime( $sniff, $orig_name );
 			if ( $real_mime === '' ) {
 				SystemLogger::caution( 'media', "Rejected unsupported or spoofed file upload '{$orig_name}' on {$record_code}", [ 'record_code' => $record_code, 'filename' => $orig_name ] );
 				continue;
@@ -390,7 +421,8 @@ class LocalMediaStore {
 			$dest_path = trailingslashit( $abs_dir ) . $dest_name;
 			$dest_url  = trailingslashit( $base_url ) . $dest_name;
 
-			if ( false !== file_put_contents( $dest_path, $binary ) ) {
+			$stored = '' !== $tmp_path ? move_uploaded_file( $tmp_path, $dest_path ) : ( false !== file_put_contents( $dest_path, $binary ) );
+			if ( $stored ) {
 				$wpdb->insert(
 					$media_table,
 					[
@@ -399,7 +431,7 @@ class LocalMediaStore {
 						'local_path'    => $dest_path,
 						'local_url'     => $dest_url,
 						'mime_type'     => $real_mime,
-						'file_size'     => strlen( $binary ),
+						'file_size'     => '' !== $tmp_path ? (int) filesize( $dest_path ) : strlen( $binary ),
 						'photo_caption' => sanitize_text_field( (string) ( $f['photo_caption'] ?? '' ) ),
 						'is_cover'      => ! empty( $f['is_cover'] ) ? 1 : 0,
 						'backup_status' => 'pending',

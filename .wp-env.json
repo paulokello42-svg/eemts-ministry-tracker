@@ -1,0 +1,11 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/wp-env.json",
+	"phpVersion": "8.1",
+	"plugins": ["./eemts-ministry-tracker"],
+	"mappings": {
+		"wp-content/e2e": "./e2e"
+	},
+	"config": {
+		"WP_DEBUG": false
+	}
+}

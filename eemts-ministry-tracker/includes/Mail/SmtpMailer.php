@@ -417,6 +417,32 @@ class SmtpMailer {
 	 * Background queue processor (runs via WP-Cron every 5 minutes or immediate single-event).
 	 * Processes `queued` items and retries `retrying` items with exponential backoff (5m -> 15m -> 45m).
 	 */
+	/**
+	 * RELIABILITY (6.9.6, audit P2-9): queued or retrying mail that has been due for more than
+	 * $minutes. Any such row means the queue worker is not running often enough, usually because
+	 * WP-Cron only fires on site visits. Shown as a warning in WP Admin → System Health.
+	 *
+	 * @return array{count: int, oldestDueUtc: string}
+	 */
+	public static function stale_queue_summary( int $minutes = 15 ): array {
+		global $wpdb;
+		$ml_table = $wpdb->prefix . 'eemts_mail_logs';
+		$row      = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT COUNT(id) AS cnt, MIN(next_retry_at) AS oldest FROM {$ml_table}
+				 WHERE status IN ('queued', 'retrying') AND attempts < %d
+				   AND next_retry_at IS NOT NULL AND next_retry_at <= %s",
+				self::MAX_RETRY_ATTEMPTS,
+				gmdate( 'Y-m-d H:i:s', time() - max( 1, $minutes ) * 60 )
+			),
+			ARRAY_A
+		);
+		return [
+			'count'        => (int) ( $row['cnt'] ?? 0 ),
+			'oldestDueUtc' => (string) ( $row['oldest'] ?? '' ),
+		];
+	}
+
 	public static function process_queue( int $batch_limit = 20 ): int {
 		global $wpdb;
 		$ml_table = $wpdb->prefix . 'eemts_mail_logs';

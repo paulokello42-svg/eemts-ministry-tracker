@@ -32,7 +32,7 @@ final class InstallerSchemaTest extends TestCase {
 					continue;
 				}
 				if ( preg_match( '/^(?:PRIMARY|UNIQUE|FULLTEXT|SPATIAL)?\s*(?:KEY|INDEX)\b/i', $line ) ) {
-					if ( preg_match( '/\(([^)]+)\)/', $line, $km ) ) {
+					if ( preg_match( '/\((.+)\)\s*$/', $line, $km ) ) { // outer parentheses: keeps prefix lengths like col(191)
 						$key_cols = array_map(
 							static fn ( string $c ): string => trim( preg_replace( '/\(\d+\)$/', '', str_replace( '`', '', trim( $c ) ) ) ?? '' ),
 							explode( ',', $km[1] )

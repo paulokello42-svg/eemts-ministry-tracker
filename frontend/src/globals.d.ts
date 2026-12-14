@@ -217,6 +217,8 @@ declare global {
 			portalTitle?: string;
 			orgName?: string;
 			googleWorkspaceClientId?: string;
+			/** wp_max_upload_size(): the largest multipart upload the server accepts (6.9.6). */
+			maxUploadBytes?: number;
 			chartJs?: { url: string; integrity?: string };
 			react?: { screens: string[]; available: boolean };
 		};
