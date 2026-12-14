@@ -419,7 +419,11 @@ export function createStoriesRuntime(): StoriesRuntime {
 			});
 			if (handled) return;
 		}
-		window.EEMTS_UI?.toast('Story Studio is loading — please try again.', 'info');
+		window.EEMTS_UI?.toast('Story Studio could not open. Reload the portal and try again; your saved and queued work is kept.', 'danger', 9000, {
+			actionLabel: 'Reload',
+			onAction: () => { if (typeof window.EEMTS_recoverReload === 'function') window.EEMTS_recoverReload(); else window.location.reload(); },
+			dedupeKey: 'eemts-form-failed',
+		});
 	}
 
 	return { openStoryManager, getArchetypes, getSubjectRoles, findArchetype, startVoiceDictation, renderMultiplicationChainVisual, evaluateVitality };

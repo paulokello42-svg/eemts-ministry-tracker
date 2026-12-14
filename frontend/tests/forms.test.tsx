@@ -356,7 +356,7 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 		expect(dialog()).not.toBeNull();
 	});
 
-	it('falls back to the legacy modal with the same request when the form crashes', async () => {
+	it('closes a crashed form, says so with a Reload action, and keeps the forms registered', async () => {
 		setup();
 		const state = legacy.bridge.getState();
 		Object.defineProperty(state, 'programs', {
@@ -366,8 +366,10 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 		});
 		const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
 		await open(ROW, 2, 'Kenya');
-		await waitFor(() => expect(legacyOpen).toHaveBeenCalledWith(ROW, 2, 'Kenya'));
+		await waitFor(() => expect(ui.toast).toHaveBeenCalledWith(expect.stringContaining('could not open'), 'danger', 9000, expect.objectContaining({ actionLabel: 'Reload' })));
 		spy.mockRestore();
-		expect(window.EEMTS_ReactForms).toBeUndefined();
+		expect(legacyOpen).not.toHaveBeenCalled();
+		expect(document.querySelector('[role="dialog"]')).toBeNull();
+		expect(typeof window.EEMTS_ReactForms?.openWorkshop).toBe('function');
 	});
 });

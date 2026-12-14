@@ -17,7 +17,12 @@ declare global {
 
 	interface EemtsUi {
 		escapeHtml(value: unknown): string;
-		toast(message: string, tone?: 'primary' | 'success' | 'danger' | 'warning' | 'info'): void;
+		toast(
+			message: string,
+			tone?: 'primary' | 'success' | 'danger' | 'warning' | 'info',
+			durationMs?: number,
+			opts?: { dedupeKey?: string; actionLabel?: string; busyLabel?: string; onAction?: () => void; title?: string; autohide?: boolean } | null,
+		): void;
 		renderNationBadge(nation: string, extraClass?: string): string;
 		/** ISO 3166-1 alpha-2 code for a nation name, or '' when unknown. */
 		getNationIso2(nation: string): string;
@@ -242,6 +247,8 @@ declare global {
 			version: string;
 			mounted: () => string[];
 		};
+		/** Inline in portal-shell.php: drops stale cached app files (when online) and reloads. */
+		EEMTS_recoverReload?: () => void;
 	}
 }
 

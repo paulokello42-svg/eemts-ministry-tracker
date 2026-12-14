@@ -2,12 +2,15 @@
  * Serves the record forms to the whole portal: registers window.EEMTS_ReactForms, which modals.js
  * calls first (EEMTS_Modals.open*Modal). Mounted once per page, outside any tab pane.
  *
- * If a form throws, the boundary unregisters the React forms and reopens the same request in the
- * legacy modal, so a bug never blocks data entry.
+ * If a form throws, its boundary closes that form and tells the user, with a Reload action (there is
+ * no legacy modal left to fall back to). The forms stay registered, so the next request opens
+ * normally. A form whose code failed to download (a stale cache after an update) reloads the portal
+ * once by itself.
  */
 import { Component, lazy, StrictMode, Suspense, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { getLegacy } from '../legacy';
+import { maybeAutoRecover, recoverAndReload } from '../ui/Recovery';
 import { editableNations } from './common';
 import type { GuidanceRequest } from './HfkGuidanceForm';
 import type { ImplementationRequest } from './ImplementationForm';
@@ -27,16 +30,6 @@ type FormRequest =
 	| { kind: 'stock'; seq: number; data: StockRequest }
 	| { kind: 'guidance'; seq: number; data: GuidanceRequest };
 
-let lastRequest: FormRequest | null = null;
-
-/** The legacy opener for each form, used when the React form fails. */
-const LEGACY_OPENERS: Record<FormRequest['kind'], string> = {
-	workshop: 'openWorkshopModal',
-	implementation: 'openImplementationModal',
-	stock: 'openRestockModal',
-	guidance: 'openHfkGuidanceModal',
-};
-
 const READ_ONLY = 'Your role has read-only access for the selected jurisdiction.';
 
 export function FormsHost() {
@@ -45,7 +38,6 @@ export function FormsHost() {
 	useEffect(() => {
 		let seq = 0;
 		const open = (next: FormRequest): boolean => {
-			lastRequest = next;
 			setRequest(next);
 			return true;
 		};
@@ -112,34 +104,41 @@ export function FormsHost() {
 			body = <HfkGuidanceForm key={request.seq} request={request.data} onClose={close} />;
 			break;
 	}
-	return <Suspense fallback={null}>{body}</Suspense>;
+	return (
+		<FormBoundary key={`${request.kind}-${request.seq}`} onFailed={close}>
+			<Suspense fallback={null}>{body}</Suspense>
+		</FormBoundary>
+	);
 }
 
-/** Hands a failed form back to the legacy modal. */
-export function fallBackToLegacy(): void {
-	delete window.EEMTS_ReactForms;
-	const req = lastRequest;
-	lastRequest = null;
-	if (!req) return;
-	const openerName = req.kind === 'stock' && req.data.kind === 'addBooks' ? 'openAddBooksModal' : LEGACY_OPENERS[req.kind];
-	const open = window.EEMTS_Modals?.[openerName];
-	if (typeof open !== 'function') return;
-	if (req.kind === 'stock') {
-		(open as (progId: unknown, nation: string) => void)(req.data.programId, req.data.nation);
-	} else if (req.kind === 'guidance') {
-		(open as (row: unknown) => void)(req.data.row);
-	} else if (req.kind === 'implementation') {
-		const opts: { forceStatus?: string; startDate?: string } = {};
-		if (req.data.forceStatus) opts.forceStatus = req.data.forceStatus;
-		if (req.data.startDate) opts.startDate = req.data.startDate;
-		(open as (row: unknown, progId: unknown, nation: string, opts: object) => void)(req.data.row, req.data.programId, req.data.nation, opts);
-	} else if (req.data.startDate) {
-		(open as (row: unknown, progId: unknown, nation: string, opts: object) => void)(req.data.row, req.data.programId, req.data.nation, { startDate: req.data.startDate });
-	} else {
-		(open as (row: unknown, progId: unknown, nation: string) => void)(req.data.row, req.data.programId, req.data.nation);
+const FORM_FAILED = 'This form could not open. Reload the portal and try again; your saved and queued work is kept.';
+
+/** Tells the user a form failed, with a Reload action, unless the portal is already reloading itself. */
+export function reportFormFailure(error: unknown): void {
+	if (maybeAutoRecover(error)) return;
+	window.EEMTS_UI?.toast(FORM_FAILED, 'danger', 9000, { actionLabel: 'Reload', onAction: recoverAndReload, dedupeKey: 'eemts-form-failed' });
+}
+
+/** One per form request: a crash closes that form only, so the next request starts clean. */
+class FormBoundary extends Component<{ onFailed: () => void; children: ReactNode }, { failed: boolean }> {
+	override state = { failed: false };
+
+	static getDerivedStateFromError(): { failed: boolean } {
+		return { failed: true };
+	}
+
+	override componentDidCatch(error: Error, info: ErrorInfo): void {
+		console.error('[EEMTS React] record form failed.', error, info.componentStack);
+		reportFormFailure(error);
+		this.props.onFailed();
+	}
+
+	override render(): ReactNode {
+		return this.state.failed ? null : this.props.children;
 	}
 }
 
+/** Last line of defence around the host itself. */
 class FormsBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 	override state = { failed: false };
 
@@ -148,8 +147,8 @@ class FormsBoundary extends Component<{ children: ReactNode }, { failed: boolean
 	}
 
 	override componentDidCatch(error: Error, info: ErrorInfo): void {
-		console.error('[EEMTS React] record form failed; using the legacy form instead.', error, info.componentStack);
-		fallBackToLegacy();
+		console.error('[EEMTS React] record forms host failed.', error, info.componentStack);
+		reportFormFailure(error);
 	}
 
 	override render(): ReactNode {

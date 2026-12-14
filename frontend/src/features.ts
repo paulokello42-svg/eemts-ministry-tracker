@@ -1,6 +1,6 @@
 /**
- * React features that are not tab panes. Each id is switched like a screen (EEMTS_CONFIG.react.screens,
- * the eemts_react_screens option and ?eemts_react=) and must match ReactScreens::FEATURES in PHP.
+ * React features that are not tab panes. Like the screens they are always on (EEMTS_CONFIG.react.screens
+ * lists them), and the ids must match ReactScreens::FEATURES in PHP.
  *
  * - `forms`: the record forms (window.EEMTS_ReactForms), opened through EEMTS_Modals.
  */

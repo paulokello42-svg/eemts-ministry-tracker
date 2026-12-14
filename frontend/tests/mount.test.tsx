@@ -60,14 +60,18 @@ describe('mountScreens', () => {
 		expect(mounted).toEqual([]);
 	});
 
-	it('hands the pane back to the legacy screen if the React screen throws', () => {
+	it('shows a recovery card with a Reload button, not an empty tab, if the React screen throws', () => {
 		const err = vi.spyOn(console, 'error').mockImplementation(() => {});
 		act(() => {
 			mounted = mountScreens(['stories'], { stories: Broken });
 		});
 		const pane = document.getElementById('pane-stories')!;
 
-		expect(pane.classList.contains(OWNED_CLASS)).toBe(false);
+		expect(pane.classList.contains(OWNED_CLASS)).toBe(true);
+		const card = pane.querySelector('[data-eemts-recovery]');
+		expect(card?.getAttribute('role')).toBe('alert');
+		expect(card?.textContent).toContain('This view could not load');
+		expect(card?.querySelector('button')?.textContent).toBe('Reload portal');
 		expect(err).toHaveBeenCalled();
 	});
 

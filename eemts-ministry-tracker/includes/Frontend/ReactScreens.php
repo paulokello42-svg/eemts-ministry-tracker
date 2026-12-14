@@ -6,23 +6,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Screen-by-screen React migration switchboard.
+ * The React portal: which React screens and features exist, plus the tags, client config and
+ * service-worker precache list for the bundle built from frontend/ into assets/react/.
  *
- * Each portal tab pane (#pane-<id> in templates/portal-shell.php) can be handed to a React screen
- * built from frontend/ into assets/react/. A screen is React-rendered when it is enabled here AND
- * the bundle implements it; otherwise the legacy markup keeps working. With no screens enabled the
- * bundle is not loaded at all.
- *
- * Every screen is React by default (since 6.9.1). Admins pick screens in WP Admin → EEMTS → System
- * Health → Portal Interface, which saves the option; a saved list, even an empty one, replaces the
- * default. The legacy markup stays in the shell, so switching a screen back is immediate.
- *
- * Pick screens for everyone:     the admin card, or wp option update eemts_react_screens '["workshops"]' --format=json
- *                                (or the `eemts_react_screens` filter); wp option delete eemts_react_screens restores the default
- * Preview for one page view:     ?eemts_react=workshops,stories   |   ?eemts_react=all   |   ?eemts_react=off
+ * Since the legacy portal UI was retired, React renders every tab, form, overlay and the sign-in
+ * screen, so every screen and feature is always on. The old per-screen switch (the
+ * eemts_react_screens option, its filter and the ?eemts_react= preview) is ignored: switching a
+ * screen off would only leave an empty tab, and switching them all off left a blank page with no
+ * sign-in screen. A stale saved option is reported in WP Admin → System Health and can be deleted
+ * there (or with: wp option delete eemts_react_screens).
  */
 class ReactScreens {
 
+	/** Legacy per-screen option; ignored, kept only so WP Admin can report and delete it. */
 	public const OPTION = 'eemts_react_screens';
 
 	/** Must match SCREEN_IDS in frontend/src/screens/index.ts. */
@@ -44,7 +40,7 @@ class ReactScreens {
 	];
 
 	/**
-	 * Every switchable id: the screens, then the features.
+	 * Every screen, then every feature.
 	 *
 	 * @return list<string>
 	 */
@@ -80,75 +76,22 @@ class ReactScreens {
 	}
 
 	/**
-	 * Screens enabled site-wide (option + filter), validated and in canonical order. With no saved
-	 * option every screen is on; a corrupt option falls back to the legacy screens.
+	 * Screens and features React renders: always all of them (there is no legacy UI to fall back to).
 	 *
 	 * @return list<string>
 	 */
 	public static function enabled_screens(): array {
-		$saved = get_option( self::OPTION, null );
-		if ( null === $saved ) {
-			$saved = self::all_ids();
-		}
-		$list = apply_filters( 'eemts_react_screens', is_array( $saved ) ? $saved : [] );
-		return self::sanitize_list( $list );
+		return self::all_ids();
 	}
 
-	/** Whether an admin has saved a choice (otherwise the default, every screen, applies). */
+	/** Whether a stale per-screen choice from before the legacy UI was retired is still stored (it is ignored). */
 	public static function has_saved_choice(): bool {
 		return null !== get_option( self::OPTION, null );
 	}
 
-	/**
-	 * Saves the site-wide choice (unknown ids are dropped; an empty list means all legacy).
-	 *
-	 * @param mixed $list
-	 * @return list<string> What was saved.
-	 */
-	public static function save_screens( $list ): array {
-		$clean = self::sanitize_list( $list );
-		update_option( self::OPTION, $clean );
-		return $clean;
-	}
-
-	/**
-	 * Screens for the current page view: the site setting, unless the viewer previews with
-	 * ?eemts_react=. The preview only changes which UI renders for that viewer; every REST endpoint
-	 * still enforces its own permissions.
-	 *
-	 * @return list<string>
-	 */
-	public static function screens_for_request(): array {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only UI preview switch.
-		if ( ! isset( $_GET['eemts_react'] ) || ! is_string( $_GET['eemts_react'] ) ) {
-			return self::enabled_screens();
-		}
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$raw = strtolower( trim( sanitize_text_field( wp_unslash( $_GET['eemts_react'] ) ) ) );
-		if ( 'off' === $raw || '0' === $raw ) {
-			return [];
-		}
-		if ( 'all' === $raw ) {
-			return self::all_ids();
-		}
-		return self::sanitize_list( explode( ',', $raw ) );
-	}
-
-	/**
-	 * @param mixed $list
-	 * @return list<string>
-	 */
-	public static function sanitize_list( $list ): array {
-		if ( ! is_array( $list ) ) {
-			return [];
-		}
-		$wanted = [];
-		foreach ( $list as $item ) {
-			if ( is_string( $item ) ) {
-				$wanted[ sanitize_key( $item ) ] = true;
-			}
-		}
-		return array_values( array_filter( self::all_ids(), static fn ( string $id ): bool => isset( $wanted[ $id ] ) ) );
+	/** Deletes the stale per-screen option. */
+	public static function clear_saved_choice(): void {
+		delete_option( self::OPTION );
 	}
 
 	public static function bundle_available(): bool {
@@ -161,7 +104,7 @@ class ReactScreens {
 	 * @return list<string>
 	 */
 	public static function active_screens(): array {
-		return self::bundle_available() ? self::screens_for_request() : [];
+		return self::bundle_available() ? self::enabled_screens() : [];
 	}
 
 	/**
@@ -184,31 +127,28 @@ class ReactScreens {
 		];
 	}
 
-	/** <link> for the React stylesheet, or '' when no screen is active. */
+	/**
+	 * <link> for the React stylesheet. Always printed: the portal has no other UI, and when the file
+	 * is missing the shell's boot watchdog shows a recovery message instead of a blank page.
+	 */
 	public static function style_tag(): string {
-		if ( ! self::active_screens() ) {
-			return '';
-		}
 		return '<link href="' . esc_url( self::asset_url( self::CSS_FILE ) ) . '" rel="stylesheet">' . "\n";
 	}
 
-	/** <script type="module"> for the React bundle (must follow state.min.js), or '' when no screen is active. */
+	/** <script type="module"> for the React bundle. Always printed (see style_tag()). */
 	public static function script_tag(): string {
-		if ( ! self::active_screens() ) {
-			return '';
-		}
 		return '<script type="module" src="' . esc_url( self::asset_url( self::JS_FILE ) ) . '"></script>' . "\n";
 	}
 
 	/**
-	 * Bundle and ES-chunk URLs for the service-worker precache when screens are enabled site-wide.
-	 * Chunk URLs omit `?ver=` so they match browser relative `import('./chunks/...')` requests offline,
-	 * while PwaHandler hashes every chunk's mtime into the shell cache version on every rebuild.
+	 * Bundle and ES-chunk URLs for the service-worker precache. Chunk file names carry a content hash
+	 * (vite.config.ts), so one URL never serves two different builds; they omit `?ver=` so they match
+	 * the browser's relative `import('./chunks/...')` requests offline.
 	 *
 	 * @return list<string>
 	 */
 	public static function precache_urls(): array {
-		if ( ! self::bundle_available() || ! self::enabled_screens() ) {
+		if ( ! self::bundle_available() ) {
 			return [];
 		}
 		$urls = [ self::asset_url( self::JS_FILE ), self::asset_url( self::CSS_FILE ) ];

@@ -9,10 +9,15 @@ import { fileURLToPath } from 'node:url';
  *
  *   eemts-ministry-tracker/assets/react/eemts-react.min.js        (ES module entry)
  *   eemts-ministry-tracker/assets/react/eemts-react.min.css       (single scoped stylesheet)
- *   eemts-ministry-tracker/assets/react/chunks/<name>.min.js      (on-demand lazy chunks)
+ *   eemts-ministry-tracker/assets/react/chunks/<name>-<hash>.min.js (on-demand lazy chunks)
  *
- * Fixed unhashed names keep the release ZIP's file count deterministic (CLAUDE.md §2.5) and let
- * ReactScreens.php / PwaHandler.php precache every chunk offline without a JSON manifest fetch.
+ * The entry and stylesheet keep fixed names (PHP prints them with ?ver=<version>.<mtime>). Chunk names
+ * carry a content hash, so a browser or service-worker cache can never pair a new entry with an old
+ * chunk after an update; the chunk count stays fixed, so the release ZIP's file count stays
+ * deterministic (CLAUDE.md §2.5). ReactScreens::chunk_files() globs the folder for the precache list.
+ *
+ * base './' makes Vite's preload helper resolve chunk URLs against the importing file (the plugin's
+ * assets/react/ folder) instead of the site root.
  *
  * Tailwind (tailwind.config.js) runs through PostCSS on frontend/src/styles.css: EEMTS brand tokens
  * only, no preflight, `tw-` prefix, scoped to .eemts-portal-body (see BRAND_TOKENS.md).
@@ -20,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 export default defineConfig(({ mode }) => {
 	const production = mode !== 'development';
 	return {
+		base: './',
 		plugins: [react()],
 		css: {
 			postcss: {
@@ -42,7 +48,7 @@ export default defineConfig(({ mode }) => {
 				output: {
 					format: 'es',
 					entryFileNames: 'eemts-react.min.js',
-					chunkFileNames: 'chunks/[name].min.js',
+					chunkFileNames: 'chunks/[name]-[hash].min.js',
 					assetFileNames: (assetInfo) => {
 						const name = assetInfo.names?.[0] ?? assetInfo.name ?? '';
 						return name.endsWith('.css') ? 'eemts-react.min.css' : 'chunks/[name][extname]';

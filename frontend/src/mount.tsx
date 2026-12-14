@@ -1,6 +1,7 @@
 import { Component, StrictMode, Suspense, useEffect, useState, type ComponentType, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { SCREEN_IDS, type ScreenId } from './screens';
+import { maybeAutoRecover, RecoveryPanel } from './ui/Recovery';
 
 /** Class added to a tab pane that React owns; CSS hides the pane's legacy children. */
 export const OWNED_CLASS = 'eemts-react-owned';
@@ -17,8 +18,9 @@ function isScreenId(id: string): id is ScreenId {
 }
 
 /**
- * If a React screen throws, give the pane back to the legacy markup (still present, only hidden),
- * so a bug in a migrated screen never leaves users with an empty tab.
+ * If a React screen throws, show a recovery card with a Reload button in its tab (there is no legacy
+ * screen left to fall back to), so a bug never leaves users with an empty tab. A screen whose code
+ * failed to download (a stale cache after an update) reloads the portal once by itself.
  */
 class ScreenBoundary extends Component<{ id: ScreenId; pane: HTMLElement; children: ReactNode }, { failed: boolean }> {
 	override state = { failed: false };
@@ -28,12 +30,12 @@ class ScreenBoundary extends Component<{ id: ScreenId; pane: HTMLElement; childr
 	}
 
 	override componentDidCatch(error: Error, info: ErrorInfo): void {
-		this.props.pane.classList.remove(OWNED_CLASS);
-		console.error(`[EEMTS React] "${this.props.id}" screen failed; showing the legacy screen instead.`, error, info.componentStack);
+		console.error(`[EEMTS React] "${this.props.id}" screen failed; showing the recovery card.`, error, info.componentStack);
+		maybeAutoRecover(error);
 	}
 
 	override render(): ReactNode {
-		return this.state.failed ? null : this.props.children;
+		return this.state.failed ? <RecoveryPanel title="This view could not load" /> : this.props.children;
 	}
 }
 
@@ -119,7 +121,7 @@ export function mountScreens(
 	return mounted;
 }
 
-/** Unmounts screens and hands their panes back to the legacy markup. */
+/** Unmounts screens and releases their panes. */
 export function unmountScreens(mounted: MountedScreen[]): void {
 	for (const m of mounted) {
 		m.root.unmount();

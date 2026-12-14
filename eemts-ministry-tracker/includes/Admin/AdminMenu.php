@@ -3191,8 +3191,8 @@ class AdminMenu {
 								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:12px;">
 									<input type="hidden" name="action" value="eemts_save_react_screens">
 									<?php wp_nonce_field( 'eemts_save_react_screens_nonce' ); ?>
-									<p class="eemts-adm-card-sub" style="margin-bottom:10px;">A legacy custom screen list is stored in the database. Reset to the default full React 19 interface so every tab renders normally.</p>
-									<button type="submit" name="reset_react_default" value="1" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm">Restore Full React 19 Interface</button>
+									<p class="eemts-adm-card-sub" style="margin-bottom:10px;">An old per-screen list from before 6.9.1 is still stored in the database. It is ignored (every screen is always on); delete it to tidy up.</p>
+									<button type="submit" name="reset_react_default" value="1" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm">Delete Old Screen Setting</button>
 								</form>
 							<?php endif; ?>
 						</div>
@@ -6379,18 +6379,13 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		exit;
 	}
 
-	/** Saves which portal tabs use the React screens (unchecked tabs use the legacy screens). */
+	/** Deletes the stale per-screen option left from before the legacy UI was retired (it is ignored). */
 	public static function post_save_react_screens(): void {
 		check_admin_referer( 'eemts_save_react_screens_nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( 'Unauthorized' );
 		}
-		if ( ! empty( $_POST['reset_react_default'] ) ) {
-			delete_option( ReactScreens::OPTION );
-		} else {
-			$raw = isset( $_POST['react_screens'] ) && is_array( $_POST['react_screens'] ) ? array_map( 'strval', wp_unslash( $_POST['react_screens'] ) ) : [];
-			ReactScreens::save_screens( $raw );
-		}
+		ReactScreens::clear_saved_choice();
 		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=diagnostics&updated=1' ) );
 		exit;
 	}

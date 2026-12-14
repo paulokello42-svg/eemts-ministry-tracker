@@ -89,7 +89,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-	<link href="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/css/eemts-portal.min.css?ver=' . EEMTS_VERSION ); ?>" rel="stylesheet">
+	<link href="<?php echo esc_url( \EEMTS\Frontend\ReactScreens::asset_url( 'assets/css/eemts-portal.min.css' ) ); ?>" rel="stylesheet">
 	<?php echo \EEMTS\Frontend\ReactScreens::style_tag(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_url(); '' unless a React screen is enabled. ?>
 	<script>
 		(function(){
@@ -128,6 +128,76 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 				if (ld) ld.style.display = 'none';
 				if (ob) ob.style.display = 'block';
 			}, 6000);
+
+			// Recovery when the React bundle cannot start (a missing file, or an old cached file after an
+			// update). The portal has no other UI, so never leave a blank page: drop the service worker's
+			// cached app files (only when online, so offline use survives), ask it to update, and reload.
+			// The React error boundaries call this too (frontend/src/ui/Recovery.tsx).
+			window.EEMTS_recoverReload = function () {
+				var reloaded = false;
+				var go = function () { if (!reloaded) { reloaded = true; window.location.reload(); } };
+				try { sessionStorage.setItem('eemts_recover_at', String(Date.now())); } catch (e3) {}
+				var jobs = [];
+				try {
+					if (navigator.onLine !== false && window.caches && caches.keys) {
+						jobs.push(caches.keys().then(function (keys) {
+							return Promise.all(keys.filter(function (k) { return k.indexOf('eemts-shell-') === 0; }).map(function (k) { return caches.delete(k); }));
+						}));
+					}
+					if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+						jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+							return Promise.all(regs.map(function (r) { return r.update().catch(function () {}); }));
+						}));
+					}
+				} catch (e4) {}
+				Promise.all(jobs).then(go, go);
+				setTimeout(go, 4000);
+			};
+			var showBootRecovery = function () {
+				if (window.EEMTS_React || document.getElementById('eemts-boot-recovery') || !document.body) return;
+				try {
+					var last = Number(sessionStorage.getItem('eemts_recover_at') || '0');
+					if (navigator.onLine !== false && !(last > 0 && Date.now() - last < 60000)) {
+						window.EEMTS_recoverReload();
+						return;
+					}
+				} catch (e5) {}
+				var dark = document.documentElement.getAttribute('data-eemts-theme') === 'dark';
+				var offline = navigator.onLine === false;
+				var box = document.createElement('div');
+				box.id = 'eemts-boot-recovery';
+				box.setAttribute('role', 'alert');
+				box.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;font-family:"Open Sans",system-ui,sans-serif;background:' + (dark ? '#0f172a' : '#f3f5f7') + ';color:' + (dark ? '#e2e8f0' : '#231f20') + ';';
+				var card = document.createElement('div');
+				card.style.cssText = 'max-width:440px;width:100%;border:0;border-radius:16px;padding:24px;box-shadow:0 2px 12px rgba(16,24,40,0.045);background:' + (dark ? '#131c31' : '#ffffff') + ';';
+				var h = document.createElement('h1');
+				h.textContent = 'The portal could not start';
+				h.style.cssText = 'font-size:18px;font-weight:700;margin:0 0 8px;';
+				var p = document.createElement('p');
+				p.textContent = offline
+					? 'You are offline and the portal is not saved on this device yet. Reconnect, then reload.'
+					: 'Part of the portal did not load, often right after an update. Reload to get the latest version. Your saved and queued work is kept.';
+				p.style.cssText = 'font-size:14px;line-height:1.5;margin:0 0 16px;color:' + (dark ? '#94a3b8' : '#7b858b') + ';';
+				var btn = document.createElement('button');
+				btn.type = 'button';
+				btn.textContent = 'Reload portal';
+				btn.style.cssText = 'height:38px;padding:0 16px;border:0;border-radius:12px;background:#003595;color:#ffffff;font-weight:600;font-size:14px;cursor:pointer;';
+				btn.addEventListener('click', function () { window.EEMTS_recoverReload(); });
+				card.appendChild(h);
+				card.appendChild(p);
+				card.appendChild(btn);
+				box.appendChild(card);
+				document.body.appendChild(box);
+				btn.focus();
+			};
+			// The bundle's file failed to download (404, offline without a cached copy).
+			window.addEventListener('error', function (ev) {
+				var t = ev && ev.target;
+				if (t && t.tagName === 'SCRIPT' && String(t.src || '').indexOf('/assets/react/') !== -1) showBootRecovery();
+			}, true);
+			// Module scripts run before the load event, so the bundle has set window.EEMTS_React by now
+			// unless it failed (for example an old cached chunk that no longer matches the new entry).
+			window.addEventListener('load', function () { setTimeout(function () { if (!window.EEMTS_React) showBootRecovery(); }, 0); });
 		})();
 		window.EEMTS_CONFIG = {
 			version: <?php echo wp_json_encode( EEMTS_VERSION ); ?>,

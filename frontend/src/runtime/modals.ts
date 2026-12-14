@@ -34,34 +34,43 @@ export function createModalsRuntime(): ModalsRuntime {
 		}
 	}
 
+	/** No React form answered (its host failed): say so and offer a reload instead of a dead end. */
+	function formUnavailable(label: string): void {
+		const reload = (): void => {
+			if (typeof window.EEMTS_recoverReload === 'function') window.EEMTS_recoverReload();
+			else window.location.reload();
+		};
+		window.EEMTS_UI?.toast(`${label} could not open. Reload the portal and try again; your saved and queued work is kept.`, 'danger', 9000, { actionLabel: 'Reload', onAction: reload, dedupeKey: 'eemts-form-failed' });
+	}
+
 	async function notifySaved(meta?: Record<string, unknown>): Promise<void> {
 		await onSavedFn(meta);
 	}
 
 	function openWorkshopModal(existingRow: unknown = null, defaultProgId = 0, defaultNation = '', opts: Record<string, unknown> = {}): void {
 		if (openInReact('openWorkshop', [existingRow, defaultProgId, defaultNation, opts])) return;
-		window.EEMTS_UI?.toast('Workshop form is loading — please try again.', 'info');
+		formUnavailable('The Workshop form');
 	}
 
 	function openImplementationModal(existingRow: unknown = null, defaultProgId = 0, defaultNation = '', opts: Record<string, unknown> = {}): void {
 		if (openInReact('openImplementation', [existingRow, defaultProgId, defaultNation, opts])) return;
-		window.EEMTS_UI?.toast('Implementation form is loading — please try again.', 'info');
+		formUnavailable('The Implementation form');
 	}
 
 	function openRestockModal(defaultProgId = 0, defaultNation = ''): void {
 		if (openInReact('openRestock', [defaultProgId, defaultNation])) return;
-		window.EEMTS_UI?.toast('Restock form is loading — please try again.', 'info');
+		formUnavailable('The Restock form');
 	}
 
 	function openAddBooksModal(defaultProgId = 0, defaultNation = ''): void {
 		if (openInReact('openAddBooks', [defaultProgId, defaultNation])) return;
-		window.EEMTS_UI?.toast('Add Books form is loading — please try again.', 'info');
+		formUnavailable('The Add Books form');
 	}
 
 	function openHfkGuidanceModal(reqRow?: unknown): void {
 		if (!reqRow) return;
 		if (openInReact('openHfkGuidance', [reqRow])) return;
-		window.EEMTS_UI?.toast('HFK Guidance tool is loading — please try again.', 'info');
+		formUnavailable('The HFK Guidance tool');
 	}
 
 	return { init, openWorkshopModal, openImplementationModal, openRestockModal, openAddBooksModal, openHfkGuidanceModal, notifySaved };

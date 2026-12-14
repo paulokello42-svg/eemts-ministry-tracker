@@ -27,7 +27,7 @@ describe.skipIf(!existsSync(bundlePath))('built bundle (assets/react/eemts-react
 	it('is a production ES module build that only statically imports vendor-react and shared-core', async () => {
 		const entrySrc = readFileSync(bundlePath, 'utf8');
 		const staticImports = entrySrc.match(/import[^;]+from"[^"]+"/g) ?? [];
-		expect(staticImports.every((line) => /chunks\/(vendor-react|shared-core)\.min\.js/.test(line))).toBe(true);
+		expect(staticImports.every((line) => /\.\/chunks\/(vendor-react|shared-core)-[\w-]{8}\.min\.js/.test(line))).toBe(true);
 
 		window.EEMTS_CONFIG = { version: '6.9.1', restUrl: '/wp-json/eemts/v1', nonce: 'n', react: { screens: [], available: true } };
 		await runBundle();

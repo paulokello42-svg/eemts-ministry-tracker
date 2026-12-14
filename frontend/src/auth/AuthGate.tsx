@@ -20,6 +20,7 @@ import { Icon } from '../components/Icon';
 import { tr } from '../i18n';
 import { apiFetch, apiPost, getLegacy, LEGACY_EVENTS } from '../legacy';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
+import { maybeAutoRecover, RecoveryPanel } from '../ui/Recovery';
 import { Button } from '../ui';
 import { NdSetupWizard } from './NdSetupWizard';
 
@@ -1370,11 +1371,18 @@ class AuthBoundary extends Component<{ hostEl: HTMLElement; children: ReactNode 
 		return { failed: true };
 	}
 	override componentDidCatch(error: Error, info: ErrorInfo): void {
-		this.props.hostEl.classList.remove(OWNED_CLASS);
-		console.error('[EEMTS React] AuthGate failed; showing legacy auth screen instead.', error, info.componentStack);
+		// No legacy sign-in exists any more: show a recovery card, never an empty screen.
+		console.error('[EEMTS React] AuthGate failed; showing the recovery card.', error, info.componentStack);
+		maybeAutoRecover(error);
 	}
 	override render(): ReactNode {
-		return this.state.failed ? null : this.props.children;
+		return this.state.failed ? (
+			<div className="eemts-auth-recovery tw-mx-auto tw-my-8 tw-max-w-md tw-px-4">
+				<RecoveryPanel title="Sign-in could not load" />
+			</div>
+		) : (
+			this.props.children
+		);
 	}
 }
 

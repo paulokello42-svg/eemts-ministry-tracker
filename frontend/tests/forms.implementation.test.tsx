@@ -271,7 +271,7 @@ describe('Implementation form (React, served through EEMTS_ReactForms)', () => {
 		expect(legacy.bridge.apiFetch).not.toHaveBeenCalled();
 	});
 
-	it('falls back to the legacy modal (keeping forceStatus) when the form crashes', async () => {
+	it('closes a crashed form and says so with a Reload action instead of a dead end', async () => {
 		setup();
 		Object.defineProperty(legacy.state, 'programs', {
 			get() {
@@ -280,7 +280,9 @@ describe('Implementation form (React, served through EEMTS_ReactForms)', () => {
 		});
 		const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
 		await open(ROW, 2, { forceStatus: 'Graduated' });
-		await waitFor(() => expect(legacyOpen).toHaveBeenCalledWith(ROW, 2, 'Kenya', { forceStatus: 'Graduated' }));
+		await waitFor(() => expect(ui.toast).toHaveBeenCalledWith(expect.stringContaining('could not open'), 'danger', 9000, expect.objectContaining({ actionLabel: 'Reload' })));
 		spy.mockRestore();
+		expect(legacyOpen).not.toHaveBeenCalled();
+		expect(typeof window.EEMTS_ReactForms?.openImplementation).toBe('function');
 	});
 });

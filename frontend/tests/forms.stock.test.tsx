@@ -261,7 +261,7 @@ describe('stock forms (React, served through EEMTS_ReactForms)', () => {
 		await waitFor(() => expect(dialog()!.textContent).toContain('Kenya stock balance is not available here.'));
 	});
 
-	it('falls back to the legacy modals with the same request when a stock form crashes', async () => {
+	it('closes a crashed stock form, says so with a Reload action, and keeps the forms registered', async () => {
 		setup();
 		const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const bad = { ...REQ };
@@ -273,12 +273,13 @@ describe('stock forms (React, served through EEMTS_ReactForms)', () => {
 		act(() => {
 			window.EEMTS_ReactForms!.openHfkGuidance(bad);
 		});
-		await waitFor(() => expect(legacyModals.openHfkGuidanceModal).toHaveBeenCalledWith(bad));
+		await waitFor(() => expect(ui.toast).toHaveBeenCalledWith(expect.stringContaining('could not open'), 'danger', 9000, expect.objectContaining({ actionLabel: 'Reload' })));
 		spy.mockRestore();
-		expect(window.EEMTS_ReactForms).toBeUndefined();
+		expect(legacyModals.openHfkGuidanceModal).not.toHaveBeenCalled();
+		expect(typeof window.EEMTS_ReactForms?.openHfkGuidance).toBe('function');
 	});
 
-	it('falls back to the legacy Add Books modal (not Restock) with the same arguments', async () => {
+	it('a crashed Add Books form reopens cleanly on the next request', async () => {
 		setup();
 		const state = legacy.bridge.getState();
 		let reads = 0;
@@ -293,8 +294,14 @@ describe('stock forms (React, served through EEMTS_ReactForms)', () => {
 		act(() => {
 			window.EEMTS_ReactForms!.openAddBooks(1, 'Kenya');
 		});
-		await waitFor(() => expect(legacyModals.openAddBooksModal).toHaveBeenCalledWith(1, 'Kenya'));
+		await waitFor(() => expect(ui.toast).toHaveBeenCalledWith(expect.stringContaining('could not open'), 'danger', 9000, expect.objectContaining({ actionLabel: 'Reload' })));
 		spy.mockRestore();
+		expect(legacyModals.openAddBooksModal).not.toHaveBeenCalled();
 		expect(legacyModals.openRestockModal).not.toHaveBeenCalled();
+		reads = -100;
+		act(() => {
+			window.EEMTS_ReactForms!.openAddBooks(1, 'Kenya');
+		});
+		expect(await screen.findByRole('dialog')).toBeTruthy();
 	});
 });

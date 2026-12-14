@@ -139,7 +139,7 @@ class PwaHandler {
 		$ver        = EEMTS_VERSION;
 		$portal_url = self::get_portal_url();
 		$shell_urls = [
-			EEMTS_PLUGIN_URL . 'assets/css/eemts-portal.min.css?ver=' . $ver,
+			\EEMTS\Frontend\ReactScreens::asset_url( 'assets/css/eemts-portal.min.css' ),
 			EEMTS_PLUGIN_URL . 'assets/icons/eemts-icon-192.png',
 			EEMTS_PLUGIN_URL . 'assets/icons/eemts-icon-512.png',
 			'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
@@ -147,15 +147,17 @@ class PwaHandler {
 		// React ES-module bundle and all lazy chunks (includes the unified TypeScript runtime).
 		$react_urls = \EEMTS\Frontend\ReactScreens::precache_urls();
 		$shell_urls = array_merge( $shell_urls, $react_urls );
-		// The React bundle and its ES chunks keep fixed file names, so all their mtimes version the shell cache.
+		// The bundle files' mtimes (and the hashed chunk names) version the shell cache, so a rebuild installs a new
+		// worker and activate drops the old shell cache.
 		$react_files = array_merge(
 			[ \EEMTS\Frontend\ReactScreens::JS_FILE, \EEMTS\Frontend\ReactScreens::CSS_FILE ],
-			\EEMTS\Frontend\ReactScreens::chunk_files()
+			\EEMTS\Frontend\ReactScreens::chunk_files(),
+			[ 'assets/css/eemts-portal.min.css' ]
 		);
 		$react_mt = implode(
 			'|',
 			array_map(
-				static fn ( string $rel ): string => is_readable( EEMTS_PLUGIN_DIR . $rel ) ? (string) @filemtime( EEMTS_PLUGIN_DIR . $rel ) : '',
+				static fn ( string $rel ): string => is_readable( EEMTS_PLUGIN_DIR . $rel ) ? $rel . ':' . (string) @filemtime( EEMTS_PLUGIN_DIR . $rel ) : '',
 				$react_files
 			)
 		);
@@ -176,8 +178,12 @@ self.addEventListener('install', (event) => {
 	event.waitUntil(
 		Promise.all([caches.open(EEMTS_CACHE), caches.open(EEMTS_CDN_CACHE)]).then(async ([shell, cdn]) => {
 			// Third-party files go to the CDN cache, which is the only cache the CDN fetch handler reads.
+			// cache: 'reload' skips the browser's HTTP cache, so a new worker never stores an older file.
 			await Promise.allSettled(
-				SHELL_URLS.map((u) => (new URL(u, self.location.href).origin === self.location.origin ? shell : cdn).add(u).catch(() => {}))
+				SHELL_URLS.map((u) => {
+					const sameOrigin = new URL(u, self.location.href).origin === self.location.origin;
+					return (sameOrigin ? shell : cdn).add(sameOrigin ? new Request(u, { cache: 'reload' }) : u).catch(() => {});
+				})
 			);
 		})
 	);
@@ -281,7 +287,7 @@ self.addEventListener('fetch', (event) => {
 		return;
 	}
 
-	// 2. Cache-First for trusted third-party CDN assets (Flags, Google Fonts, Lucide, Chart.js)
+	// 2. Cache-First for trusted third-party CDN assets (Flags, Google Fonts, Chart.js)
 	const isTrustedCdn = ['flagcdn.com', 'cdn.jsdelivr.net', 'unpkg.com', 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname);
 	if (isTrustedCdn) {
 		event.respondWith(
@@ -302,7 +308,8 @@ self.addEventListener('fetch', (event) => {
 		return;
 	}
 
-	// 3. Cache-First for versioned local plugin assets (?ver=6.8.1)
+	// 3. Cache-First for local plugin assets: every URL names one build (?ver=<version>.<mtime>, or a
+	// content-hashed chunk name), so a cached copy is never stale.
 	if (url.pathname.includes('/assets/')) {
 		event.respondWith(
 			caches.match(req).then((cached) => {

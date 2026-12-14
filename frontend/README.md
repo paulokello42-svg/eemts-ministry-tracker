@@ -32,13 +32,11 @@ portal-shell.php
                   └─ <div data-eemts-react-root>  ← React renders here
 ```
 
-* **Which screens are on** is decided in PHP by `EEMTS\Frontend\ReactScreens`:
-  * by default (no saved option) every screen is on;
-  * site-wide: WP Admin → EEMTS → System Health → **Portal Interface** (checkboxes, one per tab), which saves
-    the `eemts_react_screens` option; a saved list, even an empty one, replaces the default. Also
-    `wp option update eemts_react_screens '["workshops"]' --format=json`, `wp option delete eemts_react_screens`
-    (back to the default) or the `eemts_react_screens` filter;
-  * one page view, for testing: `?eemts_react=workshops,stories`, `?eemts_react=all`, `?eemts_react=off`.
+* **Every screen and feature is always on.** The legacy UI is retired, so `EEMTS\Frontend\ReactScreens` no
+  longer switches screens: the old `eemts_react_screens` option, its filter and the `?eemts_react=` preview are
+  ignored (they could only leave empty tabs, or a blank page with no sign-in). WP Admin → System Health reports
+  a stale saved option and deletes it. When something fails, boundaries show `RecoveryPanel` / a Reload toast
+  (`src/ui/Recovery.tsx`), and the shell shows a static recovery card if the bundle never starts.
 * **Screen ids** are the legacy pane ids: `analytics`, `workshops`, `implementations`, `calendar`,
   `restocks`, `stories`, `admin`. They must match `ReactScreens::SCREENS`; a contract test checks this.
 * **Safety net:** if a React screen throws, its error boundary removes `.eemts-react-owned`, so the
