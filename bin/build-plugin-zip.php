@@ -98,7 +98,106 @@ function eemts_zip_read_version( string $plugin_dir ): string {
 }
 
 /**
- * Builds the ZIP and returns its path. Throws on any problem (nothing is left half-written).
+ * Self-check of a finished archive, run before it is moved into place. Throws if WordPress could fail to
+ * unpack it. Checks, in order:
+ *  - libzip opens it with its strict consistency check (WordPress's first choice, ZipArchive);
+ *  - the headers walk cleanly the way PclZip reads them (WordPress's fallback, which gives
+ *    "PCLZIP_ERR_BAD_FORMAT (-10) : Invalid archive structure" when they do not);
+ *  - every file is present once and reads back byte-for-byte equal to its source.
+ *
+ * @param array<string, string> $files [ zip entry name => absolute source path ], as packaged.
+ */
+function eemts_zip_verify( string $zip_path, array $files ): void {
+	$fail = static function ( string $why ) use ( $zip_path ): never {
+		throw new RuntimeException( 'ZIP self-check failed for ' . basename( $zip_path ) . ": {$why}" );
+	};
+
+	$zip  = new ZipArchive();
+	$open = $zip->open( $zip_path, ZipArchive::CHECKCONS );
+	if ( true !== $open ) {
+		$fail( "ZipArchive rejects it (libzip error {$open})" );
+	}
+	try {
+		$file_entries = 0;
+		for ( $i = 0; $i < $zip->numFiles; $i++ ) {
+			$name = (string) $zip->getNameIndex( $i );
+			if ( ! str_ends_with( $name, '/' ) ) {
+				++$file_entries;
+			}
+		}
+		if ( count( $files ) !== $file_entries ) {
+			$fail( sprintf( 'it holds %d files, expected %d', $file_entries, count( $files ) ) );
+		}
+		foreach ( $files as $entry => $abs ) {
+			$data = $zip->getFromName( (string) $entry );
+			if ( false === $data ) {
+				$fail( "{$entry} is missing or unreadable" );
+			}
+			if ( $data !== file_get_contents( $abs ) ) {
+				$fail( "{$entry} does not match its source file" );
+			}
+		}
+	} finally {
+		$zip->close();
+	}
+
+	eemts_zip_verify_structure( $zip_path, $fail );
+}
+
+/**
+ * Walks the central directory and every local file header the way PclZip does. A single wrong size or
+ * offset here is what makes every later file unreadable to WordPress's fallback unzipper.
+ *
+ * @param callable(string): never $fail
+ */
+function eemts_zip_verify_structure( string $zip_path, callable $fail ): void {
+	$data = (string) file_get_contents( $zip_path );
+	$size = strlen( $data );
+	$eocd = strrpos( $data, "PK\x05\x06" );
+	if ( false === $eocd || $eocd + 22 > $size ) {
+		$fail( 'no end-of-central-directory record' );
+	}
+	$end = unpack( 'vdisk/vcd_disk/vdisk_entries/ventries/Vcd_size/Vcd_offset/vcomment_len', substr( $data, $eocd + 4, 18 ) );
+	if ( $eocd + 22 + $end['comment_len'] !== $size ) {
+		$fail( 'unexpected bytes after the end-of-central-directory record' );
+	}
+	if ( $end['disk_entries'] !== $end['entries'] || $end['cd_offset'] + $end['cd_size'] !== $eocd ) {
+		$fail( 'the central directory is not where the end record says it is' );
+	}
+
+	$pos = $end['cd_offset'];
+	for ( $i = 0; $i < $end['entries']; $i++ ) {
+		if ( "PK\x01\x02" !== substr( $data, $pos, 4 ) ) {
+			$fail( "central directory entry #{$i} has a bad signature" );
+		}
+		$c    = unpack( 'vmade/vneed/vflag/vmethod/vtime/vdate/Vcrc/Vcsize/Vusize/vname_len/vextra_len/vcomment_len/vdisk/viattr/Vxattr/Voffset', substr( $data, $pos + 4, 42 ) );
+		$name = substr( $data, $pos + 46, $c['name_len'] );
+		$off  = $c['offset'];
+
+		if ( "PK\x03\x04" !== substr( $data, $off, 4 ) ) {
+			$fail( "{$name}: no local file header at offset {$off}" );
+		}
+		$l = unpack( 'vneed/vflag/vmethod/vtime/vdate/Vcrc/Vcsize/Vusize/vname_len/vextra_len', substr( $data, $off + 4, 26 ) );
+		if ( substr( $data, $off + 30, $l['name_len'] ) !== $name ) {
+			$fail( "{$name}: its local header names a different file" );
+		}
+		$sizes_in_local = 0 === ( $l['flag'] & 0x08 ); // Bit 3 set = sizes follow the data instead.
+		if ( $l['method'] !== $c['method'] || ( $sizes_in_local && ( $l['crc'] !== $c['crc'] || $l['csize'] !== $c['csize'] || $l['usize'] !== $c['usize'] ) ) ) {
+			$fail( "{$name}: its local header and central directory entry disagree" );
+		}
+		if ( $off + 30 + $l['name_len'] + $l['extra_len'] + $c['csize'] > $end['cd_offset'] ) {
+			$fail( "{$name}: its data runs into the central directory" );
+		}
+		$pos += 46 + $c['name_len'] + $c['extra_len'] + $c['comment_len'];
+	}
+	if ( $pos !== $eocd ) {
+		$fail( 'the central directory has more entries than the end record counts' );
+	}
+}
+
+/**
+ * Builds the ZIP and returns its path. Throws on any problem (nothing is left half-written), including
+ * a failed self-check of the finished archive (eemts_zip_verify).
  */
 function eemts_zip_build( string $plugin_dir, string $out_dir, int $expected = EEMTS_ZIP_EXPECTED_FILES, bool $flat = false ): string {
 	if ( ! class_exists( ZipArchive::class ) ) {
@@ -157,7 +256,17 @@ function eemts_zip_build( string $plugin_dir, string $out_dir, int $expected = E
 		$zip->addFile( $abs, $entry );
 		$zip->setExternalAttributesName( $entry, ZipArchive::OPSYS_UNIX, 0100644 << 16 );
 	}
-	$zip->close();
+	if ( ! $zip->close() ) {
+		@unlink( $tmp_path );
+		throw new RuntimeException( "Cannot finish writing {$tmp_path}" );
+	}
+
+	try {
+		eemts_zip_verify( $tmp_path, $files );
+	} catch ( RuntimeException $e ) {
+		@unlink( $tmp_path );
+		throw $e;
+	}
 
 	if ( ! rename( $tmp_path, $zip_path ) ) {
 		@unlink( $tmp_path );
