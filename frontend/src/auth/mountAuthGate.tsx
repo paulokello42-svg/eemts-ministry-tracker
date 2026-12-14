@@ -13,8 +13,31 @@ import { maybeAutoRecover, RecoveryPanel } from '../ui/Recovery';
 
 const LazyAuthGate = lazy(() => import('./AuthGate').then((m) => ({ default: m.AuthGate })));
 
-function readCustomAuthLogo(doc: Document): string {
-	return doc.querySelector<HTMLImageElement>('#eemts-auth-screen .eemts-auth-custom-logo')?.getAttribute('src') || '';
+const SIGNED_IN_BEFORE_KEY = 'eemts_signed_in_before';
+let signedInListenerBound = false;
+
+/**
+ * Registers the single eemts:context-ready listener that marks this device as having
+ * signed in before (WELCOME_SCREEN_SPEC.md §5). Safe to call more than once.
+ */
+export function bindSignedInMarker(): void {
+	if (signedInListenerBound || typeof window === 'undefined') return;
+	signedInListenerBound = true;
+	window.addEventListener(LEGACY_EVENTS.contextReady, () => {
+		try {
+			localStorage.setItem(SIGNED_IN_BEFORE_KEY, '1');
+		} catch {
+			// ignore storage quota / private mode errors
+		}
+	});
+}
+
+function readCustomAuthLogos(doc: Document): { light: string; dark: string } {
+	const img = doc.querySelector<HTMLImageElement>('#eemts-auth-screen .eemts-auth-custom-logo');
+	return {
+		light: img?.getAttribute('src') || '',
+		dark: img?.getAttribute('data-dark-src') || '',
+	};
 }
 
 function isAuthScreenActive(screenEl: HTMLElement): boolean {
@@ -22,7 +45,15 @@ function isAuthScreenActive(screenEl: HTMLElement): boolean {
 	return screenEl.style.display !== 'none';
 }
 
-function AuthGateDeferredHost({ screenEl, customLogoUrl }: { screenEl: HTMLElement; customLogoUrl: string }) {
+function AuthGateDeferredHost({
+	screenEl,
+	customLogoUrl,
+	customDarkLogoUrl,
+}: {
+	screenEl: HTMLElement;
+	customLogoUrl: string;
+	customDarkLogoUrl: string;
+}) {
 	const [shouldLoad, setShouldLoad] = useState<boolean>(() => isAuthScreenActive(screenEl));
 
 	useEffect(() => {
@@ -46,7 +77,7 @@ function AuthGateDeferredHost({ screenEl, customLogoUrl }: { screenEl: HTMLEleme
 	if (!shouldLoad) return null;
 	return (
 		<Suspense fallback={null}>
-			<LazyAuthGate customLogoUrl={customLogoUrl} />
+			<LazyAuthGate customLogoUrl={customLogoUrl} customDarkLogoUrl={customDarkLogoUrl} />
 		</Suspense>
 	);
 }
@@ -73,9 +104,10 @@ class AuthShellBoundary extends Component<{ hostEl: HTMLElement; children: React
 }
 
 export function mountAuthGateLazy(doc: Document = document): Root | null {
+	bindSignedInMarker();
 	const screenEl = doc.getElementById('eemts-auth-screen');
 	if (!screenEl) return null;
-	const customLogoUrl = readCustomAuthLogo(doc);
+	const logos = readCustomAuthLogos(doc);
 	let host = screenEl.querySelector<HTMLElement>(`:scope > [${ROOT_ATTR}="auth-gate"]`);
 	if (!host) {
 		host = doc.createElement('div');
@@ -88,7 +120,7 @@ export function mountAuthGateLazy(doc: Document = document): Root | null {
 	root.render(
 		<StrictMode>
 			<AuthShellBoundary hostEl={screenEl}>
-				<AuthGateDeferredHost screenEl={screenEl} customLogoUrl={customLogoUrl} />
+				<AuthGateDeferredHost screenEl={screenEl} customLogoUrl={logos.light} customDarkLogoUrl={logos.dark} />
 			</AuthShellBoundary>
 		</StrictMode>,
 	);

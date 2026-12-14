@@ -15,6 +15,7 @@ import {
 	type ErrorInfo,
 	type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { Icon } from '../components/Icon';
 import { tr } from '../i18n';
@@ -23,8 +24,11 @@ import { OWNED_CLASS, ROOT_ATTR } from '../mount';
 import { maybeAutoRecover, RecoveryPanel } from '../ui/Recovery';
 import { Button } from '../ui';
 import { NdSetupWizard } from './NdSetupWizard';
+import { AuthLanguagePicker, WelcomeScreen } from './WelcomeScreen';
+import { isReturningDevice, prefersReducedMotion, readCustomAuthLogos, shouldShowWelcome } from './welcome';
 
 type AuthStep =
+	| 'welcome'
 	| 'loading'
 	| 'email'
 	| 'welcome-sent'
@@ -45,21 +49,6 @@ interface SavedAccount {
 interface AuthErrorLike extends Error {
 	securityAlert?: boolean;
 	pinSetupToken?: string;
-}
-
-function readCustomAuthLogos(doc: Document): { light: string; dark: string } {
-	const img = doc.querySelector<HTMLImageElement>('#eemts-auth-screen .eemts-auth-custom-logo');
-	return {
-		light: img?.getAttribute('src') || '',
-		dark: img?.getAttribute('data-dark-src') || '',
-	};
-}
-
-function readLoginLocales(): Array<{ code: string; label: string }> {
-	const sel = (document.getElementById('eemts-login-locale-select') ||
-		document.getElementById('eemts-locale-select')) as HTMLSelectElement | null;
-	if (!sel || !sel.options.length) return [{ code: 'en-US', label: 'English (US)' }];
-	return Array.from(sel.options).map((o) => ({ code: o.value, label: o.textContent || o.value }));
 }
 
 function readSavedAccount(): SavedAccount | null {
@@ -124,18 +113,28 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 
 	const savedAcct = useMemo(() => readSavedAccount(), []);
 	const hasRememberedPin = Boolean(!urlFirstSetupTok && !urlResetTok && savedAcct?.email && savedAcct?.hasPin);
+	const returningDevice = useMemo(() => isReturningDevice(), []);
 
-	const [step, setStep] = useState<AuthStep>(() => {
+	const initialAuthStep = useMemo<Exclude<AuthStep, 'welcome'>>(() => {
 		if (urlResetTok) return 'setup-pin';
 		if (hasRememberedPin) return 'pin';
 		// 0ms decoupled: if already ready or no server session hint, show email immediately; loader if first-setup token verifying
 		if (urlFirstSetupTok) return 'loading';
+		if (!document.documentElement.classList.contains('eemts-session-active')) return 'email';
 		const legacyLoader = document.getElementById('eemts-auth-loader');
 		const legacyOtp = document.getElementById('eemts-otp-box');
 		if (legacyOtp && legacyOtp.style.display === 'block') return 'email';
 		if (legacyLoader && legacyLoader.style.display === 'none') return 'email';
 		return 'loading';
-	});
+	}, [urlResetTok, hasRememberedPin, urlFirstSetupTok]);
+
+	const welcomeTargetRef = useRef<Exclude<AuthStep, 'welcome'>>(initialAuthStep);
+	const [step, setStep] = useState<AuthStep>(() =>
+		shouldShowWelcome(initialAuthStep, initialParams) ? 'welcome' : initialAuthStep,
+	);
+	const [welcomeExiting, setWelcomeExiting] = useState(false);
+	const [enteredFromWelcome, setEnteredFromWelcome] = useState(false);
+	const welcomeExitTimerRef = useRef<number | null>(null);
 
 	const [email, setEmail] = useState<string>(() => {
 		if (urlParamEmail) return decodeURIComponent(urlParamEmail);
@@ -189,10 +188,8 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 	const [resendCooldown, setResendCooldown] = useState(0);
 	const [errorMsg, setErrorMsg] = useState('');
 	const [securityAlertMsg, setSecurityAlertMsg] = useState('');
-	const [langOpen, setLangOpen] = useState(false);
 	const [locale, setLocale] = useState<string>(() => window.EEMTS_I18N?.getLocale?.() || 'en-US');
 
-	const langWrapRef = useRef<HTMLDivElement>(null);
 	const pinInputRef = useRef<HTMLInputElement>(null);
 	const newPinRef = useRef<HTMLInputElement>(null);
 	const confirmPinRef = useRef<HTMLInputElement>(null);
@@ -222,8 +219,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 		}
 	}, []);
 
-	// Initial sign-out notice
-	useEffect(() => {
+	const consumeSignoutNotice = useCallback(() => {
 		try {
 			const notice = sessionStorage.getItem('eemts_signout_notice');
 			if (notice) {
@@ -233,6 +229,22 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 		} catch {
 			// ignore
 		}
+	}, []);
+
+	// Sign-out notice: never display on the welcome screen, never lose it before the sign-in step
+	useEffect(() => {
+		if (step === 'welcome') return;
+		consumeSignoutNotice();
+	}, [step, consumeSignoutNotice]);
+
+	// Clean up any pending welcome exit timer on unmount
+	useEffect(() => {
+		return () => {
+			if (welcomeExitTimerRef.current !== null) {
+				window.clearTimeout(welcomeExitTimerRef.current);
+				welcomeExitTimerRef.current = null;
+			}
+		};
 	}, []);
 
 	// Detect platform authenticator (Fingerprint / Face ID)
@@ -278,17 +290,27 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 				if (el) el.style.display = 'none';
 			});
 		};
+		const cancelWelcomeExit = () => {
+			if (welcomeExitTimerRef.current !== null) {
+				window.clearTimeout(welcomeExitTimerRef.current);
+				welcomeExitTimerRef.current = null;
+			}
+			setWelcomeExiting(false);
+		};
 		const onAuthState = (ev: Event) => {
 			const detail = (ev as CustomEvent<{ mode?: string; context?: Record<string, unknown>; message?: string }>).detail || {};
 			if (detail.mode === 'nd-wizard' && detail.context) {
+				cancelWelcomeExit();
 				showAuthViewport();
 				setGateContext(detail.context);
 				setStep('nd-wizard');
 			} else if (detail.mode === 'ifw-pending' && detail.context) {
+				cancelWelcomeExit();
 				showAuthViewport();
 				setGateContext(detail.context);
 				setStep('ifw-pending');
 			} else if (detail.mode === 'error') {
+				cancelWelcomeExit();
 				setStep('email');
 				if (detail.message) reportError(detail.message);
 			} else if (detail.mode === 'ready') {
@@ -332,22 +354,45 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 		return () => window.clearInterval(id);
 	}, [resendCooldown]);
 
-	// Close language dropdown on outside click / Escape
-	useEffect(() => {
-		if (!langOpen) return;
-		const onDown = (ev: MouseEvent) => {
-			if (langWrapRef.current && !langWrapRef.current.contains(ev.target as Node)) setLangOpen(false);
+	const handleWelcomeContinue = useCallback(() => {
+		if (welcomeExiting) return;
+		const target = welcomeTargetRef.current;
+		const focusTarget = () => {
+			window.setTimeout(() => {
+				if (target === 'pin') pinInputRef.current?.focus();
+				else if (target === 'email') emailInputRef.current?.focus();
+			}, 0);
 		};
-		const onKey = (ev: KeyboardEvent) => {
-			if (ev.key === 'Escape') setLangOpen(false);
+		const reduced = prefersReducedMotion();
+		const docWithVT = document as Document & {
+			startViewTransition?: (cb: () => void) => { finished?: Promise<void> };
 		};
-		document.addEventListener('mousedown', onDown);
-		document.addEventListener('keydown', onKey);
-		return () => {
-			document.removeEventListener('mousedown', onDown);
-			document.removeEventListener('keydown', onKey);
-		};
-	}, [langOpen]);
+		if (!reduced && typeof docWithVT.startViewTransition === 'function') {
+			const vt = docWithVT.startViewTransition(() => {
+				flushSync(() => {
+					consumeSignoutNotice();
+					setEnteredFromWelcome(true);
+					setStep(target);
+				});
+			});
+			if (vt?.finished && typeof vt.finished.finally === 'function') {
+				void vt.finished.catch(() => {}).finally(focusTarget);
+			} else {
+				focusTarget();
+			}
+			return;
+		}
+		setWelcomeExiting(true);
+		const exitMs = reduced ? 150 : 450;
+		welcomeExitTimerRef.current = window.setTimeout(() => {
+			welcomeExitTimerRef.current = null;
+			setWelcomeExiting(false);
+			consumeSignoutNotice();
+			setEnteredFromWelcome(true);
+			setStep(target);
+			focusTarget();
+		}, exitMs);
+	}, [welcomeExiting, consumeSignoutNotice]);
 
 	const hasLocalPasskey = useMemo(() => {
 		try {
@@ -741,8 +786,6 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 	const portalTitle = window.EEMTS_CONFIG?.portalTitle || 'EE Ministry Tracking System';
 	const version = window.EEMTS_CONFIG?.version || '';
 	const hasGoogleSso = Boolean(window.EEMTS_CONFIG?.googleWorkspaceClientId);
-	const locales = useMemo(() => readLoginLocales(), [langOpen, locale]);
-	const shortLang = locale.split('-')[0]?.toUpperCase() || 'EN';
 	const totpLabel =
 		totpSeconds > 0
 			? `${String(Math.floor(totpSeconds / 60)).padStart(2, '0')}:${String(totpSeconds % 60).padStart(2, '0')}`
@@ -754,60 +797,27 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 			? legacyState.allPrograms
 			: legacyState.programs || [];
 
+	if (step === 'welcome') {
+		return (
+			<WelcomeScreen
+				returning={returningDevice}
+				logoUrl={customDarkLogoUrl}
+				onContinue={handleWelcomeContinue}
+				exiting={welcomeExiting}
+			/>
+		);
+	}
+
 	const pendingInfo = (gateContext?.pendingNdInfo ?? {}) as Record<string, unknown>;
 	const pendingNation = String(pendingInfo.nation || 'your nation');
 	const pendingNdName = String(pendingInfo.ndName || 'your National Director');
 	const pendingNdEmail = String(pendingInfo.ndEmail || '');
 
 	return (
-		<div className="eemts-rx-auth tw-flex tw-flex-col tw-flex-1 tw-w-full">
+		<div className={`eemts-rx-auth tw-flex tw-flex-col tw-flex-1 tw-w-full${enteredFromWelcome ? ' is-from-welcome' : ''}`}>
 			{/* Top-Right Language Switcher */}
 			<div className="eemts-auth-topbar">
-				<div className="eemts-ui-menu-anchor" ref={langWrapRef}>
-					<button
-						type="button"
-						className="eemts-icon-circle-btn eemts-lang-icon-btn"
-						aria-expanded={langOpen}
-						title="Select Language"
-						aria-label="Select Language"
-						onClick={() => setLangOpen((o) => !o)}
-					>
-						<Icon name="globe" className="eemts-icon-sm" />
-					</button>
-					{langOpen && (
-						<div className="eemts-ui-menu is-end is-open eemts-dropdown-menu eemts-lang-menu eemts-login-lang-menu tw-p-0 tw-mt-2">
-							<div className="tw-flex tw-justify-between tw-items-center tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border">
-								<span className="tw-font-bold eemts-ui-small tw-text-eemts-text">Language</span>
-								<span className="eemts-ui-badge tw-bg-eemts-primary-soft tw-text-eemts-primary">{shortLang}</span>
-							</div>
-							<div style={{ maxHeight: 290, overflowY: 'auto' }}>
-								{locales.map((l) => {
-									const isAct = l.code === locale;
-									return (
-										<button
-											key={l.code}
-											type="button"
-											className={`eemts-notif-item tw-justify-between tw-items-center${isAct ? ' is-active-lang' : ''}`}
-											onClick={() => {
-												const i18n = window.EEMTS_I18N as { setLocale?: (c: string) => void } | undefined;
-												i18n?.setLocale?.(l.code);
-												setLocale(l.code);
-												setLangOpen(false);
-											}}
-										>
-											<span className={`eemts-ui-small ${isAct ? 'tw-font-bold eemts-text-blue' : 'tw-font-semibold tw-text-eemts-text'}`}>
-												{l.label}
-											</span>
-											<span className={`tw-text-[0.7rem] ${isAct ? 'tw-font-bold eemts-text-blue' : 'tw-text-eemts-muted'}`}>
-												{isAct ? '✓ Active' : l.code.split('-')[0]?.toUpperCase()}
-											</span>
-										</button>
-									);
-								})}
-							</div>
-						</div>
-					)}
-				</div>
+				<AuthLanguagePicker locale={locale} onLocaleChange={setLocale} />
 			</div>
 
 			{/* Centered Auth Card */}

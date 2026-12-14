@@ -2,6 +2,18 @@
 
 **Author:** Paul Okello
 
+## [6.9.3] - 2026-12-14
+### Animated Welcome Screen Before Sign-In
+- **1. Full-screen animated welcome screen (`frontend/src/auth/welcome.ts`, `WelcomeScreen.tsx`, `AuthGate.tsx`, `mountAuthGate.tsx`, `styles.css`):**
+  - Displays a full-bleed EE Blue (`#003595` → `#002770`) animated welcome screen before every sign-in (initial visit, signed-out visits, after sign-out, and after session timeout), identical in light and dark mode.
+  - Shows **Get Started** on first-time devices and **Sign In** on returning devices (`localStorage.eemts_signed_in_before`, set once on `eemts:context-ready` and preserved across sign-out and timeout, or `eemts_account_configured`).
+  - Runs `/bootstrap` in the background without blocking, skips automatically for active sessions (`html.eemts-session-active`) and setup/reset email links (`?eemts_first_setup=`, `?eemts_pin_reset=`), and yields immediately to server-driven `nd-wizard` / `ifw-pending` steps.
+  - Choreographed CSS entrance (logo stroke draw, masked two-line headline rise, gold underline on `EE stories` in English, single CTA shine sweep, tap/key skip, full `prefers-reduced-motion` opacity fallback, tab-visibility drift pause, RTL support) and View Transitions logo handoff (`view-transition-name: eemts-auth-logo`) with 450 ms fallback cross-fade and automatic focus handoff to the email or PIN input.
+  - Preserves `sessionStorage.eemts_signout_notice` so it displays on the sign-in card after advancing from the welcome screen.
+- **2. Database & Bundled Logo Defaults:**
+  - Removed the invalid `KEY status_retry (status, next_retry_at)` index from `wp_eemts_workshops` DDL with an automated schema regression test (`InstallerSchemaTest`).
+  - Defaulted portal and WP Admin logos to the bundled `assets/icons/` assets with automatic light/dark switching while preserving WP Admin Branding overrides.
+
 ## [6.9.2] - 2026-12-14
 ### React-only portal, Bootstrap removed, and blank-screen recovery
 - **1. Full React portal (`frontend/src/`, `assets/react/`, `templates/portal-shell.php`):**

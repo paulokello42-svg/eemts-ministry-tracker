@@ -73,6 +73,10 @@ describe('React AuthGate & ND 3-Step Setup Wizard (#eemts-auth-screen)', () => {
 
 		render(<AuthGate />);
 
+		// Welcome screen opens first on a signed-out visit -> press Get Started to enter Email step
+		fireEvent.click(screen.getByRole('button', { name: /Get Started/ }));
+		await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy());
+
 		// Empty email -> inline validation error
 		fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 		expect(screen.getByRole('alert').textContent).toContain('valid registered ministry email');
