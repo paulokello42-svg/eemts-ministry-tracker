@@ -155,8 +155,6 @@ class PwaHandler {
 			EEMTS_PLUGIN_URL . 'assets/css/eemts-portal.min.css?ver=' . $ver,
 			EEMTS_PLUGIN_URL . 'assets/icons/eemts-icon-192.png',
 			EEMTS_PLUGIN_URL . 'assets/icons/eemts-icon-512.png',
-			'https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css',
-			'https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js',
 			'https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js',
 			'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
 		];
@@ -292,7 +290,7 @@ self.addEventListener('fetch', (event) => {
 		return;
 	}
 
-	// 2. Cache-First for trusted third-party CDN assets (Flags, Bootstrap, Google Fonts, Lucide, Chart.js)
+	// 2. Cache-First for trusted third-party CDN assets (Flags, Google Fonts, Lucide, Chart.js)
 	const isTrustedCdn = ['flagcdn.com', 'cdn.jsdelivr.net', 'unpkg.com', 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname);
 	if (isTrustedCdn) {
 		event.respondWith(

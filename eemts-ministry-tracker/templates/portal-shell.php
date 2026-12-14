@@ -40,12 +40,6 @@ $logo_white   = (string) get_option( 'eemts_brand_logo_white', '' );
 $favicon_url  = (string) get_option( 'eemts_brand_favicon', '' );
 $app_icon_url = (string) get_option( 'eemts_brand_app_icon', '' );
 
-// Bootstrap ships a mirrored build for right-to-left languages. The <link> below carries both so the
-// pre-paint script (and i18n.js on a language change) can pick the one matching the chosen language.
-$eemts_bootstrap_css = [
-	'ltr' => [ 'href' => 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css', 'sri' => 'sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN' ],
-	'rtl' => [ 'href' => 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.rtl.min.css', 'sri' => 'sha384-nU14brUcp6StFntEOOEBvcJm4huWjB0OcIeQ3fltAfSmuZFrkAif0T+UtNGlKKQv' ],
-];
 $eemts_initial_dir = is_rtl() ? 'rtl' : 'ltr';
 $eemts_rtl_locales = array_keys(
 	array_filter(
@@ -78,10 +72,9 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	<link rel="manifest" href="<?php echo esc_url( add_query_arg( 'eemts_pwa', 'manifest', home_url( '/' ) ) ); ?>">
 	<link rel="icon" href="<?php echo esc_url( $favicon_url !== '' ? $favicon_url : $default_svg_favicon ); ?>">
 	<link rel="apple-touch-icon" href="<?php echo esc_url( $app_icon_url !== '' ? $app_icon_url : ( $favicon_url !== '' ? $favicon_url : EEMTS_PLUGIN_URL . 'assets/icons/eemts-icon-192.png' ) ); ?>">
-	<link id="eemts-bootstrap-css" href="<?php echo esc_url( $eemts_bootstrap_css[ $eemts_initial_dir ]['href'] ); ?>" rel="stylesheet" integrity="<?php echo esc_attr( $eemts_bootstrap_css[ $eemts_initial_dir ]['sri'] ); ?>" crossorigin="anonymous" data-dir="<?php echo esc_attr( $eemts_initial_dir ); ?>" data-href-ltr="<?php echo esc_url( $eemts_bootstrap_css['ltr']['href'] ); ?>" data-sri-ltr="<?php echo esc_attr( $eemts_bootstrap_css['ltr']['sri'] ); ?>" data-href-rtl="<?php echo esc_url( $eemts_bootstrap_css['rtl']['href'] ); ?>" data-sri-rtl="<?php echo esc_attr( $eemts_bootstrap_css['rtl']['sri'] ); ?>">
 	<script>
 		// Before first paint: the portal language the user chose (i18n.js keeps it in eemts_locale) sets the
-		// page direction and the matching Bootstrap build, so Arabic never flashes a left-to-right layout.
+		// page direction immediately, so Arabic never flashes a left-to-right layout.
 		(function () {
 			try {
 				var rtlLocales = <?php echo wp_json_encode( $eemts_rtl_locales ); ?>;
@@ -91,12 +84,6 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 				var root = document.documentElement;
 				root.setAttribute('dir', dir);
 				root.setAttribute('lang', loc);
-				var link = document.getElementById('eemts-bootstrap-css');
-				if (link && link.getAttribute('data-dir') !== dir) {
-					link.setAttribute('integrity', link.getAttribute('data-sri-' + dir));
-					link.setAttribute('href', link.getAttribute('data-href-' + dir));
-					link.setAttribute('data-dir', dir);
-				}
 			} catch (e) {}
 		})();
 	</script>
@@ -2644,7 +2631,6 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 		</div>
 	</footer>
 
-	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
 	<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
 	<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" integrity="sha384-hJnF5AwidE18GSWTAGHv3ByzzvfNZ1Tcx5y1UUV3WkauuMCEzBJBMSwSt/PUPXnM" crossorigin="anonymous"></script>
 	<script src="<?php echo esc_url( EEMTS_PLUGIN_URL . 'assets/js/ui.min.js?ver=' . EEMTS_VERSION ); ?>"></script>

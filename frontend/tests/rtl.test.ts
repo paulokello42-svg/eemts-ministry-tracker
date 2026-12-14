@@ -4,33 +4,24 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 /**
- * Arabic right-to-left (P1-10): the page direction and Bootstrap's mirrored build follow the chosen
- * language before first paint (portal-shell.php) and on every change (i18n.js), and the portal's
- * own CSS mirrors its one-sided spacing and positioned elements.
+ * Arabic right-to-left (P1-10): EEMTS no longer loads Bootstrap CDN CSS/JS; RTL mirroring is handled
+ * natively via logical properties and [dir="rtl"] rules in eemts-portal.css and eemts-react.min.css.
+ * The pre-paint script (portal-shell.php) and i18n.js keep documentElement dir/lang synced.
  */
 const pluginDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../eemts-ministry-tracker');
 const read = (rel: string) => readFileSync(resolve(pluginDir, rel), 'utf8');
 const SHELL = read('templates/portal-shell.php');
+const PWA = read('includes/Pwa/PwaHandler.php');
 
-const LTR = { href: 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css', sri: 'sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN' };
-const RTL = { href: 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.rtl.min.css', sri: 'sha384-nU14brUcp6StFntEOOEBvcJm4huWjB0OcIeQ3fltAfSmuZFrkAif0T+UtNGlKKQv' };
 const LOCALES = { 'en-US': { label: 'English (US)', dir: 'ltr' }, ar: { label: 'Arabic', dir: 'rtl' }, fr: { label: 'French', dir: 'ltr' } };
 
-/** The <link> as the shell prints it for a left-to-right site. */
-function bootstrapLink(dir: 'ltr' | 'rtl' = 'ltr') {
-	const cur = dir === 'rtl' ? RTL : LTR;
-	document.head.innerHTML = `<link id="eemts-bootstrap-css" href="${cur.href}" rel="stylesheet" integrity="${cur.sri}" crossorigin="anonymous" data-dir="${dir}" data-href-ltr="${LTR.href}" data-sri-ltr="${LTR.sri}" data-href-rtl="${RTL.href}" data-sri-rtl="${RTL.sri}">`;
-}
-const sheets = () => Array.from(document.head.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'));
-
-describe('portal shell: Bootstrap link and pre-paint direction', () => {
-	it('prints both builds with their integrity hashes and the RTL locales from Translator', () => {
-		expect(SHELL).toContain(`'href' => '${LTR.href}', 'sri' => '${LTR.sri}'`);
-		expect(SHELL).toContain(`'href' => '${RTL.href}', 'sri' => '${RTL.sri}'`);
-		const link = SHELL.slice(SHELL.indexOf('<link id="eemts-bootstrap-css"'), SHELL.indexOf('\n', SHELL.indexOf('<link id="eemts-bootstrap-css"')));
-		for (const attr of ['data-dir=', 'data-href-ltr=', 'data-sri-ltr=', 'data-href-rtl=', 'data-sri-rtl=', 'crossorigin="anonymous"']) expect(link, attr).toContain(attr);
+describe('portal shell: Bootstrap CDN removed and pre-paint RTL direction preserved', () => {
+	it('loads zero Bootstrap 5 CDN CSS or JS in portal-shell.php and PwaHandler.php', () => {
+		expect(SHELL).not.toMatch(/bootstrap(?:\.rtl)?\.min\.css/);
+		expect(SHELL).not.toMatch(/bootstrap\.bundle\.min\.js/);
+		expect(SHELL).not.toContain('id="eemts-bootstrap-css"');
+		expect(PWA).not.toMatch(/bootstrap@|bootstrap\.min\.css|bootstrap\.bundle\.min\.js/);
 		expect(SHELL).toMatch(/\\EEMTS\\I18n\\Translator::SUPPORTED_LOCALES/);
-		expect(SHELL.split('bootstrap.min.css').length - 1, 'only the LTR entry names the LTR file').toBe(1);
 		expect(read('includes/I18n/Translator.php')).toMatch(/'ar'\s*=>\s*\[[^\]]*'dir'\s*=>\s*'rtl'/);
 	});
 
@@ -50,44 +41,35 @@ describe('portal shell: Bootstrap link and pre-paint direction', () => {
 		document.head.innerHTML = '';
 	});
 
-	it('switches to the RTL build and dir="rtl" before paint for Arabic', () => {
-		bootstrapLink();
+	it('sets dir="rtl" and lang="ar" before paint for Arabic', () => {
 		localStorage.setItem('eemts_locale', 'ar');
 		runPrePaint();
-		const link = document.getElementById('eemts-bootstrap-css')!;
 		expect(document.documentElement.getAttribute('dir')).toBe('rtl');
 		expect(document.documentElement.getAttribute('lang')).toBe('ar');
-		expect(link.getAttribute('href')).toBe(RTL.href);
-		expect(link.getAttribute('integrity')).toBe(RTL.sri);
-		expect(link.getAttribute('data-dir')).toBe('rtl');
 	});
 
-	it('switches back to the LTR build for another language on an RTL site', () => {
-		bootstrapLink('rtl');
+	it('switches back to dir="ltr" for another language on an RTL site', () => {
 		document.documentElement.setAttribute('dir', 'rtl');
 		localStorage.setItem('eemts_locale', 'fr');
 		runPrePaint();
 		expect(document.documentElement.getAttribute('dir')).toBe('ltr');
-		expect(document.getElementById('eemts-bootstrap-css')!.getAttribute('href')).toBe(LTR.href);
+		expect(document.documentElement.getAttribute('lang')).toBe('fr');
 	});
 
 	it('leaves the server’s choice alone when no language was chosen yet', () => {
-		bootstrapLink();
 		runPrePaint();
 		expect(document.documentElement.getAttribute('dir')).toBe('ltr');
-		expect(document.getElementById('eemts-bootstrap-css')!.getAttribute('href')).toBe(LTR.href);
+		expect(document.documentElement.getAttribute('lang')).toBe('en-US');
 	});
 });
 
 for (const file of ['assets/js/i18n.js', 'assets/js/i18n.min.js']) {
-	describe(`language change swaps Bootstrap without an unstyled moment (${file})`, () => {
+	describe(`language change updates dir/lang cleanly without Bootstrap CDN (${file})`, () => {
 		type I18n = { init: (l: unknown, d: unknown, o?: unknown) => void; setLocale: (l: string) => void };
 		let i18n: I18n;
-		const load = (el: Element) => el.dispatchEvent(new Event('load'));
-		const fail = (el: Element) => el.dispatchEvent(new Event('error'));
 
 		beforeEach(() => {
-			bootstrapLink();
+			document.head.innerHTML = '';
 			document.documentElement.setAttribute('dir', 'ltr');
 			new Function(read(file))();
 			i18n = (window as unknown as { EEMTS_I18N: I18n }).EEMTS_I18N;
@@ -99,46 +81,16 @@ for (const file of ['assets/js/i18n.js', 'assets/js/i18n.min.js']) {
 			document.documentElement.setAttribute('dir', 'ltr');
 		});
 
-		it('loads the RTL build next to the current one and removes the old one once it has loaded', () => {
+		it('switches document direction between rtl and ltr cleanly with no Bootstrap stylesheet', () => {
 			i18n.setLocale('ar');
 			expect(document.documentElement.getAttribute('dir')).toBe('rtl');
-			expect(sheets().map((l) => l.getAttribute('href'))).toEqual([LTR.href, RTL.href]);
-			const next = sheets()[1]!;
-			expect(next.getAttribute('integrity')).toBe(RTL.sri);
-			expect(next.getAttribute('crossorigin')).toBe('anonymous');
-			load(next);
-			expect(sheets()).toEqual([next]);
-			expect(next.id).toBe('eemts-bootstrap-css');
+			expect(document.documentElement.getAttribute('lang')).toBe('ar');
+			expect(document.head.querySelectorAll('link[rel="stylesheet"]')).toHaveLength(0);
 
 			i18n.setLocale('fr');
 			expect(document.documentElement.getAttribute('dir')).toBe('ltr');
-			const back = sheets()[1]!;
-			expect(back.getAttribute('href')).toBe(LTR.href);
-			load(back);
-			expect(sheets().map((l) => l.getAttribute('href'))).toEqual([LTR.href]);
-		});
-
-		it('does nothing when the direction does not change', () => {
-			i18n.setLocale('fr');
-			expect(sheets()).toHaveLength(1);
-		});
-
-		it('keeps the current sheet when the new one cannot load, and tries again next time', () => {
-			i18n.setLocale('ar');
-			fail(sheets()[1]!);
-			expect(sheets().map((l) => [l.id, l.getAttribute('href')])).toEqual([['eemts-bootstrap-css', LTR.href]]);
-			i18n.setLocale('fr');
-			i18n.setLocale('ar');
-			expect(sheets().map((l) => l.getAttribute('href'))).toEqual([LTR.href, RTL.href]);
-		});
-
-		it('drops a sheet still loading when the language changes again', () => {
-			i18n.setLocale('ar');
-			const pending = sheets()[1]!;
-			i18n.setLocale('en-US');
-			expect(sheets().map((l) => l.getAttribute('href'))).toEqual([LTR.href]);
-			load(pending);
-			expect(sheets().map((l) => [l.id, l.getAttribute('href')])).toEqual([['eemts-bootstrap-css', LTR.href]]);
+			expect(document.documentElement.getAttribute('lang')).toBe('fr');
+			expect(document.head.querySelectorAll('link[rel="stylesheet"]')).toHaveLength(0);
 		});
 	});
 }
@@ -161,4 +113,11 @@ describe('portal CSS mirrors in right-to-left', () => {
 			expect(css).toMatch(/html\[dir="?rtl"?\] svg\.lucide-chevron-right/);
 		});
 	}
+
+	it('React bundle CSS uses logical properties and mirrors directional icons in RTL', () => {
+		const css = read('assets/react/eemts-react.min.css');
+		expect(css).toContain('margin-inline-start');
+		expect(css).toContain('padding-inline-end');
+		expect(css).toMatch(/html\[dir="?rtl"?\]\s+\.eemts-portal-body\s+\.lucide-chevron-left/);
+	});
 });
