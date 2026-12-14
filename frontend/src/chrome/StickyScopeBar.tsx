@@ -4,7 +4,7 @@
  * mobile directional sticky filter bar), and lets users jump straight back to Filters.
  * 0 Bootstrap classes; strict BRAND_TOKENS.md compliance.
  */
-import { Component, StrictMode, useEffect, useMemo, type ErrorInfo, type ReactNode } from 'react';
+import { Component, StrictMode, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Icon } from '../components/Icon';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
@@ -17,7 +17,7 @@ const HIDDEN_TABS = new Set(['restocks', 'calendar', 'stories', 'admin']);
 export function StickyScopeBar() {
 	const state = useLegacyState((s) => s);
 	const activeTab = useActivePortalTab();
-	const scope = useMemo(() => deriveScopeInfo(state), [state]);
+	const scope = deriveScopeInfo(state);
 
 	useEffect(() => {
 		const bar = document.getElementById('eemts-sticky-scope-bar');

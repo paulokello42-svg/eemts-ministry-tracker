@@ -501,7 +501,7 @@ export function AdminScreen() {
 				<AuditCard load={audit} onRetry={() => void loadConsole()} />
 			</div>
 			<div className="tw-col-span-12">
-				<SystemLogsCard />
+				{opened ? <SystemLogsCard /> : null}
 			</div>
 		</div>
 	);

@@ -573,6 +573,7 @@ window.EEMTS_Offline = (() => {
 		enqueue,
 		flushQueue,
 		setPoster,
+		getAll,
 		getRefused,
 		retryRefused,
 		discardRefused,

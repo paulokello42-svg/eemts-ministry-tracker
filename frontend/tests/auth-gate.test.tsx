@@ -122,6 +122,10 @@ describe('React AuthGate & ND 3-Step Setup Wizard (#eemts-auth-screen)', () => {
 
 		render(<AuthGate />);
 
+		// Simulate reload with pre-paint eemts-session-active hiding #eemts-auth-screen
+		document.documentElement.classList.add('eemts-session-active');
+		document.getElementById('eemts-auth-screen')!.style.display = 'none';
+
 		act(() => {
 			window.dispatchEvent(
 				new CustomEvent(LEGACY_EVENTS.authState, {
@@ -130,6 +134,8 @@ describe('React AuthGate & ND 3-Step Setup Wizard (#eemts-auth-screen)', () => {
 			);
 		});
 
+		expect(document.documentElement.classList.contains('eemts-session-active')).toBe(false);
+		expect(document.getElementById('eemts-auth-screen')!.style.display).toBe('');
 		expect(screen.getByText('Step 1 of 3')).toBeTruthy();
 		expect(screen.getByText('1. Select Training Programs Offered')).toBeTruthy();
 

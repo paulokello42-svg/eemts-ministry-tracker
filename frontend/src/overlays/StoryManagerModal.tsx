@@ -199,6 +199,10 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 
 	const quoteMicRef = useRef<HTMLButtonElement>(null);
 	const captionMicRef = useRef<HTMLButtonElement>(null);
+	const quoteValRef = useRef(quoteInput);
+	quoteValRef.current = quoteInput;
+	const captionValRef = useRef(captionInput);
+	captionValRef.current = captionInput;
 	const photosRef = useRef<SelectedPhoto[]>([]);
 	photosRef.current = photos;
 	const draftTimerRef = useRef<number | null>(null);
@@ -1098,9 +1102,10 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 																storiesApi?.startVoiceDictation(
 																	{
 																		get value() {
-																			return quoteInput;
+																			return quoteValRef.current;
 																		},
 																		set value(v: string) {
+																			quoteValRef.current = v;
 																			setQuoteInput(v);
 																		},
 																		dispatchEvent: () => true,
@@ -1139,9 +1144,10 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 																storiesApi?.startVoiceDictation(
 																	{
 																		get value() {
-																			return captionInput;
+																			return captionValRef.current;
 																		},
 																		set value(v: string) {
+																			captionValRef.current = v;
 																			setCaptionEditedManually(true);
 																			setCaptionInput(v);
 																		},
@@ -1373,10 +1379,10 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 												<span className="eemts-ui-small tw-font-semibold eemts-text-blue">{vitalityLabel}</span>
 											</div>
 											<div className="eemts-vitality-grid">
-												<span className={`eemts-vpill${vitality.hasHuman ? ' is-hit' : ''}`}>Human Focus</span>
-												<span className={`eemts-vpill${vitality.hasArc ? ' is-hit' : ''}`}>Before &rarr; After</span>
-												<span className={`eemts-vpill${vitality.hasDetail ? ' is-hit' : ''}`}>Field Depth</span>
-												<span className={`eemts-vpill${vitality.hasVoice ? ' is-hit' : ''}`}>Authentic Voice</span>
+												<span className={`eemts-vpill${vitality.hasHuman ? ' is-lit' : ''}`}>Human Focus</span>
+												<span className={`eemts-vpill${vitality.hasArc ? ' is-lit' : ''}`}>Before &rarr; After</span>
+												<span className={`eemts-vpill${vitality.hasDetail ? ' is-lit' : ''}`}>Field Depth</span>
+												<span className={`eemts-vpill${vitality.hasVoice ? ' is-lit' : ''}`}>Authentic Voice</span>
 											</div>
 										</div>
 									</div>

@@ -4,7 +4,7 @@
  * live pending restocks badge). Opens native React MobileQuickSheet and MobileMoreSheet.
  * 0 Bootstrap classes; strict BRAND_TOKENS.md compliance.
  */
-import { Component, StrictMode, useMemo, type ErrorInfo, type ReactNode } from 'react';
+import { Component, StrictMode, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Icon } from '../components/Icon';
 import { tr } from '../i18n';
@@ -21,7 +21,7 @@ export function MobileBottomNav() {
 
 	const ctx = (state.context ?? {}) as Record<string, unknown>;
 	const canQuick = Boolean(ctx.canEnterRecords || ctx.canRequestBooks || ctx.canRequestHfkRestock || ctx.isAdmin);
-	const pendingRestocks = useMemo(() => countPendingRestocks(state), [state]);
+	const pendingRestocks = countPendingRestocks(state);
 	const moreActive = MORE_TABS.has(activeTab);
 
 	const goTab = (paneId: PortalTabId) => {
@@ -78,6 +78,7 @@ export function MobileBottomNav() {
 
 			<button
 				type="button"
+				data-eemts-react-mobile-more="1"
 				className={`eemts-mbn-item eemts-mbn-more${moreActive ? ' active' : ''}`}
 				aria-haspopup="dialog"
 				aria-current={moreActive ? 'page' : undefined}

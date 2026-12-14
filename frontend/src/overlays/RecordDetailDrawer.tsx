@@ -662,7 +662,10 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 						onClick={() => {
 							onClose();
 							const stSel = document.getElementById('impl-status-filter') as HTMLSelectElement | null;
-							if (stSel) stSel.value = targetStatus;
+							if (stSel) {
+								stSel.value = targetStatus;
+								stSel.dispatchEvent(new Event('change', { bubbles: true }));
+							}
 							legacy.actions.showTab('implementations');
 							legacy.renderCurrentViews();
 						}}

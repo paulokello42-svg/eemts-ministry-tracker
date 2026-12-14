@@ -5,7 +5,7 @@
  * Includes mobile-only directional sticky filter bar (CLAUDE.md §3C).
  * 0 Bootstrap classes; 0 Bootstrap JS; strict BRAND_TOKENS.md compliance.
  */
-import { Component, StrictMode, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
+import { Component, StrictMode, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Icon } from '../components/Icon';
 import { tr } from '../i18n';
@@ -53,13 +53,23 @@ export function GreetingFilterBar() {
 	const [domTick, setDomTick] = useState(0);
 	const [mobileSticky, setMobileSticky] = useState<'rest' | 'visible' | 'hidden'>('rest');
 	const [stickyBottom, setStickyBottom] = useState<number>(0);
+	const [pwaInstalled, setPwaInstalled] = useState<boolean>(() => {
+		try {
+			const legacyBtn = document.getElementById('btn-hero-install-app');
+			if (legacyBtn && legacyBtn.style.display === 'none') return true;
+			if (window.matchMedia?.('(display-mode: standalone)').matches) return true;
+			return localStorage.getItem('eemts_pwa_installed') === '1';
+		} catch {
+			return false;
+		}
+	});
 
 	const rootRef = useRef<HTMLDivElement>(null);
 	const sentinelRef = useRef<HTMLDivElement>(null);
 	const filterWrapRef = useRef<HTMLDivElement>(null);
 	const newMenuRef = useRef<HTMLDivElement>(null);
 
-	// Re-snapshot hidden RBAC-populated selects whenever legacy mutates them
+	// Re-snapshot hidden RBAC-populated selects and Install App visibility whenever legacy mutates them
 	useEffect(() => {
 		const ids = ['filter-continent', 'filter-region', 'filter-nation', 'filter-program', 'filter-year'];
 		const obs = new MutationObserver(() => setDomTick((t) => t + 1));
@@ -67,7 +77,25 @@ export function GreetingFilterBar() {
 			const el = document.getElementById(id);
 			if (el) obs.observe(el, { childList: true, attributes: true, attributeFilter: ['disabled'] });
 		}
-		return () => obs.disconnect();
+		const installBtn = document.getElementById('btn-hero-install-app');
+		const installObs = installBtn
+			? new MutationObserver(() => {
+					setPwaInstalled(installBtn.style.display === 'none');
+				})
+			: null;
+		if (installBtn && installObs) {
+			installObs.observe(installBtn, { attributes: true, attributeFilter: ['style'] });
+		}
+		const onInstalled = () => setPwaInstalled(true);
+		const onBeforeInstall = () => setPwaInstalled(false);
+		window.addEventListener('appinstalled', onInstalled);
+		window.addEventListener('beforeinstallprompt', onBeforeInstall);
+		return () => {
+			obs.disconnect();
+			installObs?.disconnect();
+			window.removeEventListener('appinstalled', onInstalled);
+			window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+		};
 	}, []);
 
 	// Listen for StickyScopeBar "Filters ↑" open requests
@@ -141,11 +169,12 @@ export function GreetingFilterBar() {
 		};
 	}, [activeTab, state.activeNation, drawerOpen]);
 
-	const contSel = useMemo(() => readSelect('filter-continent'), [state, domTick]);
-	const regSel = useMemo(() => readSelect('filter-region'), [state, domTick]);
-	const natSel = useMemo(() => readSelect('filter-nation'), [state, domTick]);
-	const progSel = useMemo(() => readSelect('filter-program'), [state, domTick]);
-	const yearSel = useMemo(() => readSelect('filter-year'), [state, domTick]);
+	void domTick;
+	const contSel = readSelect('filter-continent');
+	const regSel = readSelect('filter-region');
+	const natSel = readSelect('filter-nation');
+	const progSel = readSelect('filter-program');
+	const yearSel = readSelect('filter-year');
 	const dateFrom = String(state.dateFrom ?? readInputVal('filter-date-from'));
 	const dateTo = String(state.dateTo ?? readInputVal('filter-date-to'));
 
@@ -155,16 +184,16 @@ export function GreetingFilterBar() {
 	const hr = new Date().getHours();
 	const salutation = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
 
-	const scope = useMemo(() => deriveScopeInfo(state), [state]);
+	const scope = deriveScopeInfo(state);
 	const isDashboardTab = activeTab === 'analytics';
 	const hideFilterBar = activeTab === 'restocks' || activeTab === 'stories' || activeTab === 'calendar';
 
-	const activeProgLogo = useMemo(() => {
+	const activeProgLogo = (() => {
 		const pid = Number(state.activeProgramId || 0);
 		if (!pid) return '';
 		const p = (state.programs || []).find((x) => Number(x.id) === pid);
 		return String(p?.logo_url || '');
-	}, [state.activeProgramId, state.programs]);
+	})();
 
 	const isStuck = mobileSticky !== 'rest';
 	const wrapStickyCls =
@@ -264,10 +293,12 @@ export function GreetingFilterBar() {
 
 				{/* Right: Stationary Hero Action Buttons */}
 				<div className="tw-flex tw-items-center tw-gap-2 tw-flex-nowrap">
-					<Button variant="light-blue" className="eemts-hero-cta-btn" onClick={handleInstallApp}>
-						<Icon name="download" className="eemts-icon-sm" />
-						<span>Install App</span>
-					</Button>
+					{!pwaInstalled && (
+						<Button variant="light-blue" className="eemts-hero-cta-btn" onClick={handleInstallApp}>
+							<Icon name="download" className="eemts-icon-sm" />
+							<span>Install App</span>
+						</Button>
+					)}
 
 					{canEnter && (
 						<div className="eemts-ui-menu-anchor" ref={newMenuRef}>

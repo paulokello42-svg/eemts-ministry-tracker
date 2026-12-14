@@ -338,7 +338,7 @@ window.EEMTS_UI = (() => {
 			}
 
 			let settled = false;
-			const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+			const modal = window.bootstrap?.Modal.getOrCreateInstance(modalEl);
 
 			const cleanup = (result) => {
 				if (settled) return;
@@ -352,18 +352,18 @@ window.EEMTS_UI = (() => {
 
 			const onOk = () => {
 				cleanup(true);
-				modal.hide();
+				modal?.hide();
 			};
 			const onCancel = () => {
 				cleanup(false);
-				modal.hide();
+				modal?.hide();
 			};
 			const onHidden = () => cleanup(false);
 
 			okBtn?.addEventListener('click', onOk);
 			cancelBtn?.addEventListener('click', onCancel);
 			modalEl.addEventListener('hidden.bs.modal', onHidden);
-			modal.show();
+			modal?.show();
 		});
 	}
 

@@ -36,12 +36,11 @@ const DEFAULT_LANGUAGES = [
 ];
 
 function getAvailableLanguages(): string[] {
-	const ui = window.EEMTS_UI as { WORLD_LANGUAGES?: string[]; getLanguages?: () => string[] } | undefined;
-	if (typeof ui?.getLanguages === 'function') {
-		const list = ui.getLanguages();
+	const ui = window.EEMTS_UI as { getLanguageCatalog?: () => string[] } | undefined;
+	if (typeof ui?.getLanguageCatalog === 'function') {
+		const list = ui.getLanguageCatalog();
 		if (Array.isArray(list) && list.length) return list;
 	}
-	if (Array.isArray(ui?.WORLD_LANGUAGES) && ui.WORLD_LANGUAGES.length) return ui.WORLD_LANGUAGES;
 	return DEFAULT_LANGUAGES;
 }
 

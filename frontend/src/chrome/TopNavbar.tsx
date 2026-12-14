@@ -13,7 +13,15 @@ import { OWNED_CLASS, ROOT_ATTR } from '../mount';
 import { showPortalTabByPaneId } from '../overlays/chromeController';
 import { Button } from '../ui';
 import { useLegacyState } from '../useLegacyState';
-import { canUserAdmin, countPendingRestocks, deriveScopeInfo, useActivePortalTab, type PortalTabId } from './chromeHelpers';
+import {
+	canUserAdmin,
+	countImplementationAlerts,
+	countPendingRestocks,
+	countWorkshopAlerts,
+	deriveScopeInfo,
+	useActivePortalTab,
+	type PortalTabId,
+} from './chromeHelpers';
 
 type OpenMenu = 'clock' | 'lang' | 'notif' | 'user' | null;
 
@@ -63,11 +71,12 @@ export function TopNavbar({ customLogoUrl = '' }: { customLogoUrl?: string }) {
 	const [isDark, setIsDark] = useState<boolean>(() => document.documentElement.getAttribute('data-eemts-theme') === 'dark');
 	const [lowData, setLowData] = useState<boolean>(() => {
 		try {
-			return localStorage.getItem('eemts_low_data_mode') === '1';
+			return document.body.classList.contains('eemts-low-data-mode') || localStorage.getItem('eemts_low_data_mode') === '1';
 		} catch {
 			return false;
 		}
 	});
+	const [showOriginal, setShowOriginal] = useState<boolean>(false);
 	const [locale, setLocale] = useState<string>(() => window.EEMTS_I18N?.getLocale?.() || 'en-US');
 	const [notifs, setNotifs] = useState<NotifItem[]>([]);
 	const [notifLoading, setNotifLoading] = useState(false);
@@ -90,17 +99,22 @@ export function TopNavbar({ customLogoUrl = '' }: { customLogoUrl?: string }) {
 		return () => window.clearInterval(id);
 	}, []);
 
-	// Sync theme, online status, and locale events
+	// Sync theme, online status, low-data class, and locale events
 	useEffect(() => {
 		const onTheme = () => setIsDark(document.documentElement.getAttribute('data-eemts-theme') === 'dark');
 		const onOnline = () => setIsOnline(true);
 		const onOffline = () => setIsOnline(false);
 		const onTrans = () => setLocale(window.EEMTS_I18N?.getLocale?.() || 'en-US');
+		const obs = new MutationObserver(() => {
+			setLowData(document.body.classList.contains('eemts-low-data-mode'));
+		});
+		obs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
 		window.addEventListener('eemts:theme-changed', onTheme);
 		window.addEventListener('online', onOnline);
 		window.addEventListener('offline', onOffline);
 		window.addEventListener('eemts:translations-updated', onTrans);
 		return () => {
+			obs.disconnect();
 			window.removeEventListener('eemts:theme-changed', onTheme);
 			window.removeEventListener('online', onOnline);
 			window.removeEventListener('offline', onOffline);
@@ -174,16 +188,10 @@ export function TopNavbar({ customLogoUrl = '' }: { customLogoUrl?: string }) {
 	}, [fullName]);
 
 	const canAdmin = canUserAdmin(state.context);
-	const scope = useMemo(() => deriveScopeInfo(state), [state]);
-	const pendingRestocks = useMemo(() => countPendingRestocks(state), [state]);
-	const activeWsCount = useMemo(
-		() => (state.workshops || []).filter((w) => w.status === 'Scheduled' || w.status === 'Currently Ongoing').length,
-		[state.workshops],
-	);
-	const activeImplCount = useMemo(
-		() => (state.implementations || []).filter((im) => im.status === 'Scheduled' || im.status === 'Currently Ongoing').length,
-		[state.implementations],
-	);
+	const scope = deriveScopeInfo(state);
+	const pendingRestocks = countPendingRestocks(state);
+	const activeWsCount = countWorkshopAlerts(state);
+	const activeImplCount = countImplementationAlerts(state);
 
 	const activeNotifs = useMemo(
 		() => notifs.filter((n) => !n.id || !dismissedIds.includes(n.id)),
@@ -472,6 +480,28 @@ export function TopNavbar({ customLogoUrl = '' }: { customLogoUrl?: string }) {
 				>
 					<Icon name="search" className="eemts-icon-sm" />
 				</button>
+
+				{/* Show Original Toggle (when non-English active) */}
+				{locale !== 'en-US' && (
+					<button
+						type="button"
+						className={`eemts-icon-circle-btn${showOriginal ? ' is-active' : ''}`}
+						title={showOriginal ? 'Show Translated' : 'Toggle Original / Translated'}
+						aria-label={showOriginal ? 'Show Translated' : tr('Show Original')}
+						aria-pressed={showOriginal}
+						onClick={() => {
+							const i18n = window.EEMTS_I18N as { toggleShowOriginal?: () => boolean } | undefined;
+							if (typeof i18n?.toggleShowOriginal === 'function') {
+								setShowOriginal(Boolean(i18n.toggleShowOriginal()));
+							} else {
+								document.querySelector<HTMLElement>('#eemts-toggle-original-btn')?.click();
+								setShowOriginal((v) => !v);
+							}
+						}}
+					>
+						<Icon name="languages" className="eemts-icon-sm" />
+					</button>
+				)}
 
 				{/* Notifications Bell */}
 				<div className="eemts-ui-menu-anchor">

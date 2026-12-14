@@ -255,12 +255,23 @@ export function AuthGate({ customLogoUrl = '' }: { customLogoUrl?: string }) {
 
 	// Listen to state.js auth lifecycle events (bootstrap ready, ND wizard, IFW pending, boot error)
 	useEffect(() => {
+		const showAuthViewport = () => {
+			document.documentElement.classList.remove('eemts-session-active');
+			const authEl = document.getElementById('eemts-auth-screen');
+			if (authEl) authEl.style.display = '';
+			['eemts-top-navbar', 'eemts-workspace', 'eemts-portal-footer', 'eemts-mobile-bottom-nav'].forEach((id) => {
+				const el = document.getElementById(id);
+				if (el) el.style.display = 'none';
+			});
+		};
 		const onAuthState = (ev: Event) => {
 			const detail = (ev as CustomEvent<{ mode?: string; context?: Record<string, unknown>; message?: string }>).detail || {};
 			if (detail.mode === 'nd-wizard' && detail.context) {
+				showAuthViewport();
 				setGateContext(detail.context);
 				setStep('nd-wizard');
 			} else if (detail.mode === 'ifw-pending' && detail.context) {
+				showAuthViewport();
 				setGateContext(detail.context);
 				setStep('ifw-pending');
 			} else if (detail.mode === 'error') {
@@ -278,6 +289,15 @@ export function AuthGate({ customLogoUrl = '' }: { customLogoUrl?: string }) {
 			window.removeEventListener(LEGACY_EVENTS.translationsUpdated, onTrans);
 		};
 	}, [hasRememberedPin, reportError]);
+
+	// 6s boot watchdog parity with portal-shell.php: never stay stuck on loading skeleton
+	useEffect(() => {
+		if (step !== 'loading') return;
+		const id = window.setTimeout(() => {
+			setStep((cur) => (cur === 'loading' ? (hasRememberedPin ? 'pin' : 'email') : cur));
+		}, 6000);
+		return () => window.clearTimeout(id);
+	}, [step, hasRememberedPin]);
 
 	// TOTP 15-minute countdown timer
 	useEffect(() => {

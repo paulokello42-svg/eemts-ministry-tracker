@@ -60,13 +60,24 @@ export function useRecordList<A extends string>(legacySearchId: string, hiddenCo
 
 	useEffect(() => {
 		const el = document.getElementById(legacySearchId) as HTMLInputElement | null;
-		if (!el) return;
-		const sync = () => {
+		const statusId = legacySearchId.replace(/-search$/, '-status-filter');
+		const statusEl = document.getElementById(statusId) as HTMLSelectElement | null;
+		const syncSearch = () => {
+			if (!el) return;
 			setQueryState(el.value);
 			setPage(1);
 		};
-		el.addEventListener('input', sync);
-		return () => el.removeEventListener('input', sync);
+		const syncStatus = () => {
+			if (!statusEl) return;
+			setStatusState(statusEl.value || 'ALL');
+			setPage(1);
+		};
+		el?.addEventListener('input', syncSearch);
+		statusEl?.addEventListener('change', syncStatus);
+		return () => {
+			el?.removeEventListener('input', syncSearch);
+			statusEl?.removeEventListener('change', syncStatus);
+		};
 	}, [legacySearchId]);
 
 	return {

@@ -1178,16 +1178,6 @@ html[dir="rtl"] .eemts-portal-body .eemts-ui-drawer.is-end {
 	border-top: 1px solid var(--ee-border, #e4e8ec);
 	opacity: 1;
 }
-.eemts-portal-body .modal:not(.show),
-.eemts-portal-body .offcanvas:not(.show) {
-	display: none;
-}
-.eemts-portal-body .tab-content > .tab-pane {
-	display: none;
-}
-.eemts-portal-body .tab-content > .tab-pane.active {
-	display: block;
-}
 .eemts-portal-body .sticky-top {
 	position: sticky;
 	top: 0;
@@ -1261,12 +1251,10 @@ html[dir="rtl"] .eemts-portal-body .eemts-ui-drawer.is-end {
 	width: 100%;
 	margin-inline: auto;
 }
-.eemts-portal-body .d-none { display: none; }
 .eemts-portal-body .d-block { display: block; }
 .eemts-portal-body .d-flex { display: flex; }
 .eemts-portal-body .d-inline-flex { display: inline-flex; }
 @media (min-width: 768px) {
-	.eemts-portal-body .d-md-none { display: none; }
 	.eemts-portal-body .d-md-inline { display: inline; }
 }
 @media (min-width: 1200px) {
@@ -1502,7 +1490,22 @@ body.eemts-portal-body.eemts-ui-scroll-lock {
 	font-weight: 700;
 }
 
-/* Bootstrap-free portal chrome state attributes (overlays/chromeController.ts). */
+/* Bootstrap-free portal chrome visibility & state attributes (unlayered so they always beat
+   unlayered component display rules in eemts-portal.css, e.g. .eemts-mobile-bottom-nav). */
+.eemts-portal-body .d-none,
+.eemts-portal-body .modal:not(.show),
+.eemts-portal-body .offcanvas:not(.show) {
+	display: none !important;
+}
+@media (min-width: 768px) {
+	.eemts-portal-body .d-md-none {
+		display: none !important;
+	}
+}
+.eemts-portal-body .tab-content > .tab-pane:not(.active):not([data-eemts-pane-open="1"]) {
+	display: none !important;
+}
+.eemts-portal-body .tab-content > .tab-pane.active,
 .eemts-portal-body [data-eemts-pane-open="1"] {
 	display: block !important;
 	opacity: 1 !important;

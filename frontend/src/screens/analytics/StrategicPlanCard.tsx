@@ -65,7 +65,8 @@ export function StrategicPlanCard() {
 
 	const openAddBooks = () => {
 		if (window.EEMTS_Modals?.openAddBooksModal) {
-			window.EEMTS_Modals.openAddBooksModal();
+			const st = window.EEMTS_Legacy?.getState();
+			window.EEMTS_Modals.openAddBooksModal(st?.activeProgramId ?? undefined, st?.activeNation);
 			return;
 		}
 		document.getElementById('btn-sp-add-books')?.click();

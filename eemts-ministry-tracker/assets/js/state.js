@@ -1187,7 +1187,7 @@
 			});
 			document.getElementById('eemts-dash-open-calendar-btn')?.addEventListener('click', () => {
 				const calTab = document.getElementById('tab-btn-calendar');
-				if (calTab && window.bootstrap) bootstrap.Tab.getOrCreateInstance(calTab).show();
+				if (calTab && window.bootstrap) window.bootstrap?.Tab.getOrCreateInstance(calTab)?.show();
 			});
 		}
 		if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
@@ -1201,7 +1201,7 @@
 
 		openBtn.addEventListener('click', () => {
 			if (window.bootstrap) {
-				bootstrap.Modal.getInstance(document.getElementById('eemtsProfileModal'))?.hide();
+				window.bootstrap?.Modal.getInstance(document.getElementById('eemtsProfileModal'))?.hide();
 			}
 			if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openBugReport === 'function') {
 				if (window.EEMTS_ReactOverlays.openBugReport()) return;
@@ -1214,7 +1214,7 @@
 				envBadge.textContent = `EEMTS v${ver} · ${meta.deviceType} (${meta.osName}) · ${meta.browserName}`;
 			}
 			if (window.bootstrap) {
-				bootstrap.Modal.getOrCreateInstance(modalEl).show();
+				window.bootstrap?.Modal.getOrCreateInstance(modalEl)?.show();
 			}
 		});
 
@@ -1235,7 +1235,7 @@
 						userAgent: navigator.userAgent || '',
 					}),
 				});
-				if (window.bootstrap) bootstrap.Modal.getInstance(modalEl)?.hide();
+				if (window.bootstrap) window.bootstrap?.Modal.getInstance(modalEl)?.hide();
 				window.EEMTS_UI.toast(res?.message || 'Bug report submitted. Thank you!', 'success');
 			} catch (err) {
 				window.EEMTS_UI.toast(err.message || 'Could not submit bug report.', 'danger');
@@ -1321,7 +1321,7 @@
 		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.activateTab === 'function') {
 			if (window.EEMTS_ReactOverlays.activateTab(tabEl)) return;
 		}
-		if (window.bootstrap) bootstrap.Tab.getOrCreateInstance(tabEl).show();
+		if (window.bootstrap) window.bootstrap?.Tab.getOrCreateInstance(tabEl)?.show();
 	}
 
 	function showTabAction(paneId) {
@@ -2274,7 +2274,7 @@
 
 			const modalEl = document.getElementById('eemtsInstallModal');
 			if (modalEl && window.bootstrap) {
-				bootstrap.Modal.getOrCreateInstance(modalEl).show();
+				window.bootstrap?.Modal.getOrCreateInstance(modalEl)?.show();
 			} else {
 				logPwaDiagnostic('ERROR', 'Install modal (#eemtsInstallModal) or Bootstrap JS unavailable');
 			}
@@ -2848,7 +2848,7 @@
 					state.profile = out.profile;
 					applyAvatarToNavbar(out.profile);
 				}
-				bootstrap.Modal.getInstance(modalEl)?.hide();
+				window.bootstrap?.Modal.getInstance(modalEl)?.hide();
 				window.EEMTS_UI.toast('Profile updated successfully.', 'success');
 			} catch (err) {
 				window.EEMTS_UI.toast(err.message || 'Failed to save profile.', 'danger');
@@ -2858,7 +2858,7 @@
 			}
 		};
 
-		bootstrap.Modal.getOrCreateInstance(modalEl).show();
+		window.bootstrap?.Modal.getOrCreateInstance(modalEl)?.show();
 	}
 
 	function renderStrategicPlanCard() {
@@ -3000,7 +3000,7 @@
 						targets,
 					}),
 				});
-				bootstrap.Modal.getInstance(modalEl)?.hide();
+				window.bootstrap?.Modal.getInstance(modalEl)?.hide();
 				window.EEMTS_UI.toast('Annual Strategic Plan saved successfully.', 'success');
 				await refreshWorkspace();
 			} catch (err) {
@@ -3011,7 +3011,7 @@
 			}
 		};
 
-		bootstrap.Modal.getOrCreateInstance(modalEl).show();
+		window.bootstrap?.Modal.getOrCreateInstance(modalEl)?.show();
 	}
 
 	function openManageProgramsModal() {
@@ -3091,7 +3091,7 @@
 				if (res && Array.isArray(res.programs)) state.programs = res.programs;
 				if (res && Array.isArray(res.allPrograms)) state.allPrograms = res.allPrograms;
 				populateSelectors();
-				bootstrap.Modal.getInstance(modalEl)?.hide();
+				window.bootstrap?.Modal.getInstance(modalEl)?.hide();
 				window.EEMTS_UI.toast('Nation offered programs updated.', 'success');
 				await refreshWorkspace();
 			} catch (err) {
@@ -3102,7 +3102,7 @@
 			}
 		};
 
-		bootstrap.Modal.getOrCreateInstance(modalEl).show();
+		window.bootstrap?.Modal.getOrCreateInstance(modalEl)?.show();
 	}
 
 	const drawerLayerStack = [];
@@ -3130,7 +3130,7 @@
 			const dx = e.changedTouches[0].clientX - startX;
 			const dy = e.changedTouches[0].clientY - startY;
 			if (dx > 68 && Math.abs(dx) > Math.abs(dy) * 1.4 && window.bootstrap) {
-				bootstrap.Offcanvas.getInstance(drawerEl)?.hide();
+				window.bootstrap?.Offcanvas.getInstance(drawerEl)?.hide();
 			}
 		}, { passive: true });
 	}
@@ -3203,7 +3203,7 @@
 					if (tabTarget) {
 						const tabEl = document.getElementById(tabTarget);
 						if (tabEl && !(window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.activateTab === 'function' && window.EEMTS_ReactOverlays.activateTab(tabEl)) && window.bootstrap) {
-							bootstrap.Tab.getOrCreateInstance(tabEl).show();
+							window.bootstrap?.Tab.getOrCreateInstance(tabEl)?.show();
 						}
 						syncMobileNav(tabTarget);
 						window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3404,7 +3404,7 @@
 		`;
 
 		document.getElementById('drawer-open-360-church-btn')?.addEventListener('click', () => {
-			bootstrap.Offcanvas.getInstance(drawerEl)?.hide();
+			window.bootstrap?.Offcanvas.getInstance(drawerEl)?.hide();
 			if (window.EEMTS_GovernanceHub && typeof window.EEMTS_GovernanceHub.openChurchProfile === 'function') {
 				window.EEMTS_GovernanceHub.openChurchProfile(churchProfileId);
 			}
@@ -3430,7 +3430,7 @@
 				});
 			});
 			document.getElementById('drawer-open-stories-btn')?.addEventListener('click', () => {
-				bootstrap.Offcanvas.getInstance(drawerEl)?.hide();
+				window.bootstrap?.Offcanvas.getInstance(drawerEl)?.hide();
 				const progCfg = (state.programs.find((p) => Number(p.id) === Number(row.programId)) || {}).story_collection_config || {};
 				window.EEMTS_Stories.openStoryManager(
 					type,
@@ -3446,7 +3446,7 @@
 				);
 			});
 			document.getElementById('drawer-edit-record-btn')?.addEventListener('click', () => {
-				bootstrap.Offcanvas.getInstance(drawerEl)?.hide();
+				window.bootstrap?.Offcanvas.getInstance(drawerEl)?.hide();
 				if (isWs) {
 					window.EEMTS_Modals.openWorkshopModal(row, row.programId, row.nation);
 				} else {
@@ -3458,7 +3458,7 @@
 		bindDrawerTouchDismiss(drawerEl);
 		animateDrawerBodyTransition(bodyEl, opts.fromBack ? 'back' : 'forward');
 		if (window.lucide && window.lucide.createIcons) window.lucide.createIcons({ root: drawerEl });
-		bootstrap.Offcanvas.getOrCreateInstance(drawerEl).show();
+		window.bootstrap?.Offcanvas.getOrCreateInstance(drawerEl)?.show();
 	}
 
 	window.EEMTS_Drilldown = (() => {
@@ -3577,9 +3577,9 @@
 						<button type="button" class="btn btn-sm eemts-btn-primary fw-semibold" id="dd-jump-full-tab">Open Full Table &rarr;</button>
 					`;
 					document.getElementById('dd-jump-full-tab')?.addEventListener('click', () => {
-						bootstrap.Offcanvas.getInstance(drawerEl)?.hide();
+						window.bootstrap?.Offcanvas.getInstance(drawerEl)?.hide();
 						const tBtn = document.getElementById(targetTabId);
-						if (tBtn) bootstrap.Tab.getOrCreateInstance(tBtn).show();
+						if (tBtn) window.bootstrap?.Tab.getOrCreateInstance(tBtn)?.show();
 					});
 				}
 			} else if (spec.kind === 'health') {
@@ -3613,7 +3613,7 @@
 					`;
 					bodyEl.querySelectorAll('.dd-launch-church-btn').forEach((lBtn) => {
 						lBtn.addEventListener('click', () => {
-							bootstrap.Offcanvas.getInstance(drawerEl)?.hide();
+							window.bootstrap?.Offcanvas.getInstance(drawerEl)?.hide();
 							window.EEMTS_Modals.openImplementationModal(null, state.activeProgramId, lBtn.getAttribute('data-launch-nation') || state.activeNation);
 							setTimeout(() => {
 								const cInp = document.getElementById('impl-church');
@@ -3698,11 +3698,11 @@
 						<button type="button" class="btn btn-sm eemts-btn-primary fw-semibold" id="dd-chart-status-tab">Open Implementations Tab &rarr;</button>
 					`;
 					document.getElementById('dd-chart-status-tab')?.addEventListener('click', () => {
-						bootstrap.Offcanvas.getInstance(drawerEl)?.hide();
+						window.bootstrap?.Offcanvas.getInstance(drawerEl)?.hide();
 						const stSel = document.getElementById('impl-status-filter');
 						if (stSel) stSel.value = targetStatus;
 						const tBtn = document.getElementById('tab-btn-implementations');
-						if (tBtn) bootstrap.Tab.getOrCreateInstance(tBtn).show();
+						if (tBtn) window.bootstrap?.Tab.getOrCreateInstance(tBtn)?.show();
 						renderCurrentViews();
 					});
 				}
@@ -3752,7 +3752,7 @@
 						<button type="button" class="btn btn-sm eemts-btn-primary fw-semibold" id="dd-apply-contributor-scope">${byProg ? 'Filter to Program' : 'Open Nation Dashboard'} &rarr;</button>
 					`;
 					document.getElementById('dd-apply-contributor-scope')?.addEventListener('click', () => {
-						bootstrap.Offcanvas.getInstance(drawerEl)?.hide();
+						window.bootstrap?.Offcanvas.getInstance(drawerEl)?.hide();
 						if (byProg) {
 							const pObj = (state.programs || []).find((p) => p.name === lbl);
 							const pSel = document.getElementById('filter-program');
@@ -3797,12 +3797,12 @@
 						<button type="button" class="btn btn-sm eemts-btn-primary fw-semibold" id="dd-sp-add-ws-btn">+ Schedule Workshop</button>
 					`;
 					document.getElementById('dd-sp-filter-btn')?.addEventListener('click', () => {
-						bootstrap.Offcanvas.getInstance(drawerEl)?.hide();
+						window.bootstrap?.Offcanvas.getInstance(drawerEl)?.hide();
 						const pSel = document.getElementById('filter-program');
 						if (pSel) { pSel.value = String(pid); pSel.dispatchEvent(new Event('change')); }
 					});
 					document.getElementById('dd-sp-add-ws-btn')?.addEventListener('click', () => {
-						bootstrap.Offcanvas.getInstance(drawerEl)?.hide();
+						window.bootstrap?.Offcanvas.getInstance(drawerEl)?.hide();
 						window.EEMTS_Modals.openWorkshopModal(null, pid, state.activeNation);
 					});
 				}
@@ -3832,7 +3832,7 @@
 			bindDrawerTouchDismiss(drawerEl);
 			animateDrawerBodyTransition(bodyEl, opts.fromBack ? 'back' : 'forward');
 			if (window.lucide && window.lucide.createIcons) window.lucide.createIcons({ root: drawerEl });
-			bootstrap.Offcanvas.getOrCreateInstance(drawerEl).show();
+			window.bootstrap?.Offcanvas.getOrCreateInstance(drawerEl)?.show();
 		}
 
 		return { open };
@@ -4327,7 +4327,7 @@
 
 		const modalEl = document.getElementById('eemtsSessionModal');
 		if (modalEl && window.bootstrap) {
-			bootstrap.Modal.getOrCreateInstance(modalEl).show();
+			window.bootstrap?.Modal.getOrCreateInstance(modalEl)?.show();
 			if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
 		}
 
@@ -4393,7 +4393,7 @@
 					lastActivityAt = Date.now();
 					lastHeartbeatAt = Date.now();
 					const modalEl = document.getElementById('eemtsSessionModal');
-					if (modalEl && window.bootstrap) bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+					if (modalEl && window.bootstrap) window.bootstrap?.Modal.getOrCreateInstance(modalEl)?.hide();
 					window.EEMTS_UI.toast('Session extended for another 30 minutes.', 'success');
 				} catch (err) {
 					if (err && (err.status === 401 || err.status === 403)) {
@@ -4403,7 +4403,7 @@
 						idlePromptOpen = false;
 						lastActivityAt = Date.now();
 						const modalEl = document.getElementById('eemtsSessionModal');
-						if (modalEl && window.bootstrap) bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+						if (modalEl && window.bootstrap) window.bootstrap?.Modal.getOrCreateInstance(modalEl)?.hide();
 						window.EEMTS_UI.toast('Connection slow — continuing session locally and will re-sync shortly.', 'warning');
 					}
 				} finally {
@@ -4585,7 +4585,7 @@
 			const modalEl = document.getElementById('eemtsCommandSearchModal');
 			const inp = document.getElementById('eemts-cmd-search-input');
 			if (!modalEl || !window.bootstrap) return;
-			bootstrap.Modal.getOrCreateInstance(modalEl).show();
+			window.bootstrap?.Modal.getOrCreateInstance(modalEl)?.show();
 			setTimeout(() => { if (inp) { inp.value = ''; syncCmdClearBtn(''); inp.focus(); renderCommandResults(''); } }, 120);
 		};
 
@@ -4724,7 +4724,7 @@
 				const btn = e.target.closest('.eemts-cmd-item');
 				if (!btn) return;
 				const act = btn.getAttribute('data-cmd-act');
-				bootstrap.Modal.getInstance(document.getElementById('eemtsCommandSearchModal'))?.hide();
+				window.bootstrap?.Modal.getInstance(document.getElementById('eemtsCommandSearchModal'))?.hide();
 				if (act === 'toggle-low-data') {
 					// Same path as the topbar button (hidden on small phones, where this is the way in).
 					document.getElementById('eemts-low-data-toggle-btn')?.click();
@@ -4732,24 +4732,24 @@
 					document.getElementById('eemts-theme-toggle-btn')?.click();
 				} else if (act === 'calendar') {
 					const calTab = document.getElementById('tab-btn-calendar');
-					if (calTab && window.bootstrap) bootstrap.Tab.getOrCreateInstance(calTab).show();
+					if (calTab && window.bootstrap) window.bootstrap?.Tab.getOrCreateInstance(calTab)?.show();
 				} else if (act === 'scope') {
 					const stype = btn.getAttribute('data-scope-type');
 					const skey = btn.getAttribute('data-scope-key');
 					const govTab = document.getElementById('tab-btn-restocks');
-					if (govTab && window.bootstrap) bootstrap.Tab.getOrCreateInstance(govTab).show();
+					if (govTab && window.bootstrap) window.bootstrap?.Tab.getOrCreateInstance(govTab)?.show();
 					if (window.EEMTS_GovernanceHub) window.EEMTS_GovernanceHub.open(stype, skey);
 				} else if (act === 'program') {
 					const fp = document.getElementById('filter-program');
 					if (fp) { fp.value = btn.getAttribute('data-prog-id') || '0'; fp.dispatchEvent(new Event('change')); }
 				} else if (act === 'workshop') {
 					const wTab = document.getElementById('tab-btn-workshops');
-					if (wTab && window.bootstrap) bootstrap.Tab.getOrCreateInstance(wTab).show();
+					if (wTab && window.bootstrap) window.bootstrap?.Tab.getOrCreateInstance(wTab)?.show();
 					const wsSearch = document.getElementById('ws-search');
 					if (wsSearch) { wsSearch.value = btn.getAttribute('data-code') || ''; wsSearch.dispatchEvent(new Event('input')); }
 				} else if (act === 'implementation') {
 					const iTab = document.getElementById('tab-btn-implementations');
-					if (iTab && window.bootstrap) bootstrap.Tab.getOrCreateInstance(iTab).show();
+					if (iTab && window.bootstrap) window.bootstrap?.Tab.getOrCreateInstance(iTab)?.show();
 					const imSearch = document.getElementById('impl-search');
 					if (imSearch) { imSearch.value = btn.getAttribute('data-code') || ''; imSearch.dispatchEvent(new Event('input')); }
 				}
@@ -4952,6 +4952,7 @@
 		if (stickyBar && mainFilterWrap && !window.__eemtsStickyScrollBound) {
 			window.__eemtsStickyScrollBound = true;
 			const syncStickyVisibility = () => {
+				if (stickyBar.classList.contains('eemts-react-owned')) return;
 				const hideStickyTabs = ['tab-btn-restocks', 'tab-btn-calendar', 'tab-btn-stories', 'tab-btn-admin'];
 				const isHiddenTab = hideStickyTabs.some((id) => document.getElementById(id)?.classList.contains('active'));
 				// On phones the directional filter bar takes this place when it sticks (same top): never show both.
@@ -5064,6 +5065,7 @@
 			};
 
 			const syncMobileDirectionalSticky = () => {
+				if (document.querySelector('.eemts-greeting-bar')?.classList.contains('eemts-react-owned')) return;
 				const curY = Math.max(0, window.scrollY || window.pageYOffset || 0);
 				if (!isEligibleMobileStickyContext()) {
 					genFilterWrap.classList.remove('is-mobile-stuck', 'is-sticky-visible', 'is-sticky-hidden');
@@ -5773,6 +5775,7 @@
 	let authShowLoginStep = null;
 	function wireAuthControls() {
 		if (__eemtsAuthControlsWired) return;
+		if (document.getElementById('eemts-auth-screen')?.classList.contains('eemts-react-owned')) return;
 		__eemtsAuthControlsWired = true;
 		const soNotice = sessionStorage.getItem('eemts_signout_notice');
 		if (soNotice) { sessionStorage.removeItem('eemts_signout_notice'); showAuthError(soNotice); }

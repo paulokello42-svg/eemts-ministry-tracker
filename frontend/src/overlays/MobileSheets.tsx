@@ -2,9 +2,11 @@
  * Mobile bottom-bar sheets rendered with React ui/Drawer (side="bottom").
  * Replaces legacy Bootstrap Offcanvas #eemtsMobileMoreSheet and #eemtsMobileQuickSheet.
  */
+import { canUserAdmin, countPendingRestocks, deriveScopeInfo } from '../chrome/chromeHelpers';
 import { Icon, type IconName } from '../components/Icon';
 import { tr } from '../i18n';
 import { Drawer } from '../ui';
+import { useLegacyState } from '../useLegacyState';
 import { activatePortalTab } from './chromeController';
 
 function isSelectorVisible(selector: string): boolean {
@@ -17,26 +19,34 @@ function isSelectorVisible(selector: string): boolean {
 }
 
 export function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+	const state = useLegacyState((s) => s);
 	const activeTabId = document.querySelector('#eemtsMainTabs .nav-link.active')?.id || 'tab-btn-analytics';
-	const govLabel = document.getElementById('eemts-mbn-governance-label')?.textContent?.trim() || 'Nation';
+
+	const legacyGovLabel = document.getElementById('eemts-mbn-governance-label')?.textContent?.trim();
+	const govLabel = state.context ? deriveScopeInfo(state).governanceTabLabel : legacyGovLabel || 'Nation';
+
 	const restockBadgeEl = document.getElementById('tab-badge-restocks');
-	const restockCount =
+	const legacyRestockCount =
 		restockBadgeEl && restockBadgeEl.style.display !== 'none'
 			? parseInt(restockBadgeEl.textContent || '0', 10) || 0
 			: 0;
+	const restockCount = state.context ? countPendingRestocks(state) : legacyRestockCount;
+	const showAdmin = state.context
+		? canUserAdmin(state.context)
+		: isSelectorVisible('#nav-item-admin') && isSelectorVisible('#tab-btn-admin');
 
 	const allTabs: Array<{ tabId: string; paneId: string; icon: IconName; label: string; badge?: number; visible: boolean }> = [
-		{ tabId: 'tab-btn-calendar', paneId: 'calendar', icon: 'calendar', label: tr('Calendar'), visible: isSelectorVisible('#tab-btn-calendar') },
+		{ tabId: 'tab-btn-calendar', paneId: 'calendar', icon: 'calendar', label: tr('Calendar'), visible: state.context ? true : isSelectorVisible('#tab-btn-calendar') },
 		{
 			tabId: 'tab-btn-restocks',
 			paneId: 'restocks',
 			icon: 'compass',
 			label: tr(govLabel),
 			badge: restockCount > 0 ? restockCount : undefined,
-			visible: isSelectorVisible('#tab-btn-restocks'),
+			visible: state.context ? true : isSelectorVisible('#tab-btn-restocks'),
 		},
-		{ tabId: 'tab-btn-stories', paneId: 'stories', icon: 'bookOpen', label: tr('Stories'), visible: isSelectorVisible('#tab-btn-stories') },
-		{ tabId: 'tab-btn-admin', paneId: 'admin', icon: 'shieldCheck', label: tr('Admin'), visible: isSelectorVisible('#nav-item-admin') && isSelectorVisible('#tab-btn-admin') },
+		{ tabId: 'tab-btn-stories', paneId: 'stories', icon: 'bookOpen', label: tr('Stories'), visible: state.context ? true : isSelectorVisible('#tab-btn-stories') },
+		{ tabId: 'tab-btn-admin', paneId: 'admin', icon: 'shieldCheck', label: tr('Admin'), visible: showAdmin },
 	];
 	const tabs = allTabs.filter((item) => item.visible);
 
@@ -45,7 +55,12 @@ export function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () 
 		const btn = document.getElementById(tabId);
 		if (btn) activatePortalTab(btn);
 		else window.EEMTS_Legacy?.actions.showTab(paneId);
-		window.setTimeout(() => document.getElementById('mbn-btn-more')?.focus(), 0);
+		window.setTimeout(() => {
+			const trigger =
+				document.querySelector<HTMLElement>('[data-eemts-react-mobile-more="1"]') ||
+				document.getElementById('mbn-btn-more');
+			trigger?.focus();
+		}, 0);
 	};
 
 	return (
@@ -75,18 +90,74 @@ export function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () 
 }
 
 export function MobileQuickSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-	const allActions: Array<{ targetSel: string; icon: IconName; label: string }> = [
-		{ targetSel: '#btn-hero-add-ws', icon: 'calendarPlus', label: tr('Add Workshop') },
-		{ targetSel: '#btn-hero-add-impl', icon: 'church', label: tr('Add Implementation') },
-		{ targetSel: '#btn-open-restock-tab', icon: 'packagePlus', label: tr('Request HFK Restock') },
-		{ targetSel: '#btn-tab-add-books', icon: 'bookPlus', label: tr('Add Books to Inventory') },
-	];
-	const actions = allActions.filter((act) => isSelectorVisible(act.targetSel));
+	const state = useLegacyState((s) => s);
+	const ctx = state.context as Record<string, unknown> | null;
+	const canEnter = ctx ? Boolean(ctx.canEnterRecords || ctx.isAdmin) : isSelectorVisible('#btn-hero-add-ws');
+	const canImpl = ctx ? Boolean(ctx.canEnterRecords || ctx.isAdmin) : isSelectorVisible('#btn-hero-add-impl');
+	const canHfk = ctx ? Boolean(ctx.canRequestHfkRestock || ctx.isAdmin) : isSelectorVisible('#btn-open-restock-tab');
+	const canBooks = ctx ? Boolean(ctx.canRequestBooks || ctx.isAdmin) : isSelectorVisible('#btn-tab-add-books');
 
-	const trigger = (targetSel: string) => {
-		onClose();
-		document.querySelector<HTMLElement>(targetSel)?.click();
-	};
+	const allActions: Array<{
+		key: string;
+		visible: boolean;
+		icon: IconName;
+		label: string;
+		run: () => void;
+	}> = [
+		{
+			key: 'ws',
+			visible: canEnter,
+			icon: 'calendarPlus',
+			label: tr('Add Workshop'),
+			run: () => {
+				if (window.EEMTS_Modals?.openWorkshopModal) {
+					window.EEMTS_Modals.openWorkshopModal(null, state.activeProgramId, state.activeNation);
+				} else {
+					document.querySelector<HTMLElement>('#btn-hero-add-ws')?.click();
+				}
+			},
+		},
+		{
+			key: 'impl',
+			visible: canImpl,
+			icon: 'church',
+			label: tr('Add Implementation'),
+			run: () => {
+				if (window.EEMTS_Modals?.openImplementationModal) {
+					window.EEMTS_Modals.openImplementationModal(null, state.activeProgramId, state.activeNation);
+				} else {
+					document.querySelector<HTMLElement>('#btn-hero-add-impl')?.click();
+				}
+			},
+		},
+		{
+			key: 'restock',
+			visible: canHfk,
+			icon: 'packagePlus',
+			label: tr('Request HFK Restock'),
+			run: () => {
+				if (window.EEMTS_Modals?.openRestockModal) {
+					window.EEMTS_Modals.openRestockModal(state.activeProgramId ?? undefined, state.activeNation);
+				} else {
+					document.querySelector<HTMLElement>('#btn-open-restock-tab')?.click();
+				}
+			},
+		},
+		{
+			key: 'books',
+			visible: canBooks,
+			icon: 'bookPlus',
+			label: tr('Add Books to Inventory'),
+			run: () => {
+				if (window.EEMTS_Modals?.openAddBooksModal) {
+					window.EEMTS_Modals.openAddBooksModal(state.activeProgramId ?? undefined, state.activeNation);
+				} else {
+					document.querySelector<HTMLElement>('#btn-tab-add-books')?.click();
+				}
+			},
+		},
+	];
+	const actions = allActions.filter((act) => act.visible);
 
 	return (
 		<Drawer open={open} onClose={onClose} side="bottom" title={tr('Create')}>
@@ -94,10 +165,13 @@ export function MobileQuickSheet({ open, onClose }: { open: boolean; onClose: ()
 				{actions.length > 0 ? (
 					actions.map((act) => (
 						<button
-							key={act.targetSel}
+							key={act.key}
 							type="button"
 							className="eemts-mbn-sheet-item"
-							onClick={() => trigger(act.targetSel)}
+							onClick={() => {
+								onClose();
+								act.run();
+							}}
 						>
 							<Icon name={act.icon} className="eemts-icon-sm" />
 							<span>{act.label}</span>

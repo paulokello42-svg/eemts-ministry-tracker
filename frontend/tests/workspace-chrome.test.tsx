@@ -181,7 +181,7 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, StickyScop
 			activeProgramId: 1,
 			activeYear: '2026',
 			programs: [{ id: 1, name: 'EE Adult' }],
-			restocks: [{ status: 'Pending' }, { status: 'Requested' }],
+			restocks: [{ status: 'Pending' }, { status: 'Pending ND Approval' }],
 		}).bridge;
 
 		render(
@@ -227,5 +227,53 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, StickyScop
 		act(() => {
 			roots.forEach((r) => r?.unmount());
 		});
+	});
+
+	it('updates live scope, pending ND restocks, Show Original, low-data, and PWA install state on mutable singleton updates', async () => {
+		const { bridge, state } = makeLegacy({
+			context: { name: 'Leader', canEnterRecords: true },
+			activeContinent: 'ALL_GLOBAL',
+			activeRegion: 'ALL_CONTINENT',
+			activeNation: 'ALL_REGION',
+			restocks: [],
+		});
+		window.EEMTS_Legacy = bridge;
+		window.EEMTS_I18N = { d: (s: string) => s, getLocale: () => 'en-US', setLocale: vi.fn() } as unknown as EemtsI18n;
+
+		render(
+			<>
+				<TopNavbar />
+				<GreetingFilterBar />
+				<StickyScopeBar />
+				<MobileBottomNav />
+			</>,
+		);
+
+		expect(screen.getAllByText('Global').length).toBeGreaterThan(0);
+		expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
+		expect(screen.getByRole('button', { name: /Install App/ })).toBeTruthy();
+
+		// Mutate the SAME legacy state singleton in place (just like state.js does) and emit eemts:data-updated
+		act(() => {
+			state.activeNation = 'Uganda';
+			state.restocks = [{ status: 'Pending ND Approval' }];
+			window.dispatchEvent(new CustomEvent('eemts:data-updated'));
+		});
+
+		expect(screen.getByText('Uganda')).toBeTruthy();
+		expect(screen.getByText(/Uganda · All Programs/)).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'Reset' })).toBeTruthy();
+		expect(screen.getByRole('button', { name: /More: 1 pending/ })).toBeTruthy();
+
+		// Switching locale reveals Show Original button
+		fireEvent.click(screen.getByRole('button', { name: 'System Language' }));
+		fireEvent.click(screen.getByRole('button', { name: /French/ }));
+		expect(screen.getByRole('button', { name: /Show Original/ })).toBeTruthy();
+
+		// Firing appinstalled hides Install App button
+		act(() => {
+			window.dispatchEvent(new Event('appinstalled'));
+		});
+		expect(screen.queryByRole('button', { name: /Install App/ })).toBeNull();
 	});
 });

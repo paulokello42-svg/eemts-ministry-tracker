@@ -268,8 +268,15 @@ export function ProfileModal({
 			const out = await apiPost<{ profile?: UserProfile }>('/profile', payload);
 			if (out?.profile) {
 				const legacyState = window.EEMTS_Legacy?.getState();
-				if (legacyState) legacyState.profile = out.profile;
+				if (legacyState) {
+					legacyState.profile = out.profile;
+					if (legacyState.context && typeof legacyState.context === 'object') {
+						if (out.profile.fullName) legacyState.context.name = out.profile.fullName;
+						if (typeof out.profile.avatarUrl === 'string') legacyState.context.avatarUrl = out.profile.avatarUrl;
+					}
+				}
 				applyAvatarToNavbar(out.profile);
+				window.dispatchEvent(new CustomEvent('eemts:data-updated'));
 			}
 			onClose();
 			window.EEMTS_UI?.toast('Profile updated successfully.', 'success');

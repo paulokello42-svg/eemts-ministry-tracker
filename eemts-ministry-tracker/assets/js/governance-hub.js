@@ -1386,7 +1386,7 @@
 		document.getElementById('gov-reg-year').value = p.govRegYear || '';
 		document.getElementById('gov-reg-number').value = p.govRegNumber || '';
 		if (window.bootstrap) {
-			bootstrap.Modal.getOrCreateInstance(document.getElementById('eemtsGovProfileModal')).show();
+			window.bootstrap?.Modal.getOrCreateInstance(document.getElementById('eemtsGovProfileModal'))?.show();
 		}
 	}
 
@@ -1419,7 +1419,7 @@
 			+ '</div>';
 
 		if (window.bootstrap) {
-			bootstrap.Modal.getOrCreateInstance(document.getElementById('eemtsNatDirectorModal')).show();
+			window.bootstrap?.Modal.getOrCreateInstance(document.getElementById('eemtsNatDirectorModal'))?.show();
 		}
 	}
 
@@ -1445,7 +1445,7 @@
 			+ '</div>';
 
 		if (window.bootstrap) {
-			bootstrap.Modal.getOrCreateInstance(document.getElementById('eemtsGovEventDetailModal')).show();
+			window.bootstrap?.Modal.getOrCreateInstance(document.getElementById('eemtsGovEventDetailModal'))?.show();
 		}
 	}
 
@@ -1509,7 +1509,7 @@
 		}
 
 		if (window.bootstrap) {
-			bootstrap.Modal.getOrCreateInstance(document.getElementById('eemtsGovMemberDetailModal')).show();
+			window.bootstrap?.Modal.getOrCreateInstance(document.getElementById('eemtsGovMemberDetailModal'))?.show();
 		}
 	}
 
@@ -1547,7 +1547,7 @@
 		if (ylWrap) ylWrap.style.display = (document.getElementById('gov-team-status').value === 'Left') ? '' : 'none';
 
 		if (window.bootstrap) {
-			bootstrap.Modal.getOrCreateInstance(document.getElementById('eemtsGovTeamModal')).show();
+			window.bootstrap?.Modal.getOrCreateInstance(document.getElementById('eemtsGovTeamModal'))?.show();
 		}
 	}
 
@@ -1562,7 +1562,7 @@
 		if (titleEl) titleEl.textContent = '360° Local Church Profile';
 		bodyEl.innerHTML = '<div class="p-3" aria-busy="true"><div class="eemts-skel eemts-skel-lg mb-2" style="width:45%;"></div><div class="eemts-skel mb-2" style="width:75%;"></div><div class="eemts-skel" style="height:84px;width:100%;"></div></div>';
 		if (window.bootstrap) {
-			bootstrap.Modal.getOrCreateInstance(modalEl).show();
+			window.bootstrap?.Modal.getOrCreateInstance(modalEl)?.show();
 		}
 		try {
 			const data = await apiGet('/church-profile/' + encodeURIComponent(String(churchId)));
@@ -1901,7 +1901,7 @@
 				if (e.target.closest('#eemts-gov-open-calendar-btn')) {
 					const calTab = document.getElementById('tab-btn-calendar');
 					if (calTab && !(window.EEMTS_ReactOverlays && window.EEMTS_ReactOverlays.activateTab && window.EEMTS_ReactOverlays.activateTab(calTab)) && window.bootstrap) {
-						bootstrap.Tab.getOrCreateInstance(calTab).show();
+						window.bootstrap?.Tab.getOrCreateInstance(calTab)?.show();
 					}
 					return;
 				}
@@ -1975,7 +1975,7 @@
 						if (window.EEMTS_ReactOverlays.openGovPinEvent(gState.current)) return;
 					}
 					document.getElementById('eemts-gov-pin-form').reset();
-					if (window.bootstrap) bootstrap.Modal.getOrCreateInstance(document.getElementById('eemtsGovPinEventModal')).show();
+					if (window.bootstrap) window.bootstrap?.Modal.getOrCreateInstance(document.getElementById('eemtsGovPinEventModal'))?.show();
 					return;
 				}
 				const dirTab = e.target.closest('[data-dir-tab]');
@@ -2173,7 +2173,7 @@
 					+ '  <div class="eemts-gov-record-row"><span class="eemts-gov-record-lbl">Utilization</span><span class="eemts-gov-record-val eemts-tabular">' + esc(dispPct) + ' dispensed</span></div>'
 					+ '</div>';
 				if (window.bootstrap) {
-					bootstrap.Modal.getOrCreateInstance(document.getElementById('eemtsGovEventDetailModal')).show();
+					window.bootstrap?.Modal.getOrCreateInstance(document.getElementById('eemtsGovEventDetailModal'))?.show();
 				}
 			});
 		}
@@ -2199,7 +2199,7 @@
 					+ '  <div class="eemts-gov-record-row"><span class="eemts-gov-record-lbl">Guidance / Notes</span><span class="eemts-gov-record-val">' + esc(tds[6] ? tds[6].textContent.trim() : '—') + '</span></div>'
 					+ '</div>';
 				if (window.bootstrap) {
-					bootstrap.Modal.getOrCreateInstance(document.getElementById('eemtsGovEventDetailModal')).show();
+					window.bootstrap?.Modal.getOrCreateInstance(document.getElementById('eemtsGovEventDetailModal'))?.show();
 				}
 			});
 		}
@@ -2209,7 +2209,7 @@
 		if (detailFooter) {
 			detailFooter.addEventListener('click', async function (e) {
 				if (e.target.closest('#gov-detail-edit-btn') && gState.selectedMember) {
-					if (window.bootstrap) bootstrap.Modal.getInstance(document.getElementById('eemtsGovMemberDetailModal'))?.hide();
+					if (window.bootstrap) window.bootstrap?.Modal.getInstance(document.getElementById('eemtsGovMemberDetailModal'))?.hide();
 					openTeamFormModal(gState.selectedMember, gState.selectedMember.groupType);
 					return;
 				}
@@ -2220,7 +2220,7 @@
 							scopeKey: gState.current.scopeKey,
 							id: Number(gState.selectedMember.id),
 						});
-						if (window.bootstrap) bootstrap.Modal.getInstance(document.getElementById('eemtsGovMemberDetailModal'))?.hide();
+						if (window.bootstrap) window.bootstrap?.Modal.getInstance(document.getElementById('eemtsGovMemberDetailModal'))?.hide();
 						toast('Record removed.');
 						loadScope(gState.current.scopeType, gState.current.scopeKey, false, true);
 					} catch (err) { toast(err.message || 'Could not remove record.', 'danger'); }
@@ -2252,7 +2252,7 @@
 						govRegYear: document.getElementById('gov-reg-year').value,
 						govRegNumber: document.getElementById('gov-reg-number').value,
 					});
-					if (window.bootstrap) bootstrap.Modal.getInstance(document.getElementById('eemtsGovProfileModal'))?.hide();
+					if (window.bootstrap) window.bootstrap?.Modal.getInstance(document.getElementById('eemtsGovProfileModal'))?.hide();
 					toast('Status & registration updated.');
 					loadScope(gState.current.scopeType, gState.current.scopeKey, false, true);
 				} catch (err) { toast(err.message || 'Failed to save.', 'danger'); }
@@ -2282,7 +2282,7 @@
 					});
 					gState.teamTab = chosenGroup;
 					gState.teamStatusFilter = chosenStatus;
-					if (window.bootstrap) bootstrap.Modal.getInstance(document.getElementById('eemtsGovTeamModal'))?.hide();
+					if (window.bootstrap) window.bootstrap?.Modal.getInstance(document.getElementById('eemtsGovTeamModal'))?.hide();
 					toast('Team record saved.');
 					loadScope(gState.current.scopeType, gState.current.scopeKey, false, true);
 				} catch (err) { toast(err.message || 'Failed to save record.', 'danger'); }
@@ -2316,7 +2316,7 @@
 						govRegNumber: p.govRegNumber,
 						pinnedEvents: updated,
 					});
-					if (window.bootstrap) bootstrap.Modal.getInstance(document.getElementById('eemtsGovPinEventModal'))?.hide();
+					if (window.bootstrap) window.bootstrap?.Modal.getInstance(document.getElementById('eemtsGovPinEventModal'))?.hide();
 					toast('Upcoming event pinned.');
 					loadScope(gState.current.scopeType, gState.current.scopeKey, false, true);
 				} catch (err) { toast(err.message || 'Failed to pin event.', 'danger'); }
@@ -2358,7 +2358,7 @@
 			gState.storyPageLimit = 24;
 			const tabBtn = document.getElementById('tab-btn-stories');
 			if (tabBtn && !(window.EEMTS_ReactOverlays && window.EEMTS_ReactOverlays.activateTab && window.EEMTS_ReactOverlays.activateTab(tabBtn)) && window.bootstrap) {
-				bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+				window.bootstrap?.Tab.getOrCreateInstance(tabBtn)?.show();
 			}
 			// The mobile bottom bar follows the tab change itself (state.js syncMobileNav on shown.bs.tab).
 			if (scopeType && scopeKey) {
@@ -2521,7 +2521,7 @@
 			if (form) form.reset();
 			const modalEl = document.getElementById('eemtsGovPinEventModal');
 			if (modalEl && window.bootstrap) {
-				bootstrap.Modal.getOrCreateInstance(modalEl).show();
+				window.bootstrap?.Modal.getOrCreateInstance(modalEl)?.show();
 			}
 		},
 	};

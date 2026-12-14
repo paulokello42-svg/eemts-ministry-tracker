@@ -321,7 +321,7 @@ window.EEMTS_Modals = (() => {
 				const ok = await window.EEMTS_UI.confirmDialog('Discard Unsaved Changes?', 'You have unsaved changes. Are you sure you want to close without saving?', 'Discard', true);
 				if (ok) {
 					modalEl.dataset.dirty = '';
-					bootstrap.Modal.getInstance(modalEl)?.hide();
+					window.bootstrap?.Modal.getInstance(modalEl)?.hide();
 				}
 			}
 		});
@@ -331,7 +331,7 @@ window.EEMTS_Modals = (() => {
 		const modalEl = document.getElementById(modalId);
 		if (modalEl) {
 			modalEl.dataset.dirty = '';
-			bootstrap.Modal.getInstance(modalEl)?.hide();
+			window.bootstrap?.Modal.getInstance(modalEl)?.hide();
 		}
 	}
 
@@ -531,7 +531,7 @@ window.EEMTS_Modals = (() => {
 		);
 		const wsModalEl = document.getElementById('eemtsWorkshopModal');
 		if (wsModalEl) wsModalEl.dataset.dirty = '';
-		bootstrap.Modal.getOrCreateInstance(wsModalEl).show();
+		window.bootstrap?.Modal.getOrCreateInstance(wsModalEl)?.show();
 	}
 
 	function syncWorkshopConditionalFields() {
@@ -756,7 +756,7 @@ window.EEMTS_Modals = (() => {
 		);
 		const implModalEl = document.getElementById('eemtsImplModal');
 		if (implModalEl) implModalEl.dataset.dirty = '';
-		bootstrap.Modal.getOrCreateInstance(implModalEl).show();
+		window.bootstrap?.Modal.getOrCreateInstance(implModalEl)?.show();
 		if (opts && opts.forceStatus === 'Graduated') {
 			setTimeout(() => {
 				const gInp = document.getElementById('impl-grad');
@@ -1008,7 +1008,7 @@ window.EEMTS_Modals = (() => {
 			if (defaultNation && nations.includes(defaultNation)) natEl.value = defaultNation;
 		}
 		syncRestockMaterialLabels();
-		bootstrap.Modal.getOrCreateInstance(document.getElementById('eemtsRestockModal')).show();
+		window.bootstrap?.Modal.getOrCreateInstance(document.getElementById('eemtsRestockModal'))?.show();
 	}
 
 	function syncRestockMaterialLabels() {
@@ -1098,7 +1098,7 @@ window.EEMTS_Modals = (() => {
 		}
 
 		syncAddBooksMaterialLabels();
-		bootstrap.Modal.getOrCreateInstance(document.getElementById('eemtsAddBooksModal')).show();
+		window.bootstrap?.Modal.getOrCreateInstance(document.getElementById('eemtsAddBooksModal'))?.show();
 	}
 
 	function syncAddBooksMaterialLabels() {
@@ -1181,7 +1181,7 @@ window.EEMTS_Modals = (() => {
 			`;
 		}
 		insertHfkGuidancePreset();
-		bootstrap.Modal.getOrCreateInstance(document.getElementById('eemtsHfkGuidanceModal')).show();
+		window.bootstrap?.Modal.getOrCreateInstance(document.getElementById('eemtsHfkGuidanceModal'))?.show();
 	}
 
 	async function submitHfkGuidance() {

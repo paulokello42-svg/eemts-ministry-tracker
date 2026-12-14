@@ -387,7 +387,7 @@ window.EEMTS_Stories = (() => {
 		bodyEl.innerHTML = `<div class="text-center py-4 text-muted small"><div class="spinner-border spinner-border-sm me-2"></div> ${canEdit ? 'Loading EE Story Studio...' : 'Loading story...'}</div>`;
 		if (saveBtn) saveBtn.style.display = canEdit ? 'inline-flex' : 'none';
 
-		const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+		const modal = window.bootstrap?.Modal.getOrCreateInstance(modalEl);
 		if (!modalEl.dataset.cleanupBound) {
 			modalEl.dataset.cleanupBound = '1';
 			modalEl.addEventListener('click', async (ev) => {
@@ -444,7 +444,7 @@ window.EEMTS_Stories = (() => {
 				}
 			});
 		}
-		modal.show();
+		modal?.show();
 
 		const cacheKey = `${activeType}:${code}`;
 		let res = storyCache.get(cacheKey) || null;
@@ -1399,7 +1399,7 @@ window.EEMTS_Stories = (() => {
 				if (window.EEMTS_Offline && typeof window.EEMTS_Offline.clearStoryDraft === 'function') {
 					await window.EEMTS_Offline.clearStoryDraft(draftKey);
 				}
-				modal.hide();
+				modal?.hide();
 				window.EEMTS_UI.toast('EE Story saved successfully!', 'success');
 				resolvedOnSaved();
 			} catch (err) {

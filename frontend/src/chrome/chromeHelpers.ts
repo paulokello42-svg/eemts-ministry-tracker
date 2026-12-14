@@ -86,10 +86,45 @@ export function deriveScopeInfo(state: LegacyState): {
 
 export function countPendingRestocks(state: LegacyState): number {
 	const restocks = Array.isArray(state.restocks) ? state.restocks : [];
-	return restocks.filter((r) => {
-		const st = String(r.status || '').toLowerCase();
-		return st === 'pending' || st === 'requested' || st === 'pending review' || st === 'pending continental review' || st === 'under review';
-	}).length;
+	return restocks.filter((r) => String(r.status || '').startsWith('Pending')).length;
+}
+
+export function countWorkshopAlerts(state: LegacyState): number {
+	const raw = Array.isArray(state.workshops) ? state.workshops : [];
+	const rows =
+		typeof window.EEMTS_Legacy?.filterByTimeframe === 'function'
+			? window.EEMTS_Legacy.filterByTimeframe(raw, 'startDate', 'endDate')
+			: raw;
+	const today = new Date().toISOString().slice(0, 10);
+	let total = 0;
+	for (const w of rows) {
+		const st = String(w.status || '');
+		const end = String(w.endDate || w.startDate || '').slice(0, 10);
+		const overdue = (st === 'Scheduled' || st === 'Confirmed' || st === 'Ongoing' || st === 'Pending') && end !== '' && end < today;
+		const missingStory = st === 'Completed' && Number(w.storyCount || 0) === 0;
+		if (overdue) total++;
+		if (missingStory) total++;
+	}
+	return total;
+}
+
+export function countImplementationAlerts(state: LegacyState): number {
+	const raw = Array.isArray(state.implementations) ? state.implementations : [];
+	const rows =
+		typeof window.EEMTS_Legacy?.filterByTimeframe === 'function'
+			? window.EEMTS_Legacy.filterByTimeframe(raw, 'startDate', 'distDate')
+			: raw;
+	const today = new Date().toISOString().slice(0, 10);
+	let total = 0;
+	for (const im of rows) {
+		const st = String(im.status || '');
+		const dist = String(im.distDate || '').slice(0, 10);
+		const pendingGrad = st === 'Currently Ongoing' && dist !== '' && dist < today;
+		const missingStory = st === 'Graduated' && Number(im.storyCount || 0) === 0;
+		if (pendingGrad) total++;
+		if (missingStory) total++;
+	}
+	return total;
 }
 
 export function canUserAdmin(ctx: Record<string, unknown> | null): boolean {
