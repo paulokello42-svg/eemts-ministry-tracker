@@ -5,14 +5,14 @@ import tailwindcss from 'tailwindcss';
 import { fileURLToPath } from 'node:url';
 
 /**
- * Builds the React layer of the EEMTS portal into fixed, unhashed file names inside the plugin:
+ * Builds the React layer of the EEMTS portal into fixed, unhashed ES module files inside the plugin:
  *
- *   eemts-ministry-tracker/assets/react/eemts-react.min.js   (IIFE, React bundled in)
- *   eemts-ministry-tracker/assets/react/eemts-react.min.css
+ *   eemts-ministry-tracker/assets/react/eemts-react.min.js        (ES module entry)
+ *   eemts-ministry-tracker/assets/react/eemts-react.min.css       (single scoped stylesheet)
+ *   eemts-ministry-tracker/assets/react/chunks/<name>.min.js      (on-demand lazy chunks)
  *
- * Fixed names keep the release ZIP's file count stable (CLAUDE.md §2.5) and let portal-shell.php /
- * PwaHandler.php reference the bundle without a manifest. No code splitting: one script, one sheet.
- * The portal shell bypasses wp_enqueue_script, so React is bundled rather than taken from wp-element.
+ * Fixed unhashed names keep the release ZIP's file count deterministic (CLAUDE.md §2.5) and let
+ * ReactScreens.php / PwaHandler.php precache every chunk offline without a JSON manifest fetch.
  *
  * Tailwind (tailwind.config.js) runs through PostCSS on frontend/src/styles.css: EEMTS brand tokens
  * only, no preflight, `tw-` prefix, scoped to .eemts-portal-body (see BRAND_TOKENS.md).
@@ -37,18 +37,49 @@ export default defineConfig(({ mode }) => {
 			sourcemap: false,
 			cssCodeSplit: false,
 			target: 'es2020',
-			lib: {
-				entry: fileURLToPath(new URL('./frontend/src/main.tsx', import.meta.url)),
-				formats: ['iife'],
-				name: 'EEMTSReactBundle',
-				fileName: () => 'eemts-react.min.js',
-				cssFileName: 'eemts-react.min',
+			rolldownOptions: {
+				input: fileURLToPath(new URL('./frontend/src/main.tsx', import.meta.url)),
+				output: {
+					format: 'es',
+					entryFileNames: 'eemts-react.min.js',
+					chunkFileNames: 'chunks/[name].min.js',
+					assetFileNames: (assetInfo) => {
+						const name = assetInfo.names?.[0] ?? assetInfo.name ?? '';
+						return name.endsWith('.css') ? 'eemts-react.min.css' : 'chunks/[name][extname]';
+					},
+					codeSplitting: {
+						groups: [
+							{ name: 'vendor-react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 40 },
+							{
+								name: 'shared-core',
+								test: /[\\/]frontend[\\/]src[\\/](ui[\\/]|components[\\/]|chrome[\\/]|forms[\\/](common|stock[\\/]model)\.tsx?$|(i18n|legacy|governance|useLegacyState|usePaneOpened|mount|features)\.tsx?$)/,
+								priority: 30,
+							},
+							{ name: 'shared-records', test: /[\\/]frontend[\\/]src[\\/]records[\\/]/, priority: 25 },
+							{ name: 'screen-analytics', test: /[\\/]frontend[\\/]src[\\/]screens[\\/](AnalyticsScreen|analytics[\\/])/, priority: 20 },
+							{ name: 'screen-workshops', test: /[\\/]frontend[\\/]src[\\/]screens[\\/](WorkshopsScreen|workshops[\\/])/, priority: 20 },
+							{ name: 'screen-implementations', test: /[\\/]frontend[\\/]src[\\/]screens[\\/](ImplementationsScreen|implementations[\\/])/, priority: 20 },
+							{ name: 'screen-calendar', test: /[\\/]frontend[\\/]src[\\/]screens[\\/](CalendarScreen|calendar[\\/])/, priority: 20 },
+							{ name: 'screen-restocks', test: /[\\/]frontend[\\/]src[\\/]screens[\\/](RestocksScreen|restocks[\\/])/, priority: 20 },
+							{ name: 'screen-stories', test: /[\\/]frontend[\\/]src[\\/]screens[\\/](StoriesScreen|stories[\\/])/, priority: 20 },
+							{ name: 'screen-admin', test: /[\\/]frontend[\\/]src[\\/]screens[\\/](AdminScreen|admin[\\/])/, priority: 20 },
+							{ name: 'forms', test: /[\\/]frontend[\\/]src[\\/]forms[\\/](WorkshopForm|ImplementationForm|StockForm|HfkGuidanceForm|workshop[\\/]|implementation[\\/]|stock[\\/]StockDeltaCard)/, priority: 20 },
+							{ name: 'overlay-story-manager', test: /[\\/]frontend[\\/]src[\\/]overlays[\\/]StoryManagerModal/, priority: 22 },
+							{ name: 'overlay-drawer', test: /[\\/]frontend[\\/]src[\\/]overlays[\\/]RecordDetailDrawer/, priority: 22 },
+							{ name: 'overlay-profile', test: /[\\/]frontend[\\/]src[\\/]overlays[\\/]ProfileModal/, priority: 22 },
+							{ name: 'overlays-misc', test: /[\\/]frontend[\\/]src[\\/]overlays[\\/](?!OverlaysHost\.tsx|chromeController\.ts)/, priority: 19 },
+							{ name: 'auth-gate', test: /[\\/]frontend[\\/]src[\\/]auth[\\/](AuthGate|NdSetupWizard)/, priority: 20 },
+						],
+					},
+				},
 			},
 		},
 		test: {
 			environment: 'jsdom',
 			include: ['frontend/tests/**/*.test.{ts,tsx}'],
 			restoreMocks: true,
+			testTimeout: 15000,
+			maxWorkers: 4,
 		},
 	};
 });

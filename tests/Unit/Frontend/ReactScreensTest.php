@@ -28,7 +28,8 @@ final class ReactScreensTest extends TestCase {
 		$this->assertContains( 'forms', ReactScreens::enabled_screens() );
 		$this->assertSame( [ 'screens' => ReactScreens::all_ids(), 'available' => true ], ReactScreens::client_config() );
 		$this->assertNotSame( '', ReactScreens::script_tag() );
-		$this->assertCount( 2, ReactScreens::precache_urls() );
+		$this->assertCount( 2 + count( ReactScreens::chunk_files() ), ReactScreens::precache_urls() );
+		$this->assertNotEmpty( ReactScreens::chunk_files() );
 	}
 
 	public function test_a_saved_empty_choice_keeps_every_tab_legacy_and_prints_no_tags(): void {
@@ -97,8 +98,8 @@ final class ReactScreensTest extends TestCase {
 		$this->options['eemts_react_screens'] = [ 'workshops' ];
 
 		$this->assertMatchesRegularExpression( '#^<link href="https?://[^"]+/assets/react/eemts-react\.min\.css\?ver=' . preg_quote( EEMTS_VERSION, '#' ) . '\.\d+" rel="stylesheet">\n$#', ReactScreens::style_tag() );
-		$this->assertMatchesRegularExpression( '#^<script src="https?://[^"]+/assets/react/eemts-react\.min\.js\?ver=' . preg_quote( EEMTS_VERSION, '#' ) . '\.\d+"></script>\n$#', ReactScreens::script_tag() );
-		$this->assertCount( 2, ReactScreens::precache_urls() );
+		$this->assertMatchesRegularExpression( '#^<script type="module" src="https?://[^"]+/assets/react/eemts-react\.min\.js\?ver=' . preg_quote( EEMTS_VERSION, '#' ) . '\.\d+"></script>\n$#', ReactScreens::script_tag() );
+		$this->assertCount( 2 + count( ReactScreens::chunk_files() ), ReactScreens::precache_urls() );
 		$this->assertSame( [ 'screens' => [ 'workshops' ], 'available' => true ], ReactScreens::client_config() );
 	}
 

@@ -5,16 +5,21 @@
  * If a form throws, the boundary unregisters the React forms and reopens the same request in the
  * legacy modal, so a bug never blocks data entry.
  */
-import { Component, StrictMode, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
+import { Component, lazy, StrictMode, Suspense, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { getLegacy } from '../legacy';
 import { editableNations } from './common';
-import { HfkGuidanceForm, type GuidanceRequest } from './HfkGuidanceForm';
-import { ImplementationForm, type ImplementationRequest } from './ImplementationForm';
-import { StockForm, type StockRequest } from './StockForm';
-import { WorkshopForm, type WorkshopRequest } from './WorkshopForm';
+import type { GuidanceRequest } from './HfkGuidanceForm';
+import type { ImplementationRequest } from './ImplementationForm';
+import type { StockRequest } from './StockForm';
+import type { WorkshopRequest } from './WorkshopForm';
 import { stockAccess, type StockContext } from './stock/model';
 import type { FormProgram } from './workshop/model';
+
+const WorkshopForm = lazy(() => import('./WorkshopForm').then((m) => ({ default: m.WorkshopForm })));
+const ImplementationForm = lazy(() => import('./ImplementationForm').then((m) => ({ default: m.ImplementationForm })));
+const StockForm = lazy(() => import('./StockForm').then((m) => ({ default: m.StockForm })));
+const HfkGuidanceForm = lazy(() => import('./HfkGuidanceForm').then((m) => ({ default: m.HfkGuidanceForm })));
 
 type FormRequest =
 	| { kind: 'workshop'; seq: number; data: WorkshopRequest }
@@ -92,16 +97,22 @@ export function FormsHost() {
 
 	if (!request) return null;
 	const close = () => setRequest(null);
+	let body: ReactNode;
 	switch (request.kind) {
 		case 'workshop':
-			return <WorkshopForm key={request.seq} request={request.data} onClose={close} />;
+			body = <WorkshopForm key={request.seq} request={request.data} onClose={close} />;
+			break;
 		case 'implementation':
-			return <ImplementationForm key={request.seq} request={request.data} onClose={close} />;
+			body = <ImplementationForm key={request.seq} request={request.data} onClose={close} />;
+			break;
 		case 'stock':
-			return <StockForm key={request.seq} request={request.data} onClose={close} />;
+			body = <StockForm key={request.seq} request={request.data} onClose={close} />;
+			break;
 		case 'guidance':
-			return <HfkGuidanceForm key={request.seq} request={request.data} onClose={close} />;
+			body = <HfkGuidanceForm key={request.seq} request={request.data} onClose={close} />;
+			break;
 	}
+	return <Suspense fallback={null}>{body}</Suspense>;
 }
 
 /** Hands a failed form back to the legacy modal. */

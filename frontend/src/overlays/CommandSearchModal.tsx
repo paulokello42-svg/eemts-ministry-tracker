@@ -31,12 +31,17 @@ export function CommandSearchModal({ open, onClose }: { open: boolean; onClose: 
 	const deferredQuery = useDeferredValue(query);
 	const [activeIdx, setActiveIdx] = useState(0);
 	const inputRef = useRef<HTMLInputElement>(null);
+	const wasOpenRef = useRef(open);
 	const listboxId = useId();
 
 	useEffect(() => {
+		const transitionedOpen = open && !wasOpenRef.current;
+		wasOpenRef.current = open;
 		if (!open) return;
-		setQuery('');
-		setActiveIdx(0);
+		if (transitionedOpen) {
+			setQuery('');
+			setActiveIdx(0);
+		}
 		const timer = window.setTimeout(() => inputRef.current?.focus(), 20);
 		return () => window.clearTimeout(timer);
 	}, [open]);

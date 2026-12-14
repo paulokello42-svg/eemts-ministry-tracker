@@ -32,11 +32,6 @@ export function ManageProgramsModal({ open, onClose }: { open: boolean; onClose:
 	const catalog = useMemo(() => (allPrograms && allPrograms.length ? allPrograms : programs), [allPrograms, programs]);
 
 	const [nation, setNation] = useState(defaultNation);
-	const [checkedIds, setCheckedIds] = useState<Set<number>>(() => new Set());
-	const [saving, setSaving] = useState(false);
-	const [error, setError] = useState('');
-	const natId = useId();
-
 	const usedProgramIds = useMemo(() => {
 		const s = new Set<number>();
 		workshops.forEach((w) => {
@@ -48,6 +43,24 @@ export function ManageProgramsModal({ open, onClose }: { open: boolean; onClose:
 		return s;
 	}, [workshops, implementations, nation]);
 
+	const buildCheckedSet = (targetNation: string, locked: Set<number>): Set<number> => {
+		const map = (context?.nationProgramsMap as Record<string, number[]> | undefined) ?? {};
+		const currentOffered = Array.isArray(map[targetNation]) ? map[targetNation] : [];
+		const next = new Set<number>();
+		catalog.forEach((p) => {
+			const pid = Number(p.id);
+			const isLocked = locked.has(pid);
+			const isChecked = currentOffered.length ? currentOffered.includes(pid) || isLocked : true;
+			if (isChecked) next.add(pid);
+		});
+		return next;
+	};
+
+	const [checkedIds, setCheckedIds] = useState<Set<number>>(() => buildCheckedSet(defaultNation, usedProgramIds));
+	const [saving, setSaving] = useState(false);
+	const [error, setError] = useState('');
+	const natId = useId();
+
 	useEffect(() => {
 		if (!open) return;
 		setNation(defaultNation);
@@ -56,16 +69,7 @@ export function ManageProgramsModal({ open, onClose }: { open: boolean; onClose:
 
 	useEffect(() => {
 		if (!open) return;
-		const map = (context?.nationProgramsMap as Record<string, number[]> | undefined) ?? {};
-		const currentOffered = Array.isArray(map[nation]) ? map[nation] : [];
-		const next = new Set<number>();
-		catalog.forEach((p) => {
-			const pid = Number(p.id);
-			const isLocked = usedProgramIds.has(pid);
-			const isChecked = currentOffered.length ? currentOffered.includes(pid) || isLocked : true;
-			if (isChecked) next.add(pid);
-		});
-		setCheckedIds(next);
+		setCheckedIds(buildCheckedSet(nation, usedProgramIds));
 	}, [open, nation, context, catalog, usedProgramIds]);
 
 	const toggleProgram = (pid: number) => {

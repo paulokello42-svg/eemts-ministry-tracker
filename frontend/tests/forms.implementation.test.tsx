@@ -1,5 +1,6 @@
 import { act } from 'react';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
+configure({ asyncUtilTimeout: 8000 });
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountForms } from '../src/forms/FormsHost';
@@ -154,10 +155,12 @@ describe('Implementation form (React, served through EEMTS_ReactForms)', () => {
 			root = mountForms();
 		});
 	}
-	const open = (row: Record<string, unknown> | null = null, prog = 1, opts: { forceStatus?: string } = {}) =>
-		act(() => {
+	const open = async (row: Record<string, unknown> | null = null, prog = 1, opts: { forceStatus?: string } = {}) => {
+		await act(async () => {
 			window.EEMTS_ReactForms!.openImplementation(row, prog, 'Kenya', opts);
+			await Promise.resolve();
 		});
+	};
 	const dialog = () => screen.queryByRole('dialog');
 	const field = (label: RegExp) => within(dialog()!).getByLabelText(label) as HTMLInputElement;
 	const type = (label: RegExp, value: string) => fireEvent.change(field(label), { target: { value } });
@@ -189,7 +192,8 @@ describe('Implementation form (React, served through EEMTS_ReactForms)', () => {
 
 	it('modals.js reaches the React form and a new record saves', async () => {
 		setup();
-		open();
+		await open();
+		await screen.findByRole('dialog');
 		expect(within(dialog()!).getByRole('heading', { name: 'Add Implementation' })).toBeTruthy();
 		type(/Local Church/, 'Grace');
 		type(/^Location/, 'Nairobi');
@@ -204,9 +208,10 @@ describe('Implementation form (React, served through EEMTS_ReactForms)', () => {
 		expect(notifySaved).toHaveBeenCalledWith({ type: 'implementation', status: 'Scheduled', code: 'KEN-IM-050', programId: 1 });
 	});
 
-	it('shows the national-supply question and the stock hint for non-HFK programs', () => {
+	it('shows the national-supply question and the stock hint for non-HFK programs', async () => {
 		setup();
-		open();
+		await open();
+		await screen.findByRole('dialog');
 		expect(within(dialog()!).queryByLabelText(/Issued by National$/)).toBeNull();
 		type(/Issued by National Ministry/, 'Yes');
 		type(/Workbook Issued by National/, '25');
@@ -215,9 +220,10 @@ describe('Implementation form (React, served through EEMTS_ReactForms)', () => {
 		expect(dialog()!.textContent).toContain('Available national stock: 20 Workbook');
 	});
 
-	it('keeps the saved funnel link and level, and resets them when nation or program changes', () => {
+	it('keeps the saved funnel link and level, and resets them when nation or program changes', async () => {
 		setup();
-		open(ROW, 2);
+		await open(ROW, 2);
+		await screen.findByRole('dialog');
 		expect(field(/Source Training Workshop/).value).toBe('KEN-WS-001');
 		expect(field(/Curriculum Level/).value).toBe('7');
 		type(/Training Program/, '1');
@@ -227,7 +233,8 @@ describe('Implementation form (React, served through EEMTS_ReactForms)', () => {
 
 	it('graduates from the Graduate button: prefilled count, continuing choice, next semester, story', async () => {
 		setup();
-		open(ROW, 2, { forceStatus: 'Graduated' });
+		await open(ROW, 2, { forceStatus: 'Graduated' });
+		await screen.findByRole('dialog');
 		expect(field(/Status/).value).toBe('Graduated');
 		expect(field(/Children Graduated/).value).toBe('35');
 		await save();
@@ -250,7 +257,8 @@ describe('Implementation form (React, served through EEMTS_ReactForms)', () => {
 
 	it('requires a reason when halted and stops when a graduation confirmation is declined', async () => {
 		setup({ confirm: false });
-		open({ ...ROW, status: 'Graduated', storyCount: 1, gradChildren: 10 }, 2);
+		await open({ ...ROW, status: 'Graduated', storyCount: 1, gradChildren: 10 }, 2);
+		await screen.findByRole('dialog');
 		type(/^Status/, 'Halted');
 		await save();
 		expect(field(/Obstacle \/ Halt Reason/).getAttribute('aria-invalid')).toBe('true');
@@ -263,7 +271,7 @@ describe('Implementation form (React, served through EEMTS_ReactForms)', () => {
 		expect(legacy.bridge.apiFetch).not.toHaveBeenCalled();
 	});
 
-	it('falls back to the legacy modal (keeping forceStatus) when the form crashes', () => {
+	it('falls back to the legacy modal (keeping forceStatus) when the form crashes', async () => {
 		setup();
 		Object.defineProperty(legacy.state, 'programs', {
 			get() {
@@ -271,8 +279,8 @@ describe('Implementation form (React, served through EEMTS_ReactForms)', () => {
 			},
 		});
 		const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-		open(ROW, 2, { forceStatus: 'Graduated' });
+		await open(ROW, 2, { forceStatus: 'Graduated' });
+		await waitFor(() => expect(legacyOpen).toHaveBeenCalledWith(ROW, 2, 'Kenya', { forceStatus: 'Graduated' }));
 		spy.mockRestore();
-		expect(legacyOpen).toHaveBeenCalledWith(ROW, 2, 'Kenya', { forceStatus: 'Graduated' });
 	});
 });

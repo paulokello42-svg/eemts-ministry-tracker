@@ -1,4 +1,4 @@
-import { Component, StrictMode, useEffect, useState, type ComponentType, type ErrorInfo, type ReactNode } from 'react';
+import { Component, StrictMode, Suspense, useEffect, useState, type ComponentType, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { SCREEN_IDS, type ScreenId } from './screens';
 
@@ -68,6 +68,16 @@ function LazyPaneGate({ pane, children }: { pane: HTMLElement; children: ReactNo
 	return opened ? <>{children}</> : null;
 }
 
+function ScreenSuspenseFallback() {
+	return (
+		<div className="eemts-card tw-p-4 md:tw-p-6 tw-mb-4" aria-busy="true" aria-label="Loading view">
+			<div className="eemts-skel eemts-skel-lg tw-mb-4" style={{ width: '32%' }} />
+			<div className="eemts-skel tw-mb-3" style={{ height: 72, width: '100%' }} />
+			<div className="eemts-skel" style={{ height: 140, width: '100%' }} />
+		</div>
+	);
+}
+
 /**
  * Mounts every enabled screen that has a React implementation into its legacy pane.
  * Unknown ids and screens without an implementation are skipped, leaving the legacy UI in place.
@@ -97,7 +107,9 @@ export function mountScreens(
 			<StrictMode>
 				<ScreenBoundary id={id} pane={pane}>
 					<LazyPaneGate pane={pane}>
-						<Screen />
+						<Suspense fallback={<ScreenSuspenseFallback />}>
+							<Screen />
+						</Suspense>
 					</LazyPaneGate>
 				</ScreenBoundary>
 			</StrictMode>,

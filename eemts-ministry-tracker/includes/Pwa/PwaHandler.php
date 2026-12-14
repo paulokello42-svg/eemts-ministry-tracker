@@ -163,11 +163,19 @@ class PwaHandler {
 		// React migration bundle, when any screen is enabled site-wide (see Frontend\ReactScreens).
 		$react_urls = \EEMTS\Frontend\ReactScreens::precache_urls();
 		$shell_urls = array_merge( $shell_urls, $react_urls );
-		// The React bundle keeps fixed file names, so its build times (JS and CSS) version the shell cache.
-		$react_js   = EEMTS_PLUGIN_DIR . \EEMTS\Frontend\ReactScreens::JS_FILE;
-		$react_css  = EEMTS_PLUGIN_DIR . \EEMTS\Frontend\ReactScreens::CSS_FILE;
-		$react_mt   = ( is_readable( $react_js ) ? (string) @filemtime( $react_js ) : '' ) . '|' . ( is_readable( $react_css ) ? (string) @filemtime( $react_css ) : '' );
-		$cache_ver  = $ver . ( '|' !== $react_mt ? '-' . substr( md5( $react_mt ), 0, 8 ) : '' );
+		// The React bundle and its ES chunks keep fixed file names, so all their mtimes version the shell cache.
+		$react_files = array_merge(
+			[ \EEMTS\Frontend\ReactScreens::JS_FILE, \EEMTS\Frontend\ReactScreens::CSS_FILE ],
+			\EEMTS\Frontend\ReactScreens::chunk_files()
+		);
+		$react_mt = implode(
+			'|',
+			array_map(
+				static fn ( string $rel ): string => is_readable( EEMTS_PLUGIN_DIR . $rel ) ? (string) @filemtime( EEMTS_PLUGIN_DIR . $rel ) : '',
+				$react_files
+			)
+		);
+		$cache_ver = $ver . ( '' !== trim( $react_mt, '|' ) ? '-' . substr( md5( $react_mt ), 0, 8 ) : '' );
 
 		header( 'Content-Type: application/javascript; charset=UTF-8' );
 		header( 'Service-Worker-Allowed: /' );

@@ -3,29 +3,35 @@
  * Mounted once in main.tsx alongside ConfirmHost; registers window.EEMTS_ReactOverlays so both
  * React screens and legacy scripts open native React modals & drawers (0 Bootstrap JS).
  */
-import { StrictMode, useEffect, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { GovernanceScope, TeamMemberRecord, UpcomingEvent } from '../governance';
 import type { DrilldownSpec, RecordType } from '../legacy';
-import { BugReportModal } from './BugReportModal';
-import { ChurchProfileModal } from './ChurchProfileModal';
-import { CommandSearchModal } from './CommandSearchModal';
-import { GovEventDetailModal, GovNdModal } from './GovDetailModals';
-import { GovPinEventModal } from './GovPinEventModal';
-import { GovProfileModal } from './GovProfileModal';
-import { GovMemberDetailModal, GovTeamFormModal, type TeamFormRequest } from './GovTeamModals';
-import { HealthGlossaryModal } from './HealthGlossaryModal';
-import { InstallAppModal } from './InstallAppModal';
-import { ManageProgramsModal } from './ManageProgramsModal';
-import { MobileMoreSheet, MobileQuickSheet } from './MobileSheets';
-import { OfflineReviewModal } from './OfflineReviewModal';
-import { PolicyModal } from './PolicyModal';
-import { ProfileModal } from './ProfileModal';
-import { RecordDetailDrawer, type DrawerView } from './RecordDetailDrawer';
-import { SessionTimeoutModal } from './SessionTimeoutModal';
-import { StoryManagerModal } from './StoryManagerModal';
-import { StrategicPlanModal } from './StrategicPlanModal';
+import type { TeamFormRequest } from './GovTeamModals';
+import type { DrawerView } from './RecordDetailDrawer';
 import { activatePortalTab, bindPortalChrome, showPortalTabByPaneId } from './chromeController';
+
+const BugReportModal = lazy(() => import('./BugReportModal').then((m) => ({ default: m.BugReportModal })));
+const ChurchProfileModal = lazy(() => import('./ChurchProfileModal').then((m) => ({ default: m.ChurchProfileModal })));
+const CommandSearchModal = lazy(() => import('./CommandSearchModal').then((m) => ({ default: m.CommandSearchModal })));
+const GovEventDetailModal = lazy(() => import('./GovDetailModals').then((m) => ({ default: m.GovEventDetailModal })));
+const GovNdModal = lazy(() => import('./GovDetailModals').then((m) => ({ default: m.GovNdModal })));
+const GovPinEventModal = lazy(() => import('./GovPinEventModal').then((m) => ({ default: m.GovPinEventModal })));
+const GovProfileModal = lazy(() => import('./GovProfileModal').then((m) => ({ default: m.GovProfileModal })));
+const GovMemberDetailModal = lazy(() => import('./GovTeamModals').then((m) => ({ default: m.GovMemberDetailModal })));
+const GovTeamFormModal = lazy(() => import('./GovTeamModals').then((m) => ({ default: m.GovTeamFormModal })));
+const HealthGlossaryModal = lazy(() => import('./HealthGlossaryModal').then((m) => ({ default: m.HealthGlossaryModal })));
+const InstallAppModal = lazy(() => import('./InstallAppModal').then((m) => ({ default: m.InstallAppModal })));
+const ManageProgramsModal = lazy(() => import('./ManageProgramsModal').then((m) => ({ default: m.ManageProgramsModal })));
+const MobileMoreSheet = lazy(() => import('./MobileSheets').then((m) => ({ default: m.MobileMoreSheet })));
+const MobileQuickSheet = lazy(() => import('./MobileSheets').then((m) => ({ default: m.MobileQuickSheet })));
+const OfflineReviewModal = lazy(() => import('./OfflineReviewModal').then((m) => ({ default: m.OfflineReviewModal })));
+const PolicyModal = lazy(() => import('./PolicyModal').then((m) => ({ default: m.PolicyModal })));
+const ProfileModal = lazy(() => import('./ProfileModal').then((m) => ({ default: m.ProfileModal })));
+const RecordDetailDrawer = lazy(() => import('./RecordDetailDrawer').then((m) => ({ default: m.RecordDetailDrawer })));
+const SessionTimeoutModal = lazy(() => import('./SessionTimeoutModal').then((m) => ({ default: m.SessionTimeoutModal })));
+const StoryManagerModal = lazy(() => import('./StoryManagerModal').then((m) => ({ default: m.StoryManagerModal })));
+const StrategicPlanModal = lazy(() => import('./StrategicPlanModal').then((m) => ({ default: m.StrategicPlanModal })));
 
 function canEditStrategicPlan(): boolean {
 	const ctx = window.EEMTS_Legacy?.getState()?.context;
@@ -187,7 +193,7 @@ export function OverlaysHost() {
 	const currentDrawer = drawerStack.length > 0 ? drawerStack[drawerStack.length - 1]! : null;
 
 	return (
-		<>
+		<Suspense fallback={null}>
 			{glossaryOpen && <HealthGlossaryModal open onClose={() => setGlossaryOpen(false)} />}
 			{cmdOpen && <CommandSearchModal open onClose={() => setCmdOpen(false)} />}
 			{offlineOpen && <OfflineReviewModal open onClose={() => setOfflineOpen(false)} />}
@@ -224,7 +230,7 @@ export function OverlaysHost() {
 					onClose={() => setDrawerStack([])}
 				/>
 			)}
-		</>
+		</Suspense>
 	);
 }
 

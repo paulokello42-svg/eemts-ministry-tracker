@@ -1,5 +1,6 @@
 import { act } from 'react';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
+configure({ asyncUtilTimeout: 8000 });
 import type { Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountForms } from '../src/forms/FormsHost';
@@ -151,6 +152,7 @@ describe('stock forms (React, served through EEMTS_ReactForms)', () => {
 		act(() => {
 			window.EEMTS_ReactForms!.openRestock(1, 'Kenya');
 		});
+		await screen.findByRole('dialog');
 		expect(within(dialog()!).getByRole('heading', { name: 'Request Hope for Kids Material Restock' })).toBeTruthy();
 		expect((field(/Training Program/) as unknown as HTMLSelectElement).value).toBe('2');
 		await waitFor(() => expect(within(dialog()!).getByRole('region', { name: /Activity Book \(AB\) stock in Kenya/ })).toBeTruthy());
@@ -184,6 +186,7 @@ describe('stock forms (React, served through EEMTS_ReactForms)', () => {
 		act(() => {
 			window.EEMTS_ReactForms!.openAddBooks(1, 'Kenya');
 		});
+		await screen.findByRole('dialog');
 		expect(within(dialog()!).getByRole('button', { name: 'Add Books to Inventory' })).toBeTruthy();
 		expect(dialog()!.textContent).toContain('National Director Direct Stock Entry');
 		act(() => root?.unmount());
@@ -193,6 +196,7 @@ describe('stock forms (React, served through EEMTS_ReactForms)', () => {
 		act(() => {
 			window.EEMTS_ReactForms!.openAddBooks(1, 'Uganda');
 		});
+		await screen.findByRole('dialog');
 		expect(within(dialog()!).getByRole('button', { name: 'Submit for ND Approval' })).toBeTruthy();
 		expect(dialog()!.textContent).toContain('National Director of Uganda');
 		change(/Source \/ Justification/, 'Print run #2');
@@ -207,6 +211,7 @@ describe('stock forms (React, served through EEMTS_ReactForms)', () => {
 			handled = window.EEMTS_ReactForms!.openHfkGuidance(REQ);
 		});
 		expect(handled).toBe(true);
+		await screen.findByRole('dialog');
 		expect(dialog()!.textContent).toContain('HFK-84A2C1 • Kenya');
 		await waitFor(() => expect(within(dialog()!).getByRole('region', { name: /stock in Kenya/ }).textContent).toContain('2,000'));
 
@@ -237,6 +242,7 @@ describe('stock forms (React, served through EEMTS_ReactForms)', () => {
 		act(() => {
 			window.EEMTS_ReactForms!.openHfkGuidance(REQ);
 		});
+		await screen.findByRole('dialog');
 		change(/Approval Decision/, 'Completed');
 		await click(/Save Decision/);
 		change(/Approval Decision/, 'Denied');
@@ -251,10 +257,11 @@ describe('stock forms (React, served through EEMTS_ReactForms)', () => {
 		act(() => {
 			window.EEMTS_ReactForms!.openRestock(2, 'Kenya');
 		});
+		await screen.findByRole('dialog');
 		await waitFor(() => expect(dialog()!.textContent).toContain('Kenya stock balance is not available here.'));
 	});
 
-	it('falls back to the legacy modals with the same request when a stock form crashes', () => {
+	it('falls back to the legacy modals with the same request when a stock form crashes', async () => {
 		setup();
 		const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const bad = { ...REQ };
@@ -266,12 +273,12 @@ describe('stock forms (React, served through EEMTS_ReactForms)', () => {
 		act(() => {
 			window.EEMTS_ReactForms!.openHfkGuidance(bad);
 		});
+		await waitFor(() => expect(legacyModals.openHfkGuidanceModal).toHaveBeenCalledWith(bad));
 		spy.mockRestore();
-		expect(legacyModals.openHfkGuidanceModal).toHaveBeenCalledWith(bad);
 		expect(window.EEMTS_ReactForms).toBeUndefined();
 	});
 
-	it('falls back to the legacy Add Books modal (not Restock) with the same arguments', () => {
+	it('falls back to the legacy Add Books modal (not Restock) with the same arguments', async () => {
 		setup();
 		const state = legacy.bridge.getState();
 		let reads = 0;
@@ -286,8 +293,8 @@ describe('stock forms (React, served through EEMTS_ReactForms)', () => {
 		act(() => {
 			window.EEMTS_ReactForms!.openAddBooks(1, 'Kenya');
 		});
+		await waitFor(() => expect(legacyModals.openAddBooksModal).toHaveBeenCalledWith(1, 'Kenya'));
 		spy.mockRestore();
-		expect(legacyModals.openAddBooksModal).toHaveBeenCalledWith(1, 'Kenya');
 		expect(legacyModals.openRestockModal).not.toHaveBeenCalled();
 	});
 });

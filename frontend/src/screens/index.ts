@@ -1,11 +1,4 @@
-import type { ComponentType } from 'react';
-import { AdminScreen } from './AdminScreen';
-import { AnalyticsScreen } from './AnalyticsScreen';
-import { CalendarScreen } from './CalendarScreen';
-import { ImplementationsScreen } from './ImplementationsScreen';
-import { RestocksScreen } from './RestocksScreen';
-import { StoriesScreen } from './StoriesScreen';
-import { WorkshopsScreen } from './WorkshopsScreen';
+import { lazy, type ComponentType } from 'react';
 
 /**
  * Screen ids. Each id maps to the legacy tab pane `#pane-<id>` in templates/portal-shell.php and must
@@ -14,13 +7,17 @@ import { WorkshopsScreen } from './WorkshopsScreen';
 export const SCREEN_IDS = ['analytics', 'workshops', 'implementations', 'calendar', 'restocks', 'stories', 'admin'] as const;
 export type ScreenId = (typeof SCREEN_IDS)[number];
 
+const AnalyticsScreen = lazy(() => import('./AnalyticsScreen').then((m) => ({ default: m.AnalyticsScreen })));
+const WorkshopsScreen = lazy(() => import('./WorkshopsScreen').then((m) => ({ default: m.WorkshopsScreen })));
+const ImplementationsScreen = lazy(() => import('./ImplementationsScreen').then((m) => ({ default: m.ImplementationsScreen })));
+const CalendarScreen = lazy(() => import('./CalendarScreen').then((m) => ({ default: m.CalendarScreen })));
+const AdminScreen = lazy(() => import('./AdminScreen').then((m) => ({ default: m.AdminScreen })));
+const RestocksScreen = lazy(() => import('./RestocksScreen').then((m) => ({ default: m.RestocksScreen })));
+const StoriesScreen = lazy(() => import('./StoriesScreen').then((m) => ({ default: m.StoriesScreen })));
+
 /**
- * Migrated screens. A screen is rendered only when it is listed here AND enabled for the page
- * (WP option `eemts_react_screens`, the `eemts_react_screens` filter, or `?eemts_react=<ids>`).
- * Until then the legacy markup in its pane keeps working unchanged.
- *
- * To migrate a screen: create screens/<Name>Screen.tsx, add it here, add tests, then enable it.
- * See frontend/README.md for the full checklist.
+ * Migrated screens. Each screen is code-split into its own ES module chunk and loaded on demand
+ * when its tab pane opens (via LazyPaneGate + Suspense in mount.tsx).
  */
 export const SCREENS: Partial<Record<ScreenId, ComponentType>> = {
 	analytics: AnalyticsScreen,

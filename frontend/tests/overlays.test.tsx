@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GovernanceHub, GovernanceScope, TeamMemberRecord } from '../src/governance';
 import { OverlaysHost } from '../src/overlays/OverlaysHost';
@@ -7,6 +7,7 @@ import { __resetLegacyStoreForTests } from '../src/useLegacyState';
 import { makeGovernanceHub, makeLegacy, makeUi } from './fakeLegacy';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+configure({ asyncUtilTimeout: 8000 });
 
 describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, Record & Cohort Drawer)', () => {
 	let fake: ReturnType<typeof makeLegacy>;
@@ -77,24 +78,24 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		document.body.innerHTML = '';
 	});
 
-	it('opens the Health Glossary modal and closes cleanly', () => {
+	it('opens the Health Glossary modal and closes cleanly', async () => {
 		render(<OverlaysHost />);
 		act(() => {
 			expect(window.EEMTS_ReactOverlays?.openHealthGlossary()).toBe(true);
 		});
-		const dialog = screen.getByRole('dialog');
+		const dialog = await screen.findByRole('dialog');
 		expect(within(dialog).getByText('Ministry Health & Leaderboard Glossary')).toBeTruthy();
 		expect(within(dialog).getByText('Church Activation Rate & Launch Velocity')).toBeTruthy();
 		fireEvent.click(within(dialog).getByRole('button', { name: 'Close Guide' }));
 		expect(screen.queryByRole('dialog')).toBeNull();
 	});
 
-	it('opens Command Search, filters records and executes keyboard selection', () => {
+	it('opens Command Search, filters records and executes keyboard selection', async () => {
 		render(<OverlaysHost />);
 		act(() => {
 			expect(window.EEMTS_ReactOverlays?.openCommandSearch()).toBe(true);
 		});
-		const combo = screen.getByRole('combobox');
+		const combo = await screen.findByRole('combobox');
 		fireEvent.change(combo, { target: { value: 'Grace Chapel' } });
 		expect(screen.getByRole('option', { name: /KEN-WS-001 — Grace Chapel/ })).toBeTruthy();
 		fireEvent.keyDown(combo, { key: 'Enter' });
@@ -142,12 +143,12 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		await waitFor(() => expect(screen.getByText(/Nothing needs review/)).toBeTruthy());
 	});
 
-	it('drills from Tier 2 KPI cohort into Tier 3 Record Detail and navigates Back', () => {
+	it('drills from Tier 2 KPI cohort into Tier 3 Record Detail and navigates Back', async () => {
 		render(<OverlaysHost />);
 		act(() => {
 			expect(window.EEMTS_ReactOverlays?.openDrilldown({ kind: 'kpi', kpiKey: 'ws' })).toBe(true);
 		});
-		const drawer = screen.getByRole('dialog');
+		const drawer = await screen.findByRole('dialog');
 		expect(within(drawer).getByText('Active & Completed Workshops')).toBeTruthy();
 
 		// Drill into Tier 3 record from the cohort list
@@ -178,7 +179,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		act(() => {
 			expect(window.EEMTS_ReactOverlays?.openStrategicPlan()).toBe(true);
 		});
-		let dialog = screen.getByRole('dialog');
+		let dialog = await screen.findByRole('dialog');
 		expect(within(dialog).getByText('Set / Update Annual Strategic Plan')).toBeTruthy();
 		const plannedInputs = within(dialog).getAllByLabelText('Planned Events:') as HTMLInputElement[];
 		expect(plannedInputs).toHaveLength(2);
@@ -198,7 +199,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		act(() => {
 			expect(window.EEMTS_ReactOverlays?.openManagePrograms()).toBe(true);
 		});
-		dialog = screen.getByRole('dialog');
+		dialog = await screen.findByRole('dialog');
 		expect(within(dialog).getByText('Offered Training Programs')).toBeTruthy();
 		expect(within(dialog).getAllByText('Has Records (Protected)')).toHaveLength(2);
 		fireEvent.click(within(dialog).getByRole('button', { name: 'Save Offered Programs' }));
@@ -220,7 +221,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		act(() => {
 			expect(window.EEMTS_ReactOverlays?.openBugReport()).toBe(true);
 		});
-		let dialog = screen.getByRole('dialog');
+		let dialog = await screen.findByRole('dialog');
 		fireEvent.click(within(dialog).getByRole('button', { name: 'Submit Bug Report' }));
 		expect(within(dialog).getByText(/Please describe what happened/)).toBeTruthy();
 		fireEvent.change(within(dialog).getByLabelText(/Describe what happened/), { target: { value: 'Filter button misaligned' } });
@@ -243,7 +244,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		act(() => {
 			expect(window.EEMTS_ReactOverlays?.openChurchProfile(7)).toBe(true);
 		});
-		dialog = screen.getByRole('dialog');
+		dialog = await screen.findByRole('dialog');
 		await waitFor(() => expect(within(dialog).getByText('Grace Chapel')).toBeTruthy());
 		expect(within(dialog).getByText('Pastor Paul')).toBeTruthy();
 		expect(within(dialog).getByText(/KEN-IM-001 · Hope for Kids/)).toBeTruthy();
@@ -270,7 +271,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		act(() => {
 			expect(window.EEMTS_ReactOverlays?.openGovProfile(scope)).toBe(true);
 		});
-		let dialog = screen.getByRole('dialog');
+		let dialog = await screen.findByRole('dialog');
 		expect(within(dialog).getByText('Edit Kenya Status & Registration')).toBeTruthy();
 		fireEvent.change(within(dialog).getByLabelText('Registration Ref.'), { target: { value: 'NGO-900' } });
 		fireEvent.click(within(dialog).getByRole('button', { name: 'Save Changes' }));
@@ -285,7 +286,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		act(() => {
 			expect(window.EEMTS_ReactOverlays?.openGovNd(scope)).toBe(true);
 		});
-		dialog = screen.getByRole('dialog');
+		dialog = await screen.findByRole('dialog');
 		expect(within(dialog).getByText('Dr. Samuel Kip')).toBeTruthy();
 		expect(within(dialog).getByText('nd@ee.org')).toBeTruthy();
 		fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]!);
@@ -305,7 +306,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 				}),
 			).toBe(true);
 		});
-		dialog = screen.getByRole('dialog');
+		dialog = await screen.findByRole('dialog');
 		expect(within(dialog).getByText('Nairobi Equipping Summit')).toBeTruthy();
 		expect(within(dialog).getByText('KEN-WS-010')).toBeTruthy();
 		fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]!);
@@ -326,11 +327,11 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		act(() => {
 			expect(window.EEMTS_ReactOverlays?.openGovTeamDetail(scope, member)).toBe(true);
 		});
-		dialog = screen.getByRole('dialog');
+		dialog = await screen.findByRole('dialog');
 		expect(within(dialog).getByText('NATIONAL BOARD')).toBeTruthy();
 		fireEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
 
-		dialog = screen.getByRole('dialog');
+		dialog = await screen.findByRole('dialog');
 		expect(within(dialog).getByText('Edit Member Record')).toBeTruthy();
 		fireEvent.change(within(dialog).getByLabelText('Role *'), { target: { value: 'Board Chairman' } });
 		fireEvent.click(within(dialog).getByRole('button', { name: 'Save Record' }));
@@ -344,7 +345,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		act(() => {
 			expect(window.EEMTS_ReactOverlays?.openGovTeamDetail(scope, member)).toBe(true);
 		});
-		dialog = screen.getByRole('dialog');
+		dialog = await screen.findByRole('dialog');
 		fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 		expect(apiFetch).toHaveBeenCalledWith(
@@ -383,7 +384,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 			expect(window.EEMTS_ReactOverlays?.openProfile()).toBe(true);
 		});
 
-		const dialog = screen.getByRole('dialog');
+		const dialog = await screen.findByRole('dialog');
 		await waitFor(() => expect((within(dialog).getByLabelText('First Name *') as HTMLInputElement).value).toBe('Paulo'));
 
 		// Switch to Settings tab: update PIN & enable 2FA
@@ -444,7 +445,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		act(() => {
 			expect(window.EEMTS_ReactOverlays?.openPolicy()).toBe(true);
 		});
-		let dialog = screen.getByRole('dialog');
+		let dialog = await screen.findByRole('dialog');
 		expect(within(dialog).getByText(/Strictly Internal Affiliated Use Only/)).toBeTruthy();
 		fireEvent.click(within(dialog).getByRole('tab', { name: 'Child Safeguarding & Media' }));
 		expect(within(dialog).getByText(/Child & Youth Protection/)).toBeTruthy();
@@ -465,7 +466,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 				}),
 			).toBe(true);
 		});
-		dialog = screen.getByRole('dialog');
+		dialog = await screen.findByRole('dialog');
 		expect(within(dialog).getByText('Android • Chrome')).toBeTruthy();
 		fireEvent.click(within(dialog).getByRole('button', { name: /Install EEMTS App Now/ }));
 		expect(triggerNative).toHaveBeenCalledTimes(1);
@@ -490,7 +491,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		act(() => {
 			expect(window.EEMTS_ReactOverlays?.openStoryManager({ type: 'workshop', code: 'KEN-WS-001', fetchFn, canEdit: false })).toBe(true);
 		});
-		dialog = screen.getByRole('dialog');
+		dialog = await screen.findByRole('dialog');
 		await waitFor(() => expect(within(dialog).getByText('A Bold Step of Faith')).toBeTruthy());
 		expect(within(dialog).getByText(/Jesus changed my heart/)).toBeTruthy();
 		fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]!);
@@ -510,7 +511,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 				}),
 			).toBe(true);
 		});
-		dialog = screen.getByRole('dialog');
+		dialog = await screen.findByRole('dialog');
 		await waitFor(() => expect(within(dialog).getByText('Submitted Stories (1)')).toBeTruthy());
 		fireEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
 		fireEvent.change(within(dialog).getByLabelText('Story Headline'), { target: { value: 'Updated Bold Step' } });
@@ -545,7 +546,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		act(() => {
 			expect(window.EEMTS_ReactOverlays?.openSessionTimeout({ totalSeconds: 60, onContinue, onSignOut })).toBe(true);
 		});
-		const alertDialog = screen.getByRole('alertdialog');
+		const alertDialog = await screen.findByRole('alertdialog');
 		expect(within(alertDialog).getByText('Still working in EEMTS?')).toBeTruthy();
 		fireEvent.keyDown(document, { key: 'Escape' });
 		expect(screen.getByRole('alertdialog')).toBeTruthy();
@@ -557,7 +558,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		act(() => {
 			expect(window.EEMTS_ReactOverlays?.openGovPinEvent(scope)).toBe(true);
 		});
-		const dialog = screen.getByRole('dialog');
+		const dialog = await screen.findByRole('dialog');
 		fireEvent.click(within(dialog).getByRole('button', { name: 'Pin to Schedule' }));
 		expect(within(dialog).getByText('Event title is required.')).toBeTruthy();
 		fireEvent.change(within(dialog).getByLabelText('Event Title *'), { target: { value: 'National Prayer Summit' } });

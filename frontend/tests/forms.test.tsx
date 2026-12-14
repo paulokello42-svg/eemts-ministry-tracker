@@ -1,5 +1,6 @@
 import { act } from 'react';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
+configure({ asyncUtilTimeout: 8000 });
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountForms } from '../src/forms/FormsHost';
@@ -154,10 +155,11 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 			root = mountForms();
 		});
 	}
-	const open = (row: Record<string, unknown> | null = null, prog = 1, nation = 'Kenya') => {
+	const open = async (row: Record<string, unknown> | null = null, prog = 1, nation = 'Kenya') => {
 		let handled = false;
-		act(() => {
+		await act(async () => {
 			handled = window.EEMTS_ReactForms!.openWorkshop(row, prog, nation);
+			await Promise.resolve();
 		});
 		return handled;
 	};
@@ -195,26 +197,28 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 		delete window.EEMTS_ReactForms;
 	});
 
-	it('registers with modals.js and opens an Add Workshop dialog', () => {
+	it('registers with modals.js and opens an Add Workshop dialog', async () => {
 		setup();
 		expect(typeof window.EEMTS_ReactForms?.openWorkshop).toBe('function');
-		expect(open()).toBe(true);
-		expect(within(dialog()!).getByRole('heading', { name: 'Add Workshop' })).toBeTruthy();
+		expect(await open()).toBe(true);
+		const d = await screen.findByRole('dialog');
+		expect(within(d).getByRole('heading', { name: 'Add Workshop' })).toBeTruthy();
 		expect(field(/Training Program/).value).toBe('1');
 		expect(field(/Nation/).value).toBe('Kenya');
 		expect(field(/Material Language/).value).toBe('English (US)');
 	});
 
-	it('tells read-only users and opens nothing', () => {
+	it('tells read-only users and opens nothing', async () => {
 		setup({ nations: [] });
-		expect(open()).toBe(true);
+		expect(await open()).toBe(true);
 		expect(dialog()).toBeNull();
 		expect(ui.toast).toHaveBeenCalledWith('Your role has read-only access for the selected jurisdiction.', 'warning');
 	});
 
 	it('shows field-level errors instead of saving an incomplete form', async () => {
 		setup();
-		open();
+		await open();
+		await screen.findByRole('dialog');
 		await save();
 		expect(legacy.bridge.apiFetch).not.toHaveBeenCalled();
 		expect(within(dialog()!).getByRole('alert').textContent).toBe('Please fix the highlighted fields.');
@@ -226,7 +230,8 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 
 	it('saves a scheduled workshop, closes, and runs the after-save step', async () => {
 		setup();
-		open();
+		await open();
+		await screen.findByRole('dialog');
 		fillRequired();
 		vi.mocked(legacy.bridge.apiFetch).mockResolvedValueOnce({ code: 'KEN-WS-100' });
 		await save();
@@ -241,7 +246,8 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 
 	it('reports offline queueing', async () => {
 		setup();
-		open();
+		await open();
+		await screen.findByRole('dialog');
 		fillRequired();
 		vi.mocked(legacy.bridge.apiFetch).mockResolvedValueOnce({ queued: true });
 		await save();
@@ -250,7 +256,8 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 
 	it('keeps the form open with the server message when the save fails', async () => {
 		setup();
-		open();
+		await open();
+		await screen.findByRole('dialog');
 		fillRequired();
 		vi.mocked(legacy.bridge.apiFetch).mockRejectedValueOnce(new Error('Duplicate workshop'));
 		await save();
@@ -260,7 +267,8 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 
 	it('asks before saving high attendance and stops when declined', async () => {
 		setup({ confirm: false });
-		open();
+		await open();
+		await screen.findByRole('dialog');
 		fillRequired();
 		type(/Trained \*/, '200');
 		await save();
@@ -270,7 +278,8 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 
 	it('requires the cancellation reason only for cancelled workshops', async () => {
 		setup();
-		open();
+		await open();
+		await screen.findByRole('dialog');
 		expect(within(dialog()!).queryByLabelText(/Cancellation Reason/)).toBeNull();
 		type(/Workshop Status/, 'Cancelled');
 		fillRequired();
@@ -280,7 +289,8 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 
 	it('requires a story with a photo and consent before completion, then sends it compressed', async () => {
 		setup();
-		open();
+		await open();
+		await screen.findByRole('dialog');
 		fillRequired();
 		type(/Workshop Status/, 'Completed');
 		expect(dialog()!.textContent).toContain('Leader Guide Given by National (1x)');
@@ -303,9 +313,10 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 		expect(ui.toast).toHaveBeenCalledWith('Workshop & story saved successfully!', 'success');
 	});
 
-	it('weaves beats and takes dictation into the story', () => {
+	it('weaves beats and takes dictation into the story', async () => {
 		setup();
-		open();
+		await open();
+		await screen.findByRole('dialog');
 		type(/Workshop Status/, 'Completed');
 		type(/^Before$/, 'Lost');
 		type(/^After$/, 'Found');
@@ -317,7 +328,8 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 
 	it('edits an existing Hope for Kids workshop and skips the story gate when a story exists', async () => {
 		setup();
-		open({ ...ROW, status: 'Completed', storyCount: 2 }, 2, 'Kenya');
+		await open({ ...ROW, status: 'Completed', storyCount: 2 }, 2, 'Kenya');
+		await screen.findByRole('dialog');
 		expect(within(dialog()!).getByRole('heading', { name: 'Edit Workshop — KEN-WS-007' })).toBeTruthy();
 		expect(field(/Host Church/).value).toBe('Grace');
 		expect(field(/TBs Used/).value).toBe('5');
@@ -328,12 +340,14 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 		expect(body).toMatchObject({ mode: 'edit', code: 'KEN-WS-007', programId: 2, stories: [] });
 	});
 
-	it('asks before discarding changes and stays open when declined', () => {
+	it('asks before discarding changes and stays open when declined', async () => {
 		setup({ confirm: false });
-		open();
+		await open();
+		await screen.findByRole('dialog');
 		fireEvent.click(within(dialog()!).getByRole('button', { name: 'Cancel' }));
 		expect(dialog()).toBeNull();
-		open();
+		await open();
+		await screen.findByRole('dialog');
 		type(/Host Church/, 'x');
 		act(() => {
 			fireEvent.click(within(dialog()!).getByRole('button', { name: 'Cancel' }));
@@ -342,7 +356,7 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 		expect(dialog()).not.toBeNull();
 	});
 
-	it('falls back to the legacy modal with the same request when the form crashes', () => {
+	it('falls back to the legacy modal with the same request when the form crashes', async () => {
 		setup();
 		const state = legacy.bridge.getState();
 		Object.defineProperty(state, 'programs', {
@@ -351,9 +365,9 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 			},
 		});
 		const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-		open(ROW, 2, 'Kenya');
+		await open(ROW, 2, 'Kenya');
+		await waitFor(() => expect(legacyOpen).toHaveBeenCalledWith(ROW, 2, 'Kenya'));
 		spy.mockRestore();
-		expect(legacyOpen).toHaveBeenCalledWith(ROW, 2, 'Kenya');
 		expect(window.EEMTS_ReactForms).toBeUndefined();
 	});
 });

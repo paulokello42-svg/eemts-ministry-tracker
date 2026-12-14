@@ -1,0 +1,88 @@
+/**
+ * Lightweight lazy mount shell for AuthGate (#eemts-auth-screen).
+ *
+ * Returning authenticated leaders (`html.eemts-session-active`) never download the ~50 KB
+ * `auth-gate.min.js` chunk unless they sign out or the server routes them into ND setup / IFW pending.
+ * Logged-out visitors fetch and mount `AuthGate` immediately.
+ */
+import { Component, lazy, StrictMode, Suspense, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { LEGACY_EVENTS } from '../legacy';
+import { OWNED_CLASS, ROOT_ATTR } from '../mount';
+
+const LazyAuthGate = lazy(() => import('./AuthGate').then((m) => ({ default: m.AuthGate })));
+
+function readCustomAuthLogo(doc: Document): string {
+	return doc.querySelector<HTMLImageElement>('#eemts-auth-screen .eemts-auth-custom-logo')?.getAttribute('src') || '';
+}
+
+function isAuthScreenActive(screenEl: HTMLElement): boolean {
+	if (!document.documentElement.classList.contains('eemts-session-active')) return true;
+	return screenEl.style.display !== 'none';
+}
+
+function AuthGateDeferredHost({ screenEl, customLogoUrl }: { screenEl: HTMLElement; customLogoUrl: string }) {
+	const [shouldLoad, setShouldLoad] = useState<boolean>(() => isAuthScreenActive(screenEl));
+
+	useEffect(() => {
+		if (shouldLoad) return;
+		const activate = () => {
+			if (isAuthScreenActive(screenEl)) setShouldLoad(true);
+		};
+		const onAuthEvent = () => setShouldLoad(true);
+		const htmlObs = new MutationObserver(activate);
+		const elObs = new MutationObserver(activate);
+		htmlObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+		elObs.observe(screenEl, { attributes: true, attributeFilter: ['style', 'class'] });
+		window.addEventListener(LEGACY_EVENTS.authState, onAuthEvent);
+		return () => {
+			htmlObs.disconnect();
+			elObs.disconnect();
+			window.removeEventListener(LEGACY_EVENTS.authState, onAuthEvent);
+		};
+	}, [screenEl, shouldLoad]);
+
+	if (!shouldLoad) return null;
+	return (
+		<Suspense fallback={null}>
+			<LazyAuthGate customLogoUrl={customLogoUrl} />
+		</Suspense>
+	);
+}
+
+class AuthShellBoundary extends Component<{ hostEl: HTMLElement; children: ReactNode }, { failed: boolean }> {
+	override state = { failed: false };
+	static getDerivedStateFromError(): { failed: boolean } {
+		return { failed: true };
+	}
+	override componentDidCatch(error: Error, info: ErrorInfo): void {
+		this.props.hostEl.classList.remove(OWNED_CLASS);
+		console.error('[EEMTS React] AuthGate failed; showing legacy auth screen instead.', error, info.componentStack);
+	}
+	override render(): ReactNode {
+		return this.state.failed ? null : this.props.children;
+	}
+}
+
+export function mountAuthGateLazy(doc: Document = document): Root | null {
+	const screenEl = doc.getElementById('eemts-auth-screen');
+	if (!screenEl) return null;
+	const customLogoUrl = readCustomAuthLogo(doc);
+	let host = screenEl.querySelector<HTMLElement>(`:scope > [${ROOT_ATTR}="auth-gate"]`);
+	if (!host) {
+		host = doc.createElement('div');
+		host.setAttribute(ROOT_ATTR, 'auth-gate');
+		host.className = 'tw-contents';
+		screenEl.prepend(host);
+	}
+	screenEl.classList.add(OWNED_CLASS);
+	const root = createRoot(host);
+	root.render(
+		<StrictMode>
+			<AuthShellBoundary hostEl={screenEl}>
+				<AuthGateDeferredHost screenEl={screenEl} customLogoUrl={customLogoUrl} />
+			</AuthShellBoundary>
+		</StrictMode>,
+	);
+	return root;
+}

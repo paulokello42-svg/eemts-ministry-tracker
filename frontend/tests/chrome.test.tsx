@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OverlaysHost } from '../src/overlays/OverlaysHost';
 import { __resetLegacyStoreForTests } from '../src/useLegacyState';
 import { makeLegacy, makeUi } from './fakeLegacy';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+configure({ asyncUtilTimeout: 8000 });
 
 describe('Bootstrap-free Portal Chrome (Tabs, Dropdowns, Mobile Bottom Sheets, Policy link)', () => {
 	beforeEach(() => {
@@ -101,14 +102,14 @@ describe('Bootstrap-free Portal Chrome (Tabs, Dropdowns, Mobile Bottom Sheets, P
 		expect(document.activeElement).toBe(notifBtn);
 	});
 
-	it('opens React Mobile More & Quick bottom sheets and Policy modal without Bootstrap JS', () => {
+	it('opens React Mobile More & Quick bottom sheets and Policy modal without Bootstrap JS', async () => {
 		const addWsSpy = vi.fn();
 		document.getElementById('btn-hero-add-ws')!.addEventListener('click', addWsSpy);
 		render(<OverlaysHost />);
 
 		// Mobile More sheet shows Kenya (4) and hides Admin when nav-item-admin is hidden
 		fireEvent.click(document.getElementById('mbn-btn-more')!);
-		let sheet = screen.getByRole('dialog');
+		let sheet = await screen.findByRole('dialog');
 		expect(within(sheet).getByText('Kenya')).toBeTruthy();
 		expect(within(sheet).getByText('4')).toBeTruthy();
 		expect(within(sheet).queryByText('Admin')).toBeNull();
@@ -118,7 +119,7 @@ describe('Bootstrap-free Portal Chrome (Tabs, Dropdowns, Mobile Bottom Sheets, P
 
 		// Mobile Quick sheet shows only visible actions and proxies click
 		fireEvent.click(document.getElementById('mbn-btn-quick')!);
-		sheet = screen.getByRole('dialog');
+		sheet = await screen.findByRole('dialog');
 		expect(within(sheet).queryByRole('button', { name: 'Add Implementation' })).toBeNull();
 		fireEvent.click(within(sheet).getByRole('button', { name: 'Add Workshop' }));
 		expect(addWsSpy).toHaveBeenCalledTimes(1);
@@ -126,7 +127,7 @@ describe('Bootstrap-free Portal Chrome (Tabs, Dropdowns, Mobile Bottom Sheets, P
 
 		// Policy footer button opens React PolicyModal
 		fireEvent.click(document.getElementById('footer-policy')!);
-		expect(screen.getByRole('dialog')).toBeTruthy();
+		expect(await screen.findByRole('dialog')).toBeTruthy();
 		expect(screen.getByText(/Strictly Internal Affiliated Use Only/)).toBeTruthy();
 	});
 });

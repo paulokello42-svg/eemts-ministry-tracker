@@ -1,17 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { GovernanceHub } from '../src/governance';
 import { makeGovernanceHub, makeLegacy } from './fakeLegacy';
 
 const bundlePath = resolve(dirname(fileURLToPath(import.meta.url)), '../../eemts-ministry-tracker/assets/react/eemts-react.min.js');
+let importSeq = 0;
 
 /**
- * Runs the shipped IIFE bundle the way the browser does (a classic <script> after state.min.js).
- * Catches build-config mistakes that unit tests on the sources cannot, e.g. a leftover
- * `process.env` reference, a dev build, or a bundle that touches panes it does not own.
+ * Runs the shipped ES module bundle the way the browser does (<script type="module"> after state.min.js),
+ * resolving real on-demand lazy chunks from assets/react/chunks/*.min.js.
  */
 describe.skipIf(!existsSync(bundlePath))('built bundle (assets/react/eemts-react.min.js)', () => {
 	beforeEach(() => {
@@ -19,21 +19,25 @@ describe.skipIf(!existsSync(bundlePath))('built bundle (assets/react/eemts-react
 		delete window.EEMTS_React;
 	});
 
-	function runBundle(): void {
-		// eslint-disable-next-line no-new-func
-		new Function(readFileSync(bundlePath, 'utf8'))();
+	async function runBundle(): Promise<void> {
+		importSeq += 1;
+		await import(/* @vite-ignore */ `${pathToFileURL(bundlePath).href}?run=${importSeq}`);
 	}
 
-	it('is a production build that boots without errors', () => {
+	it('is a production ES module build that only statically imports vendor-react and shared-core', async () => {
+		const entrySrc = readFileSync(bundlePath, 'utf8');
+		const staticImports = entrySrc.match(/import[^;]+from"[^"]+"/g) ?? [];
+		expect(staticImports.every((line) => /chunks\/(vendor-react|shared-core)\.min\.js/.test(line))).toBe(true);
+
 		window.EEMTS_CONFIG = { version: '6.9.1', restUrl: '/wp-json/eemts/v1', nonce: 'n', react: { screens: [], available: true } };
-		runBundle();
+		await runBundle();
 		expect(window.EEMTS_React?.build).toBe('production');
 		expect(window.EEMTS_React?.version).toBe('6.9.1');
 	});
 
-	it('leaves legacy panes untouched when no known screen is enabled', () => {
+	it('leaves legacy panes untouched when no known screen is enabled', async () => {
 		window.EEMTS_CONFIG = { version: '6.9.1', restUrl: '/wp-json/eemts/v1', nonce: 'n', react: { screens: ['galaxy'], available: true } };
-		runBundle();
+		await runBundle();
 		expect(window.EEMTS_React?.mounted()).toEqual([]);
 		const pane = document.getElementById('pane-restocks')!;
 		expect(pane.className).toBe('');
@@ -52,7 +56,7 @@ describe.skipIf(!existsSync(bundlePath))('built bundle (assets/react/eemts-react
 		window.EEMTS_GovernanceHub = makeGovernanceHub({ scopeType: 'nation', scopeKey: 'Kenya', displayName: 'Kenya', showStock: true, stories: [{ id: 1, recordType: 'workshop', recordCode: 'KEN-WS-001', storyTitle: 'Revival' }], stats: { workshopsTotal: 1, workshopsCompleted: 1 } }) as unknown as GovernanceHub;
 		window.EEMTS_CONFIG = { version: '6.9.1', restUrl: '/wp-json/eemts/v1', nonce: 'n', react: { screens: ['workshops', 'implementations', 'calendar', 'admin', 'analytics', 'stories', 'restocks', 'forms'], available: true } };
 		try {
-			runBundle();
+			await runBundle();
 			expect(window.EEMTS_React?.mounted()).toEqual(['workshops', 'implementations', 'calendar', 'admin', 'analytics', 'stories', 'restocks', 'forms']);
 			// The record forms and overlays hosts register themselves for legacy scripts.
 			await waitFor(() => expect(typeof window.EEMTS_ReactForms?.openWorkshop).toBe('function'), { timeout: 4000 });

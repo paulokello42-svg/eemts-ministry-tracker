@@ -52,8 +52,32 @@ class ReactScreens {
 		return array_merge( self::SCREENS, self::FEATURES );
 	}
 
-	public const JS_FILE  = 'assets/react/eemts-react.min.js';
-	public const CSS_FILE = 'assets/react/eemts-react.min.css';
+	public const JS_FILE    = 'assets/react/eemts-react.min.js';
+	public const CSS_FILE   = 'assets/react/eemts-react.min.css';
+	public const CHUNKS_DIR = 'assets/react/chunks/';
+
+	/**
+	 * Relative paths of all built ES module chunk files in assets/react/chunks/, sorted.
+	 *
+	 * @return list<string>
+	 */
+	public static function chunk_files(): array {
+		$dir = EEMTS_PLUGIN_DIR . self::CHUNKS_DIR;
+		if ( ! is_dir( $dir ) ) {
+			return [];
+		}
+		$found = glob( $dir . '*.min.js' );
+		if ( ! is_array( $found ) ) {
+			return [];
+		}
+		sort( $found, SORT_STRING );
+		return array_values(
+			array_map(
+				static fn ( string $abs ): string => self::CHUNKS_DIR . basename( $abs ),
+				$found
+			)
+		);
+	}
 
 	/**
 	 * Screens enabled site-wide (option + filter), validated and in canonical order. With no saved
@@ -168,16 +192,18 @@ class ReactScreens {
 		return '<link href="' . esc_url( self::asset_url( self::CSS_FILE ) ) . '" rel="stylesheet">' . "\n";
 	}
 
-	/** <script> for the React bundle (must follow state.min.js), or '' when no screen is active. */
+	/** <script type="module"> for the React bundle (must follow state.min.js), or '' when no screen is active. */
 	public static function script_tag(): string {
 		if ( ! self::active_screens() ) {
 			return '';
 		}
-		return '<script src="' . esc_url( self::asset_url( self::JS_FILE ) ) . '"></script>' . "\n";
+		return '<script type="module" src="' . esc_url( self::asset_url( self::JS_FILE ) ) . '"></script>' . "\n";
 	}
 
 	/**
-	 * Bundle URLs for the service-worker precache when screens are enabled site-wide.
+	 * Bundle and ES-chunk URLs for the service-worker precache when screens are enabled site-wide.
+	 * Chunk URLs omit `?ver=` so they match browser relative `import('./chunks/...')` requests offline,
+	 * while PwaHandler hashes every chunk's mtime into the shell cache version on every rebuild.
 	 *
 	 * @return list<string>
 	 */
@@ -185,6 +211,10 @@ class ReactScreens {
 		if ( ! self::bundle_available() || ! self::enabled_screens() ) {
 			return [];
 		}
-		return [ self::asset_url( self::JS_FILE ), self::asset_url( self::CSS_FILE ) ];
+		$urls = [ self::asset_url( self::JS_FILE ), self::asset_url( self::CSS_FILE ) ];
+		foreach ( self::chunk_files() as $chunk ) {
+			$urls[] = EEMTS_PLUGIN_URL . $chunk;
+		}
+		return $urls;
 	}
 }
