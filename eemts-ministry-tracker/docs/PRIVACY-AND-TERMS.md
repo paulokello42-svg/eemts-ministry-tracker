@@ -37,7 +37,7 @@ We collect only the personal and ministry data necessary to verify affiliated us
 - **Security & Telemetry Logs:** Audit logs of sign-ins, approvals, and administrative updates (`wp_eemts_audit_logs`), plus EEMTS-only error and performance telemetry (`wp_eemts_system_logs`, auto-pruned after 30 days).
 
 ### 3.2 How We Use This Information
-- Authenticate affiliated leaders securely via Welcome Setup links, 4-digit Login PINs, and optional Authenticator App 2FA.
+- Authenticate affiliated leaders securely via Welcome Setup links, 4-digit Login PINs, and Authenticator App two-step verification (2FA). 2FA is required for System Administrators, Global and Continent roles, and anyone who can manage users, and optional for everyone else.
 - Measure global and national ministry health (Church Activation, Audience Discipleship, Church Retention, Leader Multiplier, and Annual Strategic Plan progress).
 - Equip EEI Communications teams to steward verified stories that glorify God and inform prayer and Ministry Partner Development (MPD).
 - Ensure reliable platform performance, offline syncing in low-connectivity regions, and security auditing.
@@ -45,7 +45,7 @@ We collect only the personal and ministry data necessary to verify affiliated us
 ### 3.3 External Sub-Processors & Cross-Border Transfers
 Because Evangelism Explosion serves across more than 200 nations, authorized data may be processed securely across borders strictly through administrator-configured services:
 - **Authenticated SMTP Provider:** Transmits Welcome Setup links, PIN reset links, and ministry notifications.
-- **Translation Engine (Optional):** Translates interface text and coordinator stories into 9 supported languages (English, French, Spanish, Portuguese, Swahili, Arabic, Chinese, Russian, Indonesian) and caches translations in EEMTS's database.
+- **Translation Engine (Optional):** Translates **interface text only** (headings, labels, statuses, and programme and material names) into 9 supported languages (English, French, Spanish, Portuguese, Swahili, Arabic, Chinese, Russian, Indonesian), and caches those translations in EEMTS's database. Since version 6.9.5, people's names, churches, places, notes, and stories are **never** sent to the translation provider: they are shown as entered. As a safeguard, EEMTS also refuses to send any text that contains an email address, phone number, link, or social handle, or that is longer than 400 characters. Translations cached by earlier versions were deleted on upgrade to 6.9.5.
 - **Google Drive Secondary Backup (Optional):** Mirrors local story folders and media files to EEI's secure Google Drive archive.
 
 ### 3.4 Strictly Necessary Cookies & Offline Browser Storage

@@ -497,7 +497,7 @@ export function UpcomingEventsStrip() {
 											</span>
 										</span>
 									</div>
-									<h6 className="eemts-cal-event-title tw-mb-2" title={ev.title}>
+									<h6 className="eemts-cal-event-title tw-mb-2" title={ev.title} translate="no">
 										{ev.title}
 									</h6>
 									<div className="eemts-cal-event-sub tw-mb-3">

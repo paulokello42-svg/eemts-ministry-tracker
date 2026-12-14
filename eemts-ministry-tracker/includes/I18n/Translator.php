@@ -976,6 +976,37 @@ class Translator {
 		return Crypto::get_secret_option( self::OPTION_API_KEY, 'EEMTS_TRANSLATE_API_KEY' ) !== '';
 	}
 
+	/** Longest string sent for machine translation: interface text is short, people's stories are not. */
+	public const MAX_MACHINE_TRANSLATE_LENGTH = 400;
+
+	/**
+	 * PRIVACY (6.9.5): backstop for what may be sent to the translation provider. The portal only
+	 * sends interface text (headings, labels, statuses, programme names); this refuses anything that
+	 * still looks like personal data or a person's story: an email address, a phone number, a web or
+	 * social handle, or text longer than MAX_MACHINE_TRANSLATE_LENGTH. Refused strings are shown in
+	 * the original language and never cached.
+	 */
+	public static function is_safe_for_machine_translation( string $text ): bool {
+		$clean = trim( $text );
+		if ( '' === $clean ) {
+			return false;
+		}
+		$len = function_exists( 'mb_strlen' ) ? mb_strlen( $clean, 'UTF-8' ) : strlen( $clean );
+		if ( $len > self::MAX_MACHINE_TRANSLATE_LENGTH ) {
+			return false;
+		}
+		if ( preg_match( '/[^\s@]+@[^\s@]+\.[^\s@]+/u', $clean ) ) {
+			return false; // email address
+		}
+		if ( preg_match( '/(?:\+|\b)\d(?:[\s().\-]*\d){6,}/', $clean ) ) {
+			return false; // phone or ID number (7+ digits, separators allowed)
+		}
+		if ( preg_match( '#https?://|www\.|(?:^|\s)@\w#i', $clean ) ) {
+			return false; // links and social handles
+		}
+		return true;
+	}
+
 	public static function clear_cache(): int {
 		global $wpdb;
 		$table = $wpdb->prefix . 'eemts_translation_cache';
@@ -1002,11 +1033,15 @@ class Translator {
 			if ( $clean === '' || is_numeric( $clean ) || strlen( $clean ) < 2 ) {
 				continue;
 			}
+			if ( ! self::is_safe_for_machine_translation( $clean ) ) {
+				$results[ $clean ] = $clean; // Never sent or cached; shown in the original language.
+				continue;
+			}
 			$unique[ hash( 'sha256', $clean ) ] = $clean;
 		}
 
 		if ( empty( $unique ) ) {
-			return [];
+			return $results;
 		}
 
 		$table   = $wpdb->prefix . 'eemts_translation_cache';

@@ -59,6 +59,7 @@ Because EEMTS is strictly for **internal affiliated use**, Administrators must v
 1. Select **Gemini Free Tier LLM** (default model `gemini-2.5-flash-lite` with automatic fallback), **Google Cloud Translation v2**, or **Self-Hosted Ollama**.
 2. Paste your API key (encrypted at rest) and review the **EE Protected Terminology Glossary** so official EE acronyms (`TB = Teacher's Book`, `XEE®`, `OJT`, `HFK`, `EE4G`) are never mistranslated.
 3. Click **Test Live Translation** to confirm live French translation before rolling out to global users.
+4. **Privacy (6.9.5+):** only interface text is sent for translation. Names, churches, places, notes, and stories are never sent, and text containing an email address, phone number, link, or social handle, or longer than 400 characters, is refused by the server and shown in its original language.
 
 ### G. Communication & AI → Cloud Backup (Optional)
 Primary story files are always stored immediately on your WordPress server (`wp-content/uploads/eemts-stories/`). To mirror story folders and media asynchronously to Google Drive, enable secondary backup, enter your Master Drive Folder ID, and paste your Google Service Account JSON (ensure the Drive folder is shared as Editor with the service account email).
@@ -66,6 +67,12 @@ Primary story files are always stored immediately on your WordPress server (`wp-
 ---
 
 ## 4. Security Hardening & Data Governance
+- **Required Two-Step Verification (6.9.5+):** System Administrators, Global and Continent roles, and anyone who can manage users must use an Authenticator App (or sign in with a Fingerprint / Face ID passkey). If such an account signs in with only its PIN and has no Authenticator App yet, EEMTS shows the set-up step straight after the PIN. The portal stays closed until set-up is finished, and these accounts cannot turn 2FA off. If a leader loses their phone, reset their 2FA in **Access & Operations → Roles & Users**; they set it up again at their next sign-in. To change who must use 2FA, add a filter in a small site plugin:
+  ```php
+  add_filter( 'eemts_require_mfa', function ( bool $required, array $facts ) {
+      return $required || (int) ( $facts['scopeTier'] ?? 0 ) >= 2; // e.g. also require it for Region roles
+  }, 10, 2 );
+  ```
 - **Move Secrets to `wp-config.php` (Optional Extra Hardening):**
   ```php
   define( 'EEMTS_SMTP_PASSWORD', 'your-smtp-app-password' );

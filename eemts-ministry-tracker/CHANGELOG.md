@@ -2,6 +2,25 @@
 
 **Author:** Paul Okello
 
+## [6.9.5] - 2026-12-14
+### Required 2FA for privileged roles, private translation, and automated checks
+Fixes the three P1 findings of the 6.9.4 readiness audit (`AUDIT_REPORT_6.9.4.md`).
+- **1. Two-step verification is required for privileged roles (`includes/Auth/SessionManager.php`, `RbacGuard.php`, `includes/Api/RestRoutes.php`, `includes/Database/Installer.php`, `frontend/src/auth/AuthGate.tsx`, `overlays/ProfileModal.tsx`):**
+  - System Administrators, Global and Continent roles, and anyone who can manage users must use an Authenticator App or a Fingerprint / Face ID passkey. The sign-in context has a new `requiresMfa` flag, and sites can change the rule with the `eemts_require_mfa` filter.
+  - If such an account signs in with only its PIN and has no Authenticator App, the set-up step opens straight after the PIN, with no Skip option. Until set-up is finished, the session can only set up 2FA, stay alive or sign out; every other EEMTS route answers 403 `eemts_mfa_enrolment_required`, and `/bootstrap` treats it as signed out. The session table has a new `mfa_pending` column. If the flag cannot be saved, no session is issued.
+  - These accounts cannot turn 2FA off in My Profile. An administrator can still use **Reset 2FA**, and the leader sets it up again at their next sign-in.
+  - **Fix:** an emailed "Forgot PIN?" reset no longer signs in past an Authenticator App that is turned on. Every sign-in route now goes through the same second-factor check.
+  - **Fix:** the 2FA set-up step keeps the sign-in screen visible once the session token is stored. Before, storing the token could hide it behind the portal; this also affected the optional set-up offered when creating a PIN.
+  - Note: the first set-up trusts whoever holds the PIN at that moment. Existing sessions keep working until they expire (at most 45 minutes after the upgrade).
+- **2. Only interface text goes to machine translation (`frontend/src/runtime/i18n.ts`, `runtime/state.ts`, `includes/I18n/Translator.php`, `docs/PRIVACY-AND-TERMS.md`):**
+  - Workshop hosts, churches, places and halt reasons are no longer sent; statuses and programme and material names still are. The page scan no longer collects `.eemts-card-sub` (requester names and notes) and skips anything marked `translate="no"`. Story titles, event titles, leader names and greetings now carry that mark.
+  - The server refuses to send text with an email address, phone or ID number, link or social handle, or text longer than 400 characters. That text is shown as entered and never cached.
+  - The upgrade empties the translation cache once, deleting results stored by earlier versions.
+  - The privacy policy and the admin guide now describe this.
+- **3. Automated checks (`.github/workflows/ci.yml`, development only):**
+  - Every push and pull request to `main` runs the frontend checks (typecheck, production build, Vitest, production marker, committed bundle up to date), `php -l` and PHPUnit on PHP 8.1 and 8.3, and the self-checking ZIP build, which is kept as a downloadable artifact.
+  - To make `main` accept only passing changes, turn on branch protection in the GitHub repository settings.
+
 ## [6.9.4] - 2026-12-14
 ### Official EEMTS icons and safer release ZIPs
 - **1. Official icons (`assets/icons/`):**

@@ -257,7 +257,7 @@ export function GreetingFilterBar() {
 	return (
 		<div ref={rootRef} className="eemts-rx-greeting">
 			{isDashboardTab && (
-				<h1 className="eemts-greeting-title tw-mb-3">
+				<h1 className="eemts-greeting-title tw-mb-3" translate="no">
 					{salutation}, {firstName}!
 				</h1>
 			)}

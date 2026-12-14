@@ -44,9 +44,23 @@ class RestRoutes {
 		'/eemts/v1/logs/client',
 	];
 
+	/**
+	 * Routes a session that still has to enrol its required second factor may call (6.9.5):
+	 * the public sign-in steps and beacons above, plus enrolling the Authenticator App, keeping the
+	 * session alive, signing out and the bootstrap (which reports such a session as signed out).
+	 */
+	private const MFA_ENROLMENT_ROUTES = [
+		'/eemts/v1/bootstrap',
+		'/eemts/v1/auth/totp/setup',
+		'/eemts/v1/auth/totp/enable',
+		'/eemts/v1/auth/heartbeat',
+		'/eemts/v1/auth/logout',
+	];
+
 	public static function init(): void {
 		add_filter( 'rest_authentication_errors', [ __CLASS__, 'allow_otp_session_rest_auth' ], 120 );
 		add_filter( 'rest_pre_dispatch', [ __CLASS__, 'enforce_csrf' ], 5, 3 );
+		add_filter( 'rest_pre_dispatch', [ __CLASS__, 'enforce_mfa_enrolment' ], 6, 3 );
 		add_filter( 'rest_post_dispatch', [ __CLASS__, 'bump_data_version_after_write' ], 20, 3 );
 		add_action( 'rest_api_init', [ __CLASS__, 'register_routes' ] );
 	}
@@ -76,6 +90,44 @@ class RestRoutes {
 			'Your session security token is missing or expired. Please refresh the page and try again.',
 			[ 'status' => 403 ]
 		);
+	}
+
+	/**
+	 * SECURITY (6.9.5): an account whose role requires 2FA but signed in with its PIN alone gets a
+	 * session that can only set up the Authenticator App (see SessionManager::issue_session_for_email).
+	 * Every other EEMTS route refuses it until enrolment finishes.
+	 *
+	 * @param mixed            $result
+	 * @param \WP_REST_Server  $server
+	 * @param \WP_REST_Request $request
+	 * @return mixed
+	 */
+	public static function enforce_mfa_enrolment( $result, $server, $request ) {
+		if ( null !== $result || ! ( $request instanceof \WP_REST_Request ) ) {
+			return $result;
+		}
+		$route = (string) $request->get_route();
+		if ( ! self::route_blocked_while_mfa_pending( $route ) ) {
+			return $result;
+		}
+		if ( ! SessionManager::current_session_mfa_pending() ) {
+			return $result;
+		}
+		return new \WP_Error(
+			'eemts_mfa_enrolment_required',
+			'Your role requires two-step verification. Finish setting up your Authenticator App to continue.',
+			[ 'status' => 403 ]
+		);
+	}
+
+	/**
+	 * Whether a route is closed to a session that has not yet enrolled its required second factor.
+	 */
+	public static function route_blocked_while_mfa_pending( string $route ): bool {
+		if ( strpos( $route, '/eemts/v1/' ) !== 0 ) {
+			return false;
+		}
+		return ! in_array( $route, self::CSRF_EXEMPT_ROUTES, true ) && ! in_array( $route, self::MFA_ENROLMENT_ROUTES, true );
 	}
 
 	/**
@@ -780,6 +832,11 @@ class RestRoutes {
 			nocache_headers();
 		}
 		$email = SessionManager::get_current_email();
+		// A session still enrolling its required 2FA must not receive portal data: after a reload the
+		// person signs in again and is taken back to the enrolment step.
+		if ( '' !== $email && SessionManager::current_session_mfa_pending() ) {
+			$email = '';
+		}
 
 		$programs = $wpdb->get_results( "SELECT * FROM {$wpdb->prefix}eemts_programs WHERE is_active = 1 ORDER BY name ASC" );
 		$prog_out = array_map( static function ( $p ): array {
@@ -1016,6 +1073,10 @@ class RestRoutes {
 		}
 		delete_transient( 'eemts_totp_pending_' . hash( 'sha256', $email ) );
 		$totp_res = UserManager::set_user_totp( $email, $pending, true );
+		if ( empty( $totp_res['success'] ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Your Authenticator App could not be saved. Please try again.' ], 500 );
+		}
+		SessionManager::clear_mfa_pending_for_current_session();
 		RbacGuard::log_audit( $email, (string) $ctx['name'], (string) $ctx['role'], 'TOTP_2FA_ENABLED', 'Enabled Authenticator App 2FA.' );
 		return new \WP_REST_Response( [
 			'success'     => true,
@@ -1029,6 +1090,9 @@ class RestRoutes {
 			return new \WP_REST_Response( $ctx, 401 );
 		}
 		$email = (string) $ctx['email'];
+		if ( ! empty( $ctx['requiresMfa'] ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Your role requires two-step verification, so it cannot be turned off. To move it to a new phone, set up the Authenticator App again; if you have lost your phone, ask a System Administrator to reset it.' ], 403 );
+		}
 		$pin   = (string) $request->get_param( 'pin' );
 		if ( ! UserManager::verify_user_pin( $email, $pin ) ) {
 			return new \WP_REST_Response( [ 'error' => 'Please enter your current 4-digit Login PIN to disable Authenticator App 2FA.' ], 400 );

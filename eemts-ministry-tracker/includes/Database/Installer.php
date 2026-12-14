@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Installer {
 
 	private const DB_VERSION_OPTION = 'eemts_db_version';
-	private const DB_VERSION        = '6.9.4';
+	private const DB_VERSION        = '6.9.5';
 
 	public static function activate(): void {
 		self::create_tables();
@@ -41,6 +41,7 @@ class Installer {
 				add_action( 'init', [ __CLASS__, 'ensure_portal_page' ], 20 );
 			}
 			self::migrate_security_6_9_1();
+			self::migrate_privacy_6_9_5();
 			if ( class_exists( '\EEMTS\Storage\DriveBackupWorker' ) ) {
 				\EEMTS\Storage\DriveBackupWorker::deduplicate_story_media();
 			}
@@ -61,6 +62,21 @@ class Installer {
 				update_option( 'eemts_workshops_table_verified_692', '1', true );
 			}
 		}
+	}
+
+	/**
+	 * One-time 6.9.5 privacy migration: empties the machine-translation cache. Before 6.9.5 the
+	 * portal also sent record and story text (names, places, notes) for translation, and the cache
+	 * kept those results. Interface text is translated again on demand.
+	 */
+	private static function migrate_privacy_6_9_5(): void {
+		if ( get_option( 'eemts_translation_cache_purged_695' ) ) {
+			return;
+		}
+		if ( class_exists( '\EEMTS\I18n\Translator' ) ) {
+			\EEMTS\I18n\Translator::clear_cache();
+		}
+		update_option( 'eemts_translation_cache_purged_695', '1', false );
 	}
 
 	/**
@@ -846,6 +862,7 @@ class Installer {
 			issued_at BIGINT UNSIGNED NOT NULL DEFAULT 0,
 			last_active BIGINT UNSIGNED NOT NULL DEFAULT 0,
 			expires_at BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			mfa_pending TINYINT(1) NOT NULL DEFAULT 0,
 			PRIMARY KEY  (id),
 			UNIQUE KEY token_hash (token_hash),
 			KEY email (email),

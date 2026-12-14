@@ -214,4 +214,77 @@ describe('React AuthGate & ND 3-Step Setup Wizard (#eemts-auth-screen)', () => {
 			root?.unmount();
 		});
 	});
+
+	it('6.9.5: a privileged PIN-only sign-in must enrol 2FA before the portal opens (no skip)', async () => {
+		// Like the real bridge, storing the token marks the session active, which hides the sign-in screen.
+		const completeSession = vi.fn(async () => {
+			document.documentElement.classList.add('eemts-session-active');
+		});
+		const routeContext = vi.fn();
+		const signedIn = { sessionToken: 'sess-pending', mfaEnrolmentRequired: true, context: { name: 'Ada Admin', email: 'ada@eeworks.org', requiresMfa: true } };
+		const apiFetch = vi.fn(async (path: string) => {
+			if (path === '/auth/login/initiate') return { authStep: 'pin', isFirstAccess: false, firstName: 'Ada' };
+			if (path === '/auth/pin/verify') return signedIn;
+			if (path === '/auth/totp/setup') return { secret: 'JBSWY3DPEHPK3PXP', otpauthUri: 'otpauth://totp/EEMTS:ada?secret=JBSWY3DPEHPK3PXP' };
+			if (path === '/auth/totp/enable') return { success: true, backupCodes: ['AAAA-1111', 'BBBB-2222'] };
+			return {};
+		});
+
+		const { bridge } = makeLegacy();
+		bridge.apiFetch = apiFetch as typeof bridge.apiFetch;
+		bridge.auth = { completeSession, routeContext, completeNationSetup: vi.fn(), signOut: vi.fn(), passkeyRegistrationPayload: vi.fn() };
+		window.EEMTS_Legacy = bridge;
+
+		render(<AuthGate />);
+		fireEvent.click(screen.getByRole('button', { name: /Get Started/ }));
+		await waitFor(() => expect(screen.getByLabelText('Your Email Address')).toBeTruthy());
+		fireEvent.change(screen.getByLabelText('Your Email Address'), { target: { value: 'ada@eeworks.org' } });
+		fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+		await waitFor(() => expect(screen.getByLabelText('4-Digit Login PIN')).toBeTruthy());
+		fireEvent.change(screen.getByLabelText('4-Digit Login PIN'), { target: { value: '1234' } });
+
+		// The session token is kept but the portal is not entered; enrolment opens with no way to skip it.
+		await waitFor(() => expect(screen.getByText(/required for your role/i)).toBeTruthy());
+		expect(completeSession).toHaveBeenCalledWith(signedIn, { skipRoute: true });
+		expect(screen.queryByText(/Skip 2FA setup/)).toBeNull();
+		expect(screen.getByRole('button', { name: /Sign out/ })).toBeTruthy();
+		expect(document.documentElement.classList.contains('eemts-session-active')).toBe(false);
+
+		fireEvent.change(screen.getByLabelText(/6-Digit Verification Code/), { target: { value: '123456' } });
+		await waitFor(() => expect(screen.getByText('AAAA-1111')).toBeTruthy());
+
+		// Continuing replays the sign-in so the portal data loads now that the session is full.
+		fireEvent.click(screen.getByRole('button', { name: /Continue to Portal/ }));
+		await waitFor(() => expect(completeSession).toHaveBeenCalledTimes(2));
+		expect(completeSession).toHaveBeenLastCalledWith(signedIn);
+		expect(routeContext).not.toHaveBeenCalled();
+		document.documentElement.classList.remove('eemts-session-active');
+	});
+
+	it('6.9.5: an emailed PIN reset goes to the Authenticator step when 2FA is on', async () => {
+		window.history.replaceState({}, '', '/portal/?eemts_pin_reset=rst-1');
+		const completeSession = vi.fn().mockResolvedValue(undefined);
+		const apiFetch = vi.fn(async (path: string) => {
+			if (path === '/auth/pin/reset-complete') return { success: true, requiresTotp: true, totpToken: 'tok-9' };
+			return {};
+		});
+		const { bridge } = makeLegacy();
+		bridge.apiFetch = apiFetch as typeof bridge.apiFetch;
+		bridge.auth = { completeSession, routeContext: vi.fn(), completeNationSetup: vi.fn(), signOut: vi.fn(), passkeyRegistrationPayload: vi.fn() };
+		window.EEMTS_Legacy = bridge;
+
+		render(<AuthGate />);
+		const fields = await waitFor(() => {
+			const els = document.querySelectorAll<HTMLInputElement>('input[type="password"], input[inputmode="numeric"]');
+			expect(els.length).toBeGreaterThanOrEqual(2);
+			return els;
+		});
+		fireEvent.change(fields[0]!, { target: { value: '4826' } });
+		fireEvent.change(fields[1]!, { target: { value: '4826' } });
+		fireEvent.submit(fields[1]!.closest('form')!);
+
+		await waitFor(() => expect(screen.getByLabelText('Authenticator or Backup Code')).toBeTruthy());
+		expect(completeSession).not.toHaveBeenCalled();
+		window.history.replaceState({}, '', '/');
+	});
 });

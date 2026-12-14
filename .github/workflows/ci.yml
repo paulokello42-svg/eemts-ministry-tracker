@@ -1,0 +1,94 @@
+# EEMTS continuous integration: every push and pull request to main runs the same gates as a
+# release (see eemts-ministry-tracker/CLAUDE.md): frontend typecheck/build/tests, PHP unit tests,
+# then the self-checking plugin ZIP build. Turn on branch protection for main in the GitHub
+# repository settings and require the "Frontend" and "PHP" checks so only green changes merge.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # Typecheck, production Vite build and Vitest suite.
+      - run: npm run check
+
+      - name: Production build marker
+        run: |
+          count=$(grep -c 'build:`production`' eemts-ministry-tracker/assets/react/eemts-react.min.js || true)
+          if [ "$count" != "1" ]; then
+            echo "::error::eemts-react.min.js is not a production build (marker count: $count)"
+            exit 1
+          fi
+
+      # The built bundle is committed and shipped. If the fresh build differs, someone changed
+      # frontend/src without rebuilding and committing eemts-ministry-tracker/assets/react.
+      - name: Committed bundle is up to date
+        run: |
+          if [ -n "$(git status --porcelain -- eemts-ministry-tracker/assets/react)" ]; then
+            git status --short -- eemts-ministry-tracker/assets/react
+            echo "::error::Run 'npm run build' and commit eemts-ministry-tracker/assets/react."
+            exit 1
+          fi
+
+  php:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: zip, mbstring, openssl, json
+          coverage: none
+          tools: composer:v2
+
+      - run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Lint plugin PHP
+        run: find eemts-ministry-tracker bin -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+
+      - run: vendor/bin/phpunit
+
+      # Builds and self-checks the release ZIP (libzip consistency, PclZip-style header walk,
+      # byte-for-byte read-back, React bundle and brand icon checks).
+      - name: Build plugin ZIP
+        if: matrix.php == '8.1'
+        run: composer build:zip
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.php == '8.1'
+        with:
+          name: eemts-plugin-zip
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 30

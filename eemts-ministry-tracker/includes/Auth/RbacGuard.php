@@ -87,6 +87,28 @@ class RbacGuard {
 		return $ranks[ strtolower( $scope_level ) ] ?? 1;
 	}
 
+	/**
+	 * SECURITY (6.9.5): whether an account must use a second factor (Authenticator App or passkey).
+	 * True for System Administrators, Global and Continent tiers, and anyone who can manage users:
+	 * accounts that can see or change the whole ministry's data. Sites can widen or narrow the rule
+	 * with the `eemts_require_mfa` filter (bool $required, array $facts).
+	 *
+	 * @param array $facts Keys: email, isAdmin, isGlobal, isContinentalCommsOrAdmin, canManageUsers,
+	 *                     authContinents (string[]), scopeTier (int, see scope_rank()).
+	 */
+	public static function requires_mfa( array $facts ): bool {
+		$required = ! empty( $facts['isAdmin'] )
+			|| ! empty( $facts['isGlobal'] )
+			|| ! empty( $facts['isContinentalCommsOrAdmin'] )
+			|| ! empty( $facts['canManageUsers'] )
+			|| ! empty( $facts['authContinents'] )
+			|| (int) ( $facts['scopeTier'] ?? 0 ) >= 3;
+		if ( function_exists( 'apply_filters' ) ) {
+			$required = (bool) apply_filters( 'eemts_require_mfa', $required, $facts );
+		}
+		return $required;
+	}
+
 	private static function compute_context_for_email( string $clean ): array {
 		global $wpdb;
 		if ( $clean === '' || ! is_email( $clean ) ) {
@@ -126,6 +148,7 @@ class RbacGuard {
 		$auth_continents = [];
 		$auth_regions    = [];
 		$matched_user    = false;
+		$max_scope_rank  = 0; // Highest defined-role tier across all of the user's rows (see requires_mfa).
 
 		$merged_caps = UserManager::DEFAULT_CAPABILITIES;
 
@@ -304,8 +327,9 @@ class RbacGuard {
 				}
 			}
 
-			$user_role = implode( ', ', $collected_roles );
-			$role_low  = strtolower( $user_role );
+			$user_role      = implode( ', ', $collected_roles );
+			$role_low       = strtolower( $user_role );
+			$max_scope_rank = max( $max_scope_rank, (int) ( $scope_rank[ $highest_scope ] ?? 0 ) );
 
 			if ( (int) $ur->is_comms === 1 || ! empty( $merged_caps['can_archive_stories'] ) ) {
 				$is_comms                           = true;
@@ -627,6 +651,17 @@ class RbacGuard {
 			'canRequestBooks'           => $can_request_books,
 			'canRequestHfkRestock'      => $can_request_hfk_restock,
 			'canManageUsers'            => $can_manage_users_portal,
+			'requiresMfa'               => self::requires_mfa(
+				[
+					'email'                     => $clean,
+					'isAdmin'                   => $is_admin,
+					'isGlobal'                  => $is_global || $is_admin,
+					'isContinentalCommsOrAdmin' => $is_continental_comms_or_admin,
+					'canManageUsers'            => $can_manage_users_portal || ! empty( $merged_caps['can_manage_users'] ),
+					'authContinents'            => $auth_continents,
+					'scopeTier'                 => $max_scope_rank,
+				]
+			),
 			'isLeaderOrAbove'           => $is_leader_or_above,
 			'requiresNdSetup'           => $requires_nd_setup,
 			'ndSetupNation'             => $nd_setup_nation,

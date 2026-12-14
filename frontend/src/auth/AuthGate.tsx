@@ -46,6 +46,21 @@ interface SavedAccount {
 	hasPasskey?: boolean;
 }
 
+/**
+ * Shows the sign-in viewport and hides the portal chrome. Storing a session token adds
+ * html.eemts-session-active, which hides #eemts-auth-screen, so steps that run after a token
+ * exists (2FA set-up, ND wizard, IFW notice) call this to stay visible.
+ */
+function showAuthViewport(): void {
+	document.documentElement.classList.remove('eemts-session-active');
+	const authEl = document.getElementById('eemts-auth-screen');
+	if (authEl) authEl.style.display = '';
+	['eemts-top-navbar', 'eemts-workspace', 'eemts-portal-footer', 'eemts-mobile-bottom-nav'].forEach((id) => {
+		const el = document.getElementById(id);
+		if (el) el.style.display = 'none';
+	});
+}
+
 interface AuthErrorLike extends Error {
 	securityAlert?: boolean;
 	pinSetupToken?: string;
@@ -176,6 +191,11 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 	const [onboard2faCode, setOnboard2faCode] = useState('');
 	const [onboard2faBackups, setOnboard2faBackups] = useState<string[]>([]);
 	const [pendingCtx, setPendingCtx] = useState<Record<string, unknown> | null>(null);
+	// 6.9.5: set when the account's role requires 2FA and it has none yet. The session can then only
+	// enrol the Authenticator App; pendingRes is replayed through completeSession once enrolment is done.
+	const [mfaRequired, setMfaRequired] = useState(false);
+	const [pendingRes, setPendingRes] = useState<Record<string, unknown> | null>(null);
+	const [pendingPasskey, setPendingPasskey] = useState(false);
 
 	// ND Wizard / IFW pending context
 	const [gateContext, setGateContext] = useState<Record<string, unknown> | null>(null);
@@ -281,15 +301,6 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 
 	// Listen to state.js auth lifecycle events (bootstrap ready, ND wizard, IFW pending, boot error)
 	useEffect(() => {
-		const showAuthViewport = () => {
-			document.documentElement.classList.remove('eemts-session-active');
-			const authEl = document.getElementById('eemts-auth-screen');
-			if (authEl) authEl.style.display = '';
-			['eemts-top-navbar', 'eemts-workspace', 'eemts-portal-footer', 'eemts-mobile-bottom-nav'].forEach((id) => {
-				const el = document.getElementById(id);
-				if (el) el.style.display = 'none';
-			});
-		};
 		const cancelWelcomeExit = () => {
 			if (welcomeExitTimerRef.current !== null) {
 				window.clearTimeout(welcomeExitTimerRef.current);
@@ -448,6 +459,53 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 		}
 	};
 
+	const startTotpChallenge = useCallback((res: Record<string, unknown>) => {
+		setTotpToken(String(res.totpToken || ''));
+		setTotpCode('');
+		setStep('totp');
+		window.setTimeout(() => totpInputRef.current?.focus(), 40);
+	}, []);
+
+	/** Opens the inline Authenticator App enrolment step. Returns false if set-up could not start. */
+	const startOnboard2fa = useCallback(async (ctxObj: Record<string, unknown> | null): Promise<boolean> => {
+		try {
+			const setupRes = await apiPost<{ secret?: string; otpauthUri?: string }>('/auth/totp/setup', {});
+			setOnboard2faSecret(String(setupRes.secret || ''));
+			const renderQr = window.EEMTS_UI?.renderQrCodeSvg as ((uri: string, size: number) => string) | undefined;
+			setOnboard2faQrSvg(setupRes.otpauthUri && typeof renderQr === 'function' ? renderQr(setupRes.otpauthUri, 164) : '');
+			setOnboard2faCode('');
+			setOnboard2faBackups([]);
+			setPendingCtx(ctxObj);
+			setStep('setup-2fa');
+			showAuthViewport();
+			return true;
+		} catch {
+			return false;
+		}
+	}, []);
+
+	/**
+	 * Handles a session-issuing response that says the role requires 2FA but none is set up yet.
+	 * Returns true when it took over the flow.
+	 */
+	const beginRequiredEnrolment = useCallback(
+		async (res: Record<string, unknown>): Promise<boolean> => {
+			if (!res.mfaEnrolmentRequired) return false;
+			const ctxObj = (res.context as Record<string, unknown> | undefined) || null;
+			setMfaRequired(true);
+			setPendingRes(res);
+			// Keep the session token, but do not route into the portal: it stays closed until enrolment.
+			await getLegacy().auth?.completeSession(res, { skipRoute: true });
+			showAuthViewport();
+			if (!(await startOnboard2fa(ctxObj))) {
+				reportError('Your role requires two-step verification, but set-up could not start. Please sign in again.');
+				setStep('pin');
+			}
+			return true;
+		},
+		[reportError, startOnboard2fa],
+	);
+
 	const handleVerifyPin = useCallback(
 		async (pinOverride?: string) => {
 			clearAlerts();
@@ -461,16 +519,14 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 			try {
 				const res = await apiPost<Record<string, unknown>>('/auth/pin/verify', { email: cleanEmail, pin: cleanPin });
 				if (res.requiresTotp) {
-					setTotpToken(String(res.totpToken || ''));
-					setTotpCode('');
-					setStep('totp');
-					window.setTimeout(() => totpInputRef.current?.focus(), 40);
+					startTotpChallenge(res);
 					return;
 				}
 				triggerHaptic('success');
 				if (res.context && typeof res.context === 'object') {
 					rememberAccount(res.context as Record<string, unknown>);
 				}
+				if (await beginRequiredEnrolment(res)) return;
 				await getLegacy().auth?.completeSession(res);
 			} catch (err) {
 				reportError(err instanceof Error ? err.message : 'Invalid PIN.');
@@ -478,7 +534,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 				setBusy(false);
 			}
 		},
-		[clearAlerts, email, pin, reportError],
+		[beginRequiredEnrolment, clearAlerts, email, pin, reportError, startTotpChallenge],
 	);
 
 	const handleForgotPin = async () => {
@@ -646,56 +702,30 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 				res = await apiPost<Record<string, unknown>>('/auth/pin/setup', { pin: p1, pinSetupToken: pinSetupToken });
 				setPinSetupToken('');
 			}
+			// An emailed PIN reset never skips an Authenticator App that is already turned on.
+			if (res.requiresTotp) {
+				startTotpChallenge(res);
+				return;
+			}
 			const ctxObj = (res.context as Record<string, unknown> | undefined) || getLegacy().getState().context;
 			if (ctxObj) {
 				rememberAccount(ctxObj);
 			}
+			if (res.mfaEnrolmentRequired) {
+				// Passkey registration stays closed until the required 2FA is enrolled; it runs right after.
+				setPendingPasskey(Boolean(wantBio && biometricSupported && ctxObj?.email));
+				await beginRequiredEnrolment(res);
+				return;
+			}
 			// Absorb token & reference data first; defer routeContext if enrolling 2FA
 			await getLegacy().auth?.completeSession(res, { skipRoute: want2fa });
 
-			if (wantBio && biometricSupported && ctxObj?.email && navigator.credentials) {
-				try {
-					const cleanEm = String(ctxObj.email).trim();
-					const chRes = await apiPost<{ challenge: string }>('/auth/passkey/challenge', { email: cleanEm });
-					const cred = (await navigator.credentials.create({
-						publicKey: {
-							challenge: b64UrlToBytes(chRes.challenge) as unknown as BufferSource,
-							rp: { name: window.EEMTS_CONFIG?.portalTitle || 'EEMTS' },
-							user: { id: new TextEncoder().encode(cleanEm), name: cleanEm, displayName: cleanEm },
-							pubKeyCredParams: [
-								{ alg: -7, type: 'public-key' },
-								{ alg: -257, type: 'public-key' },
-							],
-							authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
-							timeout: 45000,
-						},
-					})) as PublicKeyCredential | null;
-					const regPayload = cred ? getLegacy().auth?.passkeyRegistrationPayload(cred, navigator.platform || 'Fingerprint / Face ID') : null;
-					if (regPayload) {
-						await apiPost('/auth/passkey/register', regPayload);
-						if (regPayload.credentialId) localStorage.setItem('eemts_passkey_cred_id', String(regPayload.credentialId));
-					}
-				} catch {
-					// optional biometric failure should not block sign-in
-				}
+			if (wantBio && biometricSupported && ctxObj?.email) {
+				await registerDevicePasskey(String(ctxObj.email));
 			}
 
 			if (want2fa && ctxObj) {
-				try {
-					const setupRes = await apiPost<{ secret?: string; otpauthUri?: string }>('/auth/totp/setup', {});
-					setOnboard2faSecret(String(setupRes.secret || ''));
-					const renderQr = window.EEMTS_UI?.renderQrCodeSvg as ((uri: string, size: number) => string) | undefined;
-					setOnboard2faQrSvg(setupRes.otpauthUri && typeof renderQr === 'function' ? renderQr(setupRes.otpauthUri, 164) : '');
-					setOnboard2faCode('');
-					setOnboard2faBackups([]);
-					setPendingCtx(ctxObj);
-					setStep('setup-2fa');
-					return;
-				} catch {
-					// Fall through to workspace entry
-				}
-			}
-			if (want2fa && ctxObj) {
+				if (await startOnboard2fa(ctxObj)) return;
 				getLegacy().auth?.routeContext(ctxObj);
 			}
 		} catch (err) {
@@ -705,6 +735,56 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 		} finally {
 			setBusy(false);
 		}
+	};
+
+	/** Optional Fingerprint / Face ID registration on this device; a failure never blocks sign-in. */
+	const registerDevicePasskey = async (emailAddr: string) => {
+		if (!navigator.credentials) return;
+		try {
+			const cleanEm = emailAddr.trim();
+			const chRes = await apiPost<{ challenge: string }>('/auth/passkey/challenge', { email: cleanEm });
+			const cred = (await navigator.credentials.create({
+				publicKey: {
+					challenge: b64UrlToBytes(chRes.challenge) as unknown as BufferSource,
+					rp: { name: window.EEMTS_CONFIG?.portalTitle || 'EEMTS' },
+					user: { id: new TextEncoder().encode(cleanEm), name: cleanEm, displayName: cleanEm },
+					pubKeyCredParams: [
+						{ alg: -7, type: 'public-key' },
+						{ alg: -257, type: 'public-key' },
+					],
+					authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+					timeout: 45000,
+				},
+			})) as PublicKeyCredential | null;
+			const regPayload = cred ? getLegacy().auth?.passkeyRegistrationPayload(cred, navigator.platform || 'Fingerprint / Face ID') : null;
+			if (regPayload) {
+				await apiPost('/auth/passkey/register', regPayload);
+				if (regPayload.credentialId) localStorage.setItem('eemts_passkey_cred_id', String(regPayload.credentialId));
+			}
+		} catch {
+			// optional biometric failure should not block sign-in
+		}
+	};
+
+	/** Leaves the inline 2FA step for the portal. After a required enrolment the session is now full. */
+	const handleFinishOnboard2fa = async () => {
+		if (mfaRequired && pendingRes) {
+			setBusy(true);
+			try {
+				const ctxEmail = String((pendingRes.context as Record<string, unknown> | undefined)?.email || '');
+				if (pendingPasskey && ctxEmail) await registerDevicePasskey(ctxEmail);
+				setMfaRequired(false);
+				setPendingPasskey(false);
+				const res = pendingRes;
+				setPendingRes(null);
+				// Replaying the sign-in response reloads the portal data (now allowed) and routes in.
+				await getLegacy().auth?.completeSession(res);
+			} finally {
+				setBusy(false);
+			}
+			return;
+		}
+		if (pendingCtx) getLegacy().auth?.routeContext(pendingCtx);
 	};
 
 	const handleVerifyOnboard2fa = async (codeOverride?: string) => {
@@ -842,7 +922,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 								</div>
 							)}
 						</div>
-						<h1 className="eemts-auth-heading">{headingText}</h1>
+						<h1 className="eemts-auth-heading" translate="no">{headingText}</h1>
 						<p className="eemts-auth-sub">{subText}</p>
 					</div>
 
@@ -1142,6 +1222,11 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 						{/* Step 3B: Inline 2FA Setup */}
 						{step === 'setup-2fa' && (
 							<div>
+								{mfaRequired && (
+									<div className="eemts-otp-banner tw-mb-3" role="status">
+										<strong>Two-step verification is required for your role.</strong> Set it up now to open the portal.
+									</div>
+								)}
 								<div className="eemts-otp-banner tw-mb-3">
 									Scan this QR code in <strong>Google Authenticator</strong>, <strong>Microsoft Authenticator</strong>, or{' '}
 									<strong>1Password</strong>, then enter the 6-digit code below.
@@ -1209,15 +1294,31 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 										<button type="submit" className="eemts-auth-submit tw-mb-2" disabled={busy}>
 											{busy ? 'Verifying...' : 'Verify & Activate 2FA'}
 										</button>
-										<button
-											type="button"
-											className="eemts-auth-backlink tw-mt-2"
-											onClick={() => {
-												if (pendingCtx) getLegacy().auth?.routeContext(pendingCtx);
-											}}
-										>
-											Skip 2FA setup for now →
-										</button>
+										{!mfaRequired && (
+											<button
+												type="button"
+												className="eemts-auth-backlink tw-mt-2"
+												onClick={() => {
+													if (pendingCtx) getLegacy().auth?.routeContext(pendingCtx);
+												}}
+											>
+												Skip 2FA setup for now →
+											</button>
+										)}
+										{mfaRequired && (
+											<button
+												type="button"
+												className="eemts-auth-backlink tw-mt-2"
+												onClick={() => {
+													setMfaRequired(false);
+													setPendingRes(null);
+													setPendingPasskey(false);
+													void getLegacy().auth?.signOut();
+												}}
+											>
+												← Sign out
+											</button>
+										)}
 									</form>
 								) : (
 									<div className="tw-p-3 tw-rounded-eemts-pill tw-bg-eemts-bg tw-border tw-border-eemts-border tw-mt-2">
@@ -1240,9 +1341,8 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 										<button
 											type="button"
 											className="eemts-auth-submit"
-											onClick={() => {
-												if (pendingCtx) getLegacy().auth?.routeContext(pendingCtx);
-											}}
+											disabled={busy}
+											onClick={() => void handleFinishOnboard2fa()}
 										>
 											Continue to Portal →
 										</button>

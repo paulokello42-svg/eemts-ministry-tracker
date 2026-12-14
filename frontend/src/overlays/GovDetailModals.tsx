@@ -57,7 +57,7 @@ export function GovNdModal({ scope, onClose }: { scope: GovernanceScope | null; 
 							<div className="eemts-nd-modal-initials">{initials(nd.fullName || 'ND')}</div>
 						)}
 						<div>
-							<h5 className="tw-font-semibold tw-text-eemts-text tw-mb-1">{nd.fullName}</h5>
+							<h5 className="tw-font-semibold tw-text-eemts-text tw-mb-1" translate="no">{nd.fullName}</h5>
 							<span className="eemts-badge-blue">{nd.role || 'National Director'}</span>
 						</div>
 					</div>

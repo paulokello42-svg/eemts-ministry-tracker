@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEGACY_EVENTS } from '../src/legacy';
 import { initI18nRuntime } from '../src/runtime/i18n';
@@ -57,5 +60,34 @@ describe('i18n.js page translation next to React screens', () => {
 		await i18n.translateDomTree(document.body);
 		window.removeEventListener(LEGACY_EVENTS.translationsUpdated, updated);
 		expect(updated).not.toHaveBeenCalled();
+	});
+
+	it('6.9.5: never sends names, notes or stories for machine translation', async () => {
+		document.body.innerHTML = `
+			<h2 id="heading">Calendar</h2>
+			<div class="eemts-card-sub" id="requester">Requested by Grace Mwangi</div>
+			<div class="eemts-card-sub" id="notes">Pastor John needs books before the Kisumu crusade</div>
+			<h6 class="eemts-card-title" translate="no" id="story">How Mama Wanjiru came to faith</h6>
+			<div translate="no"><h3 id="nested">Grace Fellowship, Nakuru</h3></div>`;
+
+		await i18n.translateDomTree(document.body);
+
+		const sent = endpoint.mock.calls.flatMap((c) => c[1]);
+		expect(sent).toEqual(['Calendar']);
+		expect(document.getElementById('heading')!.textContent).toBe('ES:Calendar');
+		expect(document.getElementById('story')!.textContent).toBe('How Mama Wanjiru came to faith');
+		expect(document.getElementById('requester')!.textContent).toBe('Requested by Grace Mwangi');
+	});
+});
+
+describe('6.9.5: record fields sent for machine translation', () => {
+	it('sends statuses and programme names only, never hosts, churches, places or halt reasons', () => {
+		const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../src/runtime/state.ts'), 'utf8');
+		const fn = src.slice(src.indexOf('async function translateActiveRecords'), src.indexOf('async function refreshWorkspace'));
+		expect(fn).toContain('bag.push(w.status, w.approvalStatus, w.programName)');
+		expect(fn).toContain('bag.push(i.status, i.approvalStatus, i.programName)');
+		for (const field of ['host', 'location', 'church', 'haltReason']) {
+			expect(fn).not.toMatch(new RegExp(`\\b[wi]\\.${field}\\b`));
+		}
 	});
 });

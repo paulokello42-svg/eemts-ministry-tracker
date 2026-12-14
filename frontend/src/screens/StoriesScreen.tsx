@@ -112,7 +112,7 @@ const StoryCard = memo(function StoryCard({ story, index, scope, onKind, onStar,
 							★
 						</button>
 					</div>
-					<h6 className="eemts-card-title tw-mb-1">{String(story.storyTitle || story.hostChurch || story.recordCode)}</h6>
+					<h6 className="eemts-card-title tw-mb-1" translate="no">{String(story.storyTitle || story.hostChurch || story.recordCode)}</h6>
 					<div className="eemts-card-sub tw-mb-1">
 						{showNation && (
 							<>

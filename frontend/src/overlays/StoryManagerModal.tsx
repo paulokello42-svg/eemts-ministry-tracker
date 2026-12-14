@@ -644,7 +644,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 										</div>
 
 										{st.story_title && (
-											<h4 className="tw-font-bold tw-text-eemts-text tw-mb-2" style={{ fontSize: '1.15rem' }}>
+											<h4 className="tw-font-bold tw-text-eemts-text tw-mb-2" style={{ fontSize: '1.15rem' }} translate="no">
 												{st.story_title}
 											</h4>
 										)}
@@ -814,7 +814,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 														</Button>
 													</div>
 												</div>
-												<h6 className="eemts-card-title tw-mb-2">{st.story_title || parentMeta.host || arch.title}</h6>
+												<h6 className="eemts-card-title tw-mb-2" translate="no">{st.story_title || parentMeta.host || arch.title}</h6>
 												{st.direct_quote && <blockquote className="eemts-gov-quote tw-mb-2">{`“${st.direct_quote}”`}</blockquote>}
 												{st.caption && (
 													<p className="eemts-gov-story-excerpt tw-mb-0" style={{ whiteSpace: 'pre-line' }}>
@@ -1357,7 +1357,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 											<span className="eemts-soft-badge">{activeArch.title}</span>
 											{subjectRole && <span className="eemts-soft-badge">{subjectRole.replace(/_/g, ' ')}</span>}
 										</div>
-										<h6 className="tw-font-bold tw-text-eemts-text tw-mb-2">
+										<h6 className="tw-font-bold tw-text-eemts-text tw-mb-2" translate="no">
 											{titleInput.trim() || 'Your EE Story Preview'}
 										</h6>
 										{quoteInput.trim() && (

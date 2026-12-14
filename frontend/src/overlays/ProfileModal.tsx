@@ -90,6 +90,8 @@ export function ProfileModal({
 	onOpenBugReport: () => void;
 }) {
 	const context = useLegacyState((s) => s.context);
+	// 6.9.5: roles that must use 2FA (admin, global, continent, user managers) cannot turn it off.
+	const mfaRequired = Boolean(context?.requiresMfa);
 
 	const [tab, setTab] = useState<'profile' | 'settings'>('profile');
 	const [loading, setLoading] = useState(false);
@@ -737,6 +739,7 @@ export function ProfileModal({
 								<div className="tw-font-bold eemts-ui-small tw-text-eemts-text tw-flex tw-items-center tw-gap-2">
 									<span>{tr('Two-Factor Authenticator App (2FA)')}</span>
 									<span className="eemts-soft-badge">{totpEnabled ? 'Active' : 'Off'}</span>
+									{mfaRequired && <span className="eemts-soft-badge">{tr('Required for your role')}</span>}
 								</div>
 								<div className="tw-text-eemts-muted eemts-ui-small">
 									Compatible with <strong>Google Authenticator</strong>, <strong>Microsoft Authenticator</strong>, and{' '}
@@ -747,7 +750,7 @@ export function ProfileModal({
 								<Button variant="outline" size="sm" disabled={totpBusy} onClick={() => void handleStartTotp()}>
 									{tr('Configure 2FA')}
 								</Button>
-								{totpEnabled && (
+								{totpEnabled && !mfaRequired && (
 									<Button variant="danger" size="sm" disabled={totpBusy} onClick={() => setDisableOpen((v) => !v)}>
 										{tr('Disable 2FA')}
 									</Button>

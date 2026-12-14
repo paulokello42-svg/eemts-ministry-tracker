@@ -28,6 +28,9 @@ class SessionManager {
 	/** @var array<string, string> Per-request memo of token_hash => email. */
 	private static array $email_memo = [];
 
+	/** @var array<string, bool> Per-request memo of token_hash => "second factor still to be enrolled". */
+	private static array $mfa_pending_memo = [];
+
 	/**
 	 * Reads the active session token from the HTTP-only cookie first, falling back to
 	 * the X-EEMTS-Session header if a reverse proxy / CDN strips cookies on /wp-json/.
@@ -80,7 +83,8 @@ class SessionManager {
 		global $wpdb;
 		$table = self::sessions_table();
 		$row   = $wpdb->get_row(
-			$wpdb->prepare( "SELECT email, issued_at, last_active, expires_at FROM {$table} WHERE token_hash = %s LIMIT 1", $token_hash ),
+			// SELECT * keeps sign-in working even if a later column (mfa_pending, 6.9.5) is not there yet.
+			$wpdb->prepare( "SELECT * FROM {$table} WHERE token_hash = %s LIMIT 1", $token_hash ),
 			ARRAY_A
 		);
 		if ( ! is_array( $row ) || empty( $row['email'] ) ) {
@@ -95,13 +99,14 @@ class SessionManager {
 			'issued_at'   => (int) $row['issued_at'],
 			'last_active' => (int) $row['last_active'],
 			'expires_at'  => (int) $row['expires_at'],
+			'mfa_pending' => ! empty( $row['mfa_pending'] ),
 		];
 	}
 
 	private static function delete_session_payload( string $token_hash ): void {
 		global $wpdb;
 		$wpdb->delete( self::sessions_table(), [ 'token_hash' => $token_hash ], [ '%s' ] );
-		unset( self::$email_memo[ $token_hash ] );
+		unset( self::$email_memo[ $token_hash ], self::$mfa_pending_memo[ $token_hash ] );
 	}
 
 	/**
@@ -123,7 +128,8 @@ class SessionManager {
 			return;
 		}
 		$wpdb->delete( self::sessions_table(), [ 'email' => $clean ], [ '%s' ] );
-		self::$email_memo = [];
+		self::$email_memo       = [];
+		self::$mfa_pending_memo = [];
 	}
 
 	/**
@@ -156,9 +162,35 @@ class SessionManager {
 			}
 		}
 
-		$email                           = strtolower( trim( (string) $payload['email'] ) );
-		self::$email_memo[ $token_hash ] = $email;
+		$email                                 = strtolower( trim( (string) $payload['email'] ) );
+		self::$email_memo[ $token_hash ]       = $email;
+		self::$mfa_pending_memo[ $token_hash ] = ! empty( $payload['mfa_pending'] );
 		return $email;
+	}
+
+	/**
+	 * SECURITY (6.9.5): true while the current session belongs to an account that must use a second
+	 * factor but signed in with its PIN alone and has not yet set up an Authenticator App. Such a
+	 * session may only enrol 2FA, keep itself alive and sign out (RestRoutes::enforce_mfa_enrolment).
+	 */
+	public static function current_session_mfa_pending(): bool {
+		if ( '' === self::get_current_email() ) {
+			return false;
+		}
+		return ! empty( self::$mfa_pending_memo[ self::current_token_hash() ] );
+	}
+
+	/**
+	 * Marks the current session as fully verified once the Authenticator App has been enrolled.
+	 */
+	public static function clear_mfa_pending_for_current_session(): void {
+		global $wpdb;
+		$token_hash = self::current_token_hash();
+		if ( '' === $token_hash ) {
+			return;
+		}
+		$wpdb->update( self::sessions_table(), [ 'mfa_pending' => 0 ], [ 'token_hash' => $token_hash ], [ '%d' ], [ '%s' ] );
+		self::$mfa_pending_memo[ $token_hash ] = false;
 	}
 
 	/**
@@ -500,7 +532,7 @@ class SessionManager {
 		}
 		delete_transient( $t_key );
 		delete_transient( $fail_key );
-		return self::issue_session_for_email( $email, 'PIN_TOTP_LOGIN', 'Verified access via 4-digit PIN + Authenticator App 2FA.' );
+		return self::issue_session_for_email( $email, 'PIN_TOTP_LOGIN', 'Verified access via 4-digit PIN + Authenticator App 2FA.', true );
 	}
 
 	/**
@@ -1036,7 +1068,8 @@ class SessionManager {
 			}
 		}
 
-		return self::issue_session_for_email( $email, 'PASSKEY_LOGIN', 'Verified access via device Fingerprint / Face ID passkey.' );
+		// A passkey with user verification is itself multi-factor (the device plus its fingerprint, face or screen lock).
+		return self::issue_session_for_email( $email, 'PASSKEY_LOGIN', 'Verified access via device Fingerprint / Face ID passkey.', true );
 	}
 
 	/**
@@ -1109,10 +1142,34 @@ class SessionManager {
 		];
 	}
 
-	public static function issue_session_for_email( string $clean_email, string $audit_action, string $audit_msg ): array {
+	/**
+	 * Issues a portal session after a successful sign-in step.
+	 *
+	 * SECURITY (6.9.5): $second_factor_verified is true only when the caller has checked an
+	 * Authenticator App code or a passkey. Otherwise:
+	 *  - an account with 2FA turned on gets the Authenticator step instead of a session, whatever
+	 *    the route (PIN, first-time setup or emailed PIN reset), so no path skips the second factor;
+	 *  - an account whose role requires 2FA (RbacGuard::requires_mfa) but has none gets a session that
+	 *    can only enrol it (mfa_pending), and the response carries mfaEnrolmentRequired.
+	 */
+	public static function issue_session_for_email( string $clean_email, string $audit_action, string $audit_msg, bool $second_factor_verified = false ): array {
 		$ctx = RbacGuard::build_context_for_email( $clean_email );
 		if ( isset( $ctx['error'] ) ) {
 			return [ 'error' => $ctx['error'] ];
+		}
+
+		$mfa_pending = false;
+		if ( ! $second_factor_verified ) {
+			$auth_prof = UserManager::get_auth_profile( $clean_email );
+			if ( ! empty( $auth_prof['totpEnabled'] ) ) {
+				return [
+					'success'       => true,
+					'requiresTotp'  => true,
+					'totpToken'     => self::issue_ephemeral_auth_token( 'totp_verify', $clean_email, 900 ),
+					'totpExpiresIn' => 900,
+				];
+			}
+			$mfa_pending = ! empty( $ctx['requiresMfa'] );
 		}
 
 		$now        = time();
@@ -1126,16 +1183,30 @@ class SessionManager {
 				'last_active' => $now,
 			]
 		);
+		if ( $mfa_pending ) {
+			global $wpdb;
+			$marked = $wpdb->update( self::sessions_table(), [ 'mfa_pending' => 1 ], [ 'token_hash' => $token_hash ], [ '%d' ], [ '%s' ] );
+			if ( false === $marked ) {
+				// Fail closed: never hand out a full session to an account that must enrol 2FA.
+				self::delete_session_payload( $token_hash );
+				return [ 'error' => 'Two-step verification set-up could not start. Please ask your System Administrator to check the EEMTS database update.' ];
+			}
+			self::$mfa_pending_memo[ $token_hash ] = true;
+		}
 		self::set_auth_cookie( $raw_token, $now + self::COOKIE_TTL_SECONDS );
 		UserManager::record_login( $clean_email, $ctx );
-		RbacGuard::log_audit( $clean_email, (string) $ctx['name'], (string) $ctx['role'], $audit_action, $audit_msg );
+		RbacGuard::log_audit( $clean_email, (string) $ctx['name'], (string) $ctx['role'], $audit_action, $audit_msg . ( $mfa_pending ? ' Authenticator App set-up required before portal access.' : '' ) );
 
-		return [
+		$out = [
 			'context'      => $ctx,
 			'sessionToken' => $raw_token,
 			'csrfToken'    => self::csrf_for_hash( $token_hash ),
 			'cacheScope'   => self::get_cache_scope( $clean_email ),
 		];
+		if ( $mfa_pending ) {
+			$out['mfaEnrolmentRequired'] = true;
+		}
+		return $out;
 	}
 
 

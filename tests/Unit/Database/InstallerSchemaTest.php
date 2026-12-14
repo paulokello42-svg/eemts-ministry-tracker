@@ -57,4 +57,15 @@ final class InstallerSchemaTest extends TestCase {
 
 		$this->assertContains( '{$p}eemts_workshops', $table_names );
 	}
+
+	public function test_sessions_table_carries_the_mfa_pending_flag(): void {
+		$src = (string) file_get_contents( dirname( __DIR__, 3 ) . '/eemts-ministry-tracker/includes/Database/Installer.php' );
+		$this->assertMatchesRegularExpression( '/CREATE TABLE \{\$p\}eemts_sessions \([^;]*\bmfa_pending TINYINT\(1\) NOT NULL DEFAULT 0,/', $src );
+	}
+
+	public function test_upgrade_runs_the_6_9_5_privacy_migration_once(): void {
+		$src = (string) file_get_contents( dirname( __DIR__, 3 ) . '/eemts-ministry-tracker/includes/Database/Installer.php' );
+		$this->assertStringContainsString( 'self::migrate_privacy_6_9_5();', $src );
+		$this->assertMatchesRegularExpression( '/function migrate_privacy_6_9_5\(\)[\s\S]*?eemts_translation_cache_purged_695[\s\S]*?Translator::clear_cache\(\)/', $src );
+	}
 }

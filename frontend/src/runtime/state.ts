@@ -42,7 +42,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	const runtime = (() => {
 
 	const cfg = window.EEMTS_CONFIG || {};
-	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.9.4');
+	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.9.5');
 	let deferredPwaPrompt = null;
 	if (!window.__eemtsBeforeInstallBound) { window.__eemtsBeforeInstallBound = true; window.addEventListener('beforeinstallprompt', (e) => {
 		e.preventDefault();
@@ -1568,8 +1568,10 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		if (window.EEMTS_IdentityWall && window.EEMTS_IdentityWall.getAllTexts) {
 			bag.push(...window.EEMTS_IdentityWall.getAllTexts());
 		}
-		state.workshops.forEach((w) => bag.push(w.host, w.location, w.status, w.approvalStatus, w.programName));
-		state.implementations.forEach((i) => bag.push(i.church, i.location, i.status, i.approvalStatus, i.programName, i.haltReason));
+		// PRIVACY (6.9.5): only fixed vocabulary goes to machine translation (statuses, programme and
+		// material names). Hosts, churches, places and halt reasons are people's data and stay as entered.
+		state.workshops.forEach((w) => bag.push(w.status, w.approvalStatus, w.programName));
+		state.implementations.forEach((i) => bag.push(i.status, i.approvalStatus, i.programName));
 		(state.inventory.byProgram || []).forEach((p) => bag.push(p.programName, p.primaryMaterialName, p.secondaryMaterialName));
 
 		await window.EEMTS_I18N.translateDynamic(bag);

@@ -203,7 +203,7 @@ export function createI18nRuntime(): I18nRuntime {
 		if (!rootEl) return;
 		const selector = [
 			'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'label', 'th',
-			'.eemts-card-title', '.eemts-card-sub',
+			'.eemts-card-title',
 			'.eemts-mini-kpi-lbl', '.eemts-section-eyebrow',
 			'.eemts-headline-lbl', '.eemts-fp-lbl',
 			'.eemts-greeting-title', '.eemts-pill-action-btn',
@@ -215,6 +215,8 @@ export function createI18nRuntime(): I18nRuntime {
 
 		const nodes = Array.from(rootEl.querySelectorAll<HTMLElement>(selector)).filter((el) => {
 			if (el.closest('script, style, svg, select, textarea, input')) return false;
+			// PRIVACY (6.9.5): people's names, notes and stories carry translate="no" and are never sent.
+			if (el.closest('[translate="no"]')) return false;
 			if (el.querySelector('input, select, textarea, button, table, svg')) return false;
 			return true;
 		});
