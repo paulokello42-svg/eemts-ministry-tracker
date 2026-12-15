@@ -2,6 +2,39 @@
 
 **Author:** Paul Okello
 
+## [6.11.0] - 2026-12-15
+### Stories as a magazine, an article reader, comments for the national team, redesigned emails and the new Welcome Screen
+Implements `STORIES_MAGAZINE_SPEC.md` (parts A–D) and ships the email redesign, the Welcome Screen and the toast and type fixes committed after 6.10.0. Backend PHP changes: `includes/Api/RestRoutes.php`, `Auth/RbacGuard.php`, `Database/Installer.php` (new table, `DB_VERSION` 6.11.0), new `Stories/StoryComments.php`, `Mail/EmailTemplate.php`, `Compliance/PrivacyCompliance.php`, `Storage/LocalMediaStore.php`, `Storage/DriveBackupWorker.php`, `Admin/AdminMenu.php`, `uninstall.php`.
+- **1. Stories tab as a magazine (`frontend/src/screens/StoriesScreen.tsx`, `screens/stories/model.ts`, `frontend/src/styles.css`):**
+  - A masthead ("Kenya Stories", with the story count and latest date), one row of controls (story type, search, a **Filters** button with a count) and removable chips for the active filters. Nation, program, media, permission and sort moved into the Filters panel (a bottom sheet on phones).
+  - With no filters, the page leads with a **cover story**, then up to three **Featured** stories, then **Latest stories** in a 3 / 2 / 1 column grid (24 at a time). Each story appears once.
+  - Cards show a 3:2 photo (or a tan panel with a quote mark), the program and nation, the title, **one** line under it (the quote, else the opening of the story), the author and date, and a label only for "Internal only" or "Conditional" stories. The whole card opens the story. The "Glossary Verified" pill is gone: stories are never machine-translated, so it was not true.
+  - **Sync Drive Stories** moved into the Filters panel and shows only to System Administrators and Global leaders.
+- **2. Cover story picked on the server (`RestRoutes::pick_cover_story()`, governance payload `storyCover`):** never an "Internal only" story or one with open comments; Featured first, then complete stories (headline, quote and a landscape photo at least 1200px wide), then stories from the last 90 days, then the newest. With no photo that qualifies, the cover is set in type around the quote.
+- **3. Story reader (new `frontend/src/overlays/StoryReaderModal.tsx`, `frontend/src/stories/StoryArticle.tsx`, `Lightbox.tsx`):** reading a story opens an article: kicker, headline, byline with reading time, the cover photo, a pull quote, the story in a 600px column, the multiplication chain and the photo gallery. Photos open full screen (arrow keys and swipe; Escape closes the photo first). "More from this workshop" and "More from Kenya" follow the story. On phones the reader fills the screen.
+  - Every story has its own address (`#story/workshop/KEN-WS-001/5`): **Share story** copies it, and opening it signs in and shows that story. The browser Back button closes the reader. Links work only for signed-in users who may see the story.
+  - Story text is marked `translate="no"`; in other languages a note says stories are shown as written.
+  - The Drive folder link and **Sync from Drive** show only to editors of the nation, and the server now refuses a Drive sync from anyone else (403).
+  - The Story Studio preview uses the same article, with a **cover-ready** checklist (headline, quote, wide landscape photo, photo permission).
+- **4. Comments for the national team (new table `wp_eemts_story_comments`, `Stories/StoryComments.php`, `RbacGuard::can_comment_on_story()`, `frontend/src/stories/CommentsPanel.tsx`, `useStoryComments.ts`):**
+  - **Who can comment:** the story's author, the National Director and National Communications Coordinator, the nation's field team (users who edit the nation; LAT- and church-level users for their own LAT or church), communications roles above the nation, and System Administrators. Regional leaders, Continental VPs and Admins, the Continental HFK Project Manager, Global leaders and the President read and share stories but do not see comments.
+  - Select words in the story to comment on them (they stay highlighted), or comment on the whole story. Replies, **Resolve** / **Reopen**, and **Show resolved**. People can edit or delete their own comment for 15 minutes; System Administrators can delete any comment. If the words change, the comment shows "On earlier text".
+  - Comments show in a 320px panel beside the story on wide screens and in a sheet on phones; the Studio shows them while editing. Cards show "N open comments" to the team.
+  - Comments are never queued offline: the box says so and the last loaded comments stay readable.
+  - **Email:** the author (and the people in a conversation, on a reply) get "Grace commented on “Story title”", at most one per story per hour, without the comment text. New template **11. Story Review Comment** in the Email Template Studio. The weekly digest adds "Stories with open comments".
+  - New API: `GET|POST /stories/{id}/comments`, `POST /stories/comments/{id}/resolve|edit|delete`, limited to 60 writes per hour per user.
+- **5. Sharper photos (`LocalMediaStore.php`, `DriveBackupWorker.php`, `Installer.php`):** new photos are kept up to 1600px (was 880px) and their width and height are stored (`eemts_story_media.width`, `height`, filled in for existing photos on upgrade). The oversized-photo optimiser no longer re-compresses the same files. **Note:** photos already reduced to 880px stay that size, so they cannot carry a photo cover until they are uploaded again.
+- **6. Privacy (`PrivacyCompliance.php`):** the WordPress export includes a person's stories and story comments. Erasing a person keeps their stories as ministry records but removes their email and name from them, and replaces their comments with "[removed]" by "Former user". Stories and comments are never sent to a translation service.
+- **7. Emails redesigned (`Mail/EmailTemplate.php`):** one clean layout for every email (logo, purpose heading, 16px text, a details list, one EEI Blue button, and a footer that says why the reader got it), plain sentence-case subjects, 12px minimum and AA-contrast secondary text, and dark-mode support. Deletion emails name the real host or church; milestone emails mention a story only when there is one.
+- **8. Welcome Screen (`frontend/src/auth/WelcomeScreen.tsx`):** a three-bar deck (Training Events, Analytics, EE Story Coaching) drops, rises and fans open above the copy and the primary button, with smooth, continuous motion.
+- **9. Fixes:** toasts show again (the toast area is created on first use); the sign-in steps no longer repeat the email address, so the screen never confirms which addresses have accounts; type follows the 6.10 font audit (system fallbacks, 12px minimum, `--ee-fs-*` sizes); record forms load in the background after sign-in, so the first form opens offline.
+- **10. Development:** 29 tables, 72 endpoints, 65 files in the release ZIP (new `Stories/StoryComments.php` and the `overlay-story-reader` chunk). New brand token `--ee-comment-highlight`. `CLAUDE.md` §9 rule 9 covers stories.
+- **To test:**
+  - As a National Director: open Stories, check the cover, Featured and Latest sections, filters and chips; open a story, select words and comment; reply, resolve, edit within 15 minutes; check the author's email.
+  - As a regional or continental user: open the same story; there is no comments button and no Drive link; **Share story** copies a link that reopens the story.
+  - On a phone: the Filters sheet, the full-screen reader, the comments sheet and swiping through photos.
+  - Offline: the comment box says comments need a connection; Workshops and Implementations forms still open.
+
 ## [6.10.0] - 2026-12-15
 ### Shared search, segmented, menu and sortable-table controls; smoother, honest charts; a clearer leaderboard
 Delivers the 6.10.0 items of the 6.9.6 UI/UX audit (A3, A5, A6, B3, B4, M1, R1, T1, X1). No backend PHP changes beyond the version bump.
