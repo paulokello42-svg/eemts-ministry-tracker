@@ -261,7 +261,7 @@ export function StockSection({ scope }: { scope: GovernanceScope }) {
 									<td>
 										{b.isLow ? <span className="eemts-badge-red">Low Stock</span> : <span className="eemts-badge-green-soft">Healthy</span>}
 										<div className="tw-mt-2">
-											<div className="tw-flex tw-justify-between tw-text-eemts-muted" style={{ fontSize: '0.68rem' }}>
+											<div className="tw-flex tw-justify-between tw-text-eemts-muted-text tw-text-fs-xs">
 												<span>60d Runway</span>
 												<span className="eemts-tabular tw-font-semibold">{b.runwayDays >= 60 ? '60d+' : `${b.runwayDays}d`}</span>
 											</div>
@@ -274,7 +274,7 @@ export function StockSection({ scope }: { scope: GovernanceScope }) {
 							))
 						) : (
 							<tr>
-								<td colSpan={5} className="tw-text-center tw-text-eemts-muted tw-py-6">
+								<td colSpan={5} className="tw-text-center tw-text-eemts-muted-text tw-py-6">
 									{tr('No material stock balances recorded yet.')}
 								</td>
 							</tr>
@@ -312,7 +312,7 @@ export function StockSection({ scope }: { scope: GovernanceScope }) {
 								return (
 									<tr key={code || `rs-${i}`}>
 										<td>
-											<div className="tw-font-bold eemts-tabular">{code}</div>
+											<div className="tw-font-semibold eemts-tabular">{code}</div>
 											{isBookReq ? (
 												<span className="eemts-badge-green-soft">Local Book Intake</span>
 											) : (
@@ -324,12 +324,12 @@ export function StockSection({ scope }: { scope: GovernanceScope }) {
 										</td>
 										<td>{tr(str(r.program_name))}</td>
 										<td>{`${str(r.material_type)} (${str(r.language)})`}</td>
-										<td className="tw-font-bold eemts-tabular">{fmt(r.quantity)}</td>
+										<td className="tw-font-semibold eemts-tabular">{fmt(r.quantity)}</td>
 										<td>
 											<span className="eemts-soft-badge">{tr(status)}</span>
 										</td>
 										<td className="eemts-ui-small" style={{ maxWidth: 260 }}>
-											{guidanceText || (notesText ? <span className="tw-text-eemts-muted">{notesText}</span> : '—')}
+											{guidanceText || (notesText ? <span className="tw-text-eemts-muted-text">{notesText}</span> : '—')}
 										</td>
 										<td className="tw-whitespace-nowrap">
 											{isBookReq && isNdForThis && status === 'Pending Review' ? (
@@ -352,14 +352,14 @@ export function StockSection({ scope }: { scope: GovernanceScope }) {
 														</Button>
 													</div>
 												) : (
-													<span className="eemts-ui-small tw-text-eemts-muted">Awaiting National Director</span>
+													<span className="eemts-ui-small tw-text-eemts-muted-text">Awaiting National Director</span>
 												)
 											) : !isBookReq && status !== 'Completed' && status !== 'Denied' && (isAdmin || isContHfkMgr) ? (
 												<Button size="sm" variant="primary" disabled={isBusy} onClick={() => window.EEMTS_Modals?.openHfkGuidanceModal?.(r)}>
 													Approve &amp; Issue Guidance
 												</Button>
 											) : (
-												<span className="tw-text-eemts-muted eemts-ui-small">—</span>
+												<span className="tw-text-eemts-muted-text eemts-ui-small">—</span>
 											)}
 										</td>
 									</tr>
@@ -367,7 +367,7 @@ export function StockSection({ scope }: { scope: GovernanceScope }) {
 							})
 						) : (
 							<tr>
-								<td colSpan={8} className="tw-text-center tw-text-eemts-muted tw-py-4">
+								<td colSpan={8} className="tw-text-center tw-text-eemts-muted-text tw-py-4">
 									No book additions or Hope for Kids restock requests found.
 								</td>
 							</tr>

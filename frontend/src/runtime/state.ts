@@ -157,7 +157,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				worldEl.innerHTML = hubs.map((h) => {
 					let tStr = '--:--';
 					try { tStr = now.toLocaleTimeString([], { timeZone: h.tz, hour: '2-digit', minute: '2-digit', hour12: true }); } catch (e) {}
-					return `<div class="tw-flex tw-justify-between tw-py-1 tw-border-b tw-border-eemts-border"><span class="tw-text-eemts-muted">${h.label}</span><strong class="tw-text-eemts-text">${tStr}</strong></div>`;
+					return `<div class="tw-flex tw-justify-between tw-py-1 tw-border-b tw-border-eemts-border"><span class="tw-text-eemts-muted-text">${h.label}</span><strong class="tw-text-eemts-text">${tStr}</strong></div>`;
 				}).join('');
 			}
 		};

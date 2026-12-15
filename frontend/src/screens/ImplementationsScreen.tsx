@@ -49,10 +49,10 @@ function ImplementationRow({ i, ctx, show, isHfk, today }: { i: Implementation; 
 
 	return (
 		<tr {...inspectableRow('implementation', i.code, rowClass(i, today))}>
-			<td className="tw-font-bold eemts-text-blue tw-whitespace-nowrap">
+			<td className="tw-font-semibold eemts-text-blue tw-whitespace-nowrap">
 				<button
 					type="button"
-					className="eemts-rx-row-trigger tw-font-bold eemts-text-blue"
+					className="eemts-rx-row-trigger tw-font-semibold eemts-text-blue"
 					aria-label={`Inspect implementation ${i.code}`}
 					onClick={() => getLegacy().actions.inspectRecord('implementation', i.code)}
 				>
@@ -68,12 +68,12 @@ function ImplementationRow({ i, ctx, show, isHfk, today }: { i: Implementation; 
 				<td className="eemts-ui-small col-dates eemts-tabular tw-whitespace-nowrap">
 					{i.startDate || '—'}
 					<br />
-					<span className="tw-text-eemts-muted">{i.distDate || ''}</span>
+					<span className="tw-text-eemts-muted-text">{i.distDate || ''}</span>
 				</td>
 			)}
 			<td>
 				<div className="tw-font-semibold tw-text-eemts-text">{tr(i.church || '—')}</div>
-				<div className="eemts-ui-small tw-text-eemts-muted">{tr(i.location || '—')}</div>
+				<div className="eemts-ui-small tw-text-eemts-muted-text">{tr(i.location || '—')}</div>
 			</td>
 			{show('col-coordinator') && (
 				<td className="col-coordinator">
@@ -81,20 +81,20 @@ function ImplementationRow({ i, ctx, show, isHfk, today }: { i: Implementation; 
 						<>
 							<div className="eemts-ui-small tw-font-semibold tw-text-eemts-text">{i.coordName || 'Coordinator'}</div>
 							{coordSub && (
-								<div className="tw-text-eemts-muted" style={{ fontSize: '0.72rem' }}>
+								<div className="tw-text-eemts-muted-text tw-text-fs-xs">
 									{coordSub}
 								</div>
 							)}
 						</>
 					) : (
-						<span className="tw-text-eemts-muted eemts-ui-small">—</span>
+						<span className="tw-text-eemts-muted-text eemts-ui-small">—</span>
 					)}
 				</td>
 			)}
 			{show('col-language') && <td className="col-language eemts-ui-small">{i.language || 'English (US)'}</td>}
 			<td className="eemts-tabular">
 				<div className="eemts-ui-small tw-font-semibold tw-text-eemts-text">{fmt(count.value)}</div>
-				<div className="tw-text-eemts-muted" style={{ fontSize: '0.71rem' }}>
+				<div className="tw-text-eemts-muted-text tw-text-fs-xs">
 					{count.stage}
 				</div>
 			</td>
@@ -105,7 +105,7 @@ function ImplementationRow({ i, ctx, show, isHfk, today }: { i: Implementation; 
 							<div className="eemts-ui-small eemts-tabular">
 								<strong>Issued:</strong> {num(i.abIssued)}
 							</div>
-							<div className="tw-text-eemts-muted eemts-tabular" style={{ fontSize: '0.72rem' }}>{`Used: ${num(i.abUsed)}`}</div>
+							<div className="tw-text-eemts-muted-text eemts-tabular tw-text-fs-xs">{`Used: ${num(i.abUsed)}`}</div>
 						</>
 					) : materialsIssued(i) ? (
 						<span className="eemts-badge-green-soft">{`Yes (${num(i.abIssued)})`}</span>

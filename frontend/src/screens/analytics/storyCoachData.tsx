@@ -3,6 +3,7 @@
  * Migrated from assets/js/story-coach.js. All SVG fills/strokes use BRAND_TOKENS.md values only.
  */
 import type { ReactNode } from 'react';
+import { FONT_STACK } from '../../ui/font';
 
 export type CoachPillarId = 'spotlight' | 'spotting' | 'questions' | 'writing' | 'photography' | 'video' | 'safeguarding';
 
@@ -322,7 +323,7 @@ export const COACH_GUIDES: ReadonlyArray<CoachGuide> = [
 	},
 ];
 
-const FONT = "'Open Sans'";
+const FONT = FONT_STACK;
 
 function diagramBody(type: CoachDiagramId): ReactNode {
 	switch (type) {

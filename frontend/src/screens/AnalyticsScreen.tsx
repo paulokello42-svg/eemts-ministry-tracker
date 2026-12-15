@@ -20,6 +20,7 @@ import { loadChartJs } from './analytics/chartLoader';
 import { IdentityWallCard } from './analytics/IdentityWallCard';
 import { StrategicPlanCard } from './analytics/StrategicPlanCard';
 import { StoryCoachCard } from './analytics/StoryCoachCard';
+import { FONT_STACK } from '../ui/font';
 import {
 	LIFECYCLE_STATUSES,
 	computeAnalytics,
@@ -188,11 +189,18 @@ function ChartCanvas({
 		const canvas = canvasRef.current;
 		if (!ChartJs || !canvas) return undefined;
 		const theme = chartTheme(isDarkTheme());
-		ChartJs.defaults.font.family = "'Open Sans'";
+		ChartJs.defaults.font.family = FONT_STACK;
 		ChartJs.defaults.color = theme.tick;
 		const chart = new ChartJs(canvas, withMotion(configRef.current()));
 		chartRef.current = chart;
 		appliedKey.current = dataKeyRef.current;
+		// A canvas never redraws by itself when the web font arrives: redraw once Open Sans is ready.
+		const fonts = document.fonts;
+		if (fonts && fonts.status !== 'loaded') {
+			void fonts.ready.then(() => {
+				if (chartRef.current === chart) chart.update('none');
+			});
+		}
 		return () => {
 			chart.destroy();
 			chartRef.current = null;
@@ -269,8 +277,8 @@ function Gauge({ metric, isDark }: { metric: GaugeMetric; isDark: boolean }) {
 			{gaugeSegments(metric.pct).map((s, i) => (
 				<line key={i} x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke={s.active ? gaugeOn : gaugeOff} strokeWidth="10" strokeLinecap="round" className={s.active ? 'is-on' : 'is-off'} />
 			))}
-			<text className="eemts-rx-gauge-val" x="120" y="96" textAnchor="middle" fill="#231f20" fontFamily="'Open Sans'" fontSize="28" fontWeight="700">{`${Number(metric.pct).toLocaleString()}%`}</text>
-			<text className="eemts-rx-gauge-sub" x="120" y="117" textAnchor="middle" fill="#7b858b" fontFamily="'Open Sans'" fontSize="11.5" fontWeight="600">{metric.centerSub}</text>
+			<text className="eemts-rx-gauge-val" x="120" y="96" textAnchor="middle" fill="#231f20" fontFamily={FONT_STACK} fontSize="28" fontWeight="700">{`${Number(metric.pct).toLocaleString()}%`}</text>
+			<text className="eemts-rx-gauge-sub" x="120" y="117" textAnchor="middle" fill="#5f686d" fontFamily={FONT_STACK} fontSize="12" fontWeight="600">{metric.centerSub}</text>
 		</svg>
 	);
 }
@@ -502,14 +510,14 @@ export function AnalyticsScreen() {
 						</div>
 						<div className="eemts-story-split-grid tw-mb-4">
 							<button type="button" className="eemts-story-split-box tw-text-start" title={tr('Open workshop stories')} onClick={() => actions.openStoriesView('workshop')}>
-								<div className="eemts-card-sub" style={{ fontSize: '0.72rem' }}>{tr('Workshops')}</div>
+								<div className="eemts-card-sub tw-text-fs-xs">{tr('Workshops')}</div>
 								<div className="tw-font-bold tw-text-eemts-text">{m.story.wsCount}</div>
-								<div className="eemts-card-sub" style={{ fontSize: '0.7rem' }}>{m.story.wsSub}</div>
+								<div className="eemts-card-sub tw-text-fs-xs">{m.story.wsSub}</div>
 							</button>
 							<button type="button" className="eemts-story-split-box tw-text-start" title={tr('Open implementation stories')} onClick={() => actions.openStoriesView('implementation')}>
-								<div className="eemts-card-sub" style={{ fontSize: '0.72rem' }}>{tr('Implementations')}</div>
+								<div className="eemts-card-sub tw-text-fs-xs">{tr('Implementations')}</div>
 								<div className="tw-font-bold tw-text-eemts-text">{m.story.implCount}</div>
-								<div className="eemts-card-sub" style={{ fontSize: '0.7rem' }}>{m.story.implSub}</div>
+								<div className="eemts-card-sub tw-text-fs-xs">{m.story.implSub}</div>
 							</button>
 						</div>
 </div>
@@ -582,11 +590,11 @@ export function AnalyticsScreen() {
 						<button type="button" className="eemts-health-card is-interactive tw-w-full tw-text-start" title={`Inspect ${p.title} cohort`} onClick={() => drill({ kind: 'health', metric: p.metric })}>
 							<div className="tw-flex tw-justify-between tw-items-center tw-mb-2">
 								<span className="eemts-health-badge">{p.big}</span>
-								<Icon name={p.icon} className="eemts-icon-sm tw-text-eemts-muted" />
+								<Icon name={p.icon} className="eemts-icon-sm tw-text-eemts-muted-text" />
 							</div>
 							<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{p.title}</div>
 							<div className="eemts-card-sub tw-mb-1">{p.math}</div>
-							<div className="eemts-ui-small tw-font-medium eemts-text-blue" style={{ fontSize: '0.74rem' }}>{p.detail}</div>
+							<div className="eemts-ui-small tw-font-medium eemts-text-blue tw-text-fs-xs">{p.detail}</div>
 						</button>
 					</div>
 				))}
@@ -706,8 +714,8 @@ export function AnalyticsScreen() {
 												[r.ws.toLocaleString(), tr('WS')],
 											].map(([v, l]) => (
 												<div key={l}>
-													<div className="tw-font-bold">{v}</div>
-													<div className="tw-text-eemts-muted" style={{ fontSize: '0.66rem' }}>{l}</div>
+													<div className="tw-font-semibold">{v}</div>
+													<div className="tw-text-eemts-muted-text tw-text-fs-xs">{l}</div>
 												</div>
 											))}
 										</div>
@@ -748,7 +756,7 @@ export function AnalyticsScreen() {
 							<tbody>
 								{sorted.length === 0 ? (
 									<tr>
-										<td colSpan={7} className="tw-text-center tw-text-eemts-muted tw-py-6">
+										<td colSpan={7} className="tw-text-center tw-text-eemts-muted-text tw-py-6">
 											{tr('No nations with at least 1 completed workshop in the selected scope & period.')}
 										</td>
 									</tr>
@@ -757,7 +765,7 @@ export function AnalyticsScreen() {
 										const rank = scoreRank.get(r.nation) ?? 0;
 										return (
 											<tr className="eemts-lb-row" key={r.nation} onClick={() => void getLegacy().actions.drillNation(r.nation)}>
-												<td>{rank <= 3 ? <span className={`eemts-medal-badge eemts-medal-${rank}`}>{`#${rank}`}</span> : <span className="tw-font-semibold tw-text-eemts-muted tw-ps-2">{`#${rank}`}</span>}</td>
+												<td>{rank <= 3 ? <span className={`eemts-medal-badge eemts-medal-${rank}`}>{`#${rank}`}</span> : <span className="tw-font-semibold tw-text-eemts-muted-text tw-ps-2">{`#${rank}`}</span>}</td>
 												<td>
 													<div className="eemts-lb-nation-cell">
 														<button
@@ -779,7 +787,7 @@ export function AnalyticsScreen() {
 												<td className="tw-text-center">{r.graduated.toLocaleString()}</td>
 												<td className="tw-text-center">{r.ws.toLocaleString()}</td>
 												<td className="tw-text-end">
-													<div className="tw-font-bold eemts-text-blue">{r.score.toLocaleString()}</div>
+													<div className="tw-font-semibold eemts-text-blue">{r.score.toLocaleString()}</div>
 													<div className="eemts-score-bar-track">
 														<div className="eemts-score-bar-fill" style={{ width: `${scoreBarPct(r, sorted)}%` }} />
 													</div>

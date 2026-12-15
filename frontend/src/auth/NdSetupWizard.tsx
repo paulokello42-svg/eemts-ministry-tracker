@@ -130,7 +130,7 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 				<span className="eemts-soft-badge">
 					{nationName ? <NationBadge nation={nationName} /> : 'Nation Setup'}
 				</span>
-				<span className="eemts-ui-small tw-font-semibold tw-text-eemts-muted">Step {step} of 3</span>
+				<span className="eemts-ui-small tw-font-semibold tw-text-eemts-muted-text">Step {step} of 3</span>
 			</div>
 
 			<div className="tw-flex tw-gap-1 tw-mb-3" aria-hidden="true">
@@ -142,12 +142,12 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 			{step === 1 && (
 				<div>
 					<div className="tw-flex tw-justify-between tw-items-center tw-gap-2 tw-mb-1">
-						<h6 className="tw-font-bold tw-text-eemts-text tw-m-0">1. Select Training Programs Offered</h6>
+						<h6 className="tw-font-semibold tw-text-eemts-text tw-m-0">1. Select Training Programs Offered</h6>
 						<Button size="sm" variant="link" className="tw-p-0 tw-no-underline eemts-ui-small" onClick={toggleAll}>
 							{allSelected ? 'Deselect All' : 'Select All'}
 						</Button>
 					</div>
-					<p className="eemts-ui-small tw-text-eemts-muted tw-mb-2">
+					<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-2">
 						Choose all Evangelism Explosion programs actively offered in your nation (
 						<span className="tw-font-semibold tw-text-eemts-text">
 							{selectedIds.length} of {programs.length} selected
@@ -172,7 +172,7 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 										/>
 										<div>
 											<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{String(p.name || '')}</div>
-											<div className="tw-text-eemts-muted tw-text-[0.72rem]">{String(p.category || '').toUpperCase()}</div>
+											<div className="tw-text-eemts-muted-text tw-text-fs-xs">{String(p.category || '').toUpperCase()}</div>
 										</div>
 									</div>
 									{Boolean(p.code_prefix) && (
@@ -190,8 +190,8 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 
 			{step === 2 && (
 				<div>
-					<h6 className="tw-font-bold tw-text-eemts-text tw-mb-1">2. Set {curYear} Training Event Targets</h6>
-					<p className="eemts-ui-small tw-text-eemts-muted tw-mb-3">
+					<h6 className="tw-font-semibold tw-text-eemts-text tw-mb-1">2. Set {curYear} Training Event Targets</h6>
+					<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-3">
 						Enter the planned number of training workshops/events for each selected program this year.
 					</p>
 					<div className="tw-flex tw-flex-col tw-gap-2 tw-mb-3" style={{ maxHeight: 280, overflowY: 'auto' }}>
@@ -204,7 +204,7 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 								>
 									<div>
 										<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{String(p.name || '')}</div>
-										<div className="tw-text-eemts-muted tw-text-[0.72rem]">{String(p.category || '').toUpperCase()}</div>
+										<div className="tw-text-eemts-muted-text tw-text-fs-xs">{String(p.category || '').toUpperCase()}</div>
 									</div>
 									<input
 										type="number"
@@ -232,8 +232,8 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 
 			{step === 3 && (
 				<div>
-					<h6 className="tw-font-bold tw-text-eemts-text tw-mb-1">3. Set Initial Book / Material Inventory</h6>
-					<p className="eemts-ui-small tw-text-eemts-muted tw-mb-3">
+					<h6 className="tw-font-semibold tw-text-eemts-text tw-mb-1">3. Set Initial Book / Material Inventory</h6>
+					<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-3">
 						Enter your current opening stock of Primary and Secondary books for each selected program.
 					</p>
 					<div className="tw-flex tw-flex-col tw-gap-2 tw-mb-3" style={{ maxHeight: 300, overflowY: 'auto' }}>
@@ -250,7 +250,7 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 									<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-mb-2">{String(p.name || '')}</div>
 									<div className={`tw-grid tw-grid-cols-1 ${isSingle ? 'sm:tw-grid-cols-2' : 'sm:tw-grid-cols-3'} tw-gap-2`}>
 										<div>
-											<label className="tw-block tw-text-[0.72rem] tw-text-eemts-muted tw-mb-1">Material Language</label>
+											<label className="tw-block tw-text-fs-xs tw-text-eemts-muted-text tw-mb-1">Material Language</label>
 											<select
 												className={controlClass('select', true)}
 												value={cur.language}
@@ -269,7 +269,7 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 											</select>
 										</div>
 										<div>
-											<label className="tw-block tw-text-[0.72rem] tw-text-eemts-muted tw-mb-1 tw-truncate" title={pName}>
+											<label className="tw-block tw-text-fs-xs tw-text-eemts-muted-text tw-mb-1 tw-truncate" title={pName}>
 												{pName}
 											</label>
 											<input
@@ -287,7 +287,7 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 										</div>
 										{!isSingle && (
 											<div>
-												<label className="tw-block tw-text-[0.72rem] tw-text-eemts-muted tw-mb-1 tw-truncate" title={sName}>
+												<label className="tw-block tw-text-fs-xs tw-text-eemts-muted-text tw-mb-1 tw-truncate" title={sName}>
 													{sName}
 												</label>
 												<input

@@ -578,7 +578,7 @@ export function ProfileModal({
 								accept="image/jpeg,image/png,image/webp,image/gif"
 								onChange={(e) => void handleAvatarChange(e)}
 							/>
-							<div className="eemts-ui-small tw-text-eemts-muted tw-mt-1">{tr('Auto-compressed for fast upload')}</div>
+							<div className="eemts-ui-small tw-text-eemts-muted-text tw-mt-1">{tr('Auto-compressed for fast upload')}</div>
 						</div>
 
 						<div className="tw-grid tw-grid-cols-12 tw-gap-4">
@@ -682,8 +682,8 @@ export function ProfileModal({
 				<div className="tw-flex tw-flex-col tw-gap-4">
 					{/* 1. Change 4-Digit Login PIN */}
 					<div className="eemts-card tw-p-4">
-						<div className="tw-font-bold eemts-ui-small tw-text-eemts-text tw-mb-1">{tr('4-Digit Login PIN')}</div>
-						<div className="tw-text-eemts-muted eemts-ui-small tw-mb-3">
+						<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-mb-1">{tr('4-Digit Login PIN')}</div>
+						<div className="tw-text-eemts-muted-text eemts-ui-small tw-mb-3">
 							{tr('Update your personal 4-digit PIN used on every sign-in.')}
 						</div>
 						<div className="tw-grid tw-grid-cols-12 tw-gap-2 tw-items-end">
@@ -727,8 +727,8 @@ export function ProfileModal({
 					<div className="eemts-card tw-p-4">
 						<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-2">
 							<div>
-								<div className="tw-font-bold eemts-ui-small tw-text-eemts-text">{tr('Fingerprint & Face ID (Biometric Passkeys)')}</div>
-								<div className="tw-text-eemts-muted eemts-ui-small">
+								<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{tr('Fingerprint & Face ID (Biometric Passkeys)')}</div>
+								<div className="tw-text-eemts-muted-text eemts-ui-small">
 									{tr('Enable touch/face sign-in on supported phones, tablets, and laptops.')}
 								</div>
 							</div>
@@ -754,7 +754,7 @@ export function ProfileModal({
 								))}
 							</div>
 						) : (
-							<div className="eemts-ui-small tw-text-eemts-muted">
+							<div className="eemts-ui-small tw-text-eemts-muted-text">
 								{tr('No biometric devices enrolled on this account yet.')}
 							</div>
 						)}
@@ -764,12 +764,12 @@ export function ProfileModal({
 					<div className="eemts-card tw-p-4">
 						<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-2">
 							<div>
-								<div className="tw-font-bold eemts-ui-small tw-text-eemts-text tw-flex tw-items-center tw-gap-2">
+								<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-flex tw-items-center tw-gap-2">
 									<span>{tr('Two-Factor Authenticator App (2FA)')}</span>
 									<span className="eemts-soft-badge">{totpEnabled ? 'Active' : 'Off'}</span>
 									{mfaRequired && <span className="eemts-soft-badge">{tr('Required for your role')}</span>}
 								</div>
-								<div className="tw-text-eemts-muted eemts-ui-small">
+								<div className="tw-text-eemts-muted-text eemts-ui-small">
 									Compatible with <strong>Google Authenticator</strong>, <strong>Microsoft Authenticator</strong>, and{' '}
 									<strong>1Password</strong>.
 								</div>
@@ -795,7 +795,7 @@ export function ProfileModal({
 												className="tw-inline-flex tw-p-2 tw-rounded-eemts-pill tw-bg-eemts-surface tw-border tw-border-solid tw-border-eemts-border"
 												dangerouslySetInnerHTML={{ __html: qrSvg }}
 											/>
-											<div className="tw-text-eemts-muted tw-mt-1" style={{ fontSize: '0.7rem' }}>
+											<div className="tw-text-eemts-muted-text tw-mt-1 tw-text-fs-xs">
 												Scan with Authenticator App
 											</div>
 										</div>
@@ -806,8 +806,8 @@ export function ProfileModal({
 										</div>
 										<div className="tw-flex tw-items-center tw-gap-2 tw-mb-3">
 											<code
-												className="tw-font-bold eemts-tabular tw-text-eemts-text tw-px-2 tw-py-1 tw-rounded-eemts-seg tw-bg-eemts-surface tw-border tw-border-solid tw-border-eemts-border tw-grow"
-												style={{ letterSpacing: '0.1em', wordBreak: 'break-all', fontSize: '0.8rem' }}
+												className="tw-font-semibold eemts-tabular tw-text-eemts-text tw-px-2 tw-py-1 tw-rounded-eemts-seg tw-bg-eemts-surface tw-border tw-border-solid tw-border-eemts-border tw-grow tw-text-fs-sm"
+												style={{ letterSpacing: '0.1em', wordBreak: 'break-all' }}
 											>
 												{totpSetup.secret}
 											</code>
@@ -839,11 +839,11 @@ export function ProfileModal({
 
 						{backupCodes.length > 0 && (
 							<Alert tone="warning" className="tw-mt-3 tw-mb-0">
-								<div className="tw-font-bold eemts-ui-small tw-mb-1">Save Your Single-Use Backup Recovery Codes</div>
+								<div className="tw-font-semibold eemts-ui-small tw-mb-1">Save Your Single-Use Backup Recovery Codes</div>
 								<div className="eemts-ui-small tw-mb-2">
 									Store these 8 codes safely. Each code can sign you in once if you lose access to your authenticator app.
 								</div>
-								<div className="tw-grid tw-grid-cols-12 tw-gap-2 eemts-tabular eemts-ui-small tw-font-bold">
+								<div className="tw-grid tw-grid-cols-12 tw-gap-2 eemts-tabular eemts-ui-small tw-font-semibold">
 									{backupCodes.map((c) => (
 										<div key={c} className="tw-col-span-6 sm:tw-col-span-3">
 											<div className="tw-px-2 tw-py-1 tw-rounded-eemts-seg tw-bg-eemts-surface tw-border tw-border-solid tw-border-eemts-border tw-text-center">
@@ -880,7 +880,7 @@ export function ProfileModal({
 
 					{/* 4. Workspace & Display Preferences */}
 					<div className="eemts-card tw-p-4">
-						<div className="tw-font-bold eemts-ui-small tw-text-eemts-text tw-mb-2">{tr('Workspace & Display')}</div>
+						<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-mb-2">{tr('Workspace & Display')}</div>
 						<div className="tw-grid tw-grid-cols-12 tw-gap-4">
 							<div className="tw-col-span-12 md:tw-col-span-6">
 								<Label htmlFor={ids.landing}>{tr('Default Landing Scope')}</Label>
@@ -930,7 +930,7 @@ export function ProfileModal({
 
 					{/* 5. Email Alerts & Offline Sync */}
 					<div className="eemts-card tw-p-4">
-						<div className="tw-font-bold eemts-ui-small tw-text-eemts-text tw-mb-2">{tr('Email Notifications & Offline Sync')}</div>
+						<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-mb-2">{tr('Email Notifications & Offline Sync')}</div>
 						<div className="tw-flex tw-flex-col tw-gap-2 tw-mb-3">
 							<label className="tw-flex tw-items-center tw-gap-2 eemts-ui-small tw-text-eemts-text tw-cursor-pointer">
 								<input

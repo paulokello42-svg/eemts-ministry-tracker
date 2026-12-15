@@ -178,7 +178,7 @@ export function MobileQuickSheet({ open, onClose }: { open: boolean; onClose: ()
 						</button>
 					))
 				) : (
-					<div className="eemts-ui-small tw-text-eemts-muted tw-p-2">
+					<div className="eemts-ui-small tw-text-eemts-muted-text tw-p-2">
 						{tr('No create actions are enabled for your current role.')}
 					</div>
 				)}

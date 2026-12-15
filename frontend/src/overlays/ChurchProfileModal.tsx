@@ -116,7 +116,7 @@ export function ChurchProfileModal({ churchId, onClose }: { churchId: number | n
 					</div>
 
 					{ch.coord_name && (
-						<div className="eemts-ui-small tw-text-eemts-muted tw-mb-4">
+						<div className="eemts-ui-small tw-text-eemts-muted-text tw-mb-4">
 							{tr('Local Coordinator:')}{' '}
 							<strong className="tw-text-eemts-text">{ch.coord_name}</strong>
 						</div>

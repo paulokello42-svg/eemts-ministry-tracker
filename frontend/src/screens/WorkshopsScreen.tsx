@@ -50,10 +50,10 @@ function WorkshopRow({ w, ctx, show, isHfk, today }: { w: Workshop; ctx: RecordC
 
 	return (
 		<tr {...inspectableRow('workshop', w.code, rowClass)}>
-			<td className="tw-font-bold eemts-text-blue tw-whitespace-nowrap">
+			<td className="tw-font-semibold eemts-text-blue tw-whitespace-nowrap">
 				<button
 					type="button"
-					className="eemts-rx-row-trigger tw-font-bold eemts-text-blue"
+					className="eemts-rx-row-trigger tw-font-semibold eemts-text-blue"
 					aria-label={`Inspect workshop ${w.code}`}
 					onClick={() => getLegacy().actions.inspectRecord('workshop', w.code)}
 				>
@@ -68,12 +68,12 @@ function WorkshopRow({ w, ctx, show, isHfk, today }: { w: Workshop; ctx: RecordC
 				<td className="eemts-ui-small col-dates eemts-tabular tw-whitespace-nowrap">
 					{w.startDate || '—'}
 					<br />
-					<span className="tw-text-eemts-muted">{w.endDate || ''}</span>
+					<span className="tw-text-eemts-muted-text">{w.endDate || ''}</span>
 				</td>
 			)}
 			<td>
 				<div className="tw-font-semibold tw-text-eemts-text">{tr(w.host || '—')}</div>
-				<div className="eemts-ui-small tw-text-eemts-muted">{tr(w.location || '—')}</div>
+				<div className="eemts-ui-small tw-text-eemts-muted-text">{tr(w.location || '—')}</div>
 			</td>
 			{show('col-language') && <td className="col-language eemts-ui-small">{w.language || 'English (US)'}</td>}
 			<td className="eemts-tabular">{fmt(Number(w.churches) || 0)}</td>
@@ -85,14 +85,14 @@ function WorkshopRow({ w, ctx, show, isHfk, today }: { w: Workshop; ctx: RecordC
 							<div className="eemts-ui-small eemts-tabular">
 								<strong>TB:</strong> {Number(w.tbUsed) || 0} · <strong>AB:</strong> {Number(w.abUsed) || 0}
 							</div>
-							<div className="tw-text-eemts-muted eemts-tabular" style={{ fontSize: '0.72rem' }}>{`AB Impl: ${Number(w.abImpl) || 0}`}</div>
+							<div className="tw-text-eemts-muted-text eemts-tabular tw-text-fs-xs">{`AB Impl: ${Number(w.abImpl) || 0}`}</div>
 						</>
 					) : (
 						<>
 							<div className="eemts-ui-small eemts-tabular">
 								<strong>Nat:</strong> {(Number(w.tbUsed) || 0) + (Number(w.abUsed) || 0)}
 							</div>
-							<div className="tw-text-eemts-muted eemts-tabular" style={{ fontSize: '0.72rem' }}>{`Trainee Paid: ${Number(w.traineePaidBooks) || 0}`}</div>
+							<div className="tw-text-eemts-muted-text eemts-tabular tw-text-fs-xs">{`Trainee Paid: ${Number(w.traineePaidBooks) || 0}`}</div>
 						</>
 					)}
 				</td>

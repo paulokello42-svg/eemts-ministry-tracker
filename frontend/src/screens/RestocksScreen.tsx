@@ -19,6 +19,7 @@ import { SearchField, Segmented } from '../ui';
 import { useLegacyState } from '../useLegacyState';
 import { usePaneOpened } from '../usePaneOpened';
 import { StockSection } from './restocks/StockSection';
+import { FONT_STACK } from '../ui/font';
 import {
 	continentPath,
 	defaultDirectoryTab,
@@ -178,7 +179,7 @@ function ProgramLogo({ program }: { program: TrainingProgram }) {
 			</defs>
 			<rect x="2" y="3" width="42" height="42" rx="12" fill={`url(#${grad})`} />
 			{glyph}
-			<text x="54" y="29" fontFamily="Open Sans" fontSize="15.5" fontWeight="700" letterSpacing="-0.2" className="eemts-rx-prog-word">
+			<text x="54" y="29" fontFamily={FONT_STACK} fontSize="16" fontWeight="700" letterSpacing="-0.2" className="eemts-rx-prog-word">
 				{word}
 			</text>
 		</svg>
@@ -329,18 +330,18 @@ function EventRow({ ev, onOpen }: { ev: UpcomingEvent; onOpen: () => void }) {
 			}}
 		>
 			<div className="eemts-cal-list-date eemts-tabular">
-				<div className="tw-font-bold eemts-text-blue">{dates.start}</div>
-				<div className="tw-text-eemts-muted" style={{ fontSize: '0.7rem' }}>
+				<div className="tw-font-semibold eemts-text-blue">{dates.start}</div>
+				<div className="tw-text-eemts-muted-text tw-text-fs-xs">
 					to
 				</div>
 				<div className="tw-font-semibold tw-text-eemts-text">{dates.listEnd}</div>
 			</div>
 			<div className="eemts-cal-list-meta">
-				<div className="tw-flex tw-items-center tw-gap-1 tw-text-eemts-muted eemts-ui-small tw-mb-1">
+				<div className="tw-flex tw-items-center tw-gap-1 tw-text-eemts-muted-text eemts-ui-small tw-mb-1">
 					<Icon name="users" className="eemts-icon-xs tw-shrink-0" />
 					<span className="tw-truncate">{eventMetric(ev)}</span>
 				</div>
-				<div className="tw-flex tw-items-center tw-gap-1 tw-text-eemts-muted eemts-ui-small tw-truncate">
+				<div className="tw-flex tw-items-center tw-gap-1 tw-text-eemts-muted-text eemts-ui-small tw-truncate">
 					<Icon name="mapPin" className="eemts-icon-xs tw-shrink-0" />
 					<span className="tw-truncate">
 						{String(ev.location || ev.nationName || 'National Venue')} · {dates.duration}
@@ -771,9 +772,9 @@ function AnnualTargets({ scope }: { scope: GovernanceScope }) {
 								<button type="button" className="eemts-sp-prog tw-w-full tw-text-start" onClick={() => getGovernanceHub()?.selectProgram(Number(t.programId))}>
 									<div className="tw-flex tw-justify-between tw-items-center eemts-ui-small tw-mb-1">
 										<span className="tw-font-semibold tw-text-eemts-text tw-truncate tw-pe-2">{t.programName}</span>
-										{bar.hasTarget ? <span className={`tw-font-bold eemts-tabular ${bar.done ? 'eemts-text-green' : 'eemts-text-blue'}`}>{`${bar.pct}%`}</span> : <span className="eemts-soft-badge">No Target Set</span>}
+										{bar.hasTarget ? <span className={`tw-font-semibold eemts-tabular ${bar.done ? 'eemts-text-green' : 'eemts-text-blue'}`}>{`${bar.pct}%`}</span> : <span className="eemts-soft-badge">No Target Set</span>}
 									</div>
-									<div className="eemts-card-sub eemts-tabular tw-mb-2" style={{ fontSize: '0.74rem' }}>
+									<div className="eemts-card-sub eemts-tabular tw-mb-2 tw-text-fs-xs">
 										{`${fmt(t.completed)} / ${fmt(t.target)} events completed`}
 									</div>
 									<div className="eemts-sp-bar-track">
@@ -1038,7 +1039,7 @@ function TeamSection({ scope }: { scope: GovernanceScope }) {
 							})
 						) : (
 							<tr>
-								<td colSpan={7} className="tw-text-center tw-text-eemts-muted tw-py-6">
+								<td colSpan={7} className="tw-text-center tw-text-eemts-muted-text tw-py-6">
 									No {statusFilter.toLowerCase()} members in this list.
 								</td>
 							</tr>

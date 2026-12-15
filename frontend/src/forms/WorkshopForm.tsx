@@ -277,7 +277,7 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 							<label className="eemts-ui-label" htmlFor={id('status')}>
 								Workshop Status *
 							</label>
-							<select {...ctl('status', 'eemts-ui-control eemts-ui-select tw-font-bold')}>
+							<select {...ctl('status', 'eemts-ui-control eemts-ui-select tw-font-semibold')}>
 								{WORKSHOP_STATUSES.map((s) => (
 									<option key={s} value={s}>
 										{s}
@@ -289,8 +289,8 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 
 					{completed ? (
 						<div className="eemts-card tw-p-4 tw-mt-4">
-							<h6 className="tw-font-bold eemts-text-blue tw-mb-1">{labels.heading}</h6>
-							<div className="eemts-ui-small tw-text-eemts-muted tw-mb-2">{labels.sub}</div>
+							<h6 className="tw-font-semibold eemts-text-blue tw-mb-1">{labels.heading}</h6>
+							<div className="eemts-ui-small tw-text-eemts-muted-text tw-mb-2">{labels.sub}</div>
 							<div className="tw-grid tw-grid-cols-12 tw-gap-2">
 								{numberCol('tbUsed', labels.primary)}
 								{labels.showSecondary ? numberCol('abUsed', labels.secondary) : null}
@@ -302,7 +302,7 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 
 					{completed ? (
 						<section className="eemts-card tw-p-4 tw-mt-4" aria-labelledby={id('story-h')}>
-							<h6 id={id('story-h')} className="tw-font-bold eemts-text-blue tw-mb-2">
+							<h6 id={id('story-h')} className="tw-font-semibold eemts-text-blue tw-mb-2">
 								EE Story Studio — Required Story Before Completion <span className="eemts-rx-danger-text">*</span>
 							</h6>
 							<StoryFields recordType="workshop" category={category} existingCount={existingStories} draft={story} onChange={changeStory} errors={storyErrors} />

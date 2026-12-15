@@ -140,7 +140,7 @@ function PlaybookModal({
 			title={tr('EE Field Storytelling Playbook')}
 			size="xl"
 			footer={
-				<span className="eemts-ui-small tw-text-eemts-muted">
+				<span className="eemts-ui-small tw-text-eemts-muted-text">
 					{`${filtered.length} / ${COACH_GUIDES.length} guides`}
 				</span>
 			}
@@ -174,7 +174,7 @@ function PlaybookModal({
 				<SearchField className="tw-w-full" placeholder="Search guides..." label="Search storytelling guides" value={query} onChange={setQuery} />
 			</div>
 
-			<p className="eemts-ui-small tw-text-eemts-muted tw-mb-4">
+			<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-4">
 				{tr('Select any question below to reveal its visual guide, EE coaching insight, and practical field DO / AVOID checklist.')}
 			</p>
 

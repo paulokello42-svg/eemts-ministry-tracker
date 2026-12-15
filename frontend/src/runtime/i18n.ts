@@ -57,8 +57,8 @@ export function createI18nRuntime(): I18nRuntime {
 					const isAct = code === currentLocale;
 					const lbl = locales[code]?.label || code;
 					return `<button type="button" class="eemts-notif-item tw-justify-between tw-items-center${isAct ? ' is-active-lang' : ''}" data-select-locale="${code}">
-						<span class="tw-text-xs ${isAct ? 'tw-font-bold eemts-text-blue' : 'tw-font-semibold tw-text-eemts-text'}">${lbl}</span>
-						<span class="tw-text-xs ${isAct ? 'tw-font-bold eemts-text-blue' : 'tw-text-eemts-muted'}" style="font-size:0.7rem;">${isAct ? '✓ Active' : (code.split('-')[0] || code).toUpperCase()}</span>
+						<span class="tw-text-xs ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-font-semibold tw-text-eemts-text'}">${lbl}</span>
+						<span class="tw-text-xs ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-text-eemts-muted-text'}">${isAct ? '✓ Active' : (code.split('-')[0] || code).toUpperCase()}</span>
 					</button>`;
 				}).join('');
 				if (!host.dataset.langMenuBound) {

@@ -451,7 +451,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 		setBusy(true);
 		try {
 			await apiPost('/auth/login/initiate', { email: clean });
-			window.EEMTS_UI?.toast(`Fresh First-Time Setup Link sent to ${clean}.`, 'success');
+			window.EEMTS_UI?.toast('A fresh First-Time Setup Link is on its way to your registered email.', 'success');
 			setResendCooldown(30);
 		} catch (err) {
 			reportError(err instanceof Error ? err.message : 'Unable to resend link.');
@@ -545,7 +545,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 		try {
 			const res = await apiPost<Record<string, unknown>>('/auth/pin/forgot', { email: clean });
 			window.EEMTS_UI?.toast(
-				String(res.message || `A 4-digit PIN reset link has been sent to ${clean}.`),
+				String(res.message || 'If this email is registered in EEMTS, a PIN reset link is on its way.'),
 				'success',
 			);
 		} catch (err) {
@@ -934,7 +934,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 								<div className="eemts-skel tw-mb-2" style={{ width: '45%', height: 12 }} />
 								<div className="eemts-skel tw-mb-3 tw-rounded-eemts-pill" style={{ width: '100%', height: 44 }} />
 								<div className="eemts-skel tw-rounded-eemts-pill" style={{ width: '100%', height: 44 }} />
-								<p className="tw-mt-3 tw-mb-0 tw-text-center eemts-ui-small tw-text-eemts-muted tw-font-medium">
+								<p className="tw-mt-3 tw-mb-0 tw-text-center eemts-ui-small tw-text-eemts-muted-text tw-font-medium">
 									{tr('Verifying Identity...') || 'Preparing App Shell...'}
 								</p>
 							</div>
@@ -1004,7 +1004,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 						{step === 'welcome-sent' && (
 							<div>
 								<div className="eemts-otp-banner tw-mb-3">
-									We sent your First-Time Setup Link to {email || 'your registered email'}. Open the link in your inbox to create your 4-digit Login PIN.
+									We sent your First-Time Setup Link to your registered email. Open the link in your inbox to create your 4-digit Login PIN.
 								</div>
 								<Button variant="outline" className="tw-w-full tw-mb-2" disabled={busy || resendCooldown > 0} onClick={handleResendWelcome}>
 									<Icon name="refresh" />
@@ -1034,11 +1034,6 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 									void handleVerifyPin();
 								}}
 							>
-								{email.trim() && (
-									<div className="tw-flex tw-justify-center tw-mb-3">
-										<span className="eemts-auth-email-pill">{email.trim()}</span>
-									</div>
-								)}
 								<label htmlFor="rx-auth-pin" className="eemts-field-label">
 									4-Digit Login PIN
 								</label>
@@ -1120,11 +1115,6 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 									void handleSavePin();
 								}}
 							>
-								{email.trim() && (
-									<div className="tw-flex tw-justify-center tw-mb-3">
-										<span className="eemts-auth-email-pill">{email.trim()}</span>
-									</div>
-								)}
 								<div className="eemts-otp-banner tw-mb-3">{pinSetupBanner}</div>
 
 								<label htmlFor="rx-auth-new-pin" className="eemts-field-label">
@@ -1196,7 +1186,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 												<Icon name="fingerprint" className="eemts-icon-sm eemts-text-blue tw-shrink-0" />
 												<span>Enable Fingerprint / Face ID on this device</span>
 											</span>
-											<span className="eemts-soft-badge tw-text-[0.68rem]">Fast</span>
+											<span className="eemts-soft-badge tw-text-fs-xs">Fast</span>
 										</label>
 									)}
 									<label className="tw-flex tw-items-center tw-justify-between tw-gap-2 eemts-ui-small tw-font-semibold tw-text-eemts-text tw-p-2 tw-px-3 eemts-onboard-opt-card tw-cursor-pointer">
@@ -1210,7 +1200,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 											<Icon name="shieldCheck" className="eemts-icon-sm eemts-text-blue tw-shrink-0" />
 											<span>Configure Authenticator App 2FA now</span>
 										</span>
-										<span className="eemts-soft-badge tw-text-[0.68rem]">Optional</span>
+										<span className="eemts-soft-badge tw-text-fs-xs">Optional</span>
 									</label>
 								</div>
 
@@ -1241,7 +1231,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 									)}
 									{onboard2faSecret && (
 										<div className="tw-flex tw-items-center tw-justify-center tw-gap-2 tw-mt-2">
-											<code className="tw-font-bold eemts-tabular tw-text-eemts-text tw-px-2 tw-py-1 tw-rounded-eemts-seg tw-bg-eemts-bg tw-border tw-border-eemts-border tw-text-[0.78rem]">
+											<code className="tw-font-semibold eemts-tabular tw-text-eemts-text tw-px-2 tw-py-1 tw-rounded-eemts-seg tw-bg-eemts-bg tw-border tw-border-eemts-border tw-text-fs-xs">
 												{onboard2faSecret}
 											</code>
 											<Button
@@ -1323,13 +1313,13 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 									</form>
 								) : (
 									<div className="tw-p-3 tw-rounded-eemts-pill tw-bg-eemts-bg tw-border tw-border-eemts-border tw-mt-2">
-										<div className="tw-font-bold eemts-ui-small tw-text-eemts-text tw-mb-1">
+										<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-mb-1">
 											Save Your 8 Backup Recovery Codes
 										</div>
-										<div className="tw-text-eemts-muted eemts-ui-small tw-mb-2">
+										<div className="tw-text-eemts-muted-text eemts-ui-small tw-mb-2">
 											Store these single-use codes safely in case you ever lose access to your phone.
 										</div>
-										<div className="tw-grid tw-grid-cols-2 tw-gap-1 eemts-tabular eemts-ui-small tw-font-bold tw-mb-3">
+										<div className="tw-grid tw-grid-cols-2 tw-gap-1 eemts-tabular eemts-ui-small tw-font-semibold tw-mb-3">
 											{onboard2faBackups.map((code) => (
 												<div
 													key={code}
@@ -1368,7 +1358,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 									<label htmlFor="rx-auth-totp" className="eemts-field-label tw-mb-0">
 										Authenticator or Backup Code
 									</label>
-									<span className="eemts-soft-badge eemts-tabular tw-text-[0.7rem]">{totpLabel}</span>
+									<span className="eemts-soft-badge eemts-tabular tw-text-fs-xs">{totpLabel}</span>
 								</div>
 								<input
 									ref={totpInputRef}
@@ -1430,8 +1420,8 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 									<div className="tw-flex tw-items-start tw-gap-2">
 										<Icon name="hourglass" className="eemts-icon-sm tw-shrink-0 tw-mt-1 tw-text-eemts-text" />
 										<div>
-											<div className="tw-font-bold tw-text-eemts-text tw-mb-1">National Dashboard Setup Pending</div>
-											<p className="eemts-ui-small tw-text-eemts-muted tw-mb-2">
+											<div className="tw-font-semibold tw-text-eemts-text tw-mb-1">National Dashboard Setup Pending</div>
+											<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-2">
 												Your National Director for {pendingNation} has not yet completed the initial dashboard setup (selecting offered training programs, annual targets, and opening book inventory).
 											</p>
 											<div className="eemts-ui-small tw-font-semibold tw-text-eemts-text">
@@ -1463,7 +1453,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 								<div className="tw-flex tw-items-start tw-gap-2">
 									<Icon name="shieldAlert" className="eemts-icon-sm tw-shrink-0 tw-mt-1" />
 									<div>
-										<div className="tw-font-bold tw-mb-1">Security Notification — Unauthorized Email</div>
+										<div className="tw-font-semibold tw-mb-1">Security Notification — Unauthorized Email</div>
 										<div>{securityAlertMsg}</div>
 									</div>
 								</div>

@@ -51,16 +51,16 @@ function RecordRowCard({
 		>
 			<div className="tw-min-w-0">
 				<div className="tw-flex tw-items-center tw-gap-2 tw-mb-1">
-					<span className="tw-font-bold eemts-ui-small eemts-text-blue eemts-tabular tw-shrink-0">{code}</span>
+					<span className="tw-font-semibold eemts-ui-small eemts-text-blue eemts-tabular tw-shrink-0">{code}</span>
 					<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text tw-truncate">{primaryTitle}</span>
 				</div>
-				<div className="tw-text-eemts-muted tw-truncate" style={{ fontSize: '0.73rem' }}>
+				<div className="tw-text-eemts-muted-text tw-truncate tw-text-fs-xs">
 					{`${String(row.nation || '')} · ${String(row.programName || '')} · ${dtLabel}${extraSub ? ` · ${extraSub}` : ''}`}
 				</div>
 			</div>
 			<div className="tw-flex tw-items-center tw-gap-2 tw-shrink-0">
 				{actionBadge ?? <span className="eemts-soft-badge">{status}</span>}
-				<Icon name="chevronRight" className="eemts-icon-xs tw-text-eemts-muted" />
+				<Icon name="chevronRight" className="eemts-icon-xs tw-text-eemts-muted-text" />
 			</div>
 		</button>
 	);
@@ -73,7 +73,7 @@ function DetailRow({ label, value, border = true, valueClass }: { label: string;
 				border ? ' tw-border-0 tw-border-b tw-border-solid tw-border-eemts-border' : ''
 			}`}
 		>
-			<span className="tw-text-eemts-muted eemts-ui-small">{label}</span>
+			<span className="tw-text-eemts-muted-text eemts-ui-small">{label}</span>
 			<strong className={`eemts-ui-small tw-text-end ${valueClass ?? ''}`}>{value}</strong>
 		</div>
 	);
@@ -112,7 +112,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 		if (!row) {
 			eyebrow = isWs ? 'TIER 3 · TRAINING WORKSHOP DETAILS' : 'TIER 3 · CHURCH IMPLEMENTATION DETAILS';
 			title = current.code;
-			body = <div className="eemts-ui-small tw-text-eemts-muted">{tr('Record is not in the current view.')}</div>;
+			body = <div className="eemts-ui-small tw-text-eemts-muted-text">{tr('Record is not in the current view.')}</div>;
 			footer = (
 				<Button variant="outline" size="sm" onClick={onClose}>
 					{tr('Close')}
@@ -214,14 +214,13 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 
 					<div className="tw-p-4 tw-rounded-eemts-pill tw-mb-4 eemts-drawer-card">
 						<div className="tw-flex tw-justify-between tw-items-center tw-py-1 tw-border-0 tw-border-b tw-border-solid tw-border-eemts-border tw-gap-2">
-							<span className="tw-text-eemts-muted eemts-ui-small">Host Church / Org</span>
+							<span className="tw-text-eemts-muted-text eemts-ui-small">Host Church / Org</span>
 							<div className="tw-text-end">
 								<strong className="eemts-ui-small tw-block">{hostName || '—'}</strong>
 								{churchProfileId > 0 && (
 									<button
 										type="button"
-										className="tw-bg-transparent tw-border-0 tw-p-0 tw-font-semibold eemts-text-blue tw-cursor-pointer"
-										style={{ fontSize: '0.74rem' }}
+										className="tw-bg-transparent tw-border-0 tw-p-0 tw-font-semibold eemts-text-blue tw-cursor-pointer tw-text-fs-xs"
 										onClick={() => {
 											onClose();
 											if (window.EEMTS_ReactOverlays?.openChurchProfile(churchProfileId)) return;
@@ -265,7 +264,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 						)}
 						{reasonText && (
 							<div className="tw-pt-2">
-								<div className="tw-text-eemts-muted eemts-ui-small tw-mb-1">
+								<div className="tw-text-eemts-muted-text eemts-ui-small tw-mb-1">
 									{isWs ? 'Notes / Reason' : 'Halt / No-Continue Reason'}
 								</div>
 								<div className="eemts-ui-small tw-text-eemts-text">{reasonText}</div>
@@ -277,7 +276,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 						<div className="tw-p-4 tw-rounded-eemts-pill tw-mb-4 eemts-drawer-subcard">
 							<div className="eemts-section-eyebrow tw-mb-1">TEACHER / LOCAL COORDINATOR</div>
 							<div className="tw-font-semibold tw-text-eemts-text">{String(row.coordName || 'Coordinator')}</div>
-							<div className="eemts-ui-small tw-text-eemts-muted">
+							<div className="eemts-ui-small tw-text-eemts-muted-text">
 								{[row.coordPhone, row.coordEmail].filter(Boolean).map(String).join(' · ')}
 							</div>
 						</div>
@@ -404,7 +403,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 								<div key={pn} className="tw-p-4 tw-rounded-eemts-pill eemts-drawer-subcard tw-flex tw-justify-between tw-items-center">
 									<div>
 										<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{pn}</div>
-										<div className="tw-text-eemts-muted" style={{ fontSize: '0.72rem' }}>
+										<div className="tw-text-eemts-muted-text tw-text-fs-xs">
 											{`${stObj.count.toLocaleString()} record(s) in active window`}
 										</div>
 									</div>
@@ -412,19 +411,19 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 								</div>
 							))
 						) : (
-							<div className="eemts-ui-small tw-text-eemts-muted">No records in selected filter window.</div>
+							<div className="eemts-ui-small tw-text-eemts-muted-text">No records in selected filter window.</div>
 						)}
 					</div>
 					<div className="eemts-section-eyebrow tw-mb-2">RECENT RECORDS (CLICK TO INSPECT TIER 3)</div>
 					<div className="tw-flex tw-flex-col tw-gap-2">
-						{recentList.length ? recentList : <div className="eemts-ui-small tw-text-eemts-muted">No matching records.</div>}
+						{recentList.length ? recentList : <div className="eemts-ui-small tw-text-eemts-muted-text">No matching records.</div>}
 					</div>
 				</>
 			);
 			const targetPane = k === 'ws' || k === 'ldr' ? 'workshops' : 'implementations';
 			footer = (
 				<>
-					<span className="eemts-ui-small tw-text-eemts-muted">4-Tier Drill-Down</span>
+					<span className="eemts-ui-small tw-text-eemts-muted-text">4-Tier Drill-Down</span>
 					<Button
 						variant="primary"
 						size="sm"
@@ -449,10 +448,10 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 				body = (
 					<>
 						<div className="tw-p-4 tw-rounded-eemts-pill tw-mb-4 eemts-drawer-subcard">
-							<div className="tw-font-bold eemts-ui-small tw-text-eemts-text tw-mb-1">
+							<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-mb-1">
 								{`Trained Churches Awaiting Class Launch (${awaiting.length})`}
 							</div>
-							<div className="eemts-ui-small tw-text-eemts-muted">
+							<div className="eemts-ui-small tw-text-eemts-muted-text">
 								Churches represented at a completed workshop that have not yet started an implementation semester.
 							</div>
 						</div>
@@ -462,7 +461,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 									<div key={`${ch.name || ''}-${idx}`} className="tw-p-4 tw-rounded-eemts-pill eemts-drawer-subcard tw-flex tw-justify-between tw-items-center tw-gap-2">
 										<div>
 											<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{ch.name || ''}</div>
-											<div className="tw-text-eemts-muted" style={{ fontSize: '0.72rem' }}>
+											<div className="tw-text-eemts-muted-text tw-text-fs-xs">
 												{[
 													ch.nation_name || '',
 													ch.city_town || '',
@@ -485,7 +484,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 									</div>
 								))
 							) : (
-								<div className="eemts-ui-small tw-text-eemts-muted">All tracked churches have launched implementations!</div>
+								<div className="eemts-ui-small tw-text-eemts-muted-text">All tracked churches have launched implementations!</div>
 							)}
 						</div>
 						<div className="eemts-section-eyebrow tw-mb-2">{`ACTIVE CHURCH IMPLEMENTATIONS (${activeImpls.length})`}</div>
@@ -500,7 +499,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 									/>
 								))
 							) : (
-								<div className="eemts-ui-small tw-text-eemts-muted">No active implementations yet.</div>
+								<div className="eemts-ui-small tw-text-eemts-muted-text">No active implementations yet.</div>
 							)}
 						</div>
 					</>
@@ -550,7 +549,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 									);
 								})
 							) : (
-								<div className="eemts-ui-small tw-text-eemts-muted">No graduated classes in selected period.</div>
+								<div className="eemts-ui-small tw-text-eemts-muted-text">No graduated classes in selected period.</div>
 							)}
 						</div>
 					</>
@@ -576,7 +575,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 									/>
 								))
 							) : (
-								<div className="eemts-ui-small tw-text-eemts-muted">No halted or non-continuing classes!</div>
+								<div className="eemts-ui-small tw-text-eemts-muted-text">No halted or non-continuing classes!</div>
 							)}
 						</div>
 						<div className="eemts-section-eyebrow tw-mb-2">{`CONTINUING TO NEXT SEMESTER (${contYes.length})`}</div>
@@ -593,7 +592,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 									/>
 								))
 							) : (
-								<div className="eemts-ui-small tw-text-eemts-muted">No continuing classes logged yet.</div>
+								<div className="eemts-ui-small tw-text-eemts-muted-text">No continuing classes logged yet.</div>
 							)}
 						</div>
 					</>
@@ -619,7 +618,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 									/>
 								))
 							) : (
-								<div className="eemts-ui-small tw-text-eemts-muted">No graduated classes in this filter window.</div>
+								<div className="eemts-ui-small tw-text-eemts-muted-text">No graduated classes in this filter window.</div>
 							)}
 						</div>
 					</>
@@ -627,7 +626,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 			}
 			footer = (
 				<>
-					<span className="eemts-ui-small tw-text-eemts-muted">Click any item for Tier 3 Inspection</span>
+					<span className="eemts-ui-small tw-text-eemts-muted-text">Click any item for Tier 3 Inspection</span>
 					<Button variant="outline" size="sm" onClick={onClose}>
 						{tr('Close')}
 					</Button>
@@ -650,13 +649,13 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 							/>
 						))
 					) : (
-						<div className="eemts-ui-small tw-text-eemts-muted">No classes with this status.</div>
+						<div className="eemts-ui-small tw-text-eemts-muted-text">No classes with this status.</div>
 					)}
 				</div>
 			);
 			footer = (
 				<>
-					<span className="eemts-ui-small tw-text-eemts-muted">Filtered from Lifecycle Chart</span>
+					<span className="eemts-ui-small tw-text-eemts-muted-text">Filtered from Lifecycle Chart</span>
 					<Button
 						variant="primary"
 						size="sm"
@@ -702,7 +701,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 								/>
 							))
 						) : (
-							<div className="eemts-ui-small tw-text-eemts-muted">No completed workshops in this month.</div>
+							<div className="eemts-ui-small tw-text-eemts-muted-text">No completed workshops in this month.</div>
 						)}
 					</div>
 					<div className="eemts-section-eyebrow tw-mb-2">{`IMPLEMENTATIONS IN ${mLbl.toUpperCase()} (${mImpl.length})`}</div>
@@ -717,14 +716,14 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 								/>
 							))
 						) : (
-							<div className="eemts-ui-small tw-text-eemts-muted">No implementations in this month.</div>
+							<div className="eemts-ui-small tw-text-eemts-muted-text">No implementations in this month.</div>
 						)}
 					</div>
 				</>
 			);
 			footer = (
 				<>
-					<span className="eemts-ui-small tw-text-eemts-muted">Click any item to inspect</span>
+					<span className="eemts-ui-small tw-text-eemts-muted-text">Click any item to inspect</span>
 					<Button variant="outline" size="sm" onClick={onClose}>
 						{tr('Close')}
 					</Button>
@@ -776,7 +775,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 			);
 			footer = (
 				<>
-					<span className="eemts-ui-small tw-text-eemts-muted">Contributor Drill-Down</span>
+					<span className="eemts-ui-small tw-text-eemts-muted-text">Contributor Drill-Down</span>
 					<Button
 						variant="primary"
 						size="sm"
@@ -843,7 +842,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 								/>
 							))
 						) : (
-							<div className="eemts-ui-small tw-text-eemts-muted">No workshops scheduled for this program yet.</div>
+							<div className="eemts-ui-small tw-text-eemts-muted-text">No workshops scheduled for this program yet.</div>
 						)}
 					</div>
 				</>
@@ -897,7 +896,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 								/>
 							))
 						) : (
-							<div className="eemts-ui-small tw-text-eemts-muted">100% of completed events have stories!</div>
+							<div className="eemts-ui-small tw-text-eemts-muted-text">100% of completed events have stories!</div>
 						)}
 					</div>
 					<div className="eemts-section-eyebrow tw-mb-2">{`SUBMITTED STORIES (${covered.length})`}</div>
@@ -914,14 +913,14 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 								/>
 							))
 						) : (
-							<div className="eemts-ui-small tw-text-eemts-muted">No stories submitted yet.</div>
+							<div className="eemts-ui-small tw-text-eemts-muted-text">No stories submitted yet.</div>
 						)}
 					</div>
 				</>
 			);
 			footer = (
 				<>
-					<span className="eemts-ui-small tw-text-eemts-muted">Click any event to view or add stories</span>
+					<span className="eemts-ui-small tw-text-eemts-muted-text">Click any event to view or add stories</span>
 					<Button variant="outline" size="sm" onClick={onClose}>
 						{tr('Close')}
 					</Button>

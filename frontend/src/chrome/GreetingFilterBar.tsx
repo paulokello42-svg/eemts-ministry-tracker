@@ -488,7 +488,7 @@ export function GreetingFilterBar() {
 									setDomTick((t) => t + 1);
 								}}
 							/>
-							<span className="tw-text-eemts-muted eemts-ui-small">–</span>
+							<span className="tw-text-eemts-muted-text eemts-ui-small">–</span>
 							<input
 								type="date"
 								className="eemts-fp-date"

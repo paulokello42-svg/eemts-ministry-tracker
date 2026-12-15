@@ -316,7 +316,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 							'status',
 							'Status *',
 							'tw-col-span-12 md:tw-col-span-4',
-							<select {...ctl('status', 'eemts-ui-control eemts-ui-select tw-font-bold')}>
+							<select {...ctl('status', 'eemts-ui-control eemts-ui-select tw-font-semibold')}>
 								{IMPLEMENTATION_STATUSES.map((s) => (
 									<option key={s} value={s}>
 										{s}
@@ -347,7 +347,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 										Warning: Manually entered issued quantity ({Number(values.abIssued || 0).toLocaleString()}) exceeds available national stock ({hint.available.toLocaleString()} {hint.material}).
 									</div>
 								) : (
-									<div className="eemts-ui-small tw-text-eemts-muted">
+									<div className="eemts-ui-small tw-text-eemts-muted-text">
 										Available national stock: <strong className="eemts-tabular">{hint.available.toLocaleString()}</strong> {hint.material}
 									</div>
 								)}
@@ -370,7 +370,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 									).map(([val, text]) => (
 										<div key={val} className="eemts-ui-choice">
 											<input className="eemts-ui-radio" type="radio" id={id(`cont-${val}`)} name={id('continuing')} checked={values.continuing === val} aria-invalid={Boolean(errors.continuing)} onChange={() => set('continuing', val)} />
-											<label className="eemts-ui-small tw-font-bold" htmlFor={id(`cont-${val}`)}>
+											<label className="eemts-ui-small tw-font-semibold" htmlFor={id(`cont-${val}`)}>
 												{text}
 											</label>
 										</div>
@@ -395,7 +395,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 
 					{grad.graduated ? (
 						<section className="eemts-card tw-p-4 tw-mt-4" aria-labelledby={id('story-h')}>
-							<h6 id={id('story-h')} className="tw-font-bold eemts-text-blue tw-mb-2">
+							<h6 id={id('story-h')} className="tw-font-semibold eemts-text-blue tw-mb-2">
 								EE Story Studio — Required Story Before Graduation <span className="eemts-rx-danger-text">*</span>
 							</h6>
 							<StoryFields recordType="implementation" category={category} existingCount={existingStories} draft={story} onChange={changeStory} errors={storyErrors} />

@@ -162,13 +162,13 @@ export function StoryFields({
 			<div className="tw-grid tw-grid-cols-12 tw-gap-2 tw-mb-2">
 				<div className="tw-col-span-12 md:tw-col-span-6">
 					<label className="eemts-ui-label tw-mb-1" htmlFor={`${uid}-title`}>
-						Story Headline <span className="tw-text-eemts-muted tw-font-normal">(Optional)</span>
+						Story Headline <span className="tw-text-eemts-muted-text tw-font-normal">(Optional)</span>
 					</label>
 					<input id={`${uid}-title`} type="text" className="eemts-ui-control eemts-studio-input" placeholder="Short memorable headline..." value={draft.title} onChange={(e) => set({ title: e.target.value })} />
 				</div>
 				<div className="tw-col-span-12 md:tw-col-span-6">
 					<label className="eemts-ui-label tw-mb-1" htmlFor={`${uid}-quote`}>
-						Direct Pull-Quote <span className="tw-text-eemts-muted tw-font-normal">(Optional)</span>
+						Direct Pull-Quote <span className="tw-text-eemts-muted-text tw-font-normal">(Optional)</span>
 					</label>
 					<input id={`${uid}-quote`} type="text" className="eemts-ui-control eemts-studio-input" placeholder="Exact memorable sentence spoken..." value={draft.quote} onChange={(e) => set({ quote: e.target.value })} />
 				</div>
@@ -188,7 +188,7 @@ export function StoryFields({
 					</div>
 					{showExample ? (
 						<div className="eemts-example-drawer tw-mb-2">
-							<div className="eemts-ui-small tw-font-bold eemts-text-blue tw-mb-2">How to bring a “{arch.title}” story to life:</div>
+							<div className="eemts-ui-small tw-font-semibold eemts-text-blue tw-mb-2">How to bring a “{arch.title}” story to life:</div>
 							<div className="eemts-ex-dry tw-mb-2">
 								<span className="eemts-coach-badge-avoid">DRY REPORT</span> <span>{arch.dryExample}</span>
 							</div>
@@ -293,7 +293,7 @@ export function StoryFields({
 						aria-describedby={errors.media ? `${uid}-media-err` : undefined}
 						onChange={(e) => set({ videos: Array.from(e.target.files ?? []) })}
 					/>
-					<div className="eemts-ui-small tw-text-eemts-muted tw-mt-1">
+					<div className="eemts-ui-small tw-text-eemts-muted-text tw-mt-1">
 						{draft.videos.length ? `${draft.videos.length} video(s) selected (${(draft.videos.reduce((s, f) => s + (f.size || 0), 0) / (1024 * 1024)).toFixed(2)} MB)` : 'Separate optional video field (max 40MB total)'}
 					</div>
 					<FieldError id={`${uid}-media-err`} msg={errors.media} />
@@ -306,10 +306,10 @@ export function StoryFields({
 				aria-describedby={errors.consent ? `${uid}-consent-err` : undefined}
 				aria-invalid={Boolean(errors.consent)}
 			>
-				<div id={`${uid}-consent-h`} className="tw-font-bold eemts-ui-small tw-text-eemts-text tw-mb-1">
+				<div id={`${uid}-consent-h`} className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-mb-1">
 					Photo, Video &amp; Name Permission / Child Safeguarding <span className="eemts-rx-danger-text">*</span>
 				</div>
-				<div className="eemts-ui-small tw-text-eemts-muted tw-mb-2">Is there permission to share the photo/video and/or name of the person(s) featured (including parent/guardian consent if a child is pictured)?</div>
+				<div className="eemts-ui-small tw-text-eemts-muted-text tw-mb-2">Is there permission to share the photo/video and/or name of the person(s) featured (including parent/guardian consent if a child is pictured)?</div>
 				<div className="tw-flex tw-flex-wrap tw-gap-2">
 					{CONSENTS.map((c) => (
 						<label key={c.value} className="eemts-inline-consent-pill">

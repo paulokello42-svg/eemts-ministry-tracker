@@ -189,7 +189,7 @@ export function CommandSearchModal({ open, onClose }: { open: boolean; onClose: 
 			open={open}
 			onClose={onClose}
 			title={tr('Search EEMTS')}
-			footer={<span className="eemts-ui-small tw-text-eemts-muted">{tr('Use ↑/↓ to navigate, Enter to open')}</span>}
+			footer={<span className="eemts-ui-small tw-text-eemts-muted-text">{tr('Use ↑/↓ to navigate, Enter to open')}</span>}
 		>
 			<SearchField
 				size="lg"
@@ -212,7 +212,7 @@ export function CommandSearchModal({ open, onClose }: { open: boolean; onClose: 
 
 			<div id={listboxId} role="listbox" aria-label={tr('Search results')} style={{ maxHeight: 360, overflowY: 'auto' }}>
 				{items.length === 0 ? (
-					<div className="tw-p-6 tw-text-center tw-text-eemts-muted eemts-ui-small" role="presentation">
+					<div className="tw-p-6 tw-text-center tw-text-eemts-muted-text eemts-ui-small" role="presentation">
 						{tr('No matching nations, regions, records, or programs.')}
 					</div>
 				) : (
@@ -232,7 +232,7 @@ export function CommandSearchModal({ open, onClose }: { open: boolean; onClose: 
 							>
 								<div className="tw-text-start tw-min-w-0">
 									<div className="tw-font-semibold tw-text-eemts-text eemts-ui-small tw-truncate">{it.title}</div>
-									<div className="tw-text-eemts-muted tw-truncate" style={{ fontSize: '0.74rem' }}>
+									<div className="tw-text-eemts-muted-text tw-truncate tw-text-fs-xs">
 										{it.sub}
 									</div>
 								</div>

@@ -176,7 +176,7 @@ export function ManageProgramsModal({ open, onClose }: { open: boolean; onClose:
 										/>
 										<div className="tw-min-w-0">
 											<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-truncate">{String(p.name || '')}</div>
-											<div className="tw-text-eemts-muted" style={{ fontSize: '0.72rem' }}>
+											<div className="tw-text-eemts-muted-text tw-text-fs-xs">
 												{String(p.category || '').toUpperCase()}
 											</div>
 										</div>

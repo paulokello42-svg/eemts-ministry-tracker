@@ -101,10 +101,11 @@ EEMTS follows a calm, high-trust, executive light-first aesthetic grounded in Ev
   * `--ee-danger: #c22026`
   * `--ee-bg: #f3f5f7` | `--ee-surface: #ffffff` | `--ee-border: #e4e8ec` | `--ee-text: #231f20` | `--ee-muted: #7b858b`
 * **Font Thickness & Hierarchy (`Open Sans`):**
-  * `700`: Hero greeting title, KPI headline numbers, primary auth headings.
+  * `700`: Hero greeting title, KPI headline numbers, primary auth headings, the EEMTS wordmark. Nothing heavier; `frontend/tests/typography.test.ts` lists the selectors allowed 700.
   * `600`: Section/card titles, active tabs, buttons, pill labels.
   * `500`: Secondary labels and table headers.
   * `400`: Body copy and narrative stories.
+* **Type scale (6.10.x):** font sizes come only from `--ee-fs-xs` (12px) … `--ee-fs-2xl` (28px) and `--ee-fs-display` (40px), or `tw-text-fs-*` in React; never a raw rem/px size, an inline `fontSize`, `tw-text-[…]`, or text under 12px. Secondary text uses `--ee-muted-text` / `tw-text-eemts-muted-text` (`--ee-muted` is for icons, borders and focus only). Letter-spacing only through `--ee-tracking-tight|snug|caps`, no italics. Steps and uses: `BRAND_TOKENS.md` §3.
 * **Control Dimensions:** Standardize inputs, selects, and search wrappers to `height: 38px` (`12px` border radius).
 
 ### B. Strict Universal Prohibitions (Never Violate)

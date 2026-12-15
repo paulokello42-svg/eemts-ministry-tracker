@@ -24,7 +24,7 @@ export function HealthGlossaryModal({ open, onClose }: { open: boolean; onClose:
 						<span className="eemts-glossary-num">1</span>
 						<strong className="tw-text-eemts-text">{tr('Church Activation Rate & Launch Velocity')}</strong>
 					</div>
-					<p className="eemts-ui-small tw-text-eemts-muted tw-mb-0">
+					<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-0">
 						Measures how many trained churches launch an implementation (
 						<span className="eemts-formula-pill">Unique Implementing Churches &divide; Total Churches Trained</span>
 						). <strong>Avg. Days to Launch</strong> tracks turnaround speed from a completed workshop to class launch.
@@ -36,7 +36,7 @@ export function HealthGlossaryModal({ open, onClose }: { open: boolean; onClose:
 						<span className="eemts-glossary-num">2</span>
 						<strong className="tw-text-eemts-text">{tr('Audience Discipleship Rate')}</strong>
 					</div>
-					<p className="eemts-ui-small tw-text-eemts-muted tw-mb-0">
+					<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-0">
 						Measures completion and retention across the active program&apos;s audience category (
 						<span className="eemts-formula-pill">Total Graduated &divide; Total Enrolled / Target</span> across graduated classes).
 					</p>
@@ -47,7 +47,7 @@ export function HealthGlossaryModal({ open, onClose }: { open: boolean; onClose:
 						<span className="eemts-glossary-num">3</span>
 						<strong className="tw-text-eemts-text">{tr('Church Retention Rate & Primary Obstacle Classifier')}</strong>
 					</div>
-					<p className="eemts-ui-small tw-text-eemts-muted tw-mb-0">
+					<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-0">
 						Tracks systemic adoption—the percentage of graduated churches continuing into a subsequent semester, classifying halt reasons into Materials, Leadership Availability, Funding, or School Calendar.
 					</p>
 				</div>
@@ -57,7 +57,7 @@ export function HealthGlossaryModal({ open, onClose }: { open: boolean; onClose:
 						<span className="eemts-glossary-num">4</span>
 						<strong className="tw-text-eemts-text">{tr('Leader Multiplier (ROI) & Material Efficiency Ratio')}</strong>
 					</div>
-					<p className="eemts-ui-small tw-text-eemts-muted tw-mb-0">
+					<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-0">
 						<strong>Leader Multiplier</strong> tracks graduates produced per trained leader (
 						<span className="eemts-formula-pill">Graduated &divide; Leaders Trained</span>).{' '}
 						<strong>Material Efficiency</strong> compares implementation materials issued against participants reached (benchmark{' '}
@@ -70,7 +70,7 @@ export function HealthGlossaryModal({ open, onClose }: { open: boolean; onClose:
 						<span className="eemts-glossary-num">5</span>
 						<strong className="tw-text-eemts-text">{tr('Top 10 Composite Performance Index')}</strong>
 					</div>
-					<p className="eemts-ui-small tw-text-eemts-muted tw-mb-0">
+					<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-0">
 						Nations with at least <strong>1 completed workshop</strong> qualify.{' '}
 						<span className="eemts-formula-pill">
 							(Implementing &times; 100) + (Ongoing &times; 10) + (Graduated &times; 5) + (Workshops &times; 1) &minus; (Overdue &times; 50)

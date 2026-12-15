@@ -173,7 +173,7 @@ export function StrategicPlanCard() {
 												<span className="tw-font-semibold tw-text-eemts-text tw-truncate tw-pe-1">{p.programName}</span>
 												<span className="tw-font-semibold eemts-text-blue tw-shrink-0">{`${pct}%`}</span>
 											</div>
-											<div className="eemts-card-sub" style={{ fontSize: '0.72rem' }}>
+											<div className="eemts-card-sub tw-text-fs-xs">
 												{`${Number(p.completed) || 0} / ${Number(p.target) || 0} events`}
 											</div>
 											<div className="eemts-sp-bar-track">

@@ -442,6 +442,21 @@ describe('AnalyticsScreen', () => {
 		expect(FakeChart.instances.every((c) => c.destroyed)).toBe(true);
 	});
 
+	it('redraws each chart once the web font has loaded', async () => {
+		let release: () => void = () => {};
+		const ready = new Promise<void>((resolve) => { release = resolve; });
+		Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loading', ready } });
+		try {
+			mount();
+			expect(FakeChart.instances).toHaveLength(4);
+			expect(FakeChart.instances.every((c) => c.updates.length === 0)).toBe(true);
+			release();
+			await vi.waitFor(() => expect(FakeChart.instances.every((c) => c.updates.includes('none'))).toBe(true));
+		} finally {
+			delete (document as { fonts?: unknown }).fonts;
+		}
+	});
+
 	it('never animates the charts under reduced motion', () => {
 		const original = window.matchMedia;
 		window.matchMedia = ((q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;

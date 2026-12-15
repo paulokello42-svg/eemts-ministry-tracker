@@ -3,6 +3,7 @@
  * assets/js/analytics.js. Colours come from palette.ts. Chart.js itself is the global loaded from the CDN by portal-shell.php.
  */
 import { tr } from '../../i18n';
+import { FONT_STACK } from '../../ui/font';
 import type { DrilldownSpec } from '../../legacy';
 import { LIFECYCLE_STATUSES, type AnalyticsModel } from './model';
 import { chartPalette, type ChartPalette } from './palette';
@@ -21,7 +22,7 @@ export function chartTheme(isDark: boolean): ChartTheme {
 	return {
 		isDark,
 		palette: chartPalette(isDark),
-		tick: isDark ? '#94a3b8' : '#7b858b',
+		tick: isDark ? '#94a3b8' : '#5f686d',
 		grid: isDark ? 'rgba(148, 163, 184, 0.14)' : '#eef1f4',
 		tipBg: isDark ? '#131c31' : '#ffffff',
 		tipTxt: isDark ? '#f1f5f9' : '#231f20',
@@ -38,7 +39,7 @@ type Config = Record<string, unknown>;
 type ClickElems = Array<{ index: number }>;
 type Drill = (spec: DrilldownSpec) => void;
 
-const legendFont = { family: 'Open Sans', size: 11 };
+const legendFont = { family: FONT_STACK, size: 12 };
 
 /** Draws the total in the middle of the lifecycle doughnut (analytics.js centerTextPlugin). */
 export const centerTextPlugin = {
@@ -58,11 +59,11 @@ export const centerTextPlugin = {
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'middle';
 		ctx.fillStyle = opts.color || '#231f20';
-		ctx.font = '700 21px "Open Sans"';
+		ctx.font = `700 22px ${FONT_STACK}`;
 		ctx.fillText(opts.text, cx, cy - 7);
 		if (opts.sub) {
-			ctx.fillStyle = opts.subColor || '#7b858b';
-			ctx.font = '500 11px "Open Sans"';
+			ctx.fillStyle = opts.subColor || '#5f686d';
+			ctx.font = `500 12px ${FONT_STACK}`;
 			ctx.fillText(opts.sub, cx, cy + 13);
 		}
 		ctx.restore();

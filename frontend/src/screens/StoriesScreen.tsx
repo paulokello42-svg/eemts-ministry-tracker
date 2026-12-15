@@ -67,7 +67,7 @@ function StoryCover({ story, index, loaded, onLoad }: { story: GovernanceStory; 
 			<button type="button" className="eemts-gov-story-img eemts-deferred-media-box tw-border-0 tw-w-full" onClick={onLoad}>
 				<Icon name={video ? 'play' : 'image'} className="eemts-icon-md eemts-text-blue tw-mb-1" />
 				<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text">{video ? 'Tap to load video' : 'Tap to load photo'}</span>
-				<span className="tw-text-eemts-muted" style={{ fontSize: '0.7rem' }}>Low-Data Mode active</span>
+				<span className="tw-text-eemts-muted-text tw-text-fs-xs">Low-Data Mode active</span>
 			</button>
 		);
 	}
@@ -99,7 +99,7 @@ const StoryCard = memo(function StoryCard({ story, index, scope, onKind, onStar,
 							<button type="button" className={`${type.cls} tw-border-0`} onClick={() => onKind(story.recordType === 'workshop' ? 'workshop' : 'implementation')}>
 								{type.label}
 							</button>
-							{date && <span className="eemts-ui-small tw-text-eemts-muted eemts-tabular tw-ms-1">{date}</span>}
+							{date && <span className="eemts-ui-small tw-text-eemts-muted-text eemts-tabular tw-ms-1">{date}</span>}
 						</div>
 						{scope.canEdit ? (
 							<button
@@ -133,7 +133,7 @@ const StoryCard = memo(function StoryCard({ story, index, scope, onKind, onStar,
 						<span>{story.programName}</span> · <span className="eemts-tabular">{story.recordCode}</span>
 					</div>
 					{story.submittedBy && (
-						<div className="eemts-ui-small tw-text-eemts-muted tw-mb-2 tw-flex tw-items-center tw-gap-1">
+						<div className="eemts-ui-small tw-text-eemts-muted-text tw-mb-2 tw-flex tw-items-center tw-gap-1">
 							<Icon name="user" className="eemts-icon-xs" />
 							<span>{`By ${story.submittedBy}`}</span>
 						</div>

@@ -73,7 +73,7 @@ export function RecoveryPanel({ title, message }: RecoveryPanelProps) {
 	return (
 		<div className="eemts-card eemts-recovery-panel tw-p-4 md:tw-p-6 tw-mb-4" role="alert" data-eemts-recovery="">
 			<h2 className="tw-text-base tw-font-semibold tw-text-eemts-text tw-mb-2">{title}</h2>
-			<p className="tw-text-sm tw-text-eemts-muted tw-mb-3">
+			<p className="tw-text-sm tw-text-eemts-muted-text tw-mb-3">
 				{message ??
 					(offline
 						? 'You are offline and part of the portal is not saved on this device. Reconnect, then reload.'

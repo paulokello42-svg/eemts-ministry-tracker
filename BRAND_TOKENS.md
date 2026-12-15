@@ -47,7 +47,8 @@ If a value here and the CSS ever disagree, the CSS is what ships. Update this fi
 | `eemts-border` | `--ee-border` | `#e4e8ec` | `#253452` |
 | `eemts-border-strong` | none | `#c7c8ca` | `#253452` (button and pill-input border) |
 | `eemts-text` | `--ee-text` | `#231f20` | `#f1f5f9` |
-| `eemts-muted` | `--ee-muted` | `#7b858b` | `#94a3b8` (also placeholders in dark mode) |
+| `eemts-muted` | `--ee-muted` | `#7b858b` | `#94a3b8` (also placeholders in dark mode). Icons, borders and the focus ring only, not text: 3.77:1 on white. |
+| `eemts-muted-text` | `--ee-muted-text` | `#5f686d` | `#94a3b8`. All secondary text (sub-titles, captions, table sub-lines, chart axes): 5.69:1 on white, 5.21:1 on `#f3f5f7`. |
 
 ### Dark theme brand values
 
@@ -141,13 +142,29 @@ React form fields and alerts (`frontend/src/ui/`, matching the portal's modal fi
 
 ## 3. Typography
 
-- **Family:** Open Sans, loaded from Google Fonts with weights 400, 500, 600, 700 and 800 (`--ee-font-sans`).
-- **700:** hero greeting, KPI numbers, auth headings, badges.
-- **600:** card and section titles, active tabs, buttons, pill labels.
+- **Family:** Open Sans, loaded from Google Fonts with weights 400, 500, 600 and 700 in use (800 is loaded but retired) (`--ee-font-sans`).
+- **Fallback:** `--ee-font-sans` is `'Open Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif`; text drawn outside CSS (Chart.js, inline SVG) uses the same stack from `frontend/src/ui/font.ts` (`FONT_STACK`). Never name Open Sans alone (`frontend/tests/typography.test.ts`).
+- **Size scale:** every fixed font size is one of eight steps, as `--ee-fs-*` variables (portal and admin) and `tw-text-fs-*` utilities (size only, no line height). Nothing smaller than 12px; fluid `clamp()` sizes are allowed only for display text (the welcome screen headline and the Identity Wall quote).
+
+| Step | Size | Typical use |
+|---|---|---|
+| `--ee-fs-xs` | 12px (`0.75rem`) | Eyebrows, badges, pills, table sub-lines, captions |
+| `--ee-fs-sm` | 13px (`0.8125rem`) | Secondary text, card sub-titles, labels |
+| `--ee-fs-md` | 14px (`0.875rem`) | Body text in cards, tables and forms |
+| `--ee-fs-base` | 16px (`1rem`) | Card titles, inputs, the wordmark |
+| `--ee-fs-lg` | 18px (`1.125rem`) | Section and modal titles |
+| `--ee-fs-xl` | 22px (`1.375rem`) | Page titles, mid-size numbers (Tailwind `text-xl`) |
+| `--ee-fs-2xl` | 28px (`1.75rem`) | KPI numbers, sign-in heading (Tailwind `text-2xl`) |
+| `--ee-fs-display` | 40px (`2.5rem`) | Decorative display (the Identity Wall quote mark) |
+
+- **700:** headline and KPI numbers, the greeting, sign-in headings, the PIN digits, and the `EEMTS` wordmarks (`.eemts-brand-name`, `.eemts-auth-brand-text`). Nothing is heavier than 700.
+- **600:** card, section, modal and page titles, active tabs, buttons, pills, badges, eyebrows, initials and step numbers.
 - **500:** secondary labels, table headers.
 - **400:** body copy and stories.
-- **800:** the `EEMTS` wordmark only (`.eemts-brand-name`, `1.05rem`, `letter-spacing -0.02em`, EEI Blue).
-- **Card title:** `1rem`, 600, `letter-spacing -0.015em`.
+- **Letter-spacing:** three tokens only. `--ee-tracking-tight` (−0.02em) for titles and numbers at 22px and up and the wordmarks; `--ee-tracking-snug` (−0.01em) for 16–18px titles; `--ee-tracking-caps` (+0.06em) for uppercase labels and eyebrows. Everything else uses the font's own spacing. Only the PIN digits keep a wider, functional spacing.
+- **Line breaks:** titles use `text-wrap: balance` and body text `text-wrap: pretty` (`frontend/src/styles.css`), so no title ends on a single short word and no paragraph ends on a lone word.
+- **No italics:** Open Sans italic is not loaded, so never set `font-style: italic` or `tw-italic` (the browser would slant the upright letters).
+- **Card title:** `--ee-fs-base`, 600, `--ee-tracking-snug`.
 - **Numbers** use tabular figures (`font-variant-numeric: tabular-nums`).
 
 ## 4. Shape, elevation and motion

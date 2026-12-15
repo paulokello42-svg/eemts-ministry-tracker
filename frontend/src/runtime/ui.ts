@@ -264,7 +264,7 @@ export function createUiRuntime(): UiRuntime {
 
 	function renderNationBadge(nationName: string, extraClass = ''): string {
 		const n = String(nationName || '').trim();
-		if (!n) return '<span class="tw-text-eemts-muted tw-text-sm">—</span>';
+		if (!n) return '<span class="tw-text-eemts-muted-text tw-text-sm">—</span>';
 		const iso2 = getNationIso2(n);
 		const cls = extraClass ? `eemts-nation-badge ${escapeHtml(extraClass)}` : 'eemts-nation-badge';
 		const flagHtml = renderFlagImg(iso2, n, 'eemts-nation-flag-img');
@@ -352,8 +352,16 @@ export function createUiRuntime(): UiRuntime {
 	}
 
 	function toast(message: string, type = 'primary', durationMs = 4500, opts: ToastOptions | null = null): void {
-		const container = document.getElementById('eemts-toast-container');
-		if (!container) return;
+		// The shell lost its static host in the slimmed portal-shell.php, so create it on first use
+		// (styled by #eemts-toast-container in eemts-portal.css); without it every toast was dropped.
+		let container = document.getElementById('eemts-toast-container');
+		if (!container) {
+			if (!document.body) return;
+			container = document.createElement('div');
+			container.id = 'eemts-toast-container';
+			container.className = 'eemts-toast-host';
+			document.body.appendChild(container);
+		}
 
 		const dedupeKey = opts?.dedupeKey ? String(opts.dedupeKey) : '';
 		if (dedupeKey) {

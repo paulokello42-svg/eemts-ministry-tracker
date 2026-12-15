@@ -239,10 +239,10 @@ export function Pagination({ total, page, pageSize, onPage }: { total: number; p
 	return (
 		<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mt-4 eemts-ui-small">
 			{total <= pageSize ? (
-				<span className="tw-text-eemts-muted">{`Showing ${total} record(s)`}</span>
+				<span className="tw-text-eemts-muted-text">{`Showing ${total} record(s)`}</span>
 			) : (
 				<>
-					<span className="tw-text-eemts-muted">
+					<span className="tw-text-eemts-muted-text">
 						Showing <strong>{`${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`}</strong> of <strong>{total}</strong>
 					</span>
 					<div className="eemts-ui-btn-group">
@@ -279,7 +279,7 @@ export function EmptyRow({
 }) {
 	return (
 		<tr>
-			<td colSpan={colSpan} className="tw-text-center tw-text-eemts-muted tw-py-6">
+			<td colSpan={colSpan} className="tw-text-center tw-text-eemts-muted-text tw-py-6">
 				<div className="tw-mb-2">{hasFilters ? label : (emptyLabel ?? label)}</div>
 				{hasFilters ? (
 					<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" onClick={onClear}>

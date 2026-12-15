@@ -130,7 +130,7 @@ function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: A
 				</div>
 				<div className="tw-col-span-12">
 					<label className="eemts-ui-label eemts-ui-small tw-font-semibold tw-mb-1" htmlFor={`${uid}-roles`} id={`${uid}-roles-lbl`}>
-						Assign Role(s) <span className="tw-text-eemts-muted tw-font-normal tw-hidden md:tw-inline">(Hold Ctrl/Cmd to select multiple)</span>
+						Assign Role(s) <span className="tw-text-eemts-muted-text tw-font-normal tw-hidden md:tw-inline">(Hold Ctrl/Cmd to select multiple)</span>
 					</label>
 					<select
 						multiple
@@ -201,7 +201,7 @@ function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: A
 				</div>
 				{notice && (
 					<div className="tw-col-span-12">
-						<div className={`eemts-ui-small tw-mb-0 ${notice.tone === 'danger' ? 'eemts-rx-danger-text' : 'tw-text-eemts-muted'}`} role={notice.tone === 'danger' ? 'alert' : 'status'}>
+						<div className={`eemts-ui-small tw-mb-0 ${notice.tone === 'danger' ? 'eemts-rx-danger-text' : 'tw-text-eemts-muted-text'}`} role={notice.tone === 'danger' ? 'alert' : 'status'}>
 							{notice.text}
 						</div>
 					</div>
@@ -247,7 +247,7 @@ function UsersTable({ load, onRevoke, onRetry, revoking }: { load: Load<AdminUse
 							<tr key={String(u.id)}>
 								<td>
 									<strong>{u.full_name}</strong>
-									<div className="eemts-ui-small tw-text-eemts-muted">{u.email}</div>
+									<div className="eemts-ui-small tw-text-eemts-muted-text">{u.email}</div>
 								</td>
 								<td>{u.role}</td>
 								<td className="eemts-ui-small">{u.jurisdiction_scope}</td>
@@ -267,7 +267,7 @@ function UsersTable({ load, onRevoke, onRetry, revoking }: { load: Load<AdminUse
 						))
 					) : (
 						<tr>
-							<td colSpan={4} className="tw-text-center tw-text-eemts-muted">
+							<td colSpan={4} className="tw-text-center tw-text-eemts-muted-text">
 								No users added yet.
 							</td>
 						</tr>
@@ -317,7 +317,7 @@ function AuditCard({ load, onRetry }: { load: Load<AuditLog[]>; onRetry: () => v
 							))
 						) : (
 							<tr>
-								<td colSpan={4} className="tw-text-center tw-text-eemts-muted">
+								<td colSpan={4} className="tw-text-center tw-text-eemts-muted-text">
 									No audit events recorded yet.
 								</td>
 							</tr>
@@ -409,7 +409,7 @@ function SystemLogsCard() {
 							))
 						) : (
 							<tr>
-								<td colSpan={5} className="tw-text-center tw-text-eemts-muted tw-py-4">
+								<td colSpan={5} className="tw-text-center tw-text-eemts-muted-text tw-py-4">
 									No EEMTS system log entries found.
 								</td>
 							</tr>
@@ -483,7 +483,7 @@ export function AdminScreen() {
 	if (!allowed) {
 		return (
 			<div className="eemts-card tw-p-4 md:tw-p-6 eemts-rx-admin">
-				<p className="tw-text-eemts-muted tw-mb-0">The admin console is available to administrators and user managers.</p>
+				<p className="tw-text-eemts-muted-text tw-mb-0">The admin console is available to administrators and user managers.</p>
 			</div>
 		);
 	}

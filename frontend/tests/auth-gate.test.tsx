@@ -90,6 +90,8 @@ describe('React AuthGate & ND 3-Step Setup Wizard (#eemts-auth-screen)', () => {
 		fireEvent.change(screen.getByLabelText('Your Email Address'), { target: { value: 'grace@eeworks.org' } });
 		fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 		await waitFor(() => expect(screen.getByText('Welcome back, Grace!')).toBeTruthy());
+		// The address is checked silently: the PIN step never shows it back.
+		expect(document.body.textContent).not.toContain('grace@eeworks.org');
 
 		fireEvent.change(screen.getByLabelText('4-Digit Login PIN'), { target: { value: '1234' } });
 		await waitFor(() => expect(screen.getByLabelText('Authenticator or Backup Code')).toBeTruthy());

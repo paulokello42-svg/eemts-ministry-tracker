@@ -288,7 +288,7 @@ export function createStoriesRuntime(): StoriesRuntime {
 					<div class="eemts-mult-dot" style="background:${val ? colors[idx] : '#c7c8ca'};color:${idx === 3 && val ? '#231f20' : '#ffffff'};">G${idx + 1}</div>
 					<div class="eemts-mult-node-body">
 						<div class="eemts-mult-node-lbl">${esc(lbl)}</div>
-						<div class="eemts-mult-node-txt">${val ? esc(val) : '<span class="tw-text-eemts-muted tw-italic">Waiting for details...</span>'}</div>
+						<div class="eemts-mult-node-txt">${val ? esc(val) : '<span class="tw-text-eemts-muted-text">Waiting for details...</span>'}</div>
 					</div>
 				</div>
 			`;

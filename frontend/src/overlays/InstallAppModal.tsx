@@ -24,7 +24,7 @@ export function InstallAppModal({ spec, onClose }: { spec: EemtsInstallGuideSpec
 				<>
 					<div className="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2 tw-mb-4">
 						<span className="eemts-delta-pill eemts-delta-blue">{`${spec.deviceLabel} • ${spec.browserLabel}`}</span>
-						<span className="eemts-ui-small tw-text-eemts-muted">{tr('Full-screen · Fast · Offline ready')}</span>
+						<span className="eemts-ui-small tw-text-eemts-muted-text">{tr('Full-screen · Fast · Offline ready')}</span>
 					</div>
 
 					{spec.hasNativePrompt && spec.onTriggerNative && (

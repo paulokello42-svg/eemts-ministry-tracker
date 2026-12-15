@@ -121,7 +121,7 @@ const WorldClockControl = memo(function WorldClockControl({ isOpen, onToggle }: 
 			</button>
 			{isOpen && (
 				<div className="eemts-ui-menu is-end is-open eemts-dropdown-menu eemts-clock-menu tw-p-3 tw-mt-2" style={{ minWidth: 255 }}>
-					<div className="eemts-ui-small tw-font-bold eemts-text-blue tw-mb-2 tw-flex tw-items-center tw-gap-1">
+					<div className="eemts-ui-small tw-font-semibold eemts-text-blue tw-mb-2 tw-flex tw-items-center tw-gap-1">
 						<Icon name="globe" />
 						<span>Global EE World Clock</span>
 					</div>
@@ -135,7 +135,7 @@ const WorldClockControl = memo(function WorldClockControl({ isOpen, onToggle }: 
 							}
 							return (
 								<div key={h.tz} className="tw-flex tw-justify-between tw-py-1 tw-border-b tw-border-eemts-border">
-									<span className="tw-text-eemts-muted">{h.label}</span>
+									<span className="tw-text-eemts-muted-text">{h.label}</span>
 									<strong className="tw-text-eemts-text eemts-tabular">{tStr}</strong>
 								</div>
 							);
@@ -479,7 +479,7 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 					{openMenu === 'lang' && (
 						<div className="eemts-ui-menu is-end is-open eemts-dropdown-menu eemts-lang-menu tw-p-0 tw-mt-2">
 							<div className="tw-flex tw-justify-between tw-items-center tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border">
-								<span className="tw-font-bold eemts-ui-small tw-text-eemts-text">{tr('System Language')}</span>
+								<span className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{tr('System Language')}</span>
 								<span className="eemts-ui-badge tw-bg-eemts-primary-soft tw-text-eemts-primary">{shortLang}</span>
 							</div>
 							<div {...langMenu.menuProps} aria-label={tr('System Language')} style={{ maxHeight: 310, overflowY: 'auto' }}>
@@ -494,10 +494,10 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 							className={`eemts-notif-item tw-justify-between tw-items-center${isAct ? ' is-active-lang' : ''}`}
 							onClick={langMenu.select(() => handleSelectLocale(l.code))}
 							>
-											<span className={`eemts-ui-small ${isAct ? 'tw-font-bold eemts-text-blue' : 'tw-font-semibold tw-text-eemts-text'}`}>
+											<span className={`eemts-ui-small ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-font-semibold tw-text-eemts-text'}`}>
 												{l.label}
 											</span>
-											<span className={`tw-text-[0.7rem] ${isAct ? 'tw-font-bold eemts-text-blue' : 'tw-text-eemts-muted'}`}>
+											<span className={`tw-text-fs-xs ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-text-eemts-muted-text'}`}>
 												{isAct ? '✓ Active' : l.code.split('-')[0]?.toUpperCase()}
 											</span>
 										</button>
@@ -564,18 +564,18 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 					{openMenu === 'notif' && (
 						<div {...notifMenu.menuProps} role="group" aria-label={tr('Notifications')} className="eemts-ui-menu is-end is-open eemts-dropdown-menu tw-p-0 tw-mt-2 eemts-notif-menu">
 							<div className="tw-flex tw-justify-between tw-items-center tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border tw-gap-2">
-								<span className="tw-font-bold eemts-ui-small tw-text-eemts-text">{tr('Notifications')}</span>
+								<span className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{tr('Notifications')}</span>
 								<div className="tw-flex tw-items-center tw-gap-2">
 									<span className="eemts-delta-pill eemts-delta-blue eemts-tabular">{activeNotifs.length} pending</span>
 									{activeNotifs.length > 0 && (
-										<Button size="sm" variant="link" className="tw-p-0 tw-no-underline tw-text-[0.74rem]" onClick={handleClearNotifs}>
+										<Button size="sm" variant="link" className="tw-p-0 tw-no-underline tw-text-fs-xs" onClick={handleClearNotifs}>
 											Clear all
 										</Button>
 									)}
 								</div>
 							</div>
 							<div className="tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border tw-flex tw-justify-between tw-items-center tw-bg-eemts-bg">
-								<span className="tw-text-eemts-muted tw-text-[0.72rem]">Quiet Hours (21:00–07:00)</span>
+								<span className="tw-text-eemts-muted-text tw-text-fs-xs">Quiet Hours (21:00–07:00)</span>
 								<input
 									type="checkbox"
 									className="eemts-ui-check tw-m-0"
@@ -586,9 +586,9 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 							</div>
 							<div style={{ maxHeight: 330, overflowY: 'auto' }}>
 								{notifLoading && !activeNotifs.length ? (
-									<div className="tw-p-3 tw-text-center eemts-ui-small tw-text-eemts-muted">Checking notifications...</div>
+									<div className="tw-p-3 tw-text-center eemts-ui-small tw-text-eemts-muted-text">Checking notifications...</div>
 								) : !activeNotifs.length ? (
-									<div className="tw-p-3 tw-text-center eemts-ui-small tw-text-eemts-muted">All caught up! No pending actions right now.</div>
+									<div className="tw-p-3 tw-text-center eemts-ui-small tw-text-eemts-muted-text">All caught up! No pending actions right now.</div>
 								) : (
 									activeNotifs.map((it) => (
 										<button
@@ -600,7 +600,7 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 											<span className={`eemts-notif-dot is-${it.severity || 'info'}`} />
 											<div className="tw-flex-1 tw-text-start">
 												<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{it.title}</div>
-												<div className="tw-text-eemts-muted tw-text-[0.74rem] tw-leading-snug">{it.body}</div>
+												<div className="tw-text-eemts-muted-text tw-text-fs-xs tw-leading-snug">{it.body}</div>
 											</div>
 										</button>
 									))
@@ -623,8 +623,8 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 					{openMenu === 'user' && (
 						<div className="eemts-ui-menu is-end is-open eemts-dropdown-menu eemts-user-menu tw-mt-2">
 						<div className="tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border">
-						<div className="tw-font-bold eemts-ui-small tw-text-eemts-text">{fullName}</div>
-						<div className="tw-text-eemts-muted tw-text-[0.74rem]">{roleLabel}</div>
+						<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{fullName}</div>
+						<div className="tw-text-eemts-muted-text tw-text-fs-xs">{roleLabel}</div>
 						</div>
 						<div className="tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border">
 								{offlineCount > 0 ? (

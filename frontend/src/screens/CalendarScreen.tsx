@@ -113,7 +113,7 @@ function DayCell({ cell, entries, isToday, week, onDay, onEvent }: { cell: GridC
 					>{`${extra} more...`}</button>
 				)}
 				{week && !entries.length && (
-					<div className="tw-text-eemts-muted tw-text-center tw-py-6" style={{ fontSize: '0.74rem' }}>
+					<div className="tw-text-eemts-muted-text tw-text-center tw-py-6 tw-text-fs-xs">
 						—
 					</div>
 				)}
@@ -231,7 +231,7 @@ function AgendaView({
 							<div className="eemts-cal-proportional-track">
 								<div className="eemts-cal-proportional-fill" style={{ width: `${it.barPct}%`, background: it.ev.brandPrimary || '#003595' }} />
 							</div>
-							<span className="eemts-ui-small tw-text-eemts-muted eemts-tabular">{it.durationDays === 1 ? '1 day' : `${it.durationDays} days`}</span>
+							<span className="eemts-ui-small tw-text-eemts-muted-text eemts-tabular">{it.durationDays === 1 ? '1 day' : `${it.durationDays} days`}</span>
 						</div>
 					</div>
 				),

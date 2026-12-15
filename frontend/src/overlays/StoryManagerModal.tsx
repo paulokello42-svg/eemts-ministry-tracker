@@ -80,7 +80,7 @@ function MultiplicationChain({ chain }: { chain: string[] }) {
 				<div key={i} className="tw-inline-flex tw-items-center tw-gap-2">
 					<span className="eemts-badge-green">{`Gen ${i + 1}`}</span>
 					<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text">{step}</span>
-					{i < cleaned.length - 1 && <span className="tw-text-eemts-muted">&rarr;</span>}
+					{i < cleaned.length - 1 && <span className="tw-text-eemts-muted-text">&rarr;</span>}
 				</div>
 			))}
 		</div>
@@ -107,7 +107,7 @@ function ReaderMediaCard({ media, lowData }: { media: StoryMedia; lowData: boole
 				>
 					<Icon name="image" className="eemts-icon-md eemts-text-blue tw-mb-1" />
 					<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text tw-block">Tap to load photo</span>
-					<span className="tw-text-eemts-muted" style={{ fontSize: '0.7rem' }}>
+					<span className="tw-text-eemts-muted-text tw-text-fs-xs">
 						Low-Data Mode active
 					</span>
 					{media.photo_caption && <div className="eemts-reader-photo-cap tw-mt-1">{media.photo_caption}</div>}
@@ -599,12 +599,12 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 				/* A. READ-ONLY STORY READER                                             */
 				/* ===================================================================== */
 				loadedStories.length === 0 ? (
-					<div className="tw-text-center tw-text-eemts-muted tw-py-8 eemts-ui-small">
+					<div className="tw-text-center tw-text-eemts-muted-text tw-py-8 eemts-ui-small">
 						No field stories have been submitted for <strong>{code}</strong> yet.
 					</div>
 				) : (
 					<div>
-						<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-mb-4 tw-pb-3 tw-border-0 tw-border-b tw-border-solid tw-border-eemts-border eemts-ui-small tw-text-eemts-muted">
+						<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-mb-4 tw-pb-3 tw-border-0 tw-border-b tw-border-solid tw-border-eemts-border eemts-ui-small tw-text-eemts-muted-text">
 							<span className={recordType === 'implementation' ? 'eemts-badge-green' : 'eemts-badge-blue'}>
 								{recordType === 'implementation' ? 'Church Implementation' : 'Training Workshop'}
 							</span>
@@ -633,9 +633,9 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 												<span className="eemts-badge-gray">{`Story ${String(st.story_number).padStart(2, '0')}`}</span>
 												{st.story_type && <span className="eemts-soft-badge">{arch.title}</span>}
 												{st.subject_role && <span className="eemts-soft-badge">{st.subject_role.replace(/_/g, ' ')}</span>}
-												{st.story_date && <span className="eemts-ui-small tw-text-eemts-muted eemts-tabular">{`· ${st.story_date}`}</span>}
+												{st.story_date && <span className="eemts-ui-small tw-text-eemts-muted-text eemts-tabular">{`· ${st.story_date}`}</span>}
 												{st.submitted_by && (
-													<span className="eemts-ui-small tw-text-eemts-muted">
+													<span className="eemts-ui-small tw-text-eemts-muted-text">
 														· Submitted by <strong className="tw-text-eemts-text">{st.submitted_by}</strong>
 													</span>
 												)}
@@ -644,7 +644,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 										</div>
 
 										{st.story_title && (
-											<h4 className="tw-font-bold tw-text-eemts-text tw-mb-2" style={{ fontSize: '1.15rem' }} translate="no">
+											<h4 className="tw-font-semibold tw-text-eemts-text tw-mb-2 tw-text-fs-lg" translate="no">
 												{st.story_title}
 											</h4>
 										)}
@@ -744,7 +744,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 					{loadedStories.length > 0 && (
 						<div className="tw-mb-6">
 							<div className="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2 tw-mb-3">
-								<span className="eemts-ui-small tw-font-bold eemts-text-blue tw-uppercase" style={{ letterSpacing: '0.06em' }}>
+								<span className="eemts-ui-small tw-font-semibold eemts-text-blue tw-uppercase" style={{ letterSpacing: 'var(--ee-tracking-caps)' }}>
 									{`Submitted Stories (${loadedStories.length})`}
 								</span>
 								{!wizardOpen && (
@@ -918,7 +918,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 																			{m.name}
 																		</a>
 																		{m.photo_caption && (
-																			<span className="tw-text-eemts-muted" style={{ fontSize: '0.72rem' }}>
+																			<span className="tw-text-eemts-muted-text tw-text-fs-xs">
 																				{m.photo_caption}
 																			</span>
 																		)}
@@ -983,10 +983,10 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 									{step === 1 && (
 										<div className="eemts-studio-pane">
 											<div className="tw-flex tw-items-center tw-justify-between tw-mb-2 tw-gap-2">
-												<h6 className="tw-font-bold eemts-text-blue tw-mb-0">
+												<h6 className="tw-font-semibold eemts-text-blue tw-mb-0">
 													{`What kind of ${recordType === 'implementation' ? 'Implementation' : 'Workshop'} story is Story ${String(nextStoryNum).padStart(2, '0')}?`}
 												</h6>
-												<span className="eemts-ui-small tw-text-eemts-muted">Pick freely — duplicates allowed</span>
+												<span className="eemts-ui-small tw-text-eemts-muted-text">Pick freely — duplicates allowed</span>
 											</div>
 											<div className="eemts-arch-grid tw-mb-4">
 												{archetypes.map((a) => (
@@ -1024,7 +1024,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 
 											<div>
 												<Label htmlFor={`${uid}-title`}>
-													Short Story Headline <span className="tw-text-eemts-muted tw-font-normal">(optional)</span>
+													Short Story Headline <span className="tw-text-eemts-muted-text tw-font-normal">(optional)</span>
 												</Label>
 												<input
 													id={`${uid}-title`}
@@ -1041,7 +1041,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 									{step === 2 && (
 										<div className="eemts-studio-pane">
 											<div className="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2 tw-mb-3">
-												<h6 className="tw-font-bold eemts-text-blue tw-mb-0">Walk Through What Happened</h6>
+												<h6 className="tw-font-semibold eemts-text-blue tw-mb-0">Walk Through What Happened</h6>
 												<div className="tw-flex tw-items-center tw-gap-2">
 													<Button variant="outline" size="sm" onClick={() => setShowExample((v) => !v)}>
 														<Icon name="eye" className="eemts-icon-xs" /> {showExample ? 'Hide Example' : 'See Vivid Example'}
@@ -1089,7 +1089,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 												<div className="tw-flex tw-items-center tw-justify-between tw-mb-1">
 													<Label htmlFor={`${uid}-quote`} className="tw-mb-0">
 														Memorable Quote They Spoke{' '}
-														<span className="tw-text-eemts-muted tw-font-normal">(Optional — makes stories shine)</span>
+														<span className="tw-text-eemts-muted-text tw-font-normal">(Optional — makes stories shine)</span>
 													</Label>
 													{hasSpeech && (
 														<button
@@ -1189,7 +1189,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 													</Label>
 													<span className="eemts-soft-badge">{`${photos.length} photo(s) selected`}</span>
 												</div>
-												<p className="eemts-ui-small tw-text-eemts-muted tw-mb-2">
+												<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-2">
 													At least <strong>1 photo</strong> is required. Photos auto-compress for low-internet connections.
 												</p>
 												<input
@@ -1259,19 +1259,19 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 													accept="video/mp4,video/quicktime,video/webm"
 													onChange={(e) => setVideos(Array.from(e.target.files || []))}
 												/>
-												<div className="eemts-ui-small tw-text-eemts-muted tw-mt-1">
+												<div className="eemts-ui-small tw-text-eemts-muted-text tw-mt-1">
 													Keep clips short (30–60 sec) for smooth uploads on mobile data.
 												</div>
 											</div>
 
 											<div className="eemts-consent-box tw-p-4">
-												<div className="tw-font-bold eemts-ui-small tw-text-eemts-text tw-mb-1 tw-flex tw-items-center tw-gap-1">
+												<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-mb-1 tw-flex tw-items-center tw-gap-1">
 													<Icon name="shieldCheck" className="eemts-icon-xs eemts-text-blue" />
 													<span>
 														Photo, Video &amp; Name Permission / Child Safeguarding <span className="tw-text-eemts-danger">*</span>
 													</span>
 												</div>
-												<p className="eemts-ui-small tw-text-eemts-muted tw-mb-3">
+												<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-3">
 													Confirm whether permission has been obtained to share the photo/video and/or name of the person(s) featured:
 												</p>
 												<div className="eemts-consent-options">
@@ -1295,8 +1295,8 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 																onChange={() => setConsent(val)}
 															/>
 															<div>
-																<div className="tw-font-bold eemts-ui-small tw-text-eemts-text">{heading}</div>
-																<div className="tw-text-eemts-muted" style={{ fontSize: '0.75rem' }}>
+																<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{heading}</div>
+																<div className="tw-text-eemts-muted-text tw-text-fs-xs">
 																	{desc}
 																</div>
 															</div>
@@ -1357,7 +1357,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 											<span className="eemts-soft-badge">{activeArch.title}</span>
 											{subjectRole && <span className="eemts-soft-badge">{subjectRole.replace(/_/g, ' ')}</span>}
 										</div>
-										<h6 className="tw-font-bold tw-text-eemts-text tw-mb-2" translate="no">
+										<h6 className="tw-font-semibold tw-text-eemts-text tw-mb-2" translate="no">
 											{titleInput.trim() || 'Your EE Story Preview'}
 										</h6>
 										{quoteInput.trim() && (
@@ -1367,7 +1367,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 											{captionInput.trim() ? (
 												captionInput
 											) : (
-												<span className="tw-text-eemts-muted tw-italic">
+												<span className="tw-text-eemts-muted-text">
 													As you answer the guided beats on the left, your authentic testimony comes to life here.
 												</span>
 											)}
@@ -1375,7 +1375,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 
 										<div className="eemts-vitality-box">
 											<div className="tw-flex tw-items-center tw-justify-between tw-mb-2">
-												<span className="eemts-ui-small tw-font-bold tw-text-eemts-text">Story Vitality</span>
+												<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text">Story Vitality</span>
 												<span className="eemts-ui-small tw-font-semibold eemts-text-blue">{vitalityLabel}</span>
 											</div>
 											<div className="eemts-vitality-grid">

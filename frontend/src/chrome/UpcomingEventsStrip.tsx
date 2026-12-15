@@ -422,16 +422,16 @@ export function UpcomingEventsStrip() {
 								onKeyDown={(e) => onCardKeyDown(e, ev)}
 							>
 								<div className="eemts-cal-list-date eemts-tabular">
-									<div className="tw-font-bold eemts-text-blue">{startShort}</div>
-									<div className="tw-text-eemts-muted tw-text-[0.7rem]">to</div>
+									<div className="tw-font-semibold eemts-text-blue">{startShort}</div>
+									<div className="tw-text-eemts-muted-text tw-text-fs-xs">to</div>
 									<div className="tw-font-semibold tw-text-eemts-text">{endShort}</div>
 								</div>
 								<div className="eemts-cal-list-meta">
-									<div className="tw-flex tw-items-center tw-gap-1 tw-text-eemts-muted eemts-ui-small tw-mb-1">
+									<div className="tw-flex tw-items-center tw-gap-1 tw-text-eemts-muted-text eemts-ui-small tw-mb-1">
 										<Icon name="users" className="eemts-icon-xs tw-shrink-0" />
 										<span className="tw-truncate">{ev.detailMetric}</span>
 									</div>
-									<div className="tw-flex tw-items-center tw-gap-1 tw-text-eemts-muted eemts-ui-small tw-truncate">
+									<div className="tw-flex tw-items-center tw-gap-1 tw-text-eemts-muted-text eemts-ui-small tw-truncate">
 										<Icon name="mapPin" className="eemts-icon-xs tw-shrink-0" />
 										<span className="tw-truncate">
 											{ev.location || ev.nation || 'National Venue'} · {durLabel}

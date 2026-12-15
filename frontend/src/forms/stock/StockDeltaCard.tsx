@@ -62,14 +62,14 @@ export function StockDeltaCard({
 }) {
 	if (stock.status === 'loading') {
 		return (
-			<div className="eemts-rx-delta-card tw-mb-4 eemts-ui-small tw-text-eemts-muted" role="status">
+			<div className="eemts-rx-delta-card tw-mb-4 eemts-ui-small tw-text-eemts-muted-text" role="status">
 				Loading {nation} stock…
 			</div>
 		);
 	}
 	if (stock.status === 'unavailable' || !delta) {
 		return (
-			<div className="eemts-rx-delta-card tw-mb-4 eemts-ui-small tw-text-eemts-muted">
+			<div className="eemts-rx-delta-card tw-mb-4 eemts-ui-small tw-text-eemts-muted-text">
 				{stock.status === 'unavailable' ? `${nation} stock balance is not available here.` : `No ${nation} stock is recorded for this program yet.`}
 			</div>
 		);
@@ -103,7 +103,7 @@ export function StockDeltaCard({
 					<dd className="eemts-tabular is-total">{fmt(delta.projected)}</dd>
 				</div>
 			</dl>
-			{note ? <div className="tw-mt-2 eemts-ui-small tw-text-eemts-muted">{note}</div> : null}
+			{note ? <div className="tw-mt-2 eemts-ui-small tw-text-eemts-muted-text">{note}</div> : null}
 		</section>
 	);
 }

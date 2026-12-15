@@ -69,6 +69,8 @@ export default {
 			'eemts-border-strong': '#c7c8ca',
 			'eemts-text': v('--ee-text', '#231f20'),
 			'eemts-muted': v('--ee-muted', '#7b858b'),
+			// Text on light surfaces (WCAG AA 4.5:1); eemts-muted stays for icons and borders.
+			'eemts-muted-text': v('--ee-muted-text', '#5f686d'),
 
 			// Dark-theme literals for tokens without a CSS variable (use with the `dark:` variant).
 			'eemts-dark-surface-hover': '#18233c',
@@ -76,8 +78,8 @@ export default {
 			'eemts-dark-placeholder': '#94a3b8',
 		},
 		fontFamily: {
-			sans: ['"Open Sans"', 'sans-serif'],
-			eemts: ['"Open Sans"', 'sans-serif'],
+			sans: ['"Open Sans"', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'Arial', 'sans-serif'],
+			eemts: ['"Open Sans"', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'Arial', 'sans-serif'],
 		},
 		fontWeight: {
 			normal: '400',
@@ -96,6 +98,19 @@ export default {
 			'eemts-circle': '50%',
 		},
 		extend: {
+			// Type scale (BRAND_TOKENS.md): tw-text-fs-xs ... tw-text-fs-2xl set the size only, never the line height.
+			fontSize: {
+				'fs-xs': 'var(--ee-fs-xs)',
+				'fs-sm': 'var(--ee-fs-sm)',
+				'fs-md': 'var(--ee-fs-md)',
+				'fs-base': 'var(--ee-fs-base)',
+				'fs-lg': 'var(--ee-fs-lg)',
+				'fs-xl': 'var(--ee-fs-xl)',
+				'fs-2xl': 'var(--ee-fs-2xl)',
+				'fs-display': 'var(--ee-fs-display)',
+				xl: ['1.375rem', { lineHeight: '1.75rem' }],
+				'2xl': ['1.75rem', { lineHeight: '2.25rem' }],
+			},
 			height: { 'eemts-control': '38px' },
 			minHeight: { 'eemts-control': '38px', 'eemts-touch': '44px' },
 			boxShadow: {
