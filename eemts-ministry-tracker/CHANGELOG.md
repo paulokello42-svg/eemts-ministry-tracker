@@ -2,6 +2,35 @@
 
 **Author:** Paul Okello
 
+## [6.11.1] - 2026-12-15
+### Fuller Welcome sequence, status-first forms, one-footer Story Studio, structured admin access with support actions, Story Coach illustrations and grouped WP Admin
+Delivers the P1 and P2 items of the 6.11 UI audit. Backend PHP changes: `includes/Api/RestRoutes.php` (new route, email validation, rate rule), `includes/Admin/AdminMenu.php` (inline icons, grouping), `docs/ADMIN-GUIDE.md`. No schema change (`DB_VERSION` follows the version).
+- **1. Welcome Screen (`frontend/src/auth/WelcomeScreen.tsx`):** the entrance plays as one complete sequence of about 3.4 seconds (the deck drops and rises, the bars fan out, the icons draw, Story Coaching pops in with a gold glint, the headline and the button rise). A tap or key skips to the end; reduced motion shows the resting screen. Shorter copy, a larger Story Coaching bar, a solid EE Blue button, and subtitles that wrap on 320px phones.
+- **2. Phones and sticky bars:** the hero filter row fits one line down to 320px (Filters shrinks to an icon and count, Install App and Reset become icon buttons, New Record reads "New" at 400px and below). The sticky filter bar and the sticky scope bar are gone on every tab and device.
+- **3. Story reader:** from 1024px the story and the comments rail scroll separately, so replies are never cut off.
+- **4. Dashboard:** with nothing to plot, the trajectory chart says why and links to Workshops instead of drawing an empty grid. Count axes use whole numbers.
+- **5. Record forms (`frontend/src/forms/`):**
+  - Status comes first, with a line on what that status will ask for.
+  - Workshop and Implementation forms have section headings and an optional **Zone**.
+  - Completing a workshop that has no story yet is two steps: **Numbers & materials**, then **Story**. It still saves once, at the end.
+  - Phone numbers use one shared field (country code + number, stored as `+256 700 123 456`) and emails a shared email box. Whole-number fields open the numeric keypad and refuse e, +, - and decimals.
+  - The server now rejects an invalid coordinator email on zone, church and implementation saves (400 with the field name) instead of silently blanking it.
+- **6. Story Studio (`frontend/src/overlays/StoryManagerModal.tsx`):** one footer (Back / Next, Save on the last step; Save appears only when there is something to save). The editor scrolls into view, submitted stories fold while a new one is written, and the open-comment count jumps to the comments. Story types are a radio group (one column on phones, with the description under the chosen type). Cover-ready checklist with a count, and dark-mode rules for the step buttons and the authentic-voice banner.
+- **7. Story Coach (`frontend/src/screens/analytics/storyCoachArt.tsx`):** a new illustration for each of the 30 guides, in the brand palette, with side-by-side **Do / Avoid** pairs for the photo and video guides, in light and dark mode.
+- **8. Portal Admin tab (`frontend/src/screens/AdminScreen.tsx`, `screens/admin/`):**
+  - Roles are checkbox chips; the scope is a picker of places from the user's own geography (Global only for global users), with typed zones and churches kept as chips.
+  - The users table has search, sortable columns and **Last sign-in**. **Edit** fills the form (the email stays fixed) and offers **Account help**: resend the welcome email with a new setup link, send a PIN reset link, or reset 2FA (only when it is on). Each action asks first, needs a connection, and is written to the audit log.
+  - The audit log filters by person, action and date range, and exports the rows shown as CSV.
+  - New API: `POST /admin/users/{id}/support` (user managers, within their own jurisdiction, active users only, 20 per hour per user). `GET /admin/users` also returns `last_login_at` and `totp_enabled`.
+- **9. WP Admin (`includes/Admin/AdminMenu.php`):** the Lucide icons are inlined, so admin pages no longer load a script from unpkg. Pages are grouped **Setup**, **People**, **Operations**, **Communications** and **System**, and "4-Tier Geography" / "LLM Translation" read "Geography" / "Translation". **Roles & Users** explains that day-to-day access is managed in the portal; this page keeps roles, capabilities and emergency recovery.
+- **10. Other:** the Policies popup has tabs, an "In short" summary and sections on passkeys and story comments. Lucide check, globe and star icons replace the emoji. Dead legacy code removed from `state.ts` and `ui.ts`.
+- **11. Development:** 29 tables, 73 endpoints, 65 files in the release ZIP. `CLAUDE.md` covers `PhoneField`, `EmailInput`, `WHOLE_NUMBER`, the admin support route and inline WP Admin icons.
+- **To test:**
+  - Sign in on a phone and a desktop: the Welcome sequence plays once to the end; the filter row fits at 320px; nothing sticks while scrolling.
+  - Complete a workshop with no story: Next: Story, then Back keeps the numbers; save once at the end.
+  - Portal Admin tab: Edit a person, Update Access, try each Account help action and find it in the audit log; filter the audit log and export CSV.
+  - WP Admin: every icon shows with the browser offline from unpkg; the page groups and the Roles & Users note.
+
 ## [6.11.0] - 2026-12-15
 ### Stories as a magazine, an article reader, comments for the national team, redesigned emails and the new Welcome Screen
 Implements `STORIES_MAGAZINE_SPEC.md` (parts A–D) and ships the email redesign, the Welcome Screen and the toast and type fixes committed after 6.10.0. Backend PHP changes: `includes/Api/RestRoutes.php`, `Auth/RbacGuard.php`, `Database/Installer.php` (new table, `DB_VERSION` 6.11.0), new `Stories/StoryComments.php`, `Mail/EmailTemplate.php`, `Compliance/PrivacyCompliance.php`, `Storage/LocalMediaStore.php`, `Storage/DriveBackupWorker.php`, `Admin/AdminMenu.php`, `uninstall.php`.

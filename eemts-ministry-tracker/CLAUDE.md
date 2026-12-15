@@ -52,7 +52,7 @@ This file is the authoritative instruction set for **Anthropic (Claude Code / Cl
 * **Backend Stack:**
   * **Entrypoint:** `eemts-ministry-tracker.php` (`EEMTS_VERSION`, `EEMTS_PLUGIN_DIR`, `EEMTS_PLUGIN_URL`).
   * **Database:** `includes/Database/Installer.php` — **29 standalone `dbDelta()` tables** (`wp_eemts_*`), mirrored in `uninstall.php`. Every table must use `PRIMARY KEY  (id)` (two spaces) and standalone `CREATE TABLE` statements.
-  * **REST API:** `includes/Api/RestRoutes.php` — **72 JSON endpoints** under `/wp-json/eemts/v1/*`, wrapped in `safe_dispatch()` `\Throwable` guards.
+  * **REST API:** `includes/Api/RestRoutes.php` — **73 JSON endpoints** under `/wp-json/eemts/v1/*`, wrapped in `safe_dispatch()` `\Throwable` guards.
   * **Auth & RBAC:** `includes/Auth/SessionManager.php`, `RbacGuard.php`, `UserManager.php` — passwordless authentication (4-digit PIN, WebAuthn Fingerprint/Face ID passkeys, Google Workspace SSO, RFC 6238 TOTP 2FA) and hierarchical RBAC (`Global → Continent → Region → Nation → Zone → Church`).
   * **Storage & Cloud Sync:** `includes/Storage/LocalMediaStore.php` & `DriveBackupWorker.php` — client-compressed media storage + bidirectional Google Drive mirroring.
   * **PWA & Offline Engine:** `includes/Pwa/PwaHandler.php` — dynamic `manifest.json` and Service Worker (`?eemts_pwa=sw`).
