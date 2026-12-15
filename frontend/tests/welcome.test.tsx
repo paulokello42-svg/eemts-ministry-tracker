@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthGate } from '../src/auth/AuthGate';
 import { bindSignedInMarker } from '../src/auth/mountAuthGate';
@@ -299,19 +301,88 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 		expect(container.querySelectorAll('a')).toHaveLength(0);
 		expect(screen.queryByText(/About/i)).toBeNull();
 
-		// Strictly ONE official EE logo and ZERO AI default/placeholder cards or badges
+		// Strictly ONE official EE logo, NO galaxy rings/spheres, and Video 2 3-bar deck ('Training Events', 'Analytics', 'EE Story Coaching')
 		expect(container.querySelectorAll('.eemts-welcome-logo')).toHaveLength(1);
 		expect(container.querySelectorAll('img')).toHaveLength(1);
 		expect(container.querySelector('img')?.getAttribute('src')).toBe('/assets/icons/ee-logo-light.png');
-		expect(container.querySelectorAll('.eemts-welcome-card')).toHaveLength(0);
-		expect(container.querySelector('.eemts-welcome-pill')).toBeNull();
-		expect(container.querySelectorAll('.eemts-welcome-medallion')).toHaveLength(0);
+		expect(container.querySelectorAll('.eemts-welcome-orbit')).toHaveLength(0);
+		expect(container.querySelectorAll('.eemts-welcome-sphere')).toHaveLength(0);
 
-		// Pure geometric orbital motion graphics are strictly aria-hidden, and CTA uses official EEMTS primary button class
-		const motionFx = container.querySelector('.eemts-welcome-motion-fx');
-		expect(motionFx?.getAttribute('aria-hidden')).toBe('true');
-		expect(container.querySelectorAll('.eemts-welcome-orbit')).toHaveLength(3);
-		expect(container.querySelectorAll('.eemts-welcome-sphere')).toHaveLength(5);
+		const deckStage = container.querySelector('.eemts-welcome-deck-stage');
+		expect(deckStage?.getAttribute('aria-hidden')).toBe('true');
+		expect(deckStage?.getAttribute('translate')).toBe('no');
+		expect(container.querySelectorAll('.eemts-welcome-bar')).toHaveLength(2);
+		expect(container.querySelector('.eemts-welcome-accent-bar')).not.toBeNull();
+		expect(deckStage?.textContent).toContain('Active');
+		expect(deckStage?.textContent).toContain('Training Events');
+		expect(deckStage?.textContent).toContain('Live');
+		expect(deckStage?.textContent).toContain('Analytics');
+		expect(deckStage?.textContent).toContain('Guided');
+		expect(deckStage?.textContent).toContain('EE Story Coaching');
+		expect(container.querySelectorAll('.eemts-welcome-anim-svg')).toHaveLength(3);
 		expect(screen.getByRole('button', { name: /Get Started/ }).classList.contains('eemts-btn-primary')).toBe(true);
+	});
+	it('16. a press on the button exits straight away without snapping the entrance, while a press elsewhere still skips', () => {
+		const onContinue = vi.fn();
+		const { container } = render(<WelcomeScreen returning={false} logoUrl="" onContinue={onContinue} />);
+		const section = container.querySelector('section.eemts-welcome')!;
+		const btn = screen.getByRole('button', { name: /Get Started/ });
+
+		fireEvent.pointerDown(btn);
+		fireEvent.keyDown(btn, { key: 'Enter', code: 'Enter' });
+		expect(section.classList.contains('is-skipped')).toBe(false);
+		fireEvent.click(btn);
+		expect(onContinue).toHaveBeenCalledTimes(1);
+		expect(section.classList.contains('is-skipped')).toBe(false);
+
+		fireEvent.pointerDown(container.querySelector('.eemts-welcome-body')!);
+		expect(section.classList.contains('is-skipped')).toBe(true);
+	});
+
+	it('17. without View Transitions the sign-in card gets the CSS entrance', async () => {
+		render(<AuthGate />);
+		fireEvent.click(screen.getByRole('button', { name: /Get Started/ }));
+		await waitFor(() => expect(screen.getByLabelText('Your Email Address')).toBeTruthy());
+		const auth = document.querySelector('.eemts-rx-auth')!;
+		expect(auth.classList.contains('is-from-welcome')).toBe(true);
+		expect(auth.classList.contains('is-css-entrance')).toBe(true);
+	});
+
+	it('18. with View Transitions the card is animated once, by the transition only', async () => {
+		const vt = vi.fn((cb: () => void) => {
+			cb();
+			return { finished: Promise.resolve() };
+		});
+		Object.defineProperty(document, 'startViewTransition', { configurable: true, writable: true, value: vt });
+		try {
+			render(<AuthGate />);
+			fireEvent.click(screen.getByRole('button', { name: /Get Started/ }));
+			await waitFor(() => expect(screen.getByLabelText('Your Email Address')).toBeTruthy());
+			expect(vt).toHaveBeenCalledTimes(1);
+			const auth = document.querySelector('.eemts-rx-auth')!;
+			expect(auth.classList.contains('is-from-welcome')).toBe(true);
+			expect(auth.classList.contains('is-css-entrance')).toBe(false);
+		} finally {
+			Reflect.deleteProperty(document, 'startViewTransition');
+		}
+	});
+
+	it('19. motion CSS: per-leg deck easing, responsive drop, fill-box SVG origins, logo morphs image to image', () => {
+		const css = readFileSync(resolve(__dirname, '..', 'src', 'styles.css'), 'utf8').replace(/\r\n/g, '\n');
+		const deck = css.slice(css.indexOf('@keyframes eemtsWelcomeDeckDropRise'), css.indexOf('@keyframes eemtsWelcomePeekFan'));
+		expect(deck.match(/animation-timing-function/g)).toHaveLength(3);
+		expect(deck).toContain('var(--eemts-welcome-drop');
+		expect(css).toContain('--eemts-welcome-drop: clamp(88px, 15vh, 148px);');
+		expect(css).toMatch(/\.eemts-welcome-chart-bar \{\n\ttransform-box: fill-box;\n\ttransform-origin: 50% 100%;/);
+		expect(css).toMatch(/\.eemts-welcome-svg-spark \{\n\ttransform-box: fill-box;\n\ttransform-origin: 50% 50%;/);
+		// The peek card is softly visible (not hidden) while the deck drops.
+		expect(css).toMatch(/@keyframes eemtsWelcomePeekFan \{\n\tfrom \{ opacity: 0\.45;/);
+		// view-transition-name sits on the logo itself, never on the full-width brand row.
+		expect(css).not.toMatch(/\.eemts-auth-brand \{\n\tview-transition-name/);
+		expect(css).toMatch(/\.eemts-welcome-logo-img \{\n\tview-transition-name: eemts-auth-logo;/);
+		// The card's CSS entrance applies only in the fallback path.
+		const vtCard = css.slice(css.indexOf('.eemts-rx-auth.is-from-welcome .eemts-auth-card {'));
+		expect(vtCard.slice(0, vtCard.indexOf('}'))).not.toContain('animation');
+		expect(css).toContain('.eemts-rx-auth.is-from-welcome.is-css-entrance .eemts-auth-card {\n\tanimation: eemtsWelcomeCardIn');
 	});
 });

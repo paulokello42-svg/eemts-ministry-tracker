@@ -148,7 +148,8 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 		shouldShowWelcome(initialAuthStep, initialParams) ? 'welcome' : initialAuthStep,
 	);
 	const [welcomeExiting, setWelcomeExiting] = useState(false);
-	const [enteredFromWelcome, setEnteredFromWelcome] = useState(false);
+	// 'vt': the View Transition animates the card; 'css': fallback CSS entrance (no View Transitions).
+	const [enteredFromWelcome, setEnteredFromWelcome] = useState<'' | 'vt' | 'css'>('');
 	const welcomeExitTimerRef = useRef<number | null>(null);
 
 	const [email, setEmail] = useState<string>(() => {
@@ -382,7 +383,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 			const vt = docWithVT.startViewTransition(() => {
 				flushSync(() => {
 					consumeSignoutNotice();
-					setEnteredFromWelcome(true);
+					setEnteredFromWelcome('vt');
 					setStep(target);
 				});
 			});
@@ -399,7 +400,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 			welcomeExitTimerRef.current = null;
 			setWelcomeExiting(false);
 			consumeSignoutNotice();
-			setEnteredFromWelcome(true);
+			setEnteredFromWelcome('css');
 			setStep(target);
 			focusTarget();
 		}, exitMs);
@@ -894,7 +895,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 	const pendingNdEmail = String(pendingInfo.ndEmail || '');
 
 	return (
-		<div className={`eemts-rx-auth tw-flex tw-flex-col tw-flex-1 tw-w-full${enteredFromWelcome ? ' is-from-welcome' : ''}`}>
+		<div className={`eemts-rx-auth tw-flex tw-flex-col tw-flex-1 tw-w-full${enteredFromWelcome ? ' is-from-welcome' : ''}${enteredFromWelcome === 'css' ? ' is-css-entrance' : ''}`}>
 			{/* Top-Right Language Switcher */}
 			<div className="eemts-auth-topbar">
 				<AuthLanguagePicker locale={locale} onLocaleChange={setLocale} />

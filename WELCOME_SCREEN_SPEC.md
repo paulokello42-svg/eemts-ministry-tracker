@@ -21,7 +21,7 @@ moves to the sign-in step the portal would have shown anyway (email, or PIN for 
 | D1 | The welcome shows **every time** the person signs in, including after signing out and after a session timeout. There is no "seen" flag, no once-per-device rule and no way to switch it off. |
 | D2 | There is **no** "About EEMTS" link, replay link or menu entry anywhere. |
 | D3 | Button label: **Get Started** for a first-time device, **Sign In** for a returning device (definition in section 5). |
-| D4 | Opens with a brief (~650 ms) **EE Blue (`#003595` → `#002770`) radial logo reveal** that unveils a **clean light/dark-aware EEMTS surface** (`#f3f5f7` light / `#0b1120` dark) with a soft EE Blue ambient glow behind the hero preview stage (section 6). |
+| D4 | Clean light-first EEMTS surface (`#f3f5f7` / `#ffffff` light, `#0b1120` borderless dark when OS/user prefers dark) with Video 2's soft central pastel glow and drop → spring-rise → fan-open 3-bar motion deck (section 6). |
 | D5 | No on/off setting in WP Admin, and no PHP change of any kind. |
 | D6 | No new npm dependency. No animation library (no framer-motion, GSAP, Lottie or similar). CSS animations, plus the View Transitions API where the browser has it. |
 | D7 | The text is exactly the copy in section 4. |
@@ -96,24 +96,30 @@ export function isReturningDevice(): boolean {
 * **Default Theme:** Light Mode by default (`#f3f5f7` / `#ffffff`), switching to Dark Mode (`#0b1120`) only when
   the user's OS/browser prefers dark (`prefers-color-scheme: dark`) or the user manually selects Dark Mode in
   Profile Preferences. **No grey borders in dark mode** anywhere in EEMTS — borders are light-mode only.
-* **Opening reveal & Video 2 motion graphics stage:**
-  * Opens on a luminous soft-aura canvas (`#ffffff` / `#f3f5f7` light with subtle EE Blue/Gold/Green radial glow;
-    `#0b1120` dark with subtle `#16223d` bloom) with a smooth radial aura burst from center.
-  * **Strictly ONE official EE logo** (`src` in light mode, `data-dark-src` in dark mode, with
-    `view-transition-name: eemts-auth-logo`) emerges from the center and rises smoothly into the focal heart of
-    the upper motion stage — no duplicate logo and no placeholder SVG when the official logo is present.
-  * Surrounding the single EE logo, pure geometric Video-2-inspired orbital motion graphics (`aria-hidden="true"`,
-    ZERO fabricated text or fake AI cards): translucent concentric orbital rings, frosted glass floating arcs,
-    and 5 brand-palette luminous spheres (`#003595`, `#4f87a9`, `#81a7a1`, `#d3b337`, `#d2cba4`) sweeping in along
-    curved multi-waypoint trajectories before settling into a calm breathing constellation (paused when tab is
-    hidden and stopped under reduced motion).
+* **Canvas & Atmosphere (Video 2):** Clean luminous light surface with a soft central radial pastel glow
+  (`#ebf0f9` / `#fbf6e2` / `#eef5f4` light; subtle `#16223d` dark). No galaxy rings, no floating spheres, no
+  people photos.
+* **Top Bar:**
+  * Inline-start: **Strictly ONE official EE logo** (`src` in light mode, `data-dark-src` in dark mode, with
+    `view-transition-name: eemts-auth-logo`).
+  * Inline-end: Shared language picker (`>= 48px` hit target, borderless in dark mode).
+* **Upper Stage — Video 2 3-Bar Deck (`aria-hidden="true"`, `translate="no"`):**
+  * Centered portrait-proportioned deck (`max-width: 440px`) matching Video 2's exact silhouette:
+    1. Subtle muted ghost card peeking cleanly behind Bar 1 for tactile card-stack depth.
+    2. **Bar 1 (full-width 3-column bar, `16px` radius):** Col 1 **`Active`** *(sub: `Events`)* in EE Blue |
+       Col 2 **`Training Events`** *(sub: `Workshops & implementations`)* | Col 3 circular (`42px`) EE Blue
+       medallion with an animated Calendar + drawing Checkmark inline SVG.
+    3. **Bar 2 (full-width 3-column bar, `16px` radius):** Col 1 **`Live`** *(sub: `4 Tiers`)* in EE Green |
+       Col 2 **`Analytics`** *(sub: `Global to local progress`)* | Col 3 circular (`42px`) EE Green medallion
+       with an animated rising Bar Chart inline SVG.
+    4. **Bar 3 (compact centered EE Gold accent bar, `12px` radius):** Animated Story Book / Sparkle SVG +
+       **`Guided`** · **`EE Story Coaching`** on `--ee-gold-soft` (`#fbf6e2` light / `#2b2614` dark).
 * **Layout (Video 2 balanced single-column portrait composition on mobile and desktop):**
   * Centered frame (`max-width: 580px`), vertically balanced, padding respects `env(safe-area-inset-*)`;
-  * Top bar: shared language picker (`>= 48px` hit target) at top-inline-end (borderless in dark mode);
-  * **Upper stage:** Single EE logo + Video 2 orbital motion graphics;
-  * **Lower editorial block:** **start-aligned** (`text-align: start`; left in LTR, right in RTL) copy directly
-    below the hero stage with the bottom-anchored official EEMTS primary button.
-* **Typography (Open Sans, smooth & clean — never thick or blocky):**
+  * Upper stage: 3-bar animated deck;
+  * Lower editorial block: **start-aligned** (`text-align: start`; left in LTR, right in RTL) copy directly
+    below the deck with the bottom-anchored official EEMTS primary button.
+* **Typography (Open Sans, smooth & clean — preserved verbatim):**
   * Anti-aliased (`-webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility`).
   * Eyebrow: `clamp(14px, 2vw, 16px)`, weight `500`, letter spacing `.02em`, `--ee-blue`.
   * Headline: `clamp(19px, 4.9vw, 40px)`, **weight `400`** (smooth, clean, editorial), line height `1.18`,
@@ -121,11 +127,11 @@ export function isReturningDevice(): boolean {
     **two separate rows**, each forced to stay on **one single line** (`white-space: nowrap`).
   * Body: `clamp(15px, 2.2vw, 17px)`, weight `400`, line height `1.62`, `--ee-text` at high contrast. **No
     underline** on `EE stories`.
-* **Button (official EEMTS primary button, `BRAND_TOKENS.md §5`):**
-  * single accessible `<button type="button" className="eemts-btn-primary eemts-welcome-cta">` using the official
-    EEMTS primary button styling: `#003595` background, `1px solid #00246b` border (borderless in dark mode),
-    `#ffffff` weight `600` label + arrow icon, `12px` brand radius, top inset highlight + tinted EE Blue shadow,
-    `#002770` → `#002b7a` hover gradient, `scale(0.975)` active press, at least `48px` tall;
+* **Button (official EEMTS primary button, `BRAND_TOKENS.md §5` — preserved verbatim):**
+  * single accessible `<button type="button" className="eemts-btn-primary eemts-welcome-cta">`: `#003595`
+    background, `1px solid #00246b` border (borderless in dark mode), `#ffffff` weight `600` label + arrow icon,
+    `12px` brand radius, top inset highlight + tinted EE Blue shadow, `#002770` → `#002b7a` hover gradient,
+    `scale(0.975)` active press, at least `48px` tall;
   * full width on phones, clean auto width (`min-width: 240px`) from `768px`;
   * no visible focus box on initial programmatic focus (keyboard `Tab` navigation only).
 * **RTL:** logical properties throughout; arrow icon flips in RTL.
@@ -134,34 +140,44 @@ export function isReturningDevice(): boolean {
 
 ## 7. Motion
 
-One easing everywhere: `cubic-bezier(.2,.8,.2,1)`. Animate only `opacity`, `transform` and `clip-path`. Never
-animate `width`, `height`, `top`, `left`, `margin` or `filter`.
+Spring-decelerated easing (`cubic-bezier(0.22, 1, 0.36, 1)`) for single moves. The deck's keyframes set their own
+`animation-timing-function` so its speed never jumps: one continuous entry + drop `(.45,0,.55,1)` → a rise that
+starts from rest and overshoots `(.4,0,.2,1)` → soft settle `(.45,0,.55,1)`. (An ease-out rebound straight after an
+ease-in-out drop was measured to dead-stop at the bottom and then jerk upward, so it is not used.) Animate only `opacity`, `transform`, `clip-path`,
+and SVG `stroke-dashoffset`. Never animate `width`, `height`, `top`, `left`, `margin` or `filter`.
 
 | Start | Duration | Element | Motion |
 |---|---|---|---|
-| 0 ms | 750 ms | Radial aura splash | Luminous radial wave expands smoothly from center (`scale(.35→1.85)`, `opacity 0→.55→0`). |
-| 0 ms | 720 ms | Single EE logo | Emerges from center and rises smoothly into the upper focal spot (`translateY(72px) scale(1.22) → 0 scale(1)`). |
-| 220 ms | 1100 ms | Orbital rings & frosted arcs | Sweep in along curved multi-waypoint paths and settle gently around the logo. |
-| 300 ms | 1150 ms | 5 brand-palette spheres | Arc smoothly from dispersed outer waypoints into a harmonic constellation, then softly breathe (paused on hidden tab). |
-| 880 ms | 420 ms | Eyebrow | Opacity `0→1`, `translateY 12px→0`. |
-| 980 ms | 520 ms | Headline line 1 | Masked single-line rise (`translateY 100%→0`). |
-| 1100 ms | 520 ms | Headline line 2 | Masked single-line rise (`120 ms` after line 1). |
-| 1260 ms | 420 ms | Body | Opacity `0→1`, `translateY 12px→0`. |
-| 1360 ms | 360 ms | Bottom CTA (`eemts-btn-primary`) | Opacity `0→1`, `translateY 16px→0`. |
-| 2400 ms | 700 ms | Button shine | One soft light sweep across the CTA, **once**. It never loops. |
+| 0 ms | 1650 ms | 3-bar deck (`Training Events`, `Analytics`, `EE Story Coaching`) | Enters from the top and drops in one continuous move toward the lower stage (0–825 ms, `00:03`–`00:04`), rises back into the upper stage with a slight overshoot (825–1390 ms, `00:05`), then settles softly (`00:06`). The drop distance is `clamp(88px, 15vh, 148px)` so short phones never clip. |
+| 0 ms | (held) | Ghost peek card | Softly visible (opacity `.45`), tucked behind Bar 1, and drops with the deck. |
+| 825 ms | 520–560 ms | Ghost peek card + Bar 2 (`Analytics`) | Fan open from behind Bar 1 as the deck rises (`translateY` + `scale` + `opacity`; peek `.45→.72`). |
+| 1120 ms | 440 ms | Bar 3 (`EE Story Coaching`) | Pops cleanly into center beneath Bar 2 as the deck settles. |
+| 1380 ms | 380–480 ms | Column 3 animated SVG icons | Calendar checkmark draws (1380 ms), chart bars rise straight up from the baseline (1440 / 1510 / 1580 ms; `transform-box: fill-box`, origin `50% 100%`), story spark pulses from its own centre (1560 ms). |
+| 1400 ms | 420 ms | Eyebrow (`Welcome to`) | Tight Video-2 upward glide (`translateY 18px→0`, `opacity 0→1`). |
+| 1470 ms | 480 ms | Headline line 1 (`Evangelism Explosion`) | Smooth masked single-line upward rise (`translateY 108%→0`). |
+| 1540 ms | 480 ms | Headline line 2 (`Ministry Tracking System`) | Same, tight `70 ms` Video-2 stagger after line 1. |
+| 1630 ms | 440 ms | Body copy | Smooth upward glide (`translateY 16px→0`, `opacity 0→1`). |
+| 1710 ms | 420 ms | Bottom CTA (`eemts-btn-primary`) | Smooth upward glide (`translateY 18px→0`, `opacity 0→1`). It takes focus when it appears. |
+| 2740 ms | 700 ms | Button shine | One soft light sweep across the CTA, **once**. It never loops. |
 
 * **Skip:** a pointer down anywhere on the welcome (except the language picker) or any key during the entrance
-  jumps every element to its end state at once. A press on the button itself both skips and activates it.
+  jumps every element to its resting state at once. A press on the button itself (pointer, Enter or Space) does
+  **not** skip: it exits straight from the current frame, so there is no one-frame snap before the exit.
 * **The button works from the start.** It is in the DOM and keyboard-reachable at 0 ms, even before it is visible.
   Enter or Space activates it at any time.
 * **Exit (after the button is pressed), 450 ms:**
   * The welcome content moves `translateY 0→-24px` and `opacity 1→0`.
   * The sign-in card comes in with `translateY 24px→0` and `opacity 0→1`.
   * The single EE logo travels into the card through `document.startViewTransition` with a shared
-    `view-transition-name: eemts-auth-logo`.
-  * Without View Transitions support, cross-fade with the same timings.
+    `view-transition-name: eemts-auth-logo` set on the logo image itself (`.eemts-welcome-logo-img` →
+    `.eemts-auth-custom-logo` / `.eemts-auth-logo-lockup`), never on the full-width brand row, and drawn with
+    `object-fit: contain` so it never stretches mid-flight.
+  * With View Transitions, only `::view-transition-new(eemts-auth-card)` animates the card; the card itself gets
+    no CSS entrance (`is-from-welcome`), so it is never animated twice.
+  * Without View Transitions support, the welcome fades out and the card gets the CSS entrance
+    (`is-from-welcome is-css-entrance`) with the same timings.
   * After the exit, move focus to the email field, or to the PIN field for a remembered account.
-* **Reduced motion** (`prefers-reduced-motion: reduce`): no splash wave, no orbital movement, no drift, no shine,
+* **Reduced motion** (`prefers-reduced-motion: reduce`): no drop/rise, no icon animation, no drift, no shine,
   no view transition. All content appears with one 150 ms opacity fade. The exit is a 150 ms cross-fade.
 
 ## 8. Accessibility
