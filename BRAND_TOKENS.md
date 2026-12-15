@@ -77,13 +77,20 @@ Bootstrap was removed in 6.9.2, so there are no `--bs-*` overrides any more: com
 
 `--ee-blue #003595`, `--ee-blue-hover #002770`, `--ee-blue-soft #ebf0f9`, `--ee-border #e4e8ec`, `--ee-text #231f20`, `--ee-muted #7b858b`, `--ee-green #34635c` on `--ee-green-bg #eef5f4`, `--ee-amber #231f20` on `--ee-amber-bg #fbf6e2`, `--ee-red #c22026` on `--ee-red-bg #fdf0f0`.
 
-### Chart series (`analytics.js` / `AnalyticsScreen`)
+### Chart series (`frontend/src/screens/analytics/palette.ts`)
 
-Lifecycle doughnut, in order Scheduled, Ongoing, Graduated, Halted: `#d2cba4`, `#4f87a9`, `#81a7a1`, `#c22026`.
+One colour per measure, the same in every chart (6.10.0). `palette.ts` reads the `--ee-*` variable where there is one and falls back to these values.
 
-Contributor bars: `#003595`, `#4f87a9`, `#81a7a1`, `#7b858b`, `#d3b337`, `#d2cba4`.
+| Measure | Light | Dark |
+|---|---|---|
+| People trained (`--ee-blue`) | `#003595` | `#5896ff` |
+| People reached (`--ee-light-blue`) | `#4f87a9` | `#6bb0d9` |
+| Churches trained (`--ee-muted-green`) | `#81a7a1` | `#88b8b1` |
+| Launching classes (`--ee-muted-green-deep`) | `#34635c` | `#8ad8cc` |
 
-Gauge: lit `#003595`, unlit `#e6edf5`.
+Lifecycle doughnut, in order Scheduled, Ongoing, Graduated, Halted: `#d2cba4`, `#4f87a9`, `#81a7a1`, `#c22026` (dark: `#d2cba4`, `#6bb0d9`, `#88b8b1`, `#c22026`); empty ring `#f3f5f7` / `#253452`.
+
+Gauge: lit `#003595` / `#5896ff`, unlit `#e6edf5` / `#253452`.
 
 Tooltip border: `#e4e8ec` light, `#263352` dark.
 
@@ -113,7 +120,7 @@ Record statuses use these classes:
 | Implementation | Graduated | `eemts-badge-green-soft` |
 | Implementation | Halted | `eemts-badge-red` |
 | Story consent | Granted / Conditional / Internal only | `eemts-badge-green-soft` / `eemts-badge-gold` / `eemts-badge-red` |
-| Leaderboard health | Healthy or On Schedule / Overdue | `eemts-badge-green-soft` / `eemts-badge-red` |
+| Leaderboard graduation status | On schedule / N graduations due (never shown as a penalty) | `eemts-badge-green-soft` / `eemts-badge-gold` |
 
 Delta pills: `eemts-delta-blue` (`#ebf0f9` on `#003595`) and `eemts-delta-green` (`#eef5f4` on `#34635c`).
 

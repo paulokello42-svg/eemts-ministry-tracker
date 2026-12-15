@@ -7,6 +7,7 @@
 import { Component, memo, StrictMode, useCallback, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Icon } from '../components/Icon';
+import { useMenu } from '../components/useMenu';
 import { tr } from '../i18n';
 import { getLegacy } from '../legacy';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
@@ -150,6 +151,11 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 	const state = useLegacyState((s) => s);
 	const activeTab = useActivePortalTab();
 	const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
+	// One menu open at a time; each gets the shared keyboard and focus behaviour (6.10.0, audit M1).
+	const menuChange = (id: 'lang' | 'notif' | 'user') => (isOpen: boolean) => setOpenMenu((m) => (isOpen ? id : m === id ? null : m));
+	const langMenu = useMenu({ open: openMenu === 'lang', onOpenChange: menuChange('lang') });
+	const notifMenu = useMenu({ kind: 'disclosure', autoFocus: false, open: openMenu === 'notif', onOpenChange: menuChange('notif') });
+	const userMenu = useMenu({ open: openMenu === 'user', onOpenChange: menuChange('user') });
 	const [isDark, setIsDark] = useState<boolean>(() => document.documentElement.getAttribute('data-eemts-theme') === 'dark');
 	const [lowData, setLowData] = useState<boolean>(() => {
 		try {
@@ -467,14 +473,7 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 
 				{/* System Language Popover */}
 				<div className="eemts-ui-menu-anchor">
-					<button
-						type="button"
-						className="eemts-icon-circle-btn eemts-lang-icon-btn"
-						aria-expanded={openMenu === 'lang'}
-						title="System Language"
-						aria-label="System Language"
-						onClick={() => setOpenMenu((m) => (m === 'lang' ? null : 'lang'))}
-					>
+					<button {...langMenu.triggerProps} type="button" className="eemts-icon-circle-btn eemts-lang-icon-btn" title={tr('System Language')} aria-label={tr('System Language')}>
 						<Icon name="globe" className="eemts-icon-sm" />
 					</button>
 					{openMenu === 'lang' && (
@@ -483,16 +482,18 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 								<span className="tw-font-bold eemts-ui-small tw-text-eemts-text">{tr('System Language')}</span>
 								<span className="eemts-ui-badge tw-bg-eemts-primary-soft tw-text-eemts-primary">{shortLang}</span>
 							</div>
-							<div style={{ maxHeight: 310, overflowY: 'auto' }}>
-								{locales.map((l) => {
-									const isAct = l.code === locale;
-									return (
-										<button
-											key={l.code}
-											type="button"
-											className={`eemts-notif-item tw-justify-between tw-items-center${isAct ? ' is-active-lang' : ''}`}
-											onClick={() => handleSelectLocale(l.code)}
-										>
+							<div {...langMenu.menuProps} aria-label={tr('System Language')} style={{ maxHeight: 310, overflowY: 'auto' }}>
+							{locales.map((l) => {
+							const isAct = l.code === locale;
+							return (
+							<button
+							key={l.code}
+							type="button"
+							{...langMenu.itemProps('menuitemradio')}
+							aria-checked={isAct}
+							className={`eemts-notif-item tw-justify-between tw-items-center${isAct ? ' is-active-lang' : ''}`}
+							onClick={langMenu.select(() => handleSelectLocale(l.code))}
+							>
 											<span className={`eemts-ui-small ${isAct ? 'tw-font-bold eemts-text-blue' : 'tw-font-semibold tw-text-eemts-text'}`}>
 												{l.label}
 											</span>
@@ -543,16 +544,15 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 				{/* Notifications Bell */}
 				<div className="eemts-ui-menu-anchor">
 					<button
-						type="button"
-						className="eemts-icon-circle-btn tw-relative"
-						aria-expanded={openMenu === 'notif'}
-						title="Notifications & Required Actions"
-						aria-label="Notifications"
-						onClick={() => {
-							const next = openMenu === 'notif' ? null : 'notif';
-							setOpenMenu(next);
-							if (next === 'notif') void fetchNotifs();
-						}}
+					{...notifMenu.triggerProps}
+					type="button"
+					className="eemts-icon-circle-btn tw-relative"
+					title="Notifications & Required Actions"
+					aria-label="Notifications"
+					onClick={() => {
+					if (openMenu !== 'notif') void fetchNotifs();
+					notifMenu.toggle();
+					}}
 					>
 						<Icon name="bell" className="eemts-icon-sm" />
 						{activeNotifs.length > 0 && (
@@ -562,7 +562,7 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 						)}
 					</button>
 					{openMenu === 'notif' && (
-						<div className="eemts-ui-menu is-end is-open eemts-dropdown-menu tw-p-0 tw-mt-2 eemts-notif-menu">
+						<div {...notifMenu.menuProps} role="group" aria-label={tr('Notifications')} className="eemts-ui-menu is-end is-open eemts-dropdown-menu tw-p-0 tw-mt-2 eemts-notif-menu">
 							<div className="tw-flex tw-justify-between tw-items-center tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border tw-gap-2">
 								<span className="tw-font-bold eemts-ui-small tw-text-eemts-text">{tr('Notifications')}</span>
 								<div className="tw-flex tw-items-center tw-gap-2">
@@ -612,12 +612,7 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 
 				{/* User Avatar Dropdown Pill */}
 				<div className="eemts-ui-menu-anchor">
-					<button
-						type="button"
-						className="eemts-avatar-pill eemts-ui-caret"
-						aria-expanded={openMenu === 'user'}
-						onClick={() => setOpenMenu((m) => (m === 'user' ? null : 'user'))}
-					>
+					<button {...userMenu.triggerProps} type="button" className="eemts-avatar-pill eemts-ui-caret" aria-label={`${tr('Account menu')}: ${fullName}`}>
 						{avatarUrl ? (
 							<img src={avatarUrl} alt="Profile" className="eemts-avatar-photo" loading="lazy" decoding="async" />
 						) : (
@@ -626,12 +621,12 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 						<span className="tw-hidden md:tw-inline">{firstName}</span>
 					</button>
 					{openMenu === 'user' && (
-						<ul className="eemts-ui-menu is-end is-open eemts-dropdown-menu eemts-user-menu tw-mt-2">
-							<li className="tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border">
-								<div className="tw-font-bold eemts-ui-small tw-text-eemts-text">{fullName}</div>
-								<div className="tw-text-eemts-muted tw-text-[0.74rem]">{roleLabel}</div>
-							</li>
-							<li className="tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border">
+						<div className="eemts-ui-menu is-end is-open eemts-dropdown-menu eemts-user-menu tw-mt-2">
+						<div className="tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border">
+						<div className="tw-font-bold eemts-ui-small tw-text-eemts-text">{fullName}</div>
+						<div className="tw-text-eemts-muted tw-text-[0.74rem]">{roleLabel}</div>
+						</div>
+						<div className="tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border">
 								{offlineCount > 0 ? (
 									<span className="eemts-badge-gold eemts-tabular">{offlineCount} queued offline</span>
 								) : !isOnline ? (
@@ -640,35 +635,33 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 									<span className="eemts-delta-pill eemts-delta-blue">Low-Bandwidth Mode</span>
 								) : (
 									<span className="eemts-badge-green-soft">Online &amp; Synced</span>
-								)}
-							</li>
-							<li>
-								<button
+									)}
+									</div>
+									<ul {...userMenu.menuProps} aria-label={tr('Account')} className="tw-list-none tw-m-0 tw-p-0">
+									<li role="none">
+									<button
 									type="button"
+									{...userMenu.itemProps()}
 									className="eemts-ui-menu-item tw-font-semibold eemts-ui-small tw-py-2 tw-flex tw-items-center tw-gap-2"
-									onClick={() => {
-										setOpenMenu(null);
-										window.EEMTS_ReactOverlays?.openProfile?.();
-									}}
-								>
+									onClick={userMenu.select(() => window.EEMTS_ReactOverlays?.openProfile?.())}
+									>
 									<Icon name="userCircle" className="eemts-icon-sm" />
 									<span>My Profile</span>
 								</button>
 							</li>
-							<li>
-								<button
-									type="button"
-									className="eemts-ui-menu-item tw-text-eemts-danger tw-font-semibold eemts-ui-small tw-py-2 tw-flex tw-items-center tw-gap-2"
-									onClick={() => {
-										setOpenMenu(null);
-										document.querySelector<HTMLElement>('#eemts-logout-btn')?.click();
-									}}
-								>
-									<Icon name="logOut" className="eemts-icon-sm" />
-									<span>{tr('Logout')}</span>
-								</button>
+							<li role="none">
+							<button
+							type="button"
+							{...userMenu.itemProps()}
+							className="eemts-ui-menu-item tw-text-eemts-danger tw-font-semibold eemts-ui-small tw-py-2 tw-flex tw-items-center tw-gap-2"
+							onClick={userMenu.select(() => document.querySelector<HTMLElement>('#eemts-logout-btn')?.click())}
+							>
+							<Icon name="logOut" className="eemts-icon-sm" />
+							<span>{tr('Logout')}</span>
+							</button>
 							</li>
-						</ul>
+							</ul>
+							</div>
 					)}
 				</div>
 			</div>

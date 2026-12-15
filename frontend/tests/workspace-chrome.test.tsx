@@ -116,7 +116,7 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, StickyScop
 
 		// Language popover
 		fireEvent.click(screen.getByRole('button', { name: 'System Language' }));
-		fireEvent.click(screen.getByRole('button', { name: /French/ }));
+		fireEvent.click(screen.getByRole('menuitemradio', { name: /French/ }));
 		expect(setLocale).toHaveBeenCalledWith('fr');
 
 		// Command search button
@@ -126,11 +126,11 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, StickyScop
 		// User menu -> Profile & Logout
 		fireEvent.click(screen.getByRole('button', { name: /Grace/ }));
 		expect(screen.getByText('Grace Mwangi')).toBeTruthy();
-		fireEvent.click(screen.getByRole('button', { name: /My Profile/ }));
+		fireEvent.click(screen.getByRole('menuitem', { name: /My Profile/ }));
 		expect(openProfile).toHaveBeenCalledTimes(1);
 
 		fireEvent.click(screen.getByRole('button', { name: /Grace/ }));
-		fireEvent.click(screen.getByRole('button', { name: /Logout/ }));
+		fireEvent.click(screen.getByRole('menuitem', { name: /Logout/ }));
 		expect(logoutSpy).toHaveBeenCalledTimes(1);
 	});
 
@@ -166,7 +166,7 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, StickyScop
 
 		// New Record dropdown -> Add Workshop
 		fireEvent.click(screen.getByRole('button', { name: /New Record/ }));
-		fireEvent.click(screen.getByRole('button', { name: /Add Workshop/ }));
+		fireEvent.click(screen.getByRole('menuitem', { name: /Add Workshop/ }));
 		expect(openWorkshopModal).toHaveBeenCalledWith(null, 1, 'ALL_REGION');
 	});
 
@@ -267,7 +267,7 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, StickyScop
 
 		// Switching locale reveals Show Original button
 		fireEvent.click(screen.getByRole('button', { name: 'System Language' }));
-		fireEvent.click(screen.getByRole('button', { name: /French/ }));
+		fireEvent.click(screen.getByRole('menuitemradio', { name: /French/ }));
 		expect(screen.getByRole('button', { name: /Show Original/ })).toBeTruthy();
 
 		// Firing appinstalled hides Install App button

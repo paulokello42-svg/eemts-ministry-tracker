@@ -14,6 +14,7 @@ import { currentLocale, requestTranslations, tr } from '../i18n';
 import { getLegacy, type DrilldownSpec } from '../legacy';
 import { LoadErrorAlert } from '../components/LoadErrorAlert';
 import { useLegacyState } from '../useLegacyState';
+import { Segmented, SortableTh, sortRows, useSort, type SortDir } from '../ui';
 import { CHART_TEXTS, chartTheme, churchConfig, compareConfig, isDarkTheme, statusConfig, trajectoryConfig } from './analytics/charts';
 import { loadChartJs } from './analytics/chartLoader';
 import { IdentityWallCard } from './analytics/IdentityWallCard';
@@ -25,7 +26,6 @@ import {
 	gaugeSegments,
 	leaderboardCsv,
 	scoreBarPct,
-	sortLeaderboard,
 	type GaugeMetric,
 	type GaugeMode,
 	type LeaderRow,
@@ -46,13 +46,10 @@ const GAUGE_TABS: Array<{ id: GaugeMode; label: string }> = [
 	{ id: 'retention', label: 'Retention' },
 ];
 
-const SORTS: Array<{ id: LeaderSortKey; label: string }> = [
-	{ id: 'score', label: 'Index Score' },
-	{ id: 'chImpl', label: 'Churches' },
-	{ id: 'beingTaught', label: 'Ongoing' },
-	{ id: 'graduated', label: 'Graduated' },
-	{ id: 'ws', label: 'Workshops' },
-];
+/** Leaderboard columns the table can be sorted by (6.10.0, audit T1): every number, and the nation. */
+type LeaderColumn = LeaderSortKey | 'nation';
+const LEADER_COLUMNS: readonly LeaderColumn[] = ['nation', 'chImpl', 'beingTaught', 'graduated', 'ws', 'score'];
+const leaderFirstDir = (key: LeaderColumn): SortDir => (key === 'nation' ? 'asc' : 'desc');
 
 const drill = (spec: DrilldownSpec): void => getLegacy().actions.drilldown(spec);
 
@@ -125,12 +122,41 @@ function CollapseButton({ collapsed, onToggle, show, hide, label }: { collapsed:
 	);
 }
 
+/** The numbers behind a chart, for screen readers (6.10.0, audit A6). */
+export interface ChartTable {
+	columns: string[];
+	rows: Array<{ label: string; values: number[] }>;
+}
+
 /**
- * A Chart.js canvas. Rebuilt only when `dataKey` changes (data, labels or theme), and loads
- * Chart.js on demand when `window.Chart` is not yet present (keeps ~200 KB off Sign-In & non-Dashboard views).
+ * A Chart.js canvas. Created once, then updated in place when `dataKey` changes, so Chart.js
+ * animates from the old values to the new ones instead of redrawing from zero (6.10.0, audit A5).
+ * It is created again only when `rebuildKey` (the theme) changes. Under reduced motion it never
+ * animates. Loads Chart.js on demand when `window.Chart` is not yet present (keeps ~200 KB off
+ * Sign-In & non-Dashboard views). A visually hidden table carries the same numbers.
  */
-function ChartCanvas({ config, dataKey, wrapClass, empty, emptyMsg, label }: { config: () => Record<string, unknown>; dataKey: string; wrapClass: string; empty?: boolean; emptyMsg?: string; label: string }) {
+function ChartCanvas({
+	config,
+	dataKey,
+	rebuildKey,
+	wrapClass,
+	empty,
+	emptyMsg,
+	label,
+	table,
+}: {
+	config: () => Record<string, unknown>;
+	dataKey: string;
+	rebuildKey: string;
+	wrapClass: string;
+	empty?: boolean;
+	emptyMsg?: string;
+	label: string;
+	table?: ChartTable;
+}) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
+	const chartRef = useRef<EemtsChartInstance | null>(null);
+	const appliedKey = useRef('');
 	const configRef = useRef(config);
 	configRef.current = config;
 	const [chartReady, setChartReady] = useState<boolean>(() => Boolean(window.Chart));
@@ -155,6 +181,8 @@ function ChartCanvas({ config, dataKey, wrapClass, empty, emptyMsg, label }: { c
 		};
 	}, []);
 
+	const dataKeyRef = useRef(dataKey);
+	dataKeyRef.current = dataKey;
 	useEffect(() => {
 		const ChartJs = window.Chart;
 		const canvas = canvasRef.current;
@@ -162,9 +190,22 @@ function ChartCanvas({ config, dataKey, wrapClass, empty, emptyMsg, label }: { c
 		const theme = chartTheme(isDarkTheme());
 		ChartJs.defaults.font.family = "'Open Sans'";
 		ChartJs.defaults.color = theme.tick;
-		const chart = new ChartJs(canvas, configRef.current());
-		return () => chart.destroy();
-	}, [dataKey, chartReady]);
+		const chart = new ChartJs(canvas, withMotion(configRef.current()));
+		chartRef.current = chart;
+		appliedKey.current = dataKeyRef.current;
+		return () => {
+			chart.destroy();
+			chartRef.current = null;
+		};
+	}, [rebuildKey, chartReady]);
+
+	useEffect(() => {
+		const chart = chartRef.current;
+		if (!chart || appliedKey.current === dataKey) return;
+		appliedKey.current = dataKey;
+		applyConfig(chart, withMotion(configRef.current()));
+		chart.update(prefersMotion() ? undefined : 'none');
+	}, [dataKey]);
 
 	return (
 		<div className={wrapClass}>
@@ -173,15 +214,60 @@ function ChartCanvas({ config, dataKey, wrapClass, empty, emptyMsg, label }: { c
 				<div className="eemts-skel tw-absolute tw-inset-0 tw-rounded-eemts-card" aria-hidden="true" />
 			)}
 			{empty && <div className="eemts-chart-empty-pill" style={{ display: 'inline-flex' }}>{tr(emptyMsg ?? 'No records in selected filter window')}</div>}
+			{table && !empty && table.rows.length > 0 && (
+				<table className="tw-sr-only">
+					<caption>{tr(label)}</caption>
+					<thead>
+						<tr>
+							{table.columns.map((c, i) => (
+								<th key={i} scope="col">
+									{c}
+								</th>
+							))}
+						</tr>
+					</thead>
+					<tbody>
+						{table.rows.map((r, i) => (
+							<tr key={i}>
+								<th scope="row">{r.label}</th>
+								{r.values.map((v, j) => (
+									<td key={j}>{v.toLocaleString()}</td>
+								))}
+							</tr>
+						))}
+					</tbody>
+				</table>
+			)}
 		</div>
 	);
 }
 
-function Gauge({ metric }: { metric: GaugeMetric }) {
+/** Turns Chart.js animation off under reduced motion. */
+function withMotion(config: Record<string, unknown>): Record<string, unknown> {
+	if (prefersMotion()) return config;
+	return { ...config, options: { ...((config.options as Record<string, unknown>) || {}), animation: false } };
+}
+
+/** Copies a fresh config into a live chart, keeping its dataset objects so Chart.js can animate between values. */
+function applyConfig(chart: EemtsChartInstance, next: Record<string, unknown>): void {
+	const data = (next.data as { labels?: unknown[]; datasets?: Array<Record<string, unknown>> }) || {};
+	const sets = data.datasets || [];
+	chart.data.labels = data.labels ? [...data.labels] : [];
+	sets.forEach((ds, i) => {
+		const current = chart.data.datasets[i];
+		if (current) Object.assign(current, ds);
+		else chart.data.datasets.push(ds);
+	});
+	chart.data.datasets.length = sets.length;
+	if (next.options) chart.options = next.options as Record<string, unknown>;
+}
+
+function Gauge({ metric, isDark }: { metric: GaugeMetric; isDark: boolean }) {
+	const { gaugeOn, gaugeOff } = chartTheme(isDark).palette;
 	return (
 		<svg viewBox="0 0 240 132" width="232" height="128" role="img" aria-label={`${metric.pct}%`}>
 			{gaugeSegments(metric.pct).map((s, i) => (
-				<line key={i} x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke={s.active ? '#003595' : '#e6edf5'} strokeWidth="10" strokeLinecap="round" className={s.active ? 'is-on' : 'is-off'} />
+				<line key={i} x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke={s.active ? gaugeOn : gaugeOff} strokeWidth="10" strokeLinecap="round" className={s.active ? 'is-on' : 'is-off'} />
 			))}
 			<text className="eemts-rx-gauge-val" x="120" y="96" textAnchor="middle" fill="#231f20" fontFamily="'Open Sans'" fontSize="28" fontWeight="700">{`${Number(metric.pct).toLocaleString()}%`}</text>
 			<text className="eemts-rx-gauge-sub" x="120" y="117" textAnchor="middle" fill="#7b858b" fontFamily="'Open Sans'" fontSize="11.5" fontWeight="600">{metric.centerSub}</text>
@@ -189,15 +275,21 @@ function Gauge({ metric }: { metric: GaugeMetric }) {
 	);
 }
 
-function OverdueBadge({ row, podium }: { row: LeaderRow; podium?: boolean }) {
+/**
+ * Graduation status of a nation (6.10.0, audit R1): one wording on the podium and in the table. Classes
+ * past their graduation date are shown as due, in amber, never as a points penalty.
+ */
+function DueBadge({ row, podium }: { row: LeaderRow; podium?: boolean }) {
+	const cls = podium ? 'tw-mt-2' : 'eemts-lb-status-pill';
 	if (row.dueGrad > 0) {
-		return podium ? (
-			<span className="eemts-badge-red tw-mt-2">{`${row.dueGrad} Overdue (−${row.penalty} pts)`}</span>
-		) : (
-			<span className="eemts-badge-red eemts-lb-status-pill" title={`Penalty: -50 pts × ${row.dueGrad} overdue graduations`}>{`${row.dueGrad} Overdue (−${row.penalty})`}</span>
+		const text = row.dueGrad === 1 ? tr('1 graduation due') : `${row.dueGrad} ${tr('graduations due')}`;
+		return (
+			<span className={`eemts-badge-gold ${cls}`} title={tr('Classes past their graduation date')}>
+				{text}
+			</span>
 		);
 	}
-	return podium ? <span className="eemts-badge-green-soft tw-mt-2">On Schedule</span> : <span className="eemts-badge-green-soft eemts-lb-status-pill">Healthy</span>;
+	return <span className={`eemts-badge-green-soft ${cls}`}>{tr('On schedule')}</span>;
 }
 
 /** Click or Enter / Space on a leaderboard nation drills the whole portal down to it. */
@@ -208,7 +300,7 @@ function nationProps(nation: string) {
 	return {
 		role: 'button',
 		tabIndex: 0,
-		'aria-label': `Open ${nation}`,
+		'aria-label': `${tr('Open')} ${nation}`,
 		onClick: go,
 		onKeyDown: (e: KeyboardEvent) => {
 			if (e.key === 'Enter' || e.key === ' ') {
@@ -245,7 +337,7 @@ export function AnalyticsScreen() {
 	const m = computeAnalytics(input, new Date(), tr, locale);
 
 	const [gaugeMode, setGaugeMode] = useState<GaugeMode>('activation');
-	const [sortKey, setSortKey] = useState<LeaderSortKey>('score');
+	const [sort, setSort] = useSort<LeaderColumn>('leaderboard', LEADER_COLUMNS, { key: 'score', dir: 'desc' }, leaderFirstDir);
 	const [showFormula, setShowFormula] = useState(false);
 	const [heroCollapsed, toggleHero] = useCollapsed(COLLAPSE_KEYS.hero);
 	const [healthCollapsed, toggleHealth] = useCollapsed(COLLAPSE_KEYS.health);
@@ -254,8 +346,11 @@ export function AnalyticsScreen() {
 
 	const actions = getLegacy().actions;
 	const gauge = m.gauge[gaugeMode];
-	const sorted = sortLeaderboard(m.leaderboard, sortKey);
-	const podium = sorted.slice(0, 3);
+	// Medals and ranks follow the performance score whatever the table is sorted by (6.10.0, audit R1).
+	const scoreRank = new Map(m.leaderboard.map((r, i) => [r.nation, i + 1] as const));
+	const sortKey = sort.key;
+	const sorted = sortKey ? sortRows(m.leaderboard, (r) => r[sortKey], sort.dir) : m.leaderboard;
+	const podium = m.leaderboard.slice(0, 3);
 	const contributors = m.contributors;
 
 	const reachedLabel = tr(labels.reached_label);
@@ -268,10 +363,29 @@ export function AnalyticsScreen() {
 		requestTranslations(canvasTextKey.split('|'));
 	}, [canvasTextKey, locale]);
 	const translatedCanvasTexts = CHART_TEXTS.map((t) => tr(t));
-	const trajKey = JSON.stringify([m.monthly.labels, m.monthly.reached, m.monthly.trained, m.monthly.peakIdx, reachedLabel, trainedLabel, isDark]);
-	const statusKey = JSON.stringify([m.statusCounts, m.totalImpl, statusLabels, translatedCanvasTexts, isDark]);
-	const churchKey = JSON.stringify([m.monthly.labels, m.monthly.churchesTrained, m.monthly.churchesLaunching, translatedCanvasTexts, isDark]);
-	const compareKey = JSON.stringify([contributors, translatedCanvasTexts, isDark]);
+	// dataKey: what a chart shows (updated in place); rebuildKey: the theme (the chart is created again).
+	const rebuildKey = isDark ? 'dark' : 'light';
+	const trajKey = JSON.stringify([m.monthly.labels, m.monthly.reached, m.monthly.trained, reachedLabel, trainedLabel]);
+	const statusKey = JSON.stringify([m.statusCounts, m.totalImpl, statusLabels, translatedCanvasTexts]);
+	const churchKey = JSON.stringify([m.monthly.labels, m.monthly.churchesTrained, m.monthly.churchesLaunching, translatedCanvasTexts]);
+	const compareKey = JSON.stringify([contributors, translatedCanvasTexts]);
+	const trajTable: ChartTable = {
+		columns: [tr('Period'), trainedLabel, reachedLabel],
+		rows: m.monthly.labels.map((l, i) => ({ label: l, values: [m.monthly.trained[i] ?? 0, m.monthly.reached[i] ?? 0] })),
+	};
+	const statusTable: ChartTable = {
+		columns: [tr('Status'), tr('Classes')],
+		rows: LIFECYCLE_STATUSES.map((st, i) => ({ label: statusLabels[i] ?? st, values: [m.statusCounts[st]] })),
+	};
+	const churchTable: ChartTable = {
+		columns: [tr('Period'), tr('Churches Trained'), tr('Launching Classes')],
+		rows: m.monthly.labels.map((l, i) => ({ label: l, values: [m.monthly.churchesTrained[i] ?? 0, m.monthly.churchesLaunching[i] ?? 0] })),
+	};
+	const compareTable: ChartTable = {
+		columns: [tr(contributors.groupByProgram ? 'Program' : 'Nation'), tr('People trained'), tr('People reached')],
+		rows: contributors.entries.map((e) => ({ label: e.label, values: [e.trained, e.reached] })),
+	};
+	const compareTitle = tr(contributors.groupByProgram ? 'Top EE Programs' : 'Top Nations');
 	const hasChurchActivity = m.monthly.churchesTrained.some((v) => v > 0) || m.monthly.churchesLaunching.some((v) => v > 0);
 
 	const loadError = useLegacyState((s) => (s.hasLoadedData ? '' : s.loadError || ''));
@@ -295,7 +409,7 @@ export function AnalyticsScreen() {
 		<div className="eemts-rx-analytics">
 			{/* HERO: KPIs + trajectory (left) | Story Tracker + EE Story Coaching (right) */}
 			<div className="tw-flex tw-justify-between tw-items-center tw-mb-2">
-				<span className="eemts-section-eyebrow">OVERVIEW</span>
+				<span className="eemts-section-eyebrow">{tr('Overview')}</span>
 				<CollapseButton collapsed={heroCollapsed} onToggle={toggleHero} show="Show Overview" hide="Hide Overview" />
 			</div>
 			<div className="tw-grid tw-grid-cols-12 tw-gap-6 tw-mb-6 xl:tw-mb-12 tw-items-stretch" style={heroCollapsed ? { display: 'none' } : undefined} data-section="hero">
@@ -303,7 +417,7 @@ export function AnalyticsScreen() {
 					<div className="tw-grid tw-grid-cols-12 tw-gap-4 md:tw-gap-6">
 						{m.kpis.map((k) => (
 							<div className="tw-col-span-6 md:tw-col-span-3" key={k.key}>
-								<button type="button" className="eemts-mini-kpi tw-w-full tw-text-start" title="View details" onClick={() => drill({ kind: 'kpi', kpiKey: k.key })}>
+								<button type="button" className="eemts-mini-kpi tw-w-full tw-text-start" onClick={() => drill({ kind: 'kpi', kpiKey: k.key })}>
 									<div className="eemts-mini-kpi-icon">
 										<Icon name={k.icon} className="eemts-icon-md" />
 									</div>
@@ -323,9 +437,9 @@ export function AnalyticsScreen() {
 							</div>
 							<div className="tw-flex tw-items-center tw-gap-2">
 								<span className="eemts-period-chip">
-									<Icon name="calendar" className="eemts-icon-xs tw-me-1" /> {input.periodLabel || 'All Time'}
+									<Icon name="calendar" className="eemts-icon-xs tw-me-1" /> {input.periodLabel || tr('All Time')}
 								</span>
-								<button type="button" className="eemts-corner-arrow" title="View Workshops" aria-label="View Workshops" onClick={() => actions.showTab('workshops')}>
+								<button type="button" className="eemts-corner-arrow" title={tr('View Workshops')} aria-label={tr('View Workshops')} onClick={() => actions.showTab('workshops')}>
 									<Icon name="arrowUpRight" className="eemts-icon-sm" />
 								</button>
 							</div>
@@ -333,14 +447,14 @@ export function AnalyticsScreen() {
 
 						<div className="tw-flex tw-flex-wrap tw-items-end tw-gap-6 md:tw-gap-12 tw-mb-6">
 							<div>
-								<div className="eemts-headline-lbl">Peak Activity Month</div>
+								<div className="eemts-headline-lbl">{tr('Peak Activity Month')}</div>
 								<div className="tw-flex tw-items-center tw-gap-2">
 									<span className="eemts-headline-num">{m.peakMonth}</span>
 									<span className="eemts-delta-pill eemts-delta-blue">{m.peakText}</span>
 								</div>
 							</div>
 							<div>
-								<div className="eemts-headline-lbl">Workshop Completion Rate</div>
+								<div className="eemts-headline-lbl">{tr('Workshop Completion Rate')}</div>
 								<div className="tw-flex tw-items-center tw-gap-2">
 									<CountUp className="eemts-headline-num" value={m.wsCompRate} suffix="%" />
 									<span className="eemts-delta-pill eemts-delta-green">{m.secondaryText}</span>
@@ -352,6 +466,8 @@ export function AnalyticsScreen() {
 							wrapClass="eemts-chart-wrap-hero tw-grow tw-relative"
 							label="Monthly ministry trajectory"
 							dataKey={trajKey}
+							rebuildKey={rebuildKey}
+							table={trajTable}
 							config={() => trajectoryConfig(m, reachedLabel, trainedLabel, chartTheme(isDark))}
 							empty={m.monthly.maxMonthVal === 0}
 							emptyMsg="No completed workshops or active classes in this period"
@@ -366,14 +482,14 @@ export function AnalyticsScreen() {
 								<h6 className="eemts-card-title tw-mb-1">{tr('Story Tracker')}</h6>
 								<div className="eemts-card-sub">{m.story.status}</div>
 							</div>
-							<button type="button" className="eemts-corner-arrow" title="View Workshops & Stories" aria-label="View stories" onClick={() => actions.openStoriesView('all')}>
+							<button type="button" className="eemts-corner-arrow" title={tr('View stories')} aria-label={tr('View stories')} onClick={() => actions.openStoriesView('all')}>
 								<Icon name="arrowUpRight" className="eemts-icon-sm" />
 							</button>
 						</div>
 						<div
 							className="eemts-runway-track tw-mb-4"
 							role="progressbar"
-							aria-label="Story coverage"
+							aria-label={tr('Story coverage')}
 							aria-valuenow={m.story.coveragePct}
 							aria-valuemin={0}
 							aria-valuemax={100}
@@ -382,24 +498,21 @@ export function AnalyticsScreen() {
 						</div>
 						<div className="tw-flex tw-justify-between tw-items-baseline tw-mb-2">
 							<div className="tw-font-bold tw-text-eemts-text tw-text-xl">{m.story.headline}</div>
-							<span className="eemts-soft-badge">{`${m.story.coveragePct}% Coverage`}</span>
+							<span className="eemts-soft-badge">{`${m.story.coveragePct}% ${tr('coverage')}`}</span>
 						</div>
 						<div className="eemts-story-split-grid tw-mb-4">
-							<button type="button" className="eemts-story-split-box tw-text-start" title="Open workshop stories" onClick={() => actions.openStoriesView('workshop')}>
-								<div className="eemts-card-sub" style={{ fontSize: '0.72rem' }}>Workshops</div>
+							<button type="button" className="eemts-story-split-box tw-text-start" title={tr('Open workshop stories')} onClick={() => actions.openStoriesView('workshop')}>
+								<div className="eemts-card-sub" style={{ fontSize: '0.72rem' }}>{tr('Workshops')}</div>
 								<div className="tw-font-bold tw-text-eemts-text">{m.story.wsCount}</div>
 								<div className="eemts-card-sub" style={{ fontSize: '0.7rem' }}>{m.story.wsSub}</div>
 							</button>
-							<button type="button" className="eemts-story-split-box tw-text-start" title="Open implementation stories" onClick={() => actions.openStoriesView('implementation')}>
-								<div className="eemts-card-sub" style={{ fontSize: '0.72rem' }}>Implementations</div>
+							<button type="button" className="eemts-story-split-box tw-text-start" title={tr('Open implementation stories')} onClick={() => actions.openStoriesView('implementation')}>
+								<div className="eemts-card-sub" style={{ fontSize: '0.72rem' }}>{tr('Implementations')}</div>
 								<div className="tw-font-bold tw-text-eemts-text">{m.story.implCount}</div>
 								<div className="eemts-card-sub" style={{ fontSize: '0.7rem' }}>{m.story.implSub}</div>
 							</button>
 						</div>
-						<button type="button" className="eemts-pill-action-btn tw-w-full tw-uppercase" style={{ letterSpacing: '0.04em' }} onClick={() => actions.openStoriesView('all')}>
-							VIEW STORIES
-						</button>
-					</div>
+</div>
 
 					<StoryCoachCard />
 				</div>
@@ -424,22 +537,23 @@ export function AnalyticsScreen() {
 								<button
 									type="button"
 									className="eemts-corner-arrow"
-									title="Open Health Glossary"
-									aria-label="Open Health Glossary"
+									title={tr('Open Health Glossary')}
+									aria-label={tr('Open Health Glossary')}
 									onClick={() => window.EEMTS_ReactOverlays?.openHealthGlossary()}
 								>
 									<Icon name="arrowUpRight" className="eemts-icon-sm" />
 								</button>
 							</div>
-							<div className="eemts-gauge-tabs tw-mb-4" role="group" aria-label="Health metric">
-								{GAUGE_TABS.map((g) => (
-									<button key={g.id} type="button" className={`eemts-gauge-tab${gaugeMode === g.id ? ' active' : ''}`} aria-pressed={gaugeMode === g.id} onClick={() => setGaugeMode(g.id)}>
-										{tr(g.label)}
-									</button>
-								))}
-							</div>
+							<Segmented
+								className="tw-mb-4"
+								size="sm"
+								label={tr('Health metric')}
+								value={gaugeMode}
+								onChange={setGaugeMode}
+								options={GAUGE_TABS.map((g) => ({ value: g.id, label: tr(g.label) }))}
+							/>
 							<div className="eemts-gauge-wrap tw-my-4">
-								<Gauge metric={gauge} />
+								<Gauge metric={gauge} isDark={isDark} />
 							</div>
 							<p className="tw-text-center eemts-card-sub tw-mt-2 tw-mb-4">{gauge.note}</p>
 						</div>
@@ -480,32 +594,38 @@ export function AnalyticsScreen() {
 
 			{/* Program & lifecycle breakdown */}
 			<div className="tw-flex tw-justify-between tw-items-center tw-mb-2">
-				<span className="eemts-section-eyebrow">PROGRAM &amp; LIFECYCLE BREAKDOWN</span>
+				<span className="eemts-section-eyebrow">{tr('Programs & lifecycle')}</span>
 				<CollapseButton collapsed={chartsCollapsed} onToggle={toggleCharts} show="Show Charts" hide="Hide Charts" />
 			</div>
 			<div className="tw-grid tw-grid-cols-12 tw-gap-6 tw-mb-6 xl:tw-mb-12" style={chartsCollapsed ? { display: 'none' } : undefined} data-section="charts">
 				<div className="tw-col-span-12 lg:tw-col-span-4">
 					<div className="eemts-card tw-p-6 tw-h-full">
-						<div className="tw-flex tw-justify-between tw-items-center tw-mb-4">
-							<div>
-								<h6 className="eemts-card-title tw-mb-0">{tr('Implementation Lifecycle')}</h6>
-								<div className="eemts-card-sub">Active status distribution</div>
-							</div>
-							<span className="eemts-soft-badge">{`${m.totalImpl} Total`}</span>
+						<div className="tw-mb-4">
+							<h6 className="eemts-card-title tw-mb-0">{tr('Implementation Lifecycle')}</h6>
+							<div className="eemts-card-sub">{tr('Classes by status')}</div>
 						</div>
-						<ChartCanvas wrapClass="eemts-chart-wrap-sm tw-relative eemts-rx-chart-click" label="Implementation lifecycle" dataKey={statusKey} config={() => statusConfig(m, statusLabels, chartTheme(isDark), drill)} />
+						<ChartCanvas
+							wrapClass="eemts-chart-wrap-sm tw-relative eemts-rx-chart-click"
+							label="Implementation lifecycle"
+							dataKey={statusKey}
+							rebuildKey={rebuildKey}
+							table={statusTable}
+							config={() => statusConfig(m, statusLabels, chartTheme(isDark), drill)}
+						/>
 					</div>
 				</div>
 				<div className="tw-col-span-12 lg:tw-col-span-4">
 					<div className="eemts-card tw-p-6 tw-h-full">
 						<div className="tw-mb-4">
 							<h6 className="eemts-card-title tw-mb-0">{tr('Monthly Church Mobilization')}</h6>
-							<div className="eemts-card-sub">Churches trained vs. launching classes</div>
+							<div className="eemts-card-sub">{tr('Churches trained vs. launching classes')}</div>
 						</div>
 						<ChartCanvas
 							wrapClass="eemts-chart-wrap-sm tw-relative eemts-rx-chart-click"
 							label="Monthly church mobilization"
 							dataKey={churchKey}
+							rebuildKey={rebuildKey}
+							table={churchTable}
 							config={() => churchConfig(m, chartTheme(isDark), drill)}
 							empty={!hasChurchActivity}
 							emptyMsg="No church mobilization logged in this period"
@@ -514,17 +634,16 @@ export function AnalyticsScreen() {
 				</div>
 				<div className="tw-col-span-12 lg:tw-col-span-4">
 					<div className="eemts-card tw-p-6 tw-h-full">
-						<div className="tw-flex tw-justify-between tw-items-center tw-mb-4">
-							<div>
-								<h6 className="eemts-card-title tw-mb-0">{contributors.groupByProgram ? 'Top EE Programs' : 'Top Nations'}</h6>
-								<div className="eemts-card-sub">Combined trained &amp; reached</div>
-							</div>
-							<span className="eemts-soft-badge">{`${contributors.entries.length} Active`}</span>
+						<div className="tw-mb-4">
+							<h6 className="eemts-card-title tw-mb-0">{compareTitle}</h6>
+							<div className="eemts-card-sub">{tr('People trained and reached')}</div>
 						</div>
 						<ChartCanvas
 							wrapClass="eemts-chart-wrap-sm tw-relative eemts-rx-chart-click"
 							label={contributors.groupByProgram ? 'Top EE Programs' : 'Top Nations'}
 							dataKey={compareKey}
+							rebuildKey={rebuildKey}
+							table={compareTable}
 							config={() => compareConfig(m, chartTheme(isDark), drill)}
 							empty={contributors.entries.length === 0}
 							emptyMsg="No impact records in this period"
@@ -537,28 +656,29 @@ export function AnalyticsScreen() {
 			<div className="eemts-card tw-p-6">
 				<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-4 tw-mb-4">
 					<div>
-						<h5 className="eemts-card-title tw-mb-1">{`${input.scopeLabel} Top Performers (Top 10)`}</h5>
+						<h5 className="eemts-card-title tw-mb-1">{tr('Top 10 nations')}</h5>
+						<div className="eemts-card-sub">{input.scopeLabel}</div>
 					</div>
 					<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
 						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" aria-expanded={showFormula} onClick={() => setShowFormula((v) => !v)}>
-							<Icon name="calculator" className="eemts-icon-xs tw-me-1" /> Formula
+							<Icon name="calculator" className="eemts-icon-xs tw-me-1" /> {tr('How the score works')}
 						</button>
 						<button
 							type="button"
 							className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary tw-font-semibold"
 							disabled={!m.leaderboard.length}
-							onClick={() => downloadCsv(leaderboardCsv(m.leaderboard, sortKey), 'eemts-top10-leaderboard.csv')}
+							onClick={() => downloadCsv(leaderboardCsv(m.leaderboard, sorted), 'eemts-top10-leaderboard.csv')}
 						>
-							<Icon name="download" className="eemts-icon-xs tw-me-1" /> Export Top 10
+							<Icon name="download" className="eemts-icon-xs tw-me-1" /> {tr('Export Top 10')}
 						</button>
-						<CollapseButton collapsed={lbCollapsed} onToggle={toggleLb} label="Collapse or expand leaderboard" />
+						<CollapseButton collapsed={lbCollapsed} onToggle={toggleLb} label={tr('Collapse or expand leaderboard')} />
 					</div>
 				</div>
 				<div style={lbCollapsed ? { display: 'none' } : undefined} data-section="leaderboard">
 					{showFormula && (
 						<div className="eemts-formula-box tw-mb-4 tw-p-4 eemts-ui-small">
-							<strong>Composite Score:</strong>{' '}
-							<code>(Churches Impl. × 100) + (Ongoing Taught × 10) + (Graduated × 5) + (Completed WS × 1) − (Overdue Graduations × 50)</code>
+							<strong>{tr('Performance score')}:</strong>{' '}
+							{tr('churches implementing × 100, plus children in ongoing classes × 10, plus graduates × 5, plus completed workshops × 1. Each class past its graduation date lowers the score by 50.')}
 						</div>
 					)}
 
@@ -571,24 +691,19 @@ export function AnalyticsScreen() {
 										<div className="tw-flex tw-justify-between tw-items-start tw-mb-4">
 											<div className="tw-flex tw-items-center tw-gap-2">
 												<span className={`eemts-medal-badge eemts-medal-${rank}`}>{`#${rank}`}</span>
-												<div>
-													<div>
-														<NationBadge nation={r.nation} className="is-podium" />
-													</div>
-													<div className="eemts-card-sub">{`Rank ${rank}`}</div>
-												</div>
+												<NationBadge nation={r.nation} className="is-podium" />
 											</div>
-											<div className="tw-text-end">
+											<div className="tw-text-end" title={tr('Performance score')}>
 												<div className="tw-text-xl tw-font-bold eemts-text-blue">{r.score.toLocaleString()}</div>
-												<div className="eemts-card-sub" style={{ fontSize: '0.68rem' }}>INDEX</div>
+												<div className="tw-sr-only">{tr('Performance score')}</div>
 											</div>
 										</div>
 										<div className="tw-grid tw-grid-cols-4 tw-gap-1 tw-text-center tw-rounded-eemts-seg tw-p-2 eemts-ui-small tw-border tw-border-solid tw-border-eemts-border eemts-rx-podium-stats">
 											{[
-												[r.chImpl.toLocaleString(), 'Churches'],
-												[r.beingTaught.toLocaleString(), 'Ongoing'],
-												[r.graduated.toLocaleString(), 'Grad.'],
-												[r.ws.toLocaleString(), 'WS'],
+												[r.chImpl.toLocaleString(), tr('Churches')],
+												[r.beingTaught.toLocaleString(), tr('Ongoing')],
+												[r.graduated.toLocaleString(), tr('Grad.')],
+												[r.ws.toLocaleString(), tr('WS')],
 											].map(([v, l]) => (
 												<div key={l}>
 													<div className="tw-font-bold">{v}</div>
@@ -597,7 +712,7 @@ export function AnalyticsScreen() {
 											))}
 										</div>
 										<div>
-											<OverdueBadge row={r} podium />
+											<DueBadge row={r} podium />
 										</div>
 									</div>
 								</div>
@@ -605,47 +720,41 @@ export function AnalyticsScreen() {
 						})}
 					</div>
 
-					<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-4">
-						<div className="eemts-sort-group" role="group" aria-label="Sort Leaderboard">
-							{SORTS.map((s) => (
-								<button key={s.id} type="button" className={`eemts-lb-sort-btn${sortKey === s.id ? ' active' : ''}`} aria-pressed={sortKey === s.id} onClick={() => setSortKey(s.id)}>
-									{tr(s.label)}
-								</button>
-							))}
-						</div>
-					</div>
-
 					<div className="eemts-ui-table-wrap">
 						<table className="eemts-ui-table eemts-airy-table tw-align-middle tw-mb-0">
 							<thead>
 								<tr>
 									<th style={{ width: 68 }}>{tr('Rank')}</th>
-									<th>{tr('Nation & Health')}</th>
-									<th className="tw-text-center">
-										Churches Impl. <span className="eemts-th-w">×100</span>
-									</th>
-									<th className="tw-text-center">
-										<span>{labels.ongoing_label}</span> <span className="eemts-th-w">×10</span>
-									</th>
-									<th className="tw-text-center">
-										<span>{labels.graduated_label}</span> <span className="eemts-th-w">×5</span>
-									</th>
-									<th className="tw-text-center">
-										Completed WS <span className="eemts-th-w">×1</span>
-									</th>
-									<th style={{ minWidth: 180 }} className="tw-text-end">{tr('Performance Index')}</th>
+									<SortableTh sortKey="nation" sort={sort} onSort={setSort}>
+										{tr('Nation & Health')}
+									</SortableTh>
+									<SortableTh sortKey="chImpl" sort={sort} onSort={setSort} className="tw-text-center" align="center">
+										{tr('Churches Impl.')} <span className="eemts-th-w">×100</span>
+									</SortableTh>
+									<SortableTh sortKey="beingTaught" sort={sort} onSort={setSort} className="tw-text-center" align="center">
+										{labels.ongoing_label} <span className="eemts-th-w">×10</span>
+									</SortableTh>
+									<SortableTh sortKey="graduated" sort={sort} onSort={setSort} className="tw-text-center" align="center">
+										{labels.graduated_label} <span className="eemts-th-w">×5</span>
+									</SortableTh>
+									<SortableTh sortKey="ws" sort={sort} onSort={setSort} className="tw-text-center" align="center">
+										{tr('Completed WS')} <span className="eemts-th-w">×1</span>
+									</SortableTh>
+									<SortableTh sortKey="score" sort={sort} onSort={setSort} className="tw-text-end" align="end" style={{ minWidth: 180 }}>
+										{tr('Performance score')}
+									</SortableTh>
 								</tr>
 							</thead>
 							<tbody>
 								{sorted.length === 0 ? (
 									<tr>
 										<td colSpan={7} className="tw-text-center tw-text-eemts-muted tw-py-6">
-											No nations with at least 1 completed workshop in the selected scope &amp; period.
+											{tr('No nations with at least 1 completed workshop in the selected scope & period.')}
 										</td>
 									</tr>
 								) : (
-									sorted.map((r, idx) => {
-										const rank = idx + 1;
+									sorted.map((r) => {
+										const rank = scoreRank.get(r.nation) ?? 0;
 										return (
 											<tr className="eemts-lb-row" key={r.nation} onClick={() => void getLegacy().actions.drillNation(r.nation)}>
 												<td>{rank <= 3 ? <span className={`eemts-medal-badge eemts-medal-${rank}`}>{`#${rank}`}</span> : <span className="tw-font-semibold tw-text-eemts-muted tw-ps-2">{`#${rank}`}</span>}</td>
@@ -654,22 +763,15 @@ export function AnalyticsScreen() {
 														<button
 															type="button"
 															className="eemts-rx-row-trigger"
-															aria-label={`Open ${r.nation}`}
+															aria-label={`${tr('Open')} ${r.nation}`}
 															onClick={(e) => {
 																e.stopPropagation();
 																void getLegacy().actions.drillNation(r.nation);
 															}}
-															onKeyDown={(e) => {
-																if (e.key === 'Enter' || e.key === ' ') {
-																	e.preventDefault();
-																	e.stopPropagation();
-																	void getLegacy().actions.drillNation(r.nation);
-																}
-															}}
 														>
 															<NationBadge nation={r.nation} />
 														</button>
-														<OverdueBadge row={r} />
+														<DueBadge row={r} />
 													</div>
 												</td>
 												<td className="tw-text-center tw-font-semibold">{r.chImpl.toLocaleString()}</td>
@@ -677,7 +779,7 @@ export function AnalyticsScreen() {
 												<td className="tw-text-center">{r.graduated.toLocaleString()}</td>
 												<td className="tw-text-center">{r.ws.toLocaleString()}</td>
 												<td className="tw-text-end">
-													<div className="tw-font-bold eemts-text-blue">{`${r.score.toLocaleString()} pts`}</div>
+													<div className="tw-font-bold eemts-text-blue">{r.score.toLocaleString()}</div>
 													<div className="eemts-score-bar-track">
 														<div className="eemts-score-bar-fill" style={{ width: `${scoreBarPct(r, sorted)}%` }} />
 													</div>

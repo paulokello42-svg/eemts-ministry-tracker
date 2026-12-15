@@ -6,3 +6,6 @@ export { cx } from './cx';
 export { Drawer, REACT_DRAWER_ATTR } from './Drawer';
 export { isScrollLocked, Modal, REACT_MODAL_ATTR } from './Modal';
 export { controlClass, FieldError, Label, type ControlKind } from './Field';
+export { SearchField } from './SearchField';
+export { Segmented, type SegmentedOption } from './Segmented';
+export { SortableTh, sortRows, useSort, type SortDir, type SortState } from './SortableHeader';

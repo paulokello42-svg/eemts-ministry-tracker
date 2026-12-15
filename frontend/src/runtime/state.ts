@@ -44,7 +44,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	const runtime = (() => {
 
 	const cfg = window.EEMTS_CONFIG || {};
-	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.9.7');
+	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.10.0');
 	let deferredPwaPrompt = null;
 	if (!window.__eemtsBeforeInstallBound) { window.__eemtsBeforeInstallBound = true; window.addEventListener('beforeinstallprompt', (e) => {
 		e.preventDefault();

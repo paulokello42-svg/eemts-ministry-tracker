@@ -172,14 +172,22 @@ export interface MonthlySeries {
 	churchesTrained: number[];
 	reached: number[];
 	churchesLaunching: number[];
-	/** Peak bucket for the bar highlight (the current month when there is no activity, or -1). */
+	/** Peak bucket: most people trained, then most reached (the current month when there is no activity, or -1). */
 	peakIdx: number;
+	/** The largest single value in either people series (0 = nothing to draw). */
 	maxMonthVal: number;
+}
+
+/** One programme (or nation) in the contributors chart. Trained and reached are different units, so they stay separate (6.10.0, audit A3). */
+export interface ContributorEntry {
+	label: string;
+	trained: number;
+	reached: number;
 }
 
 export interface Contributors {
 	groupByProgram: boolean;
-	entries: Array<[string, number]>;
+	entries: ContributorEntry[];
 }
 
 export interface LeaderRow {
@@ -253,17 +261,20 @@ export function scoreBarPct(row: LeaderRow, rows: LeaderRow[]): number {
 	return Math.max(4, Math.min(100, Math.round((Math.max(0, row.score) / maxScore) * 100)));
 }
 
-/** The "Export Top 10" CSV, in the current sort order (analytics.js export button). */
-export function leaderboardCsv(rows: LeaderRow[], key: LeaderSortKey): string {
-	const headers = ['Rank', 'Nation', 'Churches_Implementing', 'Ongoing_Taught', 'Graduated', 'Completed_Workshops', 'Overdue_Graduations', 'Performance_Index'];
+/**
+ * The "Export Top 10" CSV in the order shown (`shown`, default the score order). Rank is always the
+ * performance-score rank (6.10.0, audit R1).
+ */
+export function leaderboardCsv(ranked: LeaderRow[], shown: LeaderRow[] = ranked): string {
+	const headers = ['Rank', 'Nation', 'Churches_Implementing', 'Ongoing_Taught', 'Graduated', 'Completed_Workshops', 'Graduations_Due', 'Performance_Score'];
+	const rank = new Map(ranked.map((r, i) => [r.nation, i + 1] as const));
 	const lines = [headers.join(',')];
-	sortLeaderboard(rows, key).forEach((r, i) => {
-		lines.push([i + 1, `"${r.nation}"`, r.chImpl, r.beingTaught, r.graduated, r.ws, r.dueGrad, r.score].join(','));
+	shown.forEach((r) => {
+		lines.push([rank.get(r.nation) ?? '', `"${r.nation.replace(/"/g, '""')}"`, r.chImpl, r.beingTaught, r.graduated, r.ws, r.dueGrad, r.score].join(','));
 	});
 	return lines.join('\n');
 }
 
-/** The 15 segments of the semi-circle gauge: line endpoints and whether each is lit. */
 export function gaugeSegments(pct: number, total = 15): Array<{ x1: string; y1: string; x2: string; y2: string; active: boolean }> {
 	const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
 	const activeSegs = Math.round((clamped / 100) * total);
@@ -343,9 +354,14 @@ export function computeAnalytics(
 		}
 	});
 	const bucketLabels = Array.from({ length: buckets.count }, (_, i) => bucketLabel(buckets, i, locale));
-	const combined = trained.map((v, idx) => v + reached[idx]!);
-	const maxMonthVal = Math.max(0, ...combined);
-	const peakIdx = maxMonthVal > 0 ? combined.indexOf(maxMonthVal) : bucketIndex(buckets, monthNumber({ year: now.getFullYear(), month: now.getMonth() }));
+	const maxMonthVal = Math.max(0, ...trained, ...reached);
+	// Trained and reached are different units and are never added (6.10.0, audit A3): the peak is the
+	// bucket with the most people trained, with people reached breaking ties (and deciding when nobody was trained).
+	let bestIdx = 0;
+	trained.forEach((v, idx) => {
+		if (v > trained[bestIdx]! || (v === trained[bestIdx]! && reached[idx]! > reached[bestIdx]!)) bestIdx = idx;
+	});
+	const peakIdx = maxMonthVal > 0 ? bestIdx : bucketIndex(buckets, monthNumber({ year: now.getFullYear(), month: now.getMonth() }));
 	const peakMonthIdx = maxMonthVal > 0 ? peakIdx : -1;
 
 	const gradShare = reachedCount > 0 ? Math.round((gradReached / reachedCount) * 100) : 0;
@@ -490,21 +506,25 @@ export function computeAnalytics(
 
 	// Top contributors: by program when no program is selected, else by nation.
 	const groupByProgram = !input.activeProgramId;
-	const impact: Record<string, number> = {};
+	const byKey: Record<string, ContributorEntry> = {};
+	const entryFor = (k: string): ContributorEntry => (byKey[k] ??= { label: k, trained: 0, reached: 0 });
 	completedWs.forEach((w) => {
-		const k = groupByProgram ? str(w.programName) || 'EE Program' : str(w.nation) || 'Unknown';
-		impact[k] = (impact[k] || 0) + num(w.participants);
+		entryFor(groupByProgram ? str(w.programName) || 'EE Program' : str(w.nation) || 'Unknown').trained += num(w.participants);
 	});
 	implList.forEach((i) => {
-		const k = groupByProgram ? str(i.programName) || 'EE Program' : str(i.nation) || 'Unknown';
-		impact[k] = (impact[k] || 0) + reachedBy(i);
+		const reach = reachedBy(i);
+		if (reach > 0) entryFor(groupByProgram ? str(i.programName) || 'EE Program' : str(i.nation) || 'Unknown').reached += reach;
 	});
-	const entries = Object.entries(impact).sort((a, b) => b[1] - a[1]).slice(0, 6);
+	// The six with the most people involved are shown; the chart draws trained and reached as two series.
+	const entries = Object.values(byKey)
+		.filter((e) => e.trained > 0 || e.reached > 0)
+		.sort((a, b) => b.trained + b.reached - (a.trained + a.reached))
+		.slice(0, 6);
 
 	return {
 		kpis,
 		peakMonth: peakMonthIdx >= 0 ? bucketLabels[peakMonthIdx]! : '—',
-		peakText: maxMonthVal > 0 ? `${maxMonthVal.toLocaleString()} peak impact` : 'No monthly peak yet',
+		peakText: maxMonthVal > 0 ? `${trained[peakIdx]!.toLocaleString()} ${translate('trained')} · ${reached[peakIdx]!.toLocaleString()} ${translate('reached')}` : translate('No monthly peak yet'),
 		wsCompRate,
 		secondaryText: reachedCount > 0 ? `${gradShare}% graduated` : `${ongoingImpl.length} ongoing`,
 		story: {

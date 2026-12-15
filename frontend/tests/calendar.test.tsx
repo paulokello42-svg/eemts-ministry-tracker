@@ -199,12 +199,12 @@ describe('CalendarScreen', () => {
 		const addBtn = screen.getByRole('button', { name: /Add Event/ });
 		fireEvent.click(addBtn);
 		// Fixed to the viewport so the calendar card's overflow clipping cannot cut it off.
-		const menu = screen.getByRole('button', { name: /Schedule Workshop/ }).closest('ul')!;
+		const menu = screen.getByRole('menuitem', { name: /Schedule Workshop/ }).closest('ul')!;
 		expect(menu.style.position).toBe('fixed');
 		fireEvent.scroll(window);
 		expect(menu.classList.contains('is-open')).toBe(false);
 		fireEvent.click(addBtn);
-		fireEvent.click(screen.getByRole('button', { name: /Schedule Workshop/ }));
+		fireEvent.click(screen.getByRole('menuitem', { name: /Schedule Workshop/ }));
 		expect(fake.actions.addWorkshop).toHaveBeenCalledWith(undefined);
 	});
 

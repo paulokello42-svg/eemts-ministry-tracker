@@ -3,10 +3,9 @@
  * Replaces legacy Bootstrap #eemtsCommandSearchModal in state.js + portal-shell.php.
  */
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Icon } from '../components/Icon';
 import { tr } from '../i18n';
 import { getLegacy } from '../legacy';
-import { Modal } from '../ui';
+import { Modal, SearchField } from '../ui';
 import { useLegacyState } from '../useLegacyState';
 
 interface CommandItem {
@@ -192,40 +191,24 @@ export function CommandSearchModal({ open, onClose }: { open: boolean; onClose: 
 			title={tr('Search EEMTS')}
 			footer={<span className="eemts-ui-small tw-text-eemts-muted">{tr('Use ↑/↓ to navigate, Enter to open')}</span>}
 		>
-			<div className="eemts-cmd-search-box tw-mb-4">
-				<Icon name="search" className="eemts-icon-sm eemts-text-blue tw-shrink-0" />
-				<input
-					ref={inputRef}
-					type="text"
-					className="eemts-cmd-search-field"
-					aria-label={tr('Search nations, regions, workshops, implementations or programs')}
-					role="combobox"
-					aria-autocomplete="list"
-					aria-controls={listboxId}
-					aria-expanded={items.length > 0}
-					aria-activedescendant={activeOptionId}
-					placeholder={tr('Search nations, regions, workshops, implementations, or programs...')}
-					autoComplete="off"
-					spellCheck={false}
-					value={query}
-					onChange={(e) => setQuery(e.target.value)}
-					onKeyDown={onInputKeyDown}
-				/>
-				{query.length > 0 && (
-					<button
-						type="button"
-						className="eemts-cmd-clear-btn"
-						title={tr('Clear search')}
-						aria-label={tr('Clear search')}
-						onClick={() => {
-							setQuery('');
-							inputRef.current?.focus();
-						}}
-					>
-						<Icon name="x" className="eemts-icon-xs" />
-					</button>
-				)}
-			</div>
+			<SearchField
+				size="lg"
+				className="tw-mb-4 tw-w-full"
+				inputRef={inputRef}
+				label="Search nations, regions, workshops, implementations or programs"
+				placeholder="Search nations, regions, workshops, implementations, or programs..."
+				value={query}
+				onChange={setQuery}
+				inputProps={{
+					role: 'combobox',
+					'aria-autocomplete': 'list',
+					'aria-controls': listboxId,
+					'aria-expanded': items.length > 0,
+					'aria-activedescendant': activeOptionId,
+					spellCheck: false,
+					onKeyDown: onInputKeyDown,
+				}}
+			/>
 
 			<div id={listboxId} role="listbox" aria-label={tr('Search results')} style={{ maxHeight: 360, overflowY: 'auto' }}>
 				{items.length === 0 ? (

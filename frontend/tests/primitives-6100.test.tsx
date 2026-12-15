@@ -1,0 +1,212 @@
+import { useState } from 'react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { useMenu } from '../src/components/useMenu';
+import { chartPalette } from '../src/screens/analytics/palette';
+import { SearchField, Segmented, SortableTh, sortRows, useSort } from '../src/ui';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+afterEach(() => {
+	cleanup();
+	sessionStorage.clear();
+	delete window.EEMTS_I18N;
+	document.documentElement.removeAttribute('style');
+});
+
+describe('Segmented (6.10.0, B3)', () => {
+	function Harness({ mode }: { mode?: 'pressed' | 'tabs' }) {
+		const [v, setV] = useState<'a' | 'b' | 'c'>('a');
+		return (
+			<Segmented
+				label="Pick"
+				mode={mode}
+				controls="panel"
+				value={v}
+				onChange={setV}
+				options={[
+					{ value: 'a', label: 'Alpha' },
+					{ value: 'b', label: 'Beta' },
+					{ value: 'c', label: 'Gamma' },
+				]}
+			/>
+		);
+	}
+
+	it('is a group of toggle buttons with one Tab stop; arrows, Home and End choose and focus', () => {
+		render(<Harness />);
+		const group = screen.getByRole('group', { name: 'Pick' });
+		const [a, b, c] = within(group).getAllByRole('button');
+		expect(a!.getAttribute('aria-pressed')).toBe('true');
+		expect([a, b, c].map((x) => x!.tabIndex)).toEqual([0, -1, -1]);
+		fireEvent.keyDown(a!, { key: 'ArrowRight' });
+		expect(b!.getAttribute('aria-pressed')).toBe('true');
+		expect(document.activeElement).toBe(b);
+		fireEvent.keyDown(b!, { key: 'End' });
+		expect(c!.getAttribute('aria-pressed')).toBe('true');
+		fireEvent.keyDown(c!, { key: 'ArrowRight' });
+		expect(a!.getAttribute('aria-pressed')).toBe('true');
+		fireEvent.click(c!);
+		expect(c!.className).toContain('is-active');
+	});
+
+	it('can be a tablist that controls a panel', () => {
+		render(<Harness mode="tabs" />);
+		const tabs = within(screen.getByRole('tablist', { name: 'Pick' })).getAllByRole('tab');
+		expect(tabs[0]!.getAttribute('aria-selected')).toBe('true');
+		expect(tabs[0]!.getAttribute('aria-controls')).toBe('panel');
+		fireEvent.keyDown(tabs[0]!, { key: 'ArrowLeft' });
+		expect(tabs[2]!.getAttribute('aria-selected')).toBe('true');
+	});
+});
+
+describe('SearchField (6.10.0, B4)', () => {
+	function Harness() {
+		const [q, setQ] = useState('');
+		return <SearchField label="Search guides" placeholder="Search guides..." value={q} onChange={setQ} size="sm" />;
+	}
+
+	it('is a translated search box with a clear button that empties it and keeps focus', () => {
+		window.EEMTS_I18N = { d: (s: string) => (s === 'Search guides...' ? 'Rechercher des guides...' : s === 'Clear search' ? 'Effacer' : s) } as unknown as EemtsI18n;
+		const { container } = render(<Harness />);
+		const box = screen.getByRole('searchbox', { name: 'Search guides' }) as HTMLInputElement;
+		expect(box.type).toBe('search');
+		expect(box.placeholder).toBe('Rechercher des guides...');
+		expect(container.querySelector('.eemts-ui-search-sm')).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'Effacer' })).toBeNull();
+		fireEvent.change(box, { target: { value: 'consent' } });
+		fireEvent.click(screen.getByRole('button', { name: 'Effacer' }));
+		expect(box.value).toBe('');
+		expect(document.activeElement).toBe(box);
+		expect(screen.queryByRole('button', { name: 'Effacer' })).toBeNull();
+	});
+});
+
+describe('useMenu (6.10.0, M1)', () => {
+	function Menu({ onPick }: { onPick: (v: string) => void }) {
+		const menu = useMenu();
+		return (
+			<div>
+				<button type="button">Before</button>
+				<div ref={menu.anchorRef}>
+					<button type="button" {...menu.triggerProps}>
+						Add
+					</button>
+					{menu.open && (
+						<ul {...menu.menuProps} aria-label="Add">
+							{['Workshop', 'Implementation', 'Story'].map((x) => (
+								<li role="none" key={x}>
+									<button type="button" {...menu.itemProps()} onClick={menu.select(() => onPick(x))}>
+										{x}
+									</button>
+								</li>
+							))}
+						</ul>
+					)}
+				</div>
+			</div>
+		);
+	}
+
+	it('wires the trigger and menu roles, moves focus in, and returns it on Escape or a choice', () => {
+		const picked: string[] = [];
+		render(<Menu onPick={(v) => picked.push(v)} />);
+		const trigger = screen.getByRole('button', { name: 'Add' });
+		expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
+		expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+		fireEvent.click(trigger);
+		const menu = screen.getByRole('menu', { name: 'Add' });
+		expect(trigger.getAttribute('aria-expanded')).toBe('true');
+		expect(trigger.getAttribute('aria-controls')).toBe(menu.id);
+		const items = within(menu).getAllByRole('menuitem');
+		expect(document.activeElement).toBe(items[0]);
+
+		fireEvent.keyDown(menu, { key: 'ArrowDown' });
+		expect(document.activeElement).toBe(items[1]);
+		fireEvent.keyDown(menu, { key: 'End' });
+		expect(document.activeElement).toBe(items[2]);
+		fireEvent.keyDown(menu, { key: 'ArrowDown' });
+		expect(document.activeElement).toBe(items[0]);
+		fireEvent.keyDown(menu, { key: 's' });
+		expect(document.activeElement).toBe(items[2]);
+
+		fireEvent.keyDown(document, { key: 'Escape' });
+		expect(screen.queryByRole('menu')).toBeNull();
+		expect(document.activeElement).toBe(trigger);
+
+		fireEvent.keyDown(trigger, { key: 'ArrowUp' });
+		expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Story' }));
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Implementation' }));
+		expect(picked).toEqual(['Implementation']);
+		expect(screen.queryByRole('menu')).toBeNull();
+		expect(document.activeElement).toBe(trigger);
+	});
+
+	it('closes on an outside mousedown without stealing focus, and on Tab', () => {
+		render(<Menu onPick={() => {}} />);
+		const trigger = screen.getByRole('button', { name: 'Add' });
+		fireEvent.click(trigger);
+		fireEvent.mouseDown(screen.getByRole('button', { name: 'Before' }));
+		expect(screen.queryByRole('menu')).toBeNull();
+		fireEvent.click(trigger);
+		fireEvent.keyDown(screen.getByRole('menu'), { key: 'Tab' });
+		expect(screen.queryByRole('menu')).toBeNull();
+	});
+});
+
+describe('sortable headers (6.10.0, T1)', () => {
+	it('sorts numbers numerically, text by locale, and puts empty values last both ways', () => {
+		const rows = [{ v: 10 }, { v: '' as string | number }, { v: 2 }, { v: 33 }];
+		expect(sortRows(rows, (r) => r.v, 'asc').map((r) => r.v)).toEqual([2, 10, 33, '']);
+		expect(sortRows(rows, (r) => r.v, 'desc').map((r) => r.v)).toEqual([33, 10, 2, '']);
+		const names = [{ n: 'item 10' }, { n: 'Item 2' }, { n: 'élan' }];
+		expect(sortRows(names, (r) => r.n, 'asc').map((r) => r.n)).toEqual(['élan', 'Item 2', 'item 10']);
+	});
+
+	it('marks the sorted column with aria-sort, flips on a second click and remembers the sort', () => {
+		function Table() {
+			const [sort, setSort] = useSort<'a' | 'b'>('t', ['a', 'b'], { key: null, dir: 'asc' }, (k) => (k === 'b' ? 'desc' : 'asc'));
+			return (
+				<table>
+					<thead>
+						<tr>
+							<SortableTh sortKey="a" sort={sort} onSort={setSort}>
+								A
+							</SortableTh>
+							<SortableTh sortKey="b" sort={sort} onSort={setSort}>
+								B
+							</SortableTh>
+						</tr>
+					</thead>
+				</table>
+			);
+		}
+		const { unmount } = render(<Table />);
+		const [a, b] = screen.getAllByRole('columnheader');
+		expect(a!.hasAttribute('aria-sort')).toBe(false);
+		fireEvent.click(within(b!).getByRole('button'));
+		expect(b!.getAttribute('aria-sort')).toBe('descending');
+		fireEvent.click(within(b!).getByRole('button'));
+		expect(b!.getAttribute('aria-sort')).toBe('ascending');
+		unmount();
+		render(<Table />);
+		expect(screen.getAllByRole('columnheader')[1]!.getAttribute('aria-sort')).toBe('ascending');
+		sessionStorage.setItem('eemts_sort_t', '{"key":"zzz","dir":"asc"}');
+		cleanup();
+		render(<Table />);
+		expect(screen.getAllByRole('columnheader').some((th) => th.hasAttribute('aria-sort'))).toBe(false);
+	});
+});
+
+describe('chart palette (6.10.0, A6)', () => {
+	it('has one colour per measure in each theme and prefers the page tokens', () => {
+		const light = chartPalette(false);
+		const dark = chartPalette(true);
+		expect(light.trained).toBe('#003595');
+		expect(dark.trained).toBe('#5896ff');
+		expect(new Set([light.trained, light.reached, light.churchesTrained, light.launchingClasses]).size).toBe(4);
+		document.documentElement.style.setProperty('--ee-blue', '#002770');
+		expect(chartPalette(false).trained).toBe('#002770');
+	});
+});

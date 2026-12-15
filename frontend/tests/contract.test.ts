@@ -274,10 +274,10 @@ describe('UI audit P1-14 accessibility guards (portal shell and WP Admin)', () =
 describe('UI audit P1-14 accessibility guards (command palette and record drawer)', () => {
 	it('React CommandSearchModal is a combobox over a listbox, with the highlight exposed and results announced', () => {
 		const cmd = readFileSync(resolve(pluginDir, '../frontend/src/overlays/CommandSearchModal.tsx'), 'utf8');
-		expect(cmd).toContain('role="combobox"');
+		expect(cmd).toContain("role: 'combobox'");
 		expect(cmd).toContain('role="listbox"');
 		expect(cmd).toContain('role="option"');
-		expect(cmd).toContain('aria-activedescendant={activeOptionId}');
+		expect(cmd).toContain("'aria-activedescendant': activeOptionId");
 		expect(cmd).toContain('role="status"');
 	});
 

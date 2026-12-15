@@ -120,6 +120,10 @@ declare global {
 
 	/** The subset of Chart.js 4 (loaded from the CDN by portal-shell.php) the Analytics screen uses. */
 	interface EemtsChartInstance {
+		data: { labels?: unknown[]; datasets: Array<Record<string, unknown>> };
+		options: Record<string, unknown>;
+		/** 'none' skips the animation (reduced motion). */
+		update(mode?: string): void;
 		destroy(): void;
 	}
 	interface EemtsChartConstructor {

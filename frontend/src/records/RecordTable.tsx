@@ -3,10 +3,11 @@
  * KPI strip, alert pills, pagination and the per-row verification / stories / action cells.
  * Every write goes through the shared legacy actions (window.EEMTS_Legacy.actions).
  */
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { Icon, type IconName } from '../components/Icon';
-import { useDismiss } from '../components/useDismiss';
+import { useMenu } from '../components/useMenu';
 import { fmt, tr } from '../i18n';
+import { SearchField } from '../ui';
 import { getLegacy, type RecordType } from '../legacy';
 import {
 	APPROVAL_OPTIONS,
@@ -118,28 +119,21 @@ export function useRecordList<A extends string>(legacySearchId: string, hiddenCo
 /* ------------------------------------------------------------------ toolbar */
 
 export function ColumnsMenu({ columns, hidden, onToggle }: { columns: readonly ToggleColumn[]; hidden: string[]; onToggle: (col: string, visible: boolean) => void }) {
-	const [open, setOpen] = useState(false);
-	const ref = useRef<HTMLDivElement>(null);
-	const btnRef = useRef<HTMLButtonElement>(null);
-	const closeMenu = useCallback(() => {
-		setOpen(false);
-		btnRef.current?.focus();
-	}, []);
-	useDismiss(ref, open, closeMenu);
+	// A popup of checkboxes, not a menu: a disclosure with the shared keys and focus return (M1).
+	const menu = useMenu({ kind: 'disclosure' });
 
 	return (
-		<div className="eemts-ui-menu-anchor" ref={ref}>
-			<button
-				ref={btnRef}
-				className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline eemts-ui-caret"
-				type="button"
-				aria-haspopup="menu"
-				aria-expanded={open}
-				onClick={() => setOpen((o) => !o)}
-			>
-				<Icon name="columns" className="eemts-icon-xs tw-me-1" /> Columns
+		<div className="eemts-ui-menu-anchor" ref={menu.anchorRef}>
+			<button {...menu.triggerProps} className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline eemts-ui-caret" type="button">
+				<Icon name="columns" className="eemts-icon-xs tw-me-1" /> {tr('Columns')}
 			</button>
-			<div className={`eemts-ui-menu is-end tw-p-2 eemts-ui-small eemts-dropdown-menu${open ? ' is-open' : ''}`} style={{ minWidth: 195 }}>
+			<div
+				{...menu.menuProps}
+				role="group"
+				aria-label={tr('Columns')}
+				className={`eemts-ui-menu is-end tw-p-2 eemts-ui-small eemts-dropdown-menu${menu.open ? ' is-open' : ''}`}
+				style={{ minWidth: 195 }}
+			>
 				{columns.map((c) => (
 					<label className="eemts-ui-menu-item" key={c.id}>
 						<input type="checkbox" className="eemts-ui-check tw-me-2" checked={!hidden.includes(c.id)} onChange={(e) => onToggle(c.id, e.target.checked)} /> {c.label}
@@ -166,14 +160,7 @@ export function RecordToolbar({ title, searchPlaceholder, searchLabel, statusOpt
 		<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-4 tw-mb-4">
 			<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
 				<h5 className="eemts-card-title tw-mb-0 tw-me-2">{tr(title)}</h5>
-				<input
-					type="search"
-					className="eemts-ui-control eemts-ui-control-sm eemts-pill-input eemts-rx-search-input"
-					placeholder={searchPlaceholder}
-					aria-label={searchLabel}
-					value={list.query}
-					onChange={(e) => list.setQuery(e.target.value)}
-				/>
+				<SearchField size="sm" className="eemts-rx-search-input" placeholder={searchPlaceholder} label={searchLabel} value={list.query} onChange={list.setQuery} />
 				<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm eemts-pill-input tw-w-auto" aria-label="Filter by status" value={list.status} onChange={(e) => list.setStatus(e.target.value)}>
 					{statusOptions.map((s) => (
 						<option key={s} value={s}>

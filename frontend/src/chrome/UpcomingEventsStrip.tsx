@@ -12,7 +12,7 @@ import type { RecordType } from '../legacy';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
 import { showPortalTabByPaneId } from '../overlays/chromeController';
 import { addDays, pad2, parseIsoDate, toIsoDate } from '../screens/calendar/model';
-import { Button } from '../ui';
+import { Button, Segmented } from '../ui';
 import { useLegacyState } from '../useLegacyState';
 
 const MONTH_NAMES = [
@@ -347,24 +347,16 @@ export function UpcomingEventsStrip() {
 						<Button size="sm" variant="light-blue" title="Jump to Today / Current Events" onClick={handleResetToday}>
 							Today
 						</Button>
-						<div className="eemts-view-switcher" role="group" aria-label="Events Layout Mode">
-							<button
-								type="button"
-								className={`eemts-view-btn${viewMode === 'list' ? ' is-active' : ''}`}
-								aria-pressed={viewMode === 'list'}
-								onClick={() => setViewMode('list')}
-							>
-								<Icon name="list" /> <span>List</span>
-							</button>
-							<button
-								type="button"
-								className={`eemts-view-btn${viewMode === 'carousel' ? ' is-active' : ''}`}
-								aria-pressed={viewMode === 'carousel'}
-								onClick={() => setViewMode('carousel')}
-							>
-								<Icon name="columns" /> <span>Carousel</span>
-							</button>
-						</div>
+						<Segmented
+							size="sm"
+							label={tr('Events Layout Mode')}
+							value={viewMode}
+							onChange={setViewMode}
+							options={[
+								{ value: 'list', label: <><Icon name="list" /> <span>{tr('List')}</span></> },
+								{ value: 'carousel', label: <><Icon name="columns" /> <span>{tr('Carousel')}</span></> },
+							]}
+						/>
 					</div>
 
 					<div className="tw-flex tw-items-center tw-gap-2 eemts-ev-secondary-controls">

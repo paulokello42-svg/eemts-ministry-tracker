@@ -11,7 +11,8 @@ import { NationBadge } from '../components/NationBadge';
 import { KpiSkeletonStrip, TableSkeleton } from '../components/Skeleton';
 import { fmt, tr } from '../i18n';
 import { getLegacy } from '../legacy';
-import { paginate, rowPermissions, todayIso, type RecordContext } from '../records/model';
+import { num, paginate, rowPermissions, todayIso, type RecordContext } from '../records/model';
+import { SortableTh, sortRows, useSort } from '../ui';
 import {
 	ActionsCell,
 	AlertPills,
@@ -110,6 +111,22 @@ function WorkshopRow({ w, ctx, show, isHfk, today }: { w: Workshop; ctx: RecordC
 	);
 }
 
+/** Sortable columns (6.10.0, audit T1): the sort covers every loaded row, before paging. */
+const SORT_KEYS = ['code', 'program', 'nation', 'dates', 'host', 'language', 'churches', 'trainees', 'status'] as const;
+type SortKey = (typeof SORT_KEYS)[number];
+const SORT_VALUE: Record<SortKey, (w: Workshop) => string | number> = {
+	code: (w) => String(w.code ?? ''),
+	program: (w) => String(w.programName ?? ''),
+	nation: (w) => String(w.nation ?? ''),
+	dates: (w) => String(w.startDate ?? ''),
+	host: (w) => String(w.host ?? ''),
+	language: (w) => String(w.language ?? ''),
+	churches: (w) => num(w.churches),
+	trainees: (w) => num(w.participants),
+	status: (w) => String(w.status ?? ''),
+};
+const firstDir = (k: SortKey) => (k === 'dates' || k === 'churches' || k === 'trainees' ? 'desc' : 'asc');
+
 export function WorkshopsScreen() {
 	const legacy = getLegacy();
 	const all = useLegacyState((s) => s.workshops) as Workshop[];
@@ -124,7 +141,14 @@ export function WorkshopsScreen() {
 	const timed = legacy.filterByTimeframe(all, 'startDate', 'endDate');
 	const summary = summarize(timed, today);
 	const filtered = filterWorkshops(timed, { query: deferredQuery, status: list.status, alert: list.alert }, today);
-	const pg = paginate(filtered, list.page, pageSize);
+	const [sort, setSort] = useSort<SortKey>('workshops', SORT_KEYS, { key: null, dir: 'asc' }, firstDir);
+	const onSort = (k: SortKey) => {
+		setSort(k);
+		list.setPage(1);
+	};
+	const sortKey = sort.key;
+	const ordered = sortKey ? sortRows(filtered, SORT_VALUE[sortKey], sort.dir) : filtered;
+	const pg = paginate(ordered, list.page, pageSize);
 	const visibleCols = TOTAL_COLUMNS - TOGGLE_COLUMNS.filter((c) => list.hidden.includes(c.id)).length;
 	const canEnter = Boolean(ctx?.canEnterRecords || ctx?.isAdmin);
 	const hasLocalFilters = Boolean(list.query.trim() || list.status !== 'ALL' || list.alert !== 'ALL');
@@ -174,16 +198,16 @@ export function WorkshopsScreen() {
 						<table className="eemts-ui-table eemts-airy-table tw-align-middle">
 							<thead>
 								<tr>
-									<th>{tr('Code')}</th>
-									{list.show('col-program') && <th className="col-program">{tr('Program')}</th>}
-									<th className="col-nation">{tr('Nation')}</th>
-									{list.show('col-dates') && <th className="col-dates">{tr('Dates')}</th>}
-									<th>{tr('Host Church & Location')}</th>
-									{list.show('col-language') && <th className="col-language">{tr('Language')}</th>}
-									<th>{tr('Churches')}</th>
-									<th>{tr('Trainees')}</th>
+									<SortableTh sortKey="code" sort={sort} onSort={onSort}>{tr('Code')}</SortableTh>
+									{list.show('col-program') && <SortableTh sortKey="program" sort={sort} onSort={onSort} className="col-program">{tr('Program')}</SortableTh>}
+									<SortableTh sortKey="nation" sort={sort} onSort={onSort} className="col-nation">{tr('Nation')}</SortableTh>
+									{list.show('col-dates') && <SortableTh sortKey="dates" sort={sort} onSort={onSort} className="col-dates">{tr('Dates')}</SortableTh>}
+									<SortableTh sortKey="host" sort={sort} onSort={onSort}>{tr('Host Church & Location')}</SortableTh>
+									{list.show('col-language') && <SortableTh sortKey="language" sort={sort} onSort={onSort} className="col-language">{tr('Language')}</SortableTh>}
+									<SortableTh sortKey="churches" sort={sort} onSort={onSort}>{tr('Churches')}</SortableTh>
+									<SortableTh sortKey="trainees" sort={sort} onSort={onSort}>{tr('Trainees')}</SortableTh>
 									{list.show('col-materials') && <th className="col-materials">{tr('Materials')}</th>}
-									<th>{tr('Status')}</th>
+									<SortableTh sortKey="status" sort={sort} onSort={onSort}>{tr('Status')}</SortableTh>
 									{list.show('col-verification') && <th className="col-verification">{tr('Verification')}</th>}
 									{list.show('col-stories') && <th className="col-stories">{tr('Stories')}</th>}
 									<th>{tr('Actions')}</th>

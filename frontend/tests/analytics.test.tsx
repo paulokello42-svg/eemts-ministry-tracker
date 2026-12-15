@@ -161,9 +161,9 @@ describe('analytics model (same rules as analytics.js)', () => {
 			['chr', 7, 'Local churches mobilized'],
 			['rch', 60, 'Children Reached (3 stories)'],
 		]);
-		// March: 20 + 5 trained + 10 graduated (I4) = 35, the peak.
+		// March: 20 + 5 trained, the most of any month; 10 graduated there (I4). Never added together (A3).
 		expect(m.peakMonth).toBe('Mar');
-		expect(m.peakText).toBe('35 peak impact');
+		expect(m.peakText).toBe('25 trained · 10 reached');
 		expect(m.wsCompRate).toBe(83);
 		expect(m.secondaryText).toBe('67% graduated');
 		expect(m.story).toEqual({
@@ -209,8 +209,8 @@ describe('analytics model (same rules as analytics.js)', () => {
 		expect(m.monthly.reached[8]).toBe(30);
 		expect(m.monthly.churchesLaunching.reduce((a, b) => a + b, 0)).toBe(3);
 		expect(m.statusCounts).toEqual({ Scheduled: 0, 'Currently Ongoing': 1, Graduated: 2, Halted: 1 });
-		expect(m.contributors).toEqual({ groupByProgram: true, entries: [['Hope for Kids', 60], ['EE Classic', 35]] });
-		expect(model(1).contributors).toEqual({ groupByProgram: false, entries: [['Kenya', 80], ['Tanzania', 10], ['Uganda', 5]] });
+		expect(m.contributors).toEqual({ groupByProgram: true, entries: [{ label: 'Hope for Kids', trained: 0, reached: 60 }, { label: 'EE Classic', trained: 35, reached: 0 }] });
+		expect(model(1).contributors).toEqual({ groupByProgram: false, entries: [{ label: 'Kenya', trained: 30, reached: 50 }, { label: 'Tanzania', trained: 0, reached: 10 }, { label: 'Uganda', trained: 5, reached: 0 }] });
 	});
 
 	it('scores nations with a completed workshop, penalising overdue graduations', () => {
@@ -223,11 +223,13 @@ describe('analytics model (same rules as analytics.js)', () => {
 		expect(sortLeaderboard(rows, 'ws').map((r) => r.nation)).toEqual(['Uganda', 'Kenya']);
 		expect(scoreBarPct(rows[1]!, rows)).toBe(4);
 		expect(scoreBarPct(rows[0]!, rows)).toBe(100);
-		expect(leaderboardCsv(rows, 'ws').split('\n')).toEqual([
-			'Rank,Nation,Churches_Implementing,Ongoing_Taught,Graduated,Completed_Workshops,Overdue_Graduations,Performance_Index',
-			'1,"Uganda",0,0,0,3,0,3',
-			'2,"Kenya",2,20,30,2,1,502',
+		// In the order shown (sorted by workshops); Rank stays the score rank (R1).
+		expect(leaderboardCsv(rows, sortLeaderboard(rows, 'ws')).split('\n')).toEqual([
+			'Rank,Nation,Churches_Implementing,Ongoing_Taught,Graduated,Completed_Workshops,Graduations_Due,Performance_Score',
+			'2,"Uganda",0,0,0,3,0,3',
+			'1,"Kenya",2,20,30,2,1,502',
 		]);
+		expect(leaderboardCsv(rows).split('\n')[1]).toBe('1,"Kenya",2,20,30,2,1,502');
 		// Not overdue before the graduation date.
 		expect(computeLeaderboard(WORKSHOPS.filter((w) => w.status === 'Completed'), IMPLEMENTATIONS, '2026-05-01')[0]!.dueGrad).toBe(0);
 	});
@@ -258,11 +260,19 @@ class FakeChart {
 	static instances: FakeChart[] = [];
 	static defaults = { font: { family: '' }, color: '' };
 	destroyed = false;
+	updates: Array<string | undefined> = [];
+	data: { labels?: unknown[]; datasets: Array<Record<string, unknown>> };
+	options: { onClick?: (e: unknown, el: Array<{ index: number }>) => void; animation?: boolean };
 	constructor(
 		public canvas: HTMLCanvasElement,
-		public config: { type: string; options: { onClick?: (e: unknown, el: Array<{ index: number }>) => void } },
+		public config: { type: string; data: { labels?: unknown[]; datasets: Array<Record<string, unknown>> }; options: { onClick?: (e: unknown, el: Array<{ index: number }>) => void } },
 	) {
+		this.data = config.data;
+		this.options = config.options;
 		FakeChart.instances.push(this);
+	}
+	update(mode?: string): void {
+		this.updates.push(mode);
 	}
 	destroy(): void {
 		this.destroyed = true;
@@ -311,7 +321,8 @@ describe('AnalyticsScreen', () => {
 		mount();
 		fireEvent.click(screen.getByRole('button', { name: 'View Workshops' }));
 		expect(fake.actions.showTab).toHaveBeenCalledWith('workshops');
-		fireEvent.click(screen.getByRole('button', { name: 'VIEW STORIES' }));
+		expect(screen.queryByRole('button', { name: 'VIEW STORIES' })).toBeNull();
+		fireEvent.click(screen.getByRole('button', { name: 'View stories' }));
 		fireEvent.click(screen.getByTitle('Open implementation stories'));
 		expect(fake.actions.openStoriesView.mock.calls).toEqual([['all'], ['implementation']]);
 		expect(screen.getByRole('progressbar', { name: 'Story coverage' }).getAttribute('aria-valuenow')).toBe('29');
@@ -328,20 +339,37 @@ describe('AnalyticsScreen', () => {
 	});
 
 	it('ranks, sorts and exports the leaderboard; a nation drills the portal down', async () => {
-		mount();
-		const table = screen.getByRole('table');
-		const nations = () => within(table).getAllByRole('button').map((r) => r.getAttribute('aria-label'));
+		const { container } = mount();
+		const table = container.querySelector<HTMLTableElement>('table.eemts-ui-table')!;
+		const nations = () => within(table).getAllByRole('button', { name: /^Open / }).map((r) => r.getAttribute('aria-label'));
+		const rankCells = () => Array.from(table.querySelectorAll('tbody tr')).map((tr) => tr.querySelector('td')!.textContent);
 		expect(nations()).toEqual(['Open Kenya', 'Open Uganda']);
-		expect(within(table).getByText('1 Overdue (−50)')).toBeTruthy();
-		fireEvent.click(screen.getByRole('button', { name: 'Workshops' }));
-		expect(nations()).toEqual(['Open Uganda', 'Open Kenya']);
+		// Due graduations are amber and never shown as a points penalty (R1).
+		const due = within(table).getByText('1 graduation due');
+		expect(due.className).toContain('eemts-badge-gold');
+		expect(table.textContent).not.toMatch(/−|Overdue/);
+		expect(within(table).getByText('On schedule')).toBeTruthy();
 
-		fireEvent.keyDown(within(table).getAllByRole('button')[1]!, { key: 'Enter' });
+		const wsHeader = within(table).getByRole('button', { name: /Completed WS/ });
+		fireEvent.click(wsHeader);
+		expect(nations()).toEqual(['Open Uganda', 'Open Kenya']);
+		expect(wsHeader.closest('th')!.getAttribute('aria-sort')).toBe('descending');
+		// Medals stay with the score rank whatever the sort.
+		expect(rankCells()).toEqual(['#2', '#1']);
+		fireEvent.click(wsHeader);
+		expect(nations()).toEqual(['Open Kenya', 'Open Uganda']);
+		expect(wsHeader.closest('th')!.getAttribute('aria-sort')).toBe('ascending');
+		fireEvent.click(wsHeader);
+		expect(JSON.parse(sessionStorage.getItem('eemts_sort_leaderboard')!)).toEqual({ key: 'ws', dir: 'desc' });
+
+		fireEvent.click(within(table).getByRole('button', { name: 'Open Kenya' }));
 		expect(fake.actions.drillNation).toHaveBeenCalledWith('Kenya');
 
-		expect(screen.queryByText(/Composite Score/)).toBeNull();
-		fireEvent.click(screen.getByRole('button', { name: 'Formula' }));
-		expect(screen.getByText(/Composite Score/)).toBeTruthy();
+		expect(screen.queryByText(/past its graduation date/)).toBeNull();
+		fireEvent.click(screen.getByRole('button', { name: 'How the score works' }));
+		expect(screen.getByText(/past its graduation date/)).toBeTruthy();
+		expect(screen.queryByText(/Composite Score|Performance Index|Top Performers/)).toBeNull();
+		expect(screen.getByRole('heading', { name: 'Top 10 nations' })).toBeTruthy();
 
 		let blob: Blob | undefined;
 		URL.createObjectURL = vi.fn((b: Blob) => {
@@ -352,8 +380,9 @@ describe('AnalyticsScreen', () => {
 		const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 		fireEvent.click(screen.getByRole('button', { name: 'Export Top 10' }));
 		expect(click).toHaveBeenCalled();
-		expect((await blob!.text()).split('\n')[1]).toBe('1,"Uganda",0,0,0,3,0,3');
+		expect((await blob!.text()).split('\n')[1]).toBe('2,"Uganda",0,0,0,3,0,3');
 		click.mockRestore();
+		sessionStorage.clear();
 	});
 
 	it('shows an empty leaderboard row and disables export with no ranked nations', () => {
@@ -375,7 +404,7 @@ describe('AnalyticsScreen', () => {
 		expect(localStorage.getItem(COLLAPSE_KEYS.charts)).toBe('1');
 	});
 
-	it('draws four charts, rebuilds them only when their data changes, and destroys them on unmount', () => {
+	it('draws four charts, updates them in place when their data changes, and destroys them on unmount', async () => {
 		const { unmount } = mount();
 		expect(FakeChart.instances.map((c) => c.config.type)).toEqual(['bar', 'doughnut', 'bar', 'bar']);
 		FakeChart.instances[2]!.config.options.onClick?.(null, [{ index: 4 }]);
@@ -390,13 +419,43 @@ describe('AnalyticsScreen', () => {
 			fake.state.implementations = IMPLEMENTATIONS.filter((i) => i.code !== 'I3');
 			window.dispatchEvent(new CustomEvent(LEGACY_EVENTS.dataUpdated));
 		});
-		// Only the doughnut and contributors change (I3 is halted: no reach, no launch).
-		expect(FakeChart.instances).toHaveLength(5);
-		expect(FakeChart.instances[1]!.destroyed).toBe(true);
-		expect(screen.getByText('3 Total')).toBeTruthy();
+		// Only the doughnut changes (I3 is halted: no reach, no launch). It is updated in place, not rebuilt (A5).
+		expect(FakeChart.instances).toHaveLength(4);
+		expect(FakeChart.instances.map((c) => c.updates.length)).toEqual([0, 1, 0, 0]);
+		expect(FakeChart.instances[1]!.destroyed).toBe(false);
+		expect(FakeChart.instances[1]!.data.datasets[0]!.data).toEqual([0, 1, 2, 0]);
+		// Animated (Chart.js's default transition) when motion is allowed.
+		expect(FakeChart.instances[1]!.updates).toEqual([undefined]);
+		expect(screen.queryByText(/\d+ Total$/)).toBeNull();
+		// The same numbers as a table for screen readers (A6).
+		const lifecycle = screen.getByRole('table', { name: 'Implementation lifecycle' });
+		expect(within(lifecycle).getByRole('row', { name: /Halted 0/ })).toBeTruthy();
+
+		// A theme change creates the charts again in the new colours.
+		act(() => {
+			document.documentElement.setAttribute('data-eemts-theme', 'dark');
+		});
+		await vi.waitFor(() => expect(FakeChart.instances).toHaveLength(8));
+		document.documentElement.removeAttribute('data-eemts-theme');
 
 		unmount();
 		expect(FakeChart.instances.every((c) => c.destroyed)).toBe(true);
+	});
+
+	it('never animates the charts under reduced motion', () => {
+		const original = window.matchMedia;
+		window.matchMedia = ((q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+		try {
+			mount();
+			expect(FakeChart.instances.every((c) => (c.config.options as { animation?: boolean }).animation === false)).toBe(true);
+			act(() => {
+				fake.state.implementations = IMPLEMENTATIONS.filter((i) => i.code !== 'I3');
+				window.dispatchEvent(new CustomEvent(LEGACY_EVENTS.dataUpdated));
+			});
+			expect(FakeChart.instances[1]!.updates).toEqual(['none']);
+		} finally {
+			window.matchMedia = original;
+		}
 	});
 
 	it('renders native React Story Coach + Playbook modal, Strategic Plan, and Identity Wall', () => {

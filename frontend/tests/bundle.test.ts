@@ -83,7 +83,7 @@ describe.skipIf(!existsSync(bundlePath))('built bundle (assets/react/eemts-react
 			await waitFor(() => expect(adm.querySelector('[data-eemts-react-root]')?.textContent ?? '').toContain('available to administrators'));
 			// Analytics ranks Kenya and renders Strategic Plan, Story Coach and Identity Wall natively in React.
 			const ana = document.getElementById('pane-analytics')!;
-			await waitFor(() => expect(ana.querySelector('[data-eemts-react-root] tbody')?.textContent ?? '').toContain('Kenya'));
+			await waitFor(() => expect(ana.querySelector('[data-eemts-react-root] table.eemts-airy-table tbody')?.textContent ?? '').toContain('Kenya'));
 			expect(ana.querySelector('[data-eemts-react-root] section[aria-label="Annual Strategic Plan"]')).not.toBeNull();
 			expect(ana.querySelector('[data-eemts-react-root] aside[aria-label="EE Story Coaching"]')).not.toBeNull();
 			expect(ana.querySelector('[data-eemts-react-root] section[aria-label="Evangelism Explosion Identity Wall"]')).not.toBeNull();

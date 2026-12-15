@@ -8,6 +8,7 @@
 import { Component, StrictMode, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Icon } from '../components/Icon';
+import { useMenu } from '../components/useMenu';
 import { tr } from '../i18n';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
 import { Button } from '../ui';
@@ -48,7 +49,7 @@ export function GreetingFilterBar() {
 	const state = useLegacyState((s) => s);
 	const activeTab = useActivePortalTab();
 	const [drawerOpen, setDrawerOpen] = useState(false);
-	const [newMenuOpen, setNewMenuOpen] = useState(false);
+	const newMenu = useMenu();
 	const [resetSpinning, setResetSpinning] = useState(false);
 	const [domTick, setDomTick] = useState(0);
 	const [mobileSticky, setMobileSticky] = useState<'rest' | 'visible' | 'hidden'>('rest');
@@ -67,7 +68,6 @@ export function GreetingFilterBar() {
 	const rootRef = useRef<HTMLDivElement>(null);
 	const sentinelRef = useRef<HTMLDivElement>(null);
 	const filterWrapRef = useRef<HTMLDivElement>(null);
-	const newMenuRef = useRef<HTMLDivElement>(null);
 
 	// Re-snapshot hidden RBAC-populated selects and Install App visibility whenever legacy mutates them
 	useEffect(() => {
@@ -105,23 +105,14 @@ export function GreetingFilterBar() {
 		return () => window.removeEventListener(OPEN_FILTERS_EVENT, onOpen);
 	}, []);
 
-	// Close drawer or New Record menu on outside click / Escape
+	// Close the filter drawer on outside click / Escape (the New Record menu handles its own: useMenu).
 	useEffect(() => {
-		if (!drawerOpen && !newMenuOpen) return;
+		if (!drawerOpen) return;
 		const onDown = (ev: MouseEvent) => {
-			const target = ev.target as Node;
-			if (newMenuOpen && newMenuRef.current && !newMenuRef.current.contains(target)) {
-				setNewMenuOpen(false);
-			}
-			if (drawerOpen && rootRef.current && !rootRef.current.contains(target)) {
-				setDrawerOpen(false);
-			}
+			if (rootRef.current && !rootRef.current.contains(ev.target as Node)) setDrawerOpen(false);
 		};
 		const onKey = (ev: KeyboardEvent) => {
-			if (ev.key === 'Escape') {
-				setDrawerOpen(false);
-				setNewMenuOpen(false);
-			}
+			if (ev.key === 'Escape') setDrawerOpen(false);
 		};
 		document.addEventListener('mousedown', onDown);
 		document.addEventListener('keydown', onKey);
@@ -129,7 +120,7 @@ export function GreetingFilterBar() {
 			document.removeEventListener('mousedown', onDown);
 			document.removeEventListener('keydown', onKey);
 		};
-	}, [drawerOpen, newMenuOpen]);
+	}, [drawerOpen]);
 
 	// Mobile-only directional sticky filter bar (CLAUDE.md §3C: <768px, multi-nation scope, eligible tabs)
 	useEffect(() => {
@@ -237,7 +228,6 @@ export function GreetingFilterBar() {
 	};
 
 	const handleAddWorkshop = () => {
-		setNewMenuOpen(false);
 		if (window.EEMTS_Modals?.openWorkshopModal) {
 			window.EEMTS_Modals.openWorkshopModal(null, state.activeProgramId, state.activeNation);
 		} else {
@@ -246,7 +236,6 @@ export function GreetingFilterBar() {
 	};
 
 	const handleAddImplementation = () => {
-		setNewMenuOpen(false);
 		if (window.EEMTS_Modals?.openImplementationModal) {
 			window.EEMTS_Modals.openImplementationModal(null, state.activeProgramId, state.activeNation);
 		} else {
@@ -316,34 +305,31 @@ export function GreetingFilterBar() {
 					)}
 
 					{canEnter && (
-						<div className="eemts-ui-menu-anchor" ref={newMenuRef}>
-							<Button
-								variant="primary"
-								className="eemts-hero-cta-btn eemts-ui-caret"
-								aria-expanded={newMenuOpen}
-								onClick={() => setNewMenuOpen((o) => !o)}
-							>
+						<div className="eemts-ui-menu-anchor" ref={newMenu.anchorRef}>
+						<Button {...newMenu.triggerProps} variant="primary" className="eemts-hero-cta-btn eemts-ui-caret">
 								<Icon name="plus" className="eemts-icon-sm" />
 								<span>{tr('New Record')}</span>
 							</Button>
-							{newMenuOpen && (
-								<ul className="eemts-ui-menu is-end is-open eemts-dropdown-menu">
-									<li>
-										<button
-											type="button"
-											className="eemts-ui-menu-item tw-flex tw-items-center tw-gap-2 tw-py-2 tw-font-semibold"
-											onClick={handleAddWorkshop}
-										>
+							{newMenu.open && (
+							<ul {...newMenu.menuProps} aria-label={tr('New Record')} className="eemts-ui-menu is-end is-open eemts-dropdown-menu">
+							<li role="none">
+							<button
+								type="button"
+								{...newMenu.itemProps()}
+								className="eemts-ui-menu-item tw-flex tw-items-center tw-gap-2 tw-py-2 tw-font-semibold"
+								onClick={newMenu.select(handleAddWorkshop)}
+							>
 											<Icon name="calendarPlus" className="eemts-icon-xs eemts-text-blue" />
 											<span>{tr('Add Workshop')}</span>
 										</button>
 									</li>
-									<li>
-										<button
-											type="button"
-											className="eemts-ui-menu-item tw-flex tw-items-center tw-gap-2 tw-py-2 tw-font-semibold"
-											onClick={handleAddImplementation}
-										>
+									<li role="none">
+									<button
+										type="button"
+										{...newMenu.itemProps()}
+										className="eemts-ui-menu-item tw-flex tw-items-center tw-gap-2 tw-py-2 tw-font-semibold"
+										onClick={newMenu.select(handleAddImplementation)}
+									>
 											<Icon name="church" className="eemts-icon-xs eemts-text-green" />
 											<span>{tr('Add Implementation')}</span>
 										</button>

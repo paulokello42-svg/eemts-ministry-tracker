@@ -3,7 +3,7 @@
  * Bootstrap and the portal gave `.btn`, and the variant reuses the portal's brand class
  * (`eemts-btn-primary`, ...) for colour, so legacy and React buttons look the same.
  */
-import type { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, Ref } from 'react';
 import { cx } from './cx';
 
 export type ButtonVariant = 'primary' | 'outline' | 'green' | 'light-blue' | 'danger' | 'danger-outline' | 'link';
@@ -28,6 +28,6 @@ export function Button({
 	className,
 	type = 'button',
 	...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: 'md' | 'sm' }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: 'md' | 'sm'; ref?: Ref<HTMLButtonElement> }) {
 	return <button type={type} className={buttonClass(variant, size, className)} {...rest} />;
 }

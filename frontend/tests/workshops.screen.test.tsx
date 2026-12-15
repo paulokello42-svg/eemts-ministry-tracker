@@ -238,6 +238,25 @@ describe('WorkshopsScreen', () => {
 		expect(bodyRows()[0]!.cells).toHaveLength(12);
 	});
 
+	it('sorts by a column header across all loaded rows and keeps the choice for the session (T1)', () => {
+		sessionStorage.clear();
+		setup({
+			workshops: [ws({ code: 'B', participants: 10 }), ws({ code: 'C', participants: 5 }), ws({ code: 'A', participants: 0 })],
+		});
+		const codes = () => bodyRows().map((r) => r.cells[0]!.textContent);
+		expect(codes()).toEqual(['B', 'C', 'A']);
+		const code = screen.getByRole('button', { name: 'Code' });
+		fireEvent.click(code);
+		expect(codes()).toEqual(['A', 'B', 'C']);
+		expect(code.closest('th')!.getAttribute('aria-sort')).toBe('ascending');
+		fireEvent.click(screen.getByRole('button', { name: 'Trainees' }));
+		expect(codes()).toEqual(['B', 'C', 'A']);
+		expect(screen.getByRole('columnheader', { name: 'Trainees' }).getAttribute('aria-sort')).toBe('descending');
+		expect(code.closest('th')!.hasAttribute('aria-sort')).toBe(false);
+		expect(JSON.parse(sessionStorage.getItem('eemts_sort_workshops')!)).toEqual({ key: 'trainees', dir: 'desc' });
+		sessionStorage.clear();
+	});
+
 	it('shows HFK book columns for Hope for Kids workshops', () => {
 		setup({ workshops: [ws({ programName: 'Hope for Kids', tbUsed: 4, abUsed: 6, abImpl: 2 })] });
 		expect(screen.getByText('AB Impl: 2')).toBeTruthy();

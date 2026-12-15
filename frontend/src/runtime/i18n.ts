@@ -207,7 +207,7 @@ export function createI18nRuntime(): I18nRuntime {
 			'.eemts-mini-kpi-lbl', '.eemts-section-eyebrow',
 			'.eemts-headline-lbl', '.eemts-fp-lbl',
 			'.eemts-greeting-title', '.eemts-pill-action-btn',
-			'.eemts-gauge-tab', '.eemts-lb-sort-btn',
+			'.eemts-ui-seg-btn', '.eemts-ui-sort-btn > span',
 			'.eemts-wall-eyebrow', '.eemts-wall-text', '.eemts-wall-label-pill',
 			'.eemts-auth-heading', '.eemts-auth-sub', '.eemts-field-label',
 			'#eemts-analytics-subtitle', '#chart-compare-sub', '#sp-card-sub',

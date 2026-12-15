@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Installer {
 
 	private const DB_VERSION_OPTION = 'eemts_db_version';
-	private const DB_VERSION        = '6.9.7';
+	private const DB_VERSION        = '6.10.0';
 
 	public static function activate(): void {
 		self::migrate_integrity_6_9_6(); // idempotent; also lets "Verify & Repair Schema" finish a manual user merge

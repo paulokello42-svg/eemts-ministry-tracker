@@ -2,10 +2,10 @@
  * EE Story Coaching card + "All 30" searchable Field Playbook modal.
  * Migrated from assets/js/story-coach.js + portal-shell.php (.eemts-story-coach-card & #eemtsCoachPlaybookModal).
  */
-import { useMemo, useRef, useState, type TouchEvent } from 'react';
+import { useDeferredValue, useMemo, useRef, useState, type TouchEvent } from 'react';
 import { Icon } from '../../components/Icon';
 import { tr } from '../../i18n';
-import { Button, Modal, controlClass } from '../../ui';
+import { Button, Modal, SearchField } from '../../ui';
 import { useLegacyState } from '../../useLegacyState';
 import { COACH_GUIDES, COACH_PILLARS, StoryCoachDiagram, type CoachGuide, type CoachPillarId } from './storyCoachData';
 
@@ -87,14 +87,15 @@ function PlaybookModal({
 		[],
 	);
 
+	const deferredQuery = useDeferredValue(query);
 	const filtered = useMemo(() => {
 		const base = guidesForPillar(modalPillar);
-		const q = query.trim().toLowerCase();
+		const q = deferredQuery.trim().toLowerCase();
 		if (!q) return base;
 		return base.filter(({ guide }) =>
 			`${guide.title} ${guide.body} ${guide.doTip} ${guide.avoidTip} ${guide.pillarLabel}`.toLowerCase().includes(q),
 		);
-	}, [modalPillar, query]);
+	}, [modalPillar, deferredQuery]);
 
 	const allOpen = filtered.length > 0 && filtered.every(({ idx }) => openSet.has(idx));
 
@@ -170,16 +171,7 @@ function PlaybookModal({
 					</Button>
 				</div>
 
-				<div className="tw-relative">
-					<input
-						type="search"
-						className={controlClass('input', true)}
-						placeholder={tr('Search all 30 storytelling, photo, video & consent guides...')}
-						aria-label={tr('Search storytelling guides')}
-						value={query}
-						onChange={(e) => setQuery(e.target.value)}
-					/>
-				</div>
+				<SearchField className="tw-w-full" placeholder="Search guides..." label="Search storytelling guides" value={query} onChange={setQuery} />
 			</div>
 
 			<p className="eemts-ui-small tw-text-eemts-muted tw-mb-4">

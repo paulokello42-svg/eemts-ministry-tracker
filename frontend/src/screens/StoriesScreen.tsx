@@ -11,6 +11,7 @@ import { FlagImg } from '../components/FlagImg';
 import { Icon } from '../components/Icon';
 import { getGovernanceHub, type GovernanceScope, type GovernanceStory, type StoryKind } from '../governance';
 import { tr } from '../i18n';
+import { SearchField, Segmented } from '../ui';
 import { apiPost } from '../legacy';
 import { toastError } from '../records/RecordTable';
 import { useLegacyState } from '../useLegacyState';
@@ -333,28 +334,24 @@ export function StoriesScreen() {
 							<Icon name="refresh" className="eemts-icon-xs" />
 							<span>{syncLabel ?? 'Sync Drive Stories'}</span>
 						</button>
-						<div className="eemts-seg-pills" role="group" aria-label="Story type">
-							{KIND_TABS.map((t) => (
-								<button key={t.id} type="button" className={`eemts-seg-pill${filters.kind === t.id ? ' is-active' : ''}`} aria-pressed={filters.kind === t.id} onClick={() => update({ kind: t.id })}>
-									{tr(t.label)}
-								</button>
-							))}
-						</div>
+						<Segmented
+							size="sm"
+							label={tr('Story type')}
+							value={filters.kind}
+							onChange={(kind) => update({ kind })}
+							options={KIND_TABS.map((t) => ({ value: t.id, label: tr(t.label) }))}
+						/>
 					</div>
 				</div>
 
 				<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-mb-4">
-					<div className="eemts-story-search-wrap" style={{ minWidth: 220, flex: '1 1 220px' }}>
-						<Icon name="search" className="eemts-icon-xs tw-text-eemts-muted tw-shrink-0" />
-						<input
-							type="search"
-							className="eemts-story-search-input"
-							placeholder="Search title, church, host, quote, or story text..."
-							aria-label="Search stories"
-							value={filters.search}
-							onChange={(e) => update({ search: e.target.value }, true)}
-						/>
-					</div>
+					<SearchField
+						style={{ minWidth: 220, flex: '1 1 220px' }}
+						placeholder="Search title, church, host, quote, or story text..."
+						label="Search stories"
+						value={filters.search}
+						onChange={(search) => update({ search }, true)}
+					/>
 					{facets.nations.length > 1 && (
 						<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm eemts-pill-input tw-w-auto" aria-label="Filter Stories by Nation" value={filters.nation} onChange={(e) => update({ nation: e.target.value || 'ALL' }, true)}>
 							<option value="ALL">{`All Nations (${facets.nations.length})`}</option>

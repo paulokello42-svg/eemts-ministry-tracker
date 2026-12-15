@@ -8,13 +8,14 @@
  * modals. The National Stock card (driven by state.js and shown by the hub for nation scopes) is a
  * legacy island.
  */
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type TouchEvent } from 'react';
+import { Fragment, useDeferredValue, useEffect, useId, useRef, useState, type ReactNode, type TouchEvent } from 'react';
 import { FlagImg } from '../components/FlagImg';
 import { Icon } from '../components/Icon';
 import { rovingTabProps } from '../components/rovingTabs';
 import { getGovernanceHub, type GovernanceScope, type TeamMemberRecord, type TrainingProgram, type UpcomingEvent } from '../governance';
 import { getLegacy } from '../legacy';
 import { tr } from '../i18n';
+import { SearchField, Segmented } from '../ui';
 import { useLegacyState } from '../useLegacyState';
 import { usePaneOpened } from '../usePaneOpened';
 import { StockSection } from './restocks/StockSection';
@@ -466,14 +467,16 @@ function UpcomingEvents({ events, mode, onMode }: { events: UpcomingEvent[]; mod
 						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-light-blue tw-font-semibold" title="Jump to Today / Current Events" onClick={() => setView(todayEventView(new Date()))}>
 							Today
 						</button>
-						<div className="eemts-view-switcher" role="group" aria-label="Events Layout Mode">
-							<button type="button" className={`eemts-view-btn${!isCarousel ? ' is-active' : ''}`} aria-pressed={!isCarousel} onClick={() => onMode('list')}>
-								<Icon name="list" /> <span>List</span>
-							</button>
-							<button type="button" className={`eemts-view-btn${isCarousel ? ' is-active' : ''}`} aria-pressed={isCarousel} onClick={() => onMode('carousel')}>
-								<Icon name="columns" /> <span>Carousel</span>
-							</button>
-						</div>
+						<Segmented
+							size="sm"
+							label={tr('Events Layout Mode')}
+							value={isCarousel ? 'carousel' : 'list'}
+							onChange={onMode}
+							options={[
+								{ value: 'list', label: <><Icon name="list" /> <span>{tr('List')}</span></> },
+								{ value: 'carousel', label: <><Icon name="columns" /> <span>{tr('Carousel')}</span></> },
+							]}
+						/>
 					</div>
 					<div className="tw-flex tw-items-center tw-gap-2 eemts-ev-secondary-controls">
 						{isCarousel ? (
@@ -604,6 +607,7 @@ function FlagRibbon({ flags }: { flags?: Array<{ iso2?: string; name?: string }>
 
 function Directory({ scope, tab, onTab }: { scope: GovernanceScope; tab: DirectoryTab; onTab: (t: DirectoryTab) => void }) {
 	const [query, setQuery] = useState('');
+	const deferredQuery = useDeferredValue(query);
 	if (scope.scopeType === 'nation') return null;
 	const list = directoryList(scope.scopeType, tab);
 	const continents = scope.continents ?? [];
@@ -624,7 +628,7 @@ function Directory({ scope, tab, onTab }: { scope: GovernanceScope; tab: Directo
 
 	let grid: ReactNode;
 	if (list === 'continents') {
-		const rows = filterContinents(continents, query);
+		const rows = filterContinents(continents, deferredQuery);
 		grid = rows.length ? (
 			<div className="tw-grid tw-grid-cols-12 tw-gap-4">
 				{rows.map((ct) => (
@@ -653,7 +657,7 @@ function Directory({ scope, tab, onTab }: { scope: GovernanceScope; tab: Directo
 			</div>
 		);
 	} else if (list === 'regions') {
-		const rows = filterRegions(regions, query);
+		const rows = filterRegions(regions, deferredQuery);
 		grid = rows.length ? (
 			<div className="tw-grid tw-grid-cols-12 tw-gap-4">
 				{rows.map((rg) => (
@@ -683,7 +687,7 @@ function Directory({ scope, tab, onTab }: { scope: GovernanceScope; tab: Directo
 			</div>
 		);
 	} else {
-		const rows = filterNations(nations, query);
+		const rows = filterNations(nations, deferredQuery);
 		grid = rows.length ? (
 			<div className="tw-grid tw-grid-cols-12 tw-gap-4">
 				{rows.map((nat) => (
@@ -722,22 +726,9 @@ function Directory({ scope, tab, onTab }: { scope: GovernanceScope; tab: Directo
 			<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-4">
 				<h5 className="eemts-card-title tw-mb-0">{directoryHeading(scope.scopeType)}</h5>
 				<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
-					<input
-						type="search"
-						className="eemts-ui-control eemts-ui-control-sm eemts-pill-input eemts-rx-search-input"
-						placeholder="Filter directory..."
-						aria-label="Filter directory"
-						value={query}
-						onChange={(e) => setQuery(e.target.value)}
-					/>
+					<SearchField size="sm" className="eemts-rx-search-input" placeholder="Filter directory..." label="Filter directory" value={query} onChange={setQuery} />
 					{segTabs.length ? (
-						<div className="eemts-seg-pills" role="group" aria-label="Directory">
-							{segTabs.map((t) => (
-								<button key={t.id} type="button" aria-pressed={list === t.id} className={`eemts-seg-pill${list === t.id ? ' is-active' : ''}`} onClick={() => onTab(t.id)}>
-									{t.label}
-								</button>
-							))}
-						</div>
+						<Segmented size="sm" label={tr('Directory')} value={list} onChange={onTab} options={segTabs.map((t) => ({ value: t.id, label: t.label }))} />
 					) : null}
 				</div>
 			</div>
@@ -986,13 +977,13 @@ function TeamSection({ scope }: { scope: GovernanceScope }) {
 
 			<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-4">
 				<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{teamTab === 'board' ? 'National Board Roster' : 'National Staff Roster'}</div>
-				<div className="eemts-seg-pills" role="group" aria-label="Filter team status">
-					{(['Current', 'Left', 'All'] as const).map((st) => (
-						<button key={st} type="button" className={`eemts-seg-pill${statusFilter === st ? ' is-active' : ''}`} aria-pressed={statusFilter === st} onClick={() => setStatusFilter(st)}>
-							{st}
-						</button>
-					))}
-				</div>
+				<Segmented
+					size="sm"
+					label={tr('Filter team status')}
+					value={statusFilter}
+					onChange={setStatusFilter}
+					options={(['Current', 'Left', 'All'] as const).map((st) => ({ value: st, label: tr(st) }))}
+				/>
 			</div>
 
 			<div className="eemts-ui-table-wrap">

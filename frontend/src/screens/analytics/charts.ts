@@ -1,13 +1,15 @@
 /**
- * Chart.js configurations for the Analytics screen, ported 1:1 from renderCharts() in
- * assets/js/analytics.js. Chart.js itself is the global loaded from the CDN by portal-shell.php.
+ * Chart.js configurations for the Analytics screen, first ported from renderCharts() in
+ * assets/js/analytics.js. Colours come from palette.ts. Chart.js itself is the global loaded from the CDN by portal-shell.php.
  */
 import { tr } from '../../i18n';
 import type { DrilldownSpec } from '../../legacy';
 import { LIFECYCLE_STATUSES, type AnalyticsModel } from './model';
+import { chartPalette, type ChartPalette } from './palette';
 
 export interface ChartTheme {
 	isDark: boolean;
+	palette: ChartPalette;
 	tick: string;
 	grid: string;
 	tipBg: string;
@@ -18,6 +20,7 @@ export interface ChartTheme {
 export function chartTheme(isDark: boolean): ChartTheme {
 	return {
 		isDark,
+		palette: chartPalette(isDark),
 		tick: isDark ? '#94a3b8' : '#7b858b',
 		grid: isDark ? 'rgba(148, 163, 184, 0.14)' : '#eef1f4',
 		tipBg: isDark ? '#131c31' : '#ffffff',
@@ -29,7 +32,7 @@ export function chartTheme(isDark: boolean): ChartTheme {
 export const isDarkTheme = (doc: Document = document): boolean => doc.documentElement.getAttribute('data-eemts-theme') === 'dark';
 
 /** Fixed English text drawn on the canvases (translated through tr() at draw time). */
-export const CHART_TEXTS = ['Classes', 'Churches Trained', 'Launching Classes', 'Total Impact'] as const;
+export const CHART_TEXTS = ['Classes', 'Churches Trained', 'Launching Classes', 'People trained', 'People reached'] as const;
 
 type Config = Record<string, unknown>;
 type ClickElems = Array<{ index: number }>;
@@ -66,34 +69,31 @@ export const centerTextPlugin = {
 	},
 };
 
-/** Hero stacked bars: reached (top) and trained per period bucket, the peak bucket in full colour. */
+const tooltip = (t: ChartTheme): Config => ({
+	backgroundColor: t.tipBg,
+	titleColor: t.tipTxt,
+	bodyColor: t.tipTxt,
+	borderColor: t.tipBdr,
+	borderWidth: 1,
+	padding: 12,
+	cornerRadius: 12,
+	displayColors: true,
+});
+
+/**
+ * Hero grouped bars: people trained and people reached per period bucket, side by side. They are
+ * different units, so they are never stacked into one total (6.10.0, audit A3). Each series keeps one
+ * colour, so the legend always matches the bars.
+ */
 export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, trainedLabel: string, t: ChartTheme): Config {
-	const { peakIdx, labels } = m.monthly;
-	const peakReached = t.isDark ? '#6bb0d9' : '#4f87a9';
-	const restReached = t.isDark ? '#253452' : '#ebf0f9';
-	const peakTrained = t.isDark ? '#5896ff' : '#003595';
-	const restTrained = t.isDark ? '#16223d' : '#c5d6ee';
+	const { labels } = m.monthly;
 	return {
 		type: 'bar',
 		data: {
 			labels: [...labels],
 			datasets: [
-				{
-					label: reachedLabel,
-					data: m.monthly.reached,
-					backgroundColor: labels.map((_, i) => (i === peakIdx ? peakReached : restReached)),
-					borderRadius: 10,
-					borderSkipped: false,
-					maxBarThickness: 38,
-				},
-				{
-					label: trainedLabel,
-					data: m.monthly.trained,
-					backgroundColor: labels.map((_, i) => (i === peakIdx ? peakTrained : restTrained)),
-					borderRadius: 10,
-					borderSkipped: false,
-					maxBarThickness: 38,
-				},
+				{ label: trainedLabel, data: [...m.monthly.trained], backgroundColor: t.palette.trained, borderRadius: 8, borderSkipped: false, maxBarThickness: 22 },
+				{ label: reachedLabel, data: [...m.monthly.reached], backgroundColor: t.palette.reached, borderRadius: 8, borderSkipped: false, maxBarThickness: 22 },
 			],
 		},
 		options: {
@@ -102,20 +102,11 @@ export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, traine
 			interaction: { mode: 'index', intersect: false },
 			plugins: {
 				legend: { position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8, font: legendFont } },
-				tooltip: {
-					backgroundColor: t.tipBg,
-					titleColor: t.tipTxt,
-					bodyColor: t.tipTxt,
-					borderColor: t.tipBdr,
-					borderWidth: 1,
-					padding: 12,
-					cornerRadius: 12,
-					displayColors: true,
-				},
+				tooltip: tooltip(t),
 			},
 			scales: {
-				x: { stacked: true, grid: { display: false }, border: { display: false } },
-				y: { stacked: true, beginAtZero: true, grid: { color: t.grid }, border: { display: false } },
+				x: { grid: { display: false }, border: { display: false } },
+				y: { beginAtZero: true, grid: { color: t.grid }, border: { display: false } },
 			},
 		},
 	};
@@ -132,9 +123,9 @@ export function statusConfig(m: AnalyticsModel, statusLabels: string[], t: Chart
 			datasets: [
 				{
 					data: total > 0 ? LIFECYCLE_STATUSES.map((s) => m.statusCounts[s]) : [1],
-					backgroundColor: total > 0 ? ['#d2cba4', '#4f87a9', '#81a7a1', '#c22026'] : [t.isDark ? '#253452' : '#f3f5f7'],
+					backgroundColor: total > 0 ? [...t.palette.status] : [t.palette.emptyRing],
 					borderWidth: 2,
-					borderColor: t.isDark ? '#131c31' : '#ffffff',
+					borderColor: t.palette.surface,
 				},
 			],
 		},
@@ -165,8 +156,8 @@ export function churchConfig(m: AnalyticsModel, t: ChartTheme, drill: Drill): Co
 		data: {
 			labels: [...labels],
 			datasets: [
-				{ label: tr('Churches Trained'), data: m.monthly.churchesTrained, backgroundColor: t.isDark ? '#253452' : '#d6e2f5', borderRadius: 6 },
-				{ label: tr('Launching Classes'), data: m.monthly.churchesLaunching, backgroundColor: t.isDark ? '#5896ff' : '#003595', borderRadius: 6 },
+				{ label: tr('Churches Trained'), data: [...m.monthly.churchesTrained], backgroundColor: t.palette.churchesTrained, borderRadius: 6 },
+				{ label: tr('Launching Classes'), data: [...m.monthly.churchesLaunching], backgroundColor: t.palette.launchingClasses, borderRadius: 6 },
 			],
 		},
 		options: {
@@ -187,23 +178,20 @@ export function churchConfig(m: AnalyticsModel, t: ChartTheme, drill: Drill): Co
 	};
 }
 
-/** Top programs (or nations, when a program is selected) by combined impact; a bar opens its cohort. */
+/**
+ * Top programs (or nations, when a program is selected): people trained and people reached as two
+ * series, one colour each (6.10.0, audits A3 and A6); a bar opens its cohort.
+ */
 export function compareConfig(m: AnalyticsModel, t: ChartTheme, drill: Drill): Config {
 	const { entries, groupByProgram } = m.contributors;
 	return {
 		type: 'bar',
 		data: {
 			// No placeholder bar when empty: the screen shows its empty-state message instead.
-			labels: entries.map((e) => e[0]),
+			labels: entries.map((e) => e.label),
 			datasets: [
-				{
-					label: tr('Total Impact'),
-					data: entries.map((e) => e[1]),
-					backgroundColor: t.isDark
-						? ['#5896ff', '#6bb0d9', '#88b8b1', '#94a3b8', '#e6c64c', '#d2cba4']
-						: ['#003595', '#4f87a9', '#81a7a1', '#7b858b', '#d3b337', '#d2cba4'],
-					borderRadius: 6,
-				},
+				{ label: tr('People trained'), data: entries.map((e) => e.trained), backgroundColor: t.palette.trained, borderRadius: 6 },
+				{ label: tr('People reached'), data: entries.map((e) => e.reached), backgroundColor: t.palette.reached, borderRadius: 6 },
 			],
 		},
 		options: {
@@ -213,9 +201,12 @@ export function compareConfig(m: AnalyticsModel, t: ChartTheme, drill: Drill): C
 			onClick: (_evt: unknown, elems: ClickElems) => {
 				if (!elems || !elems.length || !entries.length) return;
 				const picked = entries[elems[0]!.index];
-				if (picked) drill({ kind: 'chart-contributor', byProgram: groupByProgram, label: picked[0], value: picked[1] });
+				if (picked) drill({ kind: 'chart-contributor', byProgram: groupByProgram, label: picked.label, trained: picked.trained, reached: picked.reached });
 			},
-			plugins: { legend: { display: false } },
+			plugins: {
+				legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: legendFont } },
+				tooltip: tooltip(t),
+			},
 			scales: {
 				x: { beginAtZero: true, grid: { color: t.grid }, border: { display: false } },
 				y: { grid: { display: false }, border: { display: false } },

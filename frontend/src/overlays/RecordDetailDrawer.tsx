@@ -736,7 +736,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 			const matchWs = completedWs.filter((w) => String(byProg ? w.programName : w.nation) === lbl);
 			const matchImpl = implTimed.filter((i) => String(byProg ? i.programName : i.nation) === lbl && i.status !== 'Halted');
 			eyebrow = byProg ? 'TIER 2 · PROGRAM SNAPSHOT' : 'TIER 2 · NATION SNAPSHOT';
-			title = `${lbl} (${Number(spec.value || 0).toLocaleString()} Impact)`;
+			title = `${lbl} (${Number(spec.trained || 0).toLocaleString()} ${tr('trained')} · ${Number(spec.reached || 0).toLocaleString()} ${tr('reached')})`;
 			body = (
 				<>
 					<div className="tw-grid tw-grid-cols-12 tw-gap-2 tw-mb-4">

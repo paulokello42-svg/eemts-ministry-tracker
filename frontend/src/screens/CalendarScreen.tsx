@@ -5,12 +5,11 @@
  * event pinning (POST /calendar/pin-toggle through the shared legacy action) and a details modal.
  * The legacy module keeps running on its hidden pane; this screen reads the same legacy state.
  */
-import { useCallback, useDeferredValue, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useDeferredValue, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { FlagImg } from '../components/FlagImg';
 import { Icon } from '../components/Icon';
-import { Modal } from '../ui';
-import { rovingTabProps } from '../components/rovingTabs';
-import { useDismiss } from '../components/useDismiss';
+import { Modal, SearchField, Segmented } from '../ui';
+import { useMenu } from '../components/useMenu';
 import { tr } from '../i18n';
 import { CALENDAR_JUMP_EVENT, getLegacy } from '../legacy';
 import { LoadErrorAlert } from '../components/LoadErrorAlert';
@@ -242,16 +241,11 @@ function AgendaView({
 }
 
 function AddEventMenu({ onAdd }: { onAdd: (kind: 'workshop' | 'implementation') => void }) {
-	const [open, setOpen] = useState(false);
+	const menu = useMenu();
+	const { open, setOpen } = menu;
 	/** Fixed position measured from the button: the calendar card clips its overflow, which cut the menu off. */
 	const [place, setPlace] = useState<CSSProperties>({});
-	const ref = useRef<HTMLDivElement>(null);
-	const btnRef = useRef<HTMLButtonElement>(null);
-	const close = useCallback(() => {
-		setOpen(false);
-		btnRef.current?.focus();
-	}, []);
-	useDismiss(ref, open, close);
+	const btnRef = menu.triggerProps.ref;
 	// A fixed menu would drift from its button, so it closes on scroll or resize instead.
 	useEffect(() => {
 		if (!open) return;
@@ -262,41 +256,42 @@ function AddEventMenu({ onAdd }: { onAdd: (kind: 'workshop' | 'implementation') 
 			window.removeEventListener('scroll', shut, true);
 			window.removeEventListener('resize', shut);
 		};
-	}, [open]);
-	const toggle = () => {
-		if (!open && btnRef.current) {
+	}, [open, setOpen]);
+	const measure = () => {
+		if (btnRef.current) {
 			const r = btnRef.current.getBoundingClientRect();
 			const rtl = document.documentElement.dir === 'rtl';
 			setPlace({ position: 'fixed', top: r.bottom + 4, zIndex: 1060, margin: 0, ...(rtl ? { left: Math.max(8, r.left), right: 'auto' } : { right: Math.max(8, window.innerWidth - r.right), left: 'auto' }) });
 		}
-		setOpen((o) => !o);
-	};
-	const pick = (kind: 'workshop' | 'implementation') => {
-		setOpen(false);
-		onAdd(kind);
-	};
-	return (
-		<div className="eemts-ui-menu-anchor" ref={ref}>
-			<button
-				ref={btnRef}
-				type="button"
-				className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary tw-font-semibold eemts-ui-caret tw-inline-flex tw-items-center tw-gap-1"
-				aria-haspopup="menu"
-				aria-expanded={open}
-				onClick={toggle}
-			>
+		};
+		const pick = (kind: 'workshop' | 'implementation') => menu.select(() => onAdd(kind));
+		return (
+			<div className="eemts-ui-menu-anchor" ref={menu.anchorRef}>
+				<button
+					{...menu.triggerProps}
+					type="button"
+					className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary tw-font-semibold eemts-ui-caret tw-inline-flex tw-items-center tw-gap-1"
+					onClick={() => {
+						if (!open) measure();
+						menu.toggle();
+					}}
+					onKeyDown={(e) => {
+						if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) measure();
+						menu.triggerProps.onKeyDown(e);
+					}}
+				>
 				<Icon name="plus" />
 				<span>{tr('Add Event')}</span>
 			</button>
-			<ul className={`eemts-ui-menu is-end eemts-dropdown-menu${open ? ' is-open' : ''}`} style={open ? place : undefined}>
-				<li>
-					<button type="button" className="eemts-ui-menu-item eemts-ui-small tw-font-semibold tw-py-2 tw-flex tw-items-center tw-gap-2" onClick={() => pick('workshop')}>
-						<Icon name="calendarPlus" className="eemts-icon-xs eemts-text-blue" /> Schedule Workshop
+			<ul {...menu.menuProps} aria-label={tr('Add Event')} className={`eemts-ui-menu is-end eemts-dropdown-menu${open ? ' is-open' : ''}`} style={open ? place : undefined}>
+				<li role="none">
+					<button type="button" {...menu.itemProps()} className="eemts-ui-menu-item eemts-ui-small tw-font-semibold tw-py-2 tw-flex tw-items-center tw-gap-2" onClick={pick('workshop')}>
+						<Icon name="calendarPlus" className="eemts-icon-xs eemts-text-blue" /> {tr('Schedule Workshop')}
 					</button>
 				</li>
-				<li>
-					<button type="button" className="eemts-ui-menu-item eemts-ui-small tw-font-semibold tw-py-2 tw-flex tw-items-center tw-gap-2" onClick={() => pick('implementation')}>
-						<Icon name="church" className="eemts-icon-xs eemts-text-green" /> Schedule Implementation
+				<li role="none">
+					<button type="button" {...menu.itemProps()} className="eemts-ui-menu-item eemts-ui-small tw-font-semibold tw-py-2 tw-flex tw-items-center tw-gap-2" onClick={pick('implementation')}>
+						<Icon name="church" className="eemts-icon-xs eemts-text-green" /> {tr('Schedule Implementation')}
 					</button>
 				</li>
 			</ul>
@@ -405,31 +400,29 @@ export function CalendarScreen() {
 	return (
 		<div className="eemts-rx-calendar">
 			<div className="eemts-cal-single-toolbar tw-mb-4">
-				<div className="eemts-seg-pills tw-shrink-0" role="tablist" aria-label="Event type">
-					{TYPE_TABS.map((t, idx) => (
-						<button
-							key={t.id}
-							type="button"
-							{...rovingTabProps(idx, TYPE_TABS.findIndex((x) => x.id === type), TYPE_TABS.length, (i) => setType(TYPE_TABS[i]!.id))}
-							aria-selected={type === t.id}
-							aria-controls="eemts-rx-cal-panel"
-							className={`eemts-seg-pill${type === t.id ? ' is-active' : ''}`}
-							onClick={() => setType(t.id)}
-						>
-							<span>{tr(t.label)}</span> <span className="eemts-tabular tw-opacity-75 tw-ms-1">{`(${counts[t.id]})`}</span>
-						</button>
-					))}
-				</div>
+				<Segmented
+					className="tw-shrink-0"
+					mode="tabs"
+					controls="eemts-rx-cal-panel"
+					label={tr('Event type')}
+					value={type}
+					onChange={setType}
+					options={TYPE_TABS.map((t) => ({
+						value: t.id,
+						label: (
+							<>
+								<span>{tr(t.label)}</span> <span className="eemts-tabular tw-opacity-75">{`(${counts[t.id]})`}</span>
+							</>
+						),
+					}))}
+				/>
 				<div className="eemts-cal-toolbar-right">
 					<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm eemts-cal-view-sel" aria-label="Filter Event Status" value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
 						<option value="all">All Statuses</option>
 						<option value="upcoming">Upcoming &amp; Ongoing</option>
 						<option value="completed">Completed / Graduated</option>
 					</select>
-					<div className="eemts-cal-search-wrap">
-						<Icon name="search" className="eemts-icon-xs tw-text-eemts-muted" />
-						<input type="text" className="eemts-cal-search-input" placeholder="Search events, churches, cities..." aria-label="Search events" value={query} onChange={(e) => setQuery(e.target.value)} />
-					</div>
+					<SearchField size="sm" className="eemts-cal-search" placeholder="Search events, churches, cities..." label="Search events" value={query} onChange={setQuery} />
 				</div>
 			</div>
 
@@ -459,13 +452,17 @@ export function CalendarScreen() {
 							</button>
 						</div>
 
-						<div className="eemts-view-switcher" role="group" aria-label="Calendar View Mode">
-							{(['month', 'week', 'agenda'] as const).map((m) => (
-								<button key={m} type="button" className={`eemts-view-btn${viewMode === m ? ' is-active' : ''}`} aria-pressed={viewMode === m} onClick={() => setViewMode(m)}>
-									{m === 'month' ? 'Month' : m === 'week' ? 'Week' : 'Agenda'}
-								</button>
-							))}
-						</div>
+						<Segmented
+							size="sm"
+							label={tr('Calendar View Mode')}
+							value={viewMode}
+							onChange={setViewMode}
+							options={[
+								{ value: 'month', label: tr('Month') },
+								{ value: 'week', label: tr('Week') },
+								{ value: 'agenda', label: tr('Agenda') },
+							]}
+						/>
 
 						{canAdd && <AddEventMenu onAdd={(k) => add(k)} />}
 					</div>

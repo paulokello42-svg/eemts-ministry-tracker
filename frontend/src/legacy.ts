@@ -115,7 +115,7 @@ export type DrilldownSpec =
 	| { kind: 'chart-status'; status: string }
 	/** A bar of the monthly charts: `months` months from running month number `fromMonth` (year * 12 + month). */
 	| { kind: 'chart-month'; monthLabel: string; fromMonth: number; months: number }
-	| { kind: 'chart-contributor'; byProgram: boolean; label: string; value: number }
+	| { kind: 'chart-contributor'; byProgram: boolean; label: string; trained: number; reached: number }
 	| { kind: 'strategic-plan-prog'; programId: number }
 	| { kind: 'story-tracker'; recordType?: 'workshop' | 'implementation' };
 
