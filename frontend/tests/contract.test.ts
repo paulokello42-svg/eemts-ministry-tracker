@@ -126,7 +126,9 @@ describe('UI audit P0 regression guards (runtime TS, PHP, CSS)', () => {
 
 	it('runtime/state.ts never queues sign-in, PIN, passkey or 2FA requests offline', () => {
 		const js = runtime('state.ts');
-		expect(js).toMatch(/!navigator\.onLine\s*&&\s*options\.method\s*===\s*["']POST["']\s*&&\s*path\.indexOf\(["']\/auth\/["']\)\s*===\s*0\)/);
+		expect(js).toMatch(/!navigator\.onLine\s*&&\s*options\.method\s*===\s*["']POST["']\s*&&\s*\(path\.indexOf\(["']\/auth\/["']\)\s*===\s*0\s*\|\|/);
+		// 6.11: story comments are never queued offline either (the composer says so instead).
+		expect(js).toContain(String.raw`/^\/stories\/(\d+\/comments|comments\/)/.test(path)`);
 		expect(js).not.toMatch(/EEMTS_GovernanceHub\.refresh\b/);
 	});
 

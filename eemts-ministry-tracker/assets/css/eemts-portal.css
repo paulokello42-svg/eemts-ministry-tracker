@@ -13,6 +13,7 @@
 	--ee-gray: #7b858b;           /* EEI Suggested Gray (Pantone 430 C) */
 	--ee-gold: #d3b337;           /* EEI Suggested Gold (Pantone 7752 C) */
 	--ee-gold-soft: #fbf6e2;
+	--ee-comment-highlight: #fbf6e2;  /* Story comment highlight (6.11) */
 	--ee-tan: #d2cba4;            /* EEI Suggested Tan */
 	--ee-tan-soft: #f8f6ee;
 	--ee-classic-green: #34635c;
@@ -4032,6 +4033,7 @@ html[data-eemts-theme="dark"] {
 	--ee-gray: #94a3b8;
 	--ee-gold: #e6c64c;
 	--ee-gold-soft: rgba(211, 179, 55, 0.16);
+	--ee-comment-highlight: rgba(211, 179, 55, 0.16);
 	--ee-tan: #3a4663;
 	--ee-tan-soft: #172036;
 	--ee-bg: #0b1120;

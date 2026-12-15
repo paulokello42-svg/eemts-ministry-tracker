@@ -44,7 +44,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	const runtime = (() => {
 
 	const cfg = window.EEMTS_CONFIG || {};
-	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.10.0');
+	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.11.0');
 	let deferredPwaPrompt = null;
 	if (!window.__eemtsBeforeInstallBound) { window.__eemtsBeforeInstallBound = true; window.addEventListener('beforeinstallprompt', (e) => {
 		e.preventDefault();
@@ -296,9 +296,9 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			headers['Content-Type'] = 'application/json';
 		}
 
-		// Sign-in, PIN, passkey and 2FA requests are never queued: they need a live answer,
+		// Sign-in, PIN, passkey and 2FA requests (and 6.11 story comments) are never queued: they need a live answer,
 		// and queuing would store PINs and codes on the device.
-		if (!navigator.onLine && options.method === 'POST' && path.indexOf('/auth/') === 0) {
+		if (!navigator.onLine && options.method === 'POST' && (path.indexOf('/auth/') === 0 || /^\/stories\/(\d+\/comments|comments\/)/.test(path))) {
 			throw new Error('You are offline. Connect to the internet and try again.');
 		}
 		if (!navigator.onLine && options.method === 'POST' && path !== '/translate') {

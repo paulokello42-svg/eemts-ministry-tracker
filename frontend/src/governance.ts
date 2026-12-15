@@ -29,6 +29,11 @@ export interface GovernanceStory {
 	captionText?: string;
 	coverUrl?: string;
 	coverMime?: string;
+	/** 6.11: a photo to show instead of loading a video cover. */
+	posterUrl?: string;
+	/** 6.11: only people on the story's national team may comment; others never get counts. */
+	canComment?: boolean;
+	openComments?: number;
 	consentStatus?: 'yes' | 'context' | 'conditional' | 'no' | string;
 	isFeatured?: boolean | number;
 	[key: string]: unknown;
@@ -199,6 +204,8 @@ export interface GovernanceScope {
 	canApproveHfk?: boolean;
 	showStock?: boolean;
 	stories?: GovernanceStory[];
+	/** 6.11: the cover story the server picked (STORIES_MAGAZINE_SPEC §3.2); photo false = typographic cover. */
+	storyCover?: { id: number; photo: boolean };
 	profile?: NationProfile;
 	teamSummary?: TeamSummary;
 	team?: NationalTeamPayload;

@@ -168,6 +168,15 @@ declare global {
 		onTriggerNative?: () => void;
 	}
 
+	/** 6.11: one story in the reader (#story/{type}/{code}/{storyId}). */
+	interface EemtsStoryReaderSpec {
+		type: RecordType;
+		code: string;
+		/** The story to show; the record's first story when missing. */
+		storyId?: number;
+		fetchFn?: (type: RecordType, code: string) => Promise<{ stories?: Array<Record<string, unknown>>; parent?: Record<string, unknown> }>;
+	}
+
 	interface EemtsStoryManagerSpec {
 		type: RecordType;
 		code: string;
@@ -204,6 +213,7 @@ declare global {
 		openPolicy(): boolean;
 		openInstallGuide(spec: EemtsInstallGuideSpec): boolean;
 		openStoryManager(spec: EemtsStoryManagerSpec): boolean;
+		openStoryReader(spec: EemtsStoryReaderSpec): boolean;
 		openSessionTimeout(spec: EemtsSessionTimeoutSpec): boolean;
 		openGovPinEvent(scope: GovernanceScope): boolean;
 		openMobileMore(): boolean;

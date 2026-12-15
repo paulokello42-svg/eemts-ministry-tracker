@@ -5,11 +5,16 @@ import type { GovernanceHub, GovernanceScope, GovernanceStory } from '../src/gov
 import { StoriesScreen } from '../src/screens/StoriesScreen';
 import {
 	DEFAULT_FILTERS,
+	activeFilterCount,
 	consentBadge,
 	excerpt,
 	filterStories,
 	fmtStoryDate,
 	hasActiveFilters,
+	mastheadLine,
+	permissionLabel,
+	pickCover,
+	standfirst,
 	storyFacets,
 	wallTitle,
 	type StoryFilters,
@@ -90,18 +95,42 @@ describe('stories model (same rules as renderStoriesWall)', () => {
 		expect(wallTitle({ displayName: '' }, 'ALL')).toBe('Global');
 		expect(wallTitle({ displayName: 'East Africa' }, 'Uganda')).toBe('Uganda');
 	});
+
+	it('6.11 magazine helpers: cover pick, standfirst, permission label, masthead and filter count', () => {
+		// The server's pick wins; its photo flag needs a cover URL.
+		expect(pickCover(STORIES, { id: 2, photo: true })).toEqual({ story: STORIES[1], photo: true });
+		expect(pickCover(STORIES, { id: 3, photo: true })).toEqual({ story: STORIES[2], photo: false });
+		// No (or a stale) server pick: the newest story, set in type.
+		expect(pickCover(STORIES, { id: 99, photo: true })).toEqual({ story: STORIES[2], photo: false });
+		expect(pickCover(STORIES, undefined)?.story.id).toBe(3);
+		expect(pickCover([], undefined)).toBeNull();
+		// One line under a title: the quote, else the excerpt, never both.
+		expect(standfirst(STORIES[0]!)).toBe('“He changed my life”');
+		expect(standfirst(STORIES[2]!)).toHaveLength(163);
+		expect(standfirst(ST({ captionText: '' }))).toBe('');
+		expect(permissionLabel(STORIES[0]!)).toBe('');
+		expect(permissionLabel(STORIES[1]!)).toBe('Conditional');
+		expect(permissionLabel(ST({ consentStatus: 'context' }))).toBe('Conditional');
+		expect(permissionLabel(STORIES[2]!)).toBe('Internal only');
+		expect(mastheadLine(STORIES, 3)).toBe('3 stories · latest Mar 4, 2026');
+		expect(mastheadLine(STORIES, 1)).toBe('1 of 3 stories · latest Mar 4, 2026');
+		expect(mastheadLine([ST({})], 1)).toBe('1 story');
+		expect(activeFilterCount(DEFAULT_FILTERS)).toBe(0);
+		expect(activeFilterCount(f({ nation: 'Kenya', media: 'photo', search: 'x', kind: 'featured' }))).toBe(2);
+	});
 });
 
-describe('StoriesScreen', () => {
+
+describe('StoriesScreen (6.11 magazine index)', () => {
 	let hub: ReturnType<typeof makeGovernanceHub>;
 	let legacy: ReturnType<typeof makeLegacy>;
 	let ui: ReturnType<typeof makeUi>;
 
 	const SCOPE = (over: Partial<GovernanceScope> = {}): GovernanceScope => ({ scopeType: 'region', scopeKey: 'East Africa', displayName: 'East Africa', canEdit: true, stories: STORIES, ...over });
 
-	function mount(scope: GovernanceScope | null = SCOPE()) {
+	function mount(scope: GovernanceScope | null = SCOPE(), context: Record<string, unknown> | null = null) {
 		hub = makeGovernanceHub(scope);
-		legacy = makeLegacy();
+		legacy = makeLegacy({ context });
 		ui = makeUi();
 		window.EEMTS_GovernanceHub = hub as unknown as GovernanceHub;
 		window.EEMTS_Legacy = legacy.bridge;
@@ -110,6 +139,7 @@ describe('StoriesScreen', () => {
 	}
 	const cards = () => screen.queryAllByRole('article');
 	const titles = () => cards().map((c) => within(c).getByRole('heading').textContent);
+	const openFilters = () => fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
 
 	beforeEach(() => {
 		__resetLegacyStoreForTests();
@@ -121,6 +151,7 @@ describe('StoriesScreen', () => {
 		delete window.EEMTS_GovernanceHub;
 		delete window.EEMTS_Legacy;
 		delete window.EEMTS_UI;
+		delete window.EEMTS_ReactOverlays;
 	});
 
 	it('shows a skeleton until the hub has a scope', () => {
@@ -131,19 +162,55 @@ describe('StoriesScreen', () => {
 			hub.emit();
 		});
 		expect(screen.getByRole('heading', { name: 'East Africa Stories' })).toBeTruthy();
+		expect(screen.getByText('3 stories · latest Mar 4, 2026')).toBeTruthy();
 		expect(cards()).toHaveLength(3);
 	});
 
-	it('filters by kind pills, type badges, selects and search (the legacy search box did nothing)', () => {
+	it('leads with a cover story, then Featured, then the latest stories; each story once', () => {
+		mount(SCOPE({ storyCover: { id: 1, photo: true } }));
+		const cover = screen.getByRole('article', { name: 'Cover story' });
+		expect(within(cover).getByRole('heading').textContent).toBe('Revival in Nakuru');
+		expect(within(cover).getByRole('img', { name: 'Revival in Nakuru' })).toBeTruthy();
+		expect(within(screen.getByRole('region', { name: 'Featured stories' })).getAllByRole('article').map((a) => within(a).getByRole('heading').textContent)).toEqual(['Children learn']);
+		expect(within(screen.getByRole('region', { name: 'Latest stories' })).getAllByRole('article').map((a) => within(a).getByRole('heading').textContent)).toEqual(['Pastors trained']);
+		expect(titles()).toEqual(['Revival in Nakuru', 'Children learn', 'Pastors trained']);
+	});
+
+	it('sets the cover in type when the server says its photo is not cover-ready', () => {
+		mount(SCOPE({ storyCover: { id: 1, photo: false } }));
+		const cover = screen.getByRole('article', { name: 'Cover story' });
+		expect(within(cover).queryByRole('img', { name: 'Revival in Nakuru' })).toBeNull();
+		expect(within(cover).getByText('He changed my life')).toBeTruthy();
+	});
+
+	it('shows one standfirst per card (quote or excerpt), labels only unusual permissions, and keeps story text untranslated', () => {
+		mount(SCOPE({ storyCover: { id: 2, photo: false } }));
+		const nakuru = cards().find((c) => within(c).queryByText('Revival in Nakuru'))!;
+		expect(nakuru.querySelectorAll('.eemts-mag-standfirst')).toHaveLength(1);
+		expect(within(nakuru).getByText('“He changed my life”').getAttribute('translate')).toBe('no');
+		expect(within(nakuru).getByRole('heading').getAttribute('translate')).toBe('no');
+		expect(within(nakuru).queryByText('Consent granted')).toBeNull();
+		const pastors = cards().find((c) => within(c).queryByText('Pastors trained'))!;
+		expect(within(pastors).getByText('Internal only')).toBeTruthy();
+		expect(screen.queryByText(/Glossary/)).toBeNull();
+	});
+
+	it('filters by kind, search and the Filters drawer; chips clear one filter, Reset clears all', () => {
 		mount();
 		fireEvent.click(screen.getByRole('button', { name: 'Featured' }));
 		expect(titles()).toEqual(['Children learn']);
-		fireEvent.click(screen.getByRole('button', { name: 'Implementation Story' }));
-		expect(screen.getByRole('button', { name: 'Implementation Stories' }).getAttribute('aria-pressed')).toBe('true');
-		fireEvent.click(screen.getByRole('button', { name: 'All Stories' }));
+		expect(screen.queryByRole('article', { name: 'Cover story' })).toBeNull();
+		fireEvent.click(screen.getByRole('button', { name: 'Implementations' }));
+		expect(screen.getByRole('button', { name: 'Implementations' }).getAttribute('aria-pressed')).toBe('true');
+		fireEvent.click(screen.getByRole('button', { name: 'All' }));
+		openFilters();
 		fireEvent.change(screen.getByLabelText('Filter Stories by Nation'), { target: { value: 'Kenya' } });
 		expect(screen.getByRole('heading', { name: 'Kenya Stories' })).toBeTruthy();
 		expect(titles()).toEqual(['Revival in Nakuru', 'Pastors trained']);
+		fireEvent.click(screen.getByRole('button', { name: 'Show 2 stories' }));
+		expect(screen.getByRole('button', { name: 'Filters · 1' })).toBeTruthy();
+		fireEvent.click(screen.getByRole('button', { name: 'Remove filter Kenya' }));
+		expect(cards()).toHaveLength(3);
 		fireEvent.change(screen.getByLabelText('Search stories'), { target: { value: 'pastors' } });
 		expect(titles()).toEqual(['Pastors trained']);
 		fireEvent.change(screen.getByLabelText('Search stories'), { target: { value: 'nothing here' } });
@@ -155,14 +222,15 @@ describe('StoriesScreen', () => {
 
 	it('hides the nation filter inside a single nation and shows flags only outside nation scope', () => {
 		mount(SCOPE({ scopeType: 'nation', scopeKey: 'Kenya', displayName: 'Kenya', iso2: 'ke', stories: [STORIES[0]!, STORIES[2]!] }));
+		openFilters();
 		expect(screen.queryByLabelText('Filter Stories by Nation')).toBeNull();
 		expect(cards()[0]!.querySelector('img.eemts-real-flag-xs')).toBeNull();
 	});
 
-	it('pages 24 stories at a time', () => {
+	it('pages 24 stories at a time below the cover', () => {
 		mount(SCOPE({ stories: Array.from({ length: 30 }, (_, i) => ST({ id: i + 1, storyTitle: `S${i + 1}` })) }));
-		expect(cards()).toHaveLength(24);
-		fireEvent.click(screen.getByRole('button', { name: 'Show More Stories (24 of 30)' }));
+		expect(cards()).toHaveLength(25);
+		fireEvent.click(screen.getByRole('button', { name: 'Show More Stories (24 of 29)' }));
 		expect(cards()).toHaveLength(30);
 	});
 
@@ -170,8 +238,7 @@ describe('StoriesScreen', () => {
 		mount();
 		let resolve!: (v: unknown) => void;
 		vi.mocked(legacy.bridge.apiFetch).mockImplementation(() => new Promise((r) => (resolve = r)));
-		fireEvent.click(screen.getByRole('button', { name: 'Featured' }));
-		fireEvent.click(screen.getByRole('button', { name: 'All Stories' }));
+		fireEvent.change(screen.getByLabelText('Search stories'), { target: { value: 'nakuru' } });
 		const star = within(cards()[0]!).getByRole('button', { name: 'Pin as featured story' });
 		fireEvent.click(star);
 		expect(within(cards()[0]!).getByRole('button', { name: 'Unpin featured story' }).getAttribute('aria-pressed')).toBe('true');
@@ -179,6 +246,7 @@ describe('StoriesScreen', () => {
 		await act(async () => resolve({ featured: true }));
 		expect(hub.setStoryFeatured).toHaveBeenCalledWith(1, true);
 		expect(ui.toast).toHaveBeenCalledWith('Story pinned as Featured.', 'success');
+		fireEvent.change(screen.getByLabelText('Search stories'), { target: { value: '' } });
 		fireEvent.click(screen.getByRole('button', { name: 'Featured' }));
 		expect(titles()).toEqual(['Revival in Nakuru', 'Children learn']);
 	});
@@ -186,6 +254,7 @@ describe('StoriesScreen', () => {
 	it('rolls the star back when the server refuses', async () => {
 		mount();
 		vi.mocked(legacy.bridge.apiFetch).mockRejectedValue(new Error('Not allowed'));
+		fireEvent.change(screen.getByLabelText('Search stories'), { target: { value: 'nakuru' } });
 		fireEvent.click(within(cards()[0]!).getByRole('button', { name: 'Pin as featured story' }));
 		await waitFor(() => expect(ui.toast).toHaveBeenCalledWith('Not allowed', 'danger'));
 		expect(within(cards()[0]!).getByRole('button', { name: 'Pin as featured story' }).getAttribute('aria-pressed')).toBe('false');
@@ -198,9 +267,14 @@ describe('StoriesScreen', () => {
 		expect(screen.getAllByRole('img', { name: 'Featured story' }).length).toBeGreaterThan(0);
 	});
 
-	it('opens the Story Studio manager for a card', () => {
+	it('opens a card in the story reader, or the record reader when the reader is not available', () => {
 		mount();
-		fireEvent.click(within(cards()[1]!).getByRole('button', { name: 'Read Story' }));
+		const openStoryReader = vi.fn(() => true);
+		window.EEMTS_ReactOverlays = { openStoryReader } as unknown as NonNullable<typeof window.EEMTS_ReactOverlays>;
+		fireEvent.click(screen.getByRole('button', { name: 'Children learn' }));
+		expect(openStoryReader).toHaveBeenCalledWith({ type: 'implementation', code: 'UGA-IM-002', storyId: 2 });
+		delete window.EEMTS_ReactOverlays;
+		fireEvent.click(screen.getByRole('button', { name: 'Children learn' }));
 		expect(hub.openStoryManager).toHaveBeenCalledWith('implementation', 'UGA-IM-002');
 	});
 
@@ -220,6 +294,7 @@ describe('StoriesScreen', () => {
 
 	it('clears a nation filter picked in the previous scope', () => {
 		mount();
+		openFilters();
 		fireEvent.change(screen.getByLabelText('Filter Stories by Nation'), { target: { value: 'Uganda' } });
 		expect(cards()).toHaveLength(1);
 		act(() => {
@@ -230,11 +305,18 @@ describe('StoriesScreen', () => {
 		expect(cards()).toHaveLength(3);
 	});
 
+	it('S3: offers the Drive sync only to Global leaders and System Administrators', () => {
+		mount(SCOPE(), { isAdmin: false, isGlobal: false });
+		openFilters();
+		expect(screen.queryByRole('button', { name: 'Sync Drive Stories' })).toBeNull();
+	});
+
 	it('syncs Drive stories in batches, then reloads the scope', async () => {
-		mount();
+		mount(SCOPE(), { isAdmin: true });
 		vi.mocked(legacy.bridge.apiFetch)
 			.mockResolvedValueOnce({ checked: 5, importedMedia: 2, updatedTexts: 1, remaining: 3, totalPending: 8, nextOffset: 5 })
 			.mockResolvedValueOnce({ checked: 3, importedMedia: 1, updatedTexts: 3, remaining: 0, totalPending: 8 });
+		openFilters();
 		fireEvent.click(screen.getByRole('button', { name: 'Sync Drive Stories' }));
 		await waitFor(() => expect(hub.reload).toHaveBeenCalled());
 		expect(vi.mocked(legacy.bridge.apiFetch).mock.calls.map((c) => c[1]?.body)).toEqual([JSON.stringify({ batchSize: 5, offset: 0 }), JSON.stringify({ batchSize: 5, offset: 5 })]);
@@ -242,10 +324,19 @@ describe('StoriesScreen', () => {
 		await waitFor(() => expect((screen.getByRole('button', { name: 'Sync Drive Stories' }) as HTMLButtonElement).disabled).toBe(false));
 	});
 
+	it('shows the friendly empty state, with a hint for editors', () => {
+		mount(SCOPE({ stories: [] }));
+		expect(screen.getByText(/Stories appear here when a workshop or class adds one/)).toBeTruthy();
+		expect(screen.getByText(/Stories button in the Workshops or Implementations tab/)).toBeTruthy();
+	});
+
 	it('defers story media in Low-Data Mode until tapped', () => {
-		mount();
+		mount(SCOPE({ storyCover: { id: 3, photo: false } }));
 		window.EEMTS_UI = { ...ui, isLowDataMode: () => true };
-		act(() => hub.emit());
+		act(() => {
+			hub.current = { ...hub.current! };
+			hub.emit();
+		});
 		expect(screen.queryByRole('img', { name: 'Revival in Nakuru' })).toBeNull();
 		fireEvent.click(screen.getByRole('button', { name: /Tap to load photo/ }));
 		expect(screen.getByRole('img', { name: 'Revival in Nakuru' })).toBeTruthy();

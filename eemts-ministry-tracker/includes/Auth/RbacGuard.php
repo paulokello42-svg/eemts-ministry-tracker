@@ -227,6 +227,7 @@ class RbacGuard {
 
 		$is_continental_comms_or_admin = false;
 		$is_continental_hfk_manager    = false;
+		$is_upper_comms                = false;
 		$allowed_zone_ids              = [];
 		$allowed_church_ids            = [];
 
@@ -299,6 +300,11 @@ class RbacGuard {
 				if ( strpos( $r_low, 'comm' ) !== false ) {
 					$is_comms                           = true;
 					$merged_caps['can_archive_stories'] = true;
+					// A communications role defined at region tier or above (Continental Communications
+					// Coordinator, Chief Communications Officer): may join story review comments (6.11).
+					if ( $r_def && self::scope_rank( (string) ( $r_def['scope_level'] ?? 'nation' ) ) >= 2 ) {
+						$is_upper_comms = true;
+					}
 				}
 				// SECURITY (6.9.1): System Administrator status comes ONLY from a defined role carrying
 				// `can_configure_system` (merged above) or WordPress `manage_options` — never from
@@ -640,6 +646,7 @@ class RbacGuard {
 			'isGlobal'                  => $is_global || $is_admin,
 			'isComms'                   => $is_comms || $is_admin,
 			'isContinentalCommsOrAdmin' => $is_continental_comms_or_admin,
+			'isUpperComms'              => $is_upper_comms,
 			'isContinentalHfkManager'   => $is_continental_hfk_manager,
 			'isNationalDirector'        => $is_national_director,
 			'isNationalComms'           => $is_national_comms,
@@ -710,6 +717,48 @@ class RbacGuard {
 		if ( ! empty( $context['isZoneScoped'] ) ) {
 			$allowed_z = array_map( 'intval', (array) ( $context['allowedZoneIds'] ?? [] ) );
 			return 0 === $zone_id || in_array( $zone_id, $allowed_z, true );
+		}
+		return true;
+	}
+
+	/**
+	 * Story comments (6.11, STORIES_MAGAZINE_SPEC §5.1) belong to the national ministry. Allowed: the story's
+	 * author, the nation's National Director and National Communications Coordinator, its field team (users who
+	 * edit the nation and are not higher leaders; LAT- and church-scoped users only for their own LAT or church),
+	 * communications roles above the nation, and system administrators. Everyone else who can open the story
+	 * (regional, continental and global leaders, the Continental HFK manager, Continental Admins) reads and
+	 * shares it only.
+	 *
+	 * @param array<string, mixed> $context
+	 * @param string[]             $covered_nations Nations the context may open.
+	 */
+	public static function can_comment_on_story( array $context, string $nation, int $zone_id, int $church_id, string $author_email, array $covered_nations ): bool {
+		if ( ! empty( $context['isAdmin'] ) ) {
+			return true;
+		}
+		if ( '' === $nation || ( empty( $context['isGlobal'] ) && ! in_array( $nation, $covered_nations, true ) ) ) {
+			return false;
+		}
+		$email = strtolower( trim( (string) ( $context['email'] ?? '' ) ) );
+		if ( '' !== $email && strtolower( trim( $author_email ) ) === $email ) {
+			return true;
+		}
+		if ( in_array( $nation, (array) ( $context['ndNations'] ?? [] ), true ) || in_array( $nation, (array) ( $context['nationalCommsNations'] ?? [] ), true ) ) {
+			return true;
+		}
+		if ( ! empty( $context['isUpperComms'] ) ) {
+			return true;
+		}
+		$is_higher_leader = ! empty( $context['isGlobal'] )
+			|| ! empty( $context['authContinents'] )
+			|| ! empty( $context['authRegions'] )
+			|| ! empty( $context['isContinentalCommsOrAdmin'] )
+			|| ! empty( $context['isContinentalHfkManager'] );
+		if ( $is_higher_leader || ! in_array( $nation, (array) ( $context['editableNations'] ?? [] ), true ) ) {
+			return false;
+		}
+		if ( ! empty( $context['isZoneScoped'] ) || ! empty( $context['isChurchScoped'] ) ) {
+			return self::can_access_subscope( $context, $zone_id, $church_id );
 		}
 		return true;
 	}

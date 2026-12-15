@@ -37,7 +37,7 @@ class PrivacyCompliance {
 			. '<h3>External Sub-Processors</h3>'
 			. '<ul>'
 			. '<li><strong>Authenticated SMTP Provider:</strong> Delivers Welcome First-Time Setup links, 4-digit PIN reset links, and operational ministry notifications.</li>'
-			. '<li><strong>Translation Provider (Optional):</strong> When enabled, non-English UI labels and ministry text are translated via Google Gemini API, Google Cloud Translation, or a self-hosted Ollama endpoint and cached in MySQL.</li>'
+			. '<li><strong>Translation Provider (Optional):</strong> When enabled, non-English interface labels are translated (field stories and story comments are never sent) via Google Gemini API, Google Cloud Translation, or a self-hosted Ollama endpoint and cached in MySQL.</li>'
 			. '<li><strong>Google Drive Secondary Backup (Optional):</strong> When enabled, story folders and media are mirrored asynchronously to EEI\'s designated Google Drive archive.</li>'
 			. '</ul>'
 			. '<h3>Child Safeguarding &amp; Restricted-Access Nations</h3>'
@@ -101,6 +101,40 @@ class PrivacyCompliance {
 			];
 		}
 
+		// 3. Field stories the person submitted (6.11): the record they belong to, not the media.
+		$stories = $wpdb->get_results(
+			$wpdb->prepare( "SELECT id, record_type, record_code, story_title, created_at FROM {$wpdb->prefix}eemts_stories WHERE created_by_email = %s ORDER BY id DESC LIMIT 500", $clean )
+		);
+		foreach ( (array) $stories as $st ) {
+			$export_items[] = [
+				'group_id'    => 'eemts-stories',
+				'group_label' => 'EEMTS Field Stories',
+				'item_id'     => 'eemts-story-' . (int) $st->id,
+				'data'        => [
+					[ 'name' => 'Title', 'value' => (string) $st->story_title ],
+					[ 'name' => 'Record', 'value' => ucfirst( (string) $st->record_type ) . ' ' . (string) $st->record_code ],
+					[ 'name' => 'Submitted', 'value' => (string) $st->created_at ],
+				],
+			];
+		}
+
+		// 4. Story review comments the person wrote (6.11).
+		$comments = $wpdb->get_results(
+			$wpdb->prepare( "SELECT id, story_id, body, created_at FROM {$wpdb->prefix}eemts_story_comments WHERE author_email = %s ORDER BY id DESC LIMIT 1000", $clean )
+		);
+		foreach ( (array) $comments as $cm ) {
+			$export_items[] = [
+				'group_id'    => 'eemts-story-comments',
+				'group_label' => 'EEMTS Story Comments',
+				'item_id'     => 'eemts-story-comment-' . (int) $cm->id,
+				'data'        => [
+					[ 'name' => 'Story', 'value' => '#' . (int) $cm->story_id ],
+					[ 'name' => 'Comment', 'value' => (string) $cm->body ],
+					[ 'name' => 'Written', 'value' => (string) $cm->created_at ],
+				],
+			];
+		}
+
 		return [
 			'data' => $export_items,
 			'done' => true,
@@ -131,8 +165,31 @@ class PrivacyCompliance {
 			];
 		}
 
+		// Stories and comments first (6.11): the user row still holds the name to look for.
+		$u_table   = $wpdb->prefix . 'eemts_users';
+		$full_name = strtolower( trim( (string) $wpdb->get_var( $wpdb->prepare( "SELECT full_name FROM {$wpdb->prefix}eemts_users WHERE email = %s LIMIT 1", $clean ) ) ) );
+		$s_table   = $wpdb->prefix . 'eemts_stories';
+		$own       = $wpdb->get_results( $wpdb->prepare( "SELECT id, structured_beats_json FROM {$wpdb->prefix}eemts_stories WHERE created_by_email = %s", $clean ) );
+		foreach ( (array) $own as $st ) {
+			$upd   = [ 'created_by_email' => '' ];
+			$beats = json_decode( (string) ( $st->structured_beats_json ?? '' ), true );
+			if ( is_array( $beats ) && '' !== $full_name && strtolower( trim( (string) ( $beats['submittedBy'] ?? '' ) ) ) === $full_name ) {
+				unset( $beats['submittedBy'] );
+				$upd['structured_beats_json'] = wp_json_encode( $beats );
+			}
+			$wpdb->update( $s_table, $upd, [ 'id' => (int) $st->id ] );
+		}
+		if ( ! empty( $own ) ) {
+			$items_retained = true;
+			$messages[]     = "Field stories were kept as ministry records; the submitter's email and name were removed from them.";
+		}
+		$c_removed = (int) $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}eemts_story_comments SET body = '[removed]', author_name = 'Former user', author_email = '' WHERE author_email = %s", $clean ) );
+		$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}eemts_story_comments SET resolved_by = '' WHERE resolved_by = %s", $clean ) );
+		if ( $c_removed > 0 ) {
+			$items_removed = true;
+		}
+
 		// Deactivate & anonymize personal fields in wp_eemts_users
-		$u_table = $wpdb->prefix . 'eemts_users';
 		$u_row   = $wpdb->get_row( $wpdb->prepare( "SELECT id FROM {$u_table} WHERE email = %s LIMIT 1", $clean ) );
 		if ( $u_row ) {
 			$anon_email = 'erased-' . (int) $u_row->id . '@redacted.invalid';

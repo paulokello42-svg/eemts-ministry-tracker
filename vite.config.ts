@@ -58,7 +58,7 @@ export default defineConfig(({ mode }) => {
 							{ name: 'vendor-react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 40 },
 							{
 								name: 'shared-core',
-								test: /[\\/]frontend[\\/]src[\\/](runtime[\\/]|ui[\\/]|components[\\/]|chrome[\\/]|forms[\\/](common|stock[\\/]model)\.tsx?$|(i18n|legacy|governance|useLegacyState|usePaneOpened|mount|features)\.tsx?$)/,
+								test: /[\\/]frontend[\\/]src[\\/](runtime[\\/]|ui[\\/]|components[\\/]|chrome[\\/]|stories[\\/]model\.ts$|forms[\\/](common|stock[\\/]model)\.tsx?$|(i18n|legacy|governance|useLegacyState|usePaneOpened|mount|features)\.tsx?$)/,
 								priority: 30,
 							},
 							{ name: 'shared-records', test: /[\\/]frontend[\\/]src[\\/]records[\\/]/, priority: 25 },
@@ -71,6 +71,7 @@ export default defineConfig(({ mode }) => {
 							{ name: 'screen-admin', test: /[\\/]frontend[\\/]src[\\/]screens[\\/](AdminScreen|admin[\\/])/, priority: 20 },
 							{ name: 'forms', test: /[\\/]frontend[\\/]src[\\/]forms[\\/](WorkshopForm|ImplementationForm|StockForm|HfkGuidanceForm|workshop[\\/]|implementation[\\/]|stock[\\/]StockDeltaCard)/, priority: 20 },
 							{ name: 'overlay-story-manager', test: /[\\/]frontend[\\/]src[\\/]overlays[\\/]StoryManagerModal/, priority: 22 },
+							{ name: 'overlay-story-reader', test: /[\\/]frontend[\\/]src[\\/](overlays[\\/]StoryReaderModal|stories[\\/](?!model\.ts$))/, priority: 22 },
 							{ name: 'overlay-drawer', test: /[\\/]frontend[\\/]src[\\/]overlays[\\/]RecordDetailDrawer/, priority: 22 },
 							{ name: 'overlay-profile', test: /[\\/]frontend[\\/]src[\\/]overlays[\\/]ProfileModal/, priority: 22 },
 							{ name: 'overlays-misc', test: /[\\/]frontend[\\/]src[\\/]overlays[\\/](?!OverlaysHost\.tsx|chromeController\.ts)/, priority: 19 },

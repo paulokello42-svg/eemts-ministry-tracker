@@ -45,6 +45,7 @@ export default {
 
 			'eemts-accent': v('--ee-gold', '#d3b337'),
 			'eemts-accent-soft': v('--ee-gold-soft', '#fbf6e2'),
+			'eemts-comment-highlight': v('--ee-comment-highlight', '#fbf6e2'),
 			'eemts-accent-border': '#ebd98e',
 
 			'eemts-green': v('--ee-muted-green-deep', '#34635c'),

@@ -126,3 +126,44 @@ export function wallTitle(scope: Pick<GovernanceScope, 'displayName'>, nationFil
 	const name = str(scope.displayName).trim();
 	return name || 'Global';
 }
+
+// ---- 6.11 magazine index (STORIES_MAGAZINE_SPEC §3) -------------------------------------------
+
+/** Filters behind the Filters button (kind and search have their own controls). */
+export function activeFilterCount(f: StoryFilters): number {
+	return [f.nation !== 'ALL', f.programId > 0, f.media !== 'all', f.consent !== 'all'].filter(Boolean).length;
+}
+
+/**
+ * The cover story: the server's pick (it may use comment state no client sees), else the newest story.
+ * Returns the story and whether its photo may lead the cover.
+ */
+export function pickCover(stories: GovernanceStory[], cover: { id: number; photo: boolean } | undefined): { story: GovernanceStory; photo: boolean } | null {
+	if (!stories.length) return null;
+	const picked = cover && cover.id > 0 ? stories.find((s) => Number(s.id) === Number(cover.id)) : undefined;
+	if (picked) return { story: picked, photo: Boolean(cover?.photo) && Boolean(picked.coverUrl) };
+	const newest = [...stories].sort((a, b) => str(b.createdAt).localeCompare(str(a.createdAt)))[0]!;
+	return { story: newest, photo: false };
+}
+
+/** One line under a title: the quote if there is one, else the excerpt, never both. */
+export function standfirst(st: GovernanceStory, max = 160): string {
+	const quote = str(st.directQuote).trim();
+	if (quote) return `“${quote}”`;
+	return excerpt(str(st.captionText).trim(), max);
+}
+
+/** Only labels that change what people may do with a story ("Consent granted" is the norm). */
+export function permissionLabel(st: GovernanceStory): string {
+	if (st.consentStatus === 'no') return 'Internal only';
+	if (isConditionalConsent(st.consentStatus)) return 'Conditional';
+	return '';
+}
+
+/** "128 stories · latest Mar 4, 2026" */
+export function mastheadLine(stories: GovernanceStory[], shown: number): string {
+	const total = stories.length;
+	const latest = stories.reduce((m, s) => (str(s.storyDate) > m ? str(s.storyDate) : m), '');
+	const count = shown === total ? `${total.toLocaleString()} ${total === 1 ? 'story' : 'stories'}` : `${shown.toLocaleString()} of ${total.toLocaleString()} stories`;
+	return latest ? `${count} · latest ${fmtStoryDate(latest)}` : count;
+}

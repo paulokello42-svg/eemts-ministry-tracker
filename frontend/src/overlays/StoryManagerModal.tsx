@@ -1,14 +1,17 @@
 /**
- * EE Story Studio & Read-Only Story Reader Modal.
+ * EE Story Studio: adding and editing a record's stories. Reading happens in StoryReaderModal (6.11).
  * Replaces legacy Bootstrap #eemtsStoryModal + openStoryManager() in stories.js.
  * Reuses archetypes, subject roles, vitality evaluator and voice dictation from window.EEMTS_Stories.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Icon } from '../components/Icon';
-import { NationBadge } from '../components/NationBadge';
 import { countWords, weaveBeats, type ConsentChoice } from '../forms/story/model';
 import { tr } from '../i18n';
 import { apiFetch } from '../legacy';
+import { CommentsPanel } from '../stories/CommentsPanel';
+import { StoryArticle } from '../stories/StoryArticle';
+import { coverReadiness, isDetached, type ReaderStory } from '../stories/model';
+import { useStoryComments } from '../stories/useStoryComments';
 import { Alert, Button, Label, Modal, controlClass } from '../ui';
 
 interface StoryMedia {
@@ -35,6 +38,8 @@ interface LoadedStory {
 	drive_folder_url?: string;
 	structured_beats?: { chain?: string[]; [key: string]: unknown };
 	media_files?: StoryMedia[];
+	can_comment?: boolean;
+	open_comments?: number;
 }
 
 interface ParentMeta {
@@ -71,92 +76,27 @@ function ConsentBadge({ status }: { status?: string }) {
 	return <span className="eemts-badge-green-soft">Permission Granted</span>;
 }
 
-function MultiplicationChain({ chain }: { chain: string[] }) {
-	const cleaned = chain.map((c) => String(c || '').trim()).filter(Boolean);
-	if (!cleaned.length) return null;
+/** 6.11 (STORIES_MAGAZINE_SPEC §5.3): authors answer review comments where they fix the story. */
+function StudioComments({ story }: { story: LoadedStory }) {
+	const c = useStoryComments(story.story_id, true);
+	const detached = useMemo(() => new Set(c.threads.filter((t) => isDetached(story as ReaderStory, t)).map((t) => t.id)), [c.threads, story]);
 	return (
-		<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-p-3 tw-rounded-eemts-pill tw-bg-eemts-green-soft tw-border tw-border-solid tw-border-eemts-green-border dark:tw-border-eemts-border">
-			{cleaned.map((step, i) => (
-				<div key={i} className="tw-inline-flex tw-items-center tw-gap-2">
-					<span className="eemts-badge-green">{`Gen ${i + 1}`}</span>
-					<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text">{step}</span>
-					{i < cleaned.length - 1 && <span className="tw-text-eemts-muted-text">&rarr;</span>}
-				</div>
-			))}
+		<div className="eemts-card tw-p-4 tw-mb-2">
+			<CommentsPanel
+				threads={c.threads}
+				loading={c.loading}
+				error={c.error}
+				online={c.online}
+				busy={c.busy}
+				anchor={null}
+				activeId={null}
+				detached={detached}
+				actions={c.actions}
+				onClearAnchor={() => {}}
+				onFocusThread={() => {}}
+				onRetry={c.reload}
+			/>
 		</div>
-	);
-}
-
-function ReaderMediaCard({ media, lowData }: { media: StoryMedia; lowData: boolean }) {
-	const [revealed, setRevealed] = useState(!lowData);
-	const [playingVideo, setPlayingVideo] = useState(false);
-
-	const url = String(media.url || '');
-	const name = String(media.name || 'Attachment');
-	const mime = String(media.mime_type || '');
-	const isImg = mime.startsWith('image/');
-	const isVid = mime.startsWith('video/') || /\.(mp4|mov|webm)(\?|$)/i.test(url);
-
-	if (isImg) {
-		if (!revealed) {
-			return (
-				<button
-					type="button"
-					className="eemts-reader-photo-card eemts-deferred-media-box tw-border-0 tw-text-center tw-p-4"
-					onClick={() => setRevealed(true)}
-				>
-					<Icon name="image" className="eemts-icon-md eemts-text-blue tw-mb-1" />
-					<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text tw-block">Tap to load photo</span>
-					<span className="tw-text-eemts-muted-text tw-text-fs-xs">
-						Low-Data Mode active
-					</span>
-					{media.photo_caption && <div className="eemts-reader-photo-cap tw-mt-1">{media.photo_caption}</div>}
-				</button>
-			);
-		}
-		return (
-			<a href={url} target="_blank" rel="noopener noreferrer" className="eemts-reader-photo-card tw-no-underline">
-				<img src={url} alt={media.photo_caption || name} decoding="async" loading="lazy" />
-				{Boolean(media.is_cover) && <span className="eemts-cover-tag">Cover</span>}
-				{media.photo_caption && <div className="eemts-reader-photo-cap">{media.photo_caption}</div>}
-			</a>
-		);
-	}
-
-	if (isVid) {
-		return (
-			<div className="eemts-reader-photo-card">
-				{playingVideo ? (
-					<video
-						src={url}
-						controls
-						autoPlay
-						playsInline
-						preload="metadata"
-						style={{ width: '100%', height: 190, objectFit: 'cover', display: 'block' }}
-					/>
-				) : (
-					<button
-						type="button"
-						className="eemts-video-facade-poster tw-w-full tw-border-0 tw-cursor-pointer"
-						aria-label={`Play video ${media.photo_caption || name}`}
-						onClick={() => setPlayingVideo(true)}
-					>
-						<span className="eemts-video-play-circle">
-							<Icon name="play" className="eemts-icon-sm" />
-						</span>
-						<span className="eemts-ui-small tw-font-semibold">Tap to Play Video</span>
-					</button>
-				)}
-				<div className="eemts-reader-photo-cap">{media.photo_caption || name}</div>
-			</div>
-		);
-	}
-
-	return (
-		<a href={url} target="_blank" rel="noopener noreferrer" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline">
-			{name}
-		</a>
 	);
 }
 
@@ -536,6 +476,37 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 		}
 	};
 
+	// 6.11: the live preview is the reader's own article layout; the hint lists what a cover story needs.
+	const coverPhoto = photos.find((p) => p.isCover) ?? photos[0] ?? null;
+	const [coverDims, setCoverDims] = useState<{ url: string; w: number; h: number }>({ url: '', w: 0, h: 0 });
+	useEffect(() => {
+		const url = coverPhoto?.url || '';
+		if (!url || typeof Image === 'undefined') return;
+		const img = new Image();
+		img.onload = () => setCoverDims({ url, w: img.naturalWidth, h: img.naturalHeight });
+		img.src = url;
+	}, [coverPhoto?.url]);
+	const coverChecks = coverReadiness({
+		title: titleInput,
+		quote: quoteInput,
+		photoWidth: coverDims.url && coverDims.url === coverPhoto?.url ? coverDims.w : 0,
+		photoHeight: coverDims.url && coverDims.url === coverPhoto?.url ? coverDims.h : 0,
+		consent,
+	});
+	const previewStory: ReaderStory = {
+		story_id: 0,
+		story_number: nextStoryNum,
+		story_type: activeArch.key,
+		subject_role: subjectRole,
+		story_title: titleInput,
+		direct_quote: quoteInput,
+		caption: captionInput,
+		consent_status: consent || 'yes',
+		consent_notes: consentNotes,
+		structured_beats: activeArch.isMultiplication ? { chain: [beats.gen1 || '', beats.gen2 || '', beats.gen3 || '', beats.gen4 || ''] } : {},
+		media_files: photos.map((p) => ({ url: p.url, name: p.file.name, mime_type: p.file.type || 'image/jpeg', photo_caption: p.caption, is_cover: p.isCover })),
+	};
+
 	const words = countWords(captionInput);
 	const vitality = useMemo(() => {
 		if (!storiesApi?.evaluateVitality) return { hasHuman: false, hasArc: false, hasDetail: false, hasVoice: false };
@@ -558,12 +529,8 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 	const videoBytes = videos.reduce((s, f) => s + (f.size || 0), 0);
 	const videoOver = videoBytes > maxMb * 1024 * 1024;
 	const hasSpeech = Boolean((window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }).SpeechRecognition || (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition);
-	const isLowData = Boolean(window.EEMTS_UI?.isLowDataMode?.());
-	const activeLocale = window.EEMTS_I18N?.getLocale?.() ?? 'en-US';
 
-	const modalTitle = canEdit
-		? `EE Story Studio — ${recordType === 'implementation' ? 'Implementation' : 'Workshop'} (${code})`
-		: `EE Story Reader — ${code}`;
+	const modalTitle = `EE Story Studio — ${recordType === 'implementation' ? 'Implementation' : 'Workshop'} (${code})`;
 
 	return (
 		<Modal
@@ -594,148 +561,6 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 				<Alert tone="danger" className="eemts-ui-small tw-mb-0">
 					{loadError}
 				</Alert>
-			) : !canEdit ? (
-				/* ===================================================================== */
-				/* A. READ-ONLY STORY READER                                             */
-				/* ===================================================================== */
-				loadedStories.length === 0 ? (
-					<div className="tw-text-center tw-text-eemts-muted-text tw-py-8 eemts-ui-small">
-						No field stories have been submitted for <strong>{code}</strong> yet.
-					</div>
-				) : (
-					<div>
-						<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-mb-4 tw-pb-3 tw-border-0 tw-border-b tw-border-solid tw-border-eemts-border eemts-ui-small tw-text-eemts-muted-text">
-							<span className={recordType === 'implementation' ? 'eemts-badge-green' : 'eemts-badge-blue'}>
-								{recordType === 'implementation' ? 'Church Implementation' : 'Training Workshop'}
-							</span>
-							{parentMeta.program_name && <strong className="tw-text-eemts-text">{parentMeta.program_name}</strong>}
-							{parentMeta.nation && <NationBadge nation={parentMeta.nation} />}
-							{parentMeta.host && <span>{`· ${parentMeta.host}`}</span>}
-						</div>
-
-						<div className="tw-flex tw-flex-col tw-gap-6">
-							{loadedStories.map((st) => {
-								const arch = storiesApi?.findArchetype(recordType, st.story_type || '') ?? FALLBACK_ARCH;
-								const chainArr = Array.isArray(st.structured_beats?.chain) ? st.structured_beats.chain : [];
-								const seenUrls = new Set<string>();
-								const uniqueMedia = (st.media_files || []).filter((m) => {
-									const uKey = String(m.url || m.name || '').trim();
-									if (!uKey || seenUrls.has(uKey)) return false;
-									seenUrls.add(uKey);
-									return true;
-								});
-								const driveIdMatch = st.drive_folder_url?.match(/\/folders\/([a-zA-Z0-9_-]+)/);
-
-								return (
-									<article key={st.story_id} className="eemts-reader-article">
-										<div className="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2 tw-mb-2">
-											<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
-												<span className="eemts-badge-gray">{`Story ${String(st.story_number).padStart(2, '0')}`}</span>
-												{st.story_type && <span className="eemts-soft-badge">{arch.title}</span>}
-												{st.subject_role && <span className="eemts-soft-badge">{st.subject_role.replace(/_/g, ' ')}</span>}
-												{st.story_date && <span className="eemts-ui-small tw-text-eemts-muted-text eemts-tabular">{`· ${st.story_date}`}</span>}
-												{st.submitted_by && (
-													<span className="eemts-ui-small tw-text-eemts-muted-text">
-														· Submitted by <strong className="tw-text-eemts-text">{st.submitted_by}</strong>
-													</span>
-												)}
-											</div>
-											<ConsentBadge status={st.consent_status} />
-										</div>
-
-										{st.story_title && (
-											<h4 className="tw-font-semibold tw-text-eemts-text tw-mb-2 tw-text-fs-lg" translate="no">
-												{st.story_title}
-											</h4>
-										)}
-
-										{st.consent_status === 'context' && st.consent_notes && (
-											<div className="eemts-ui-small tw-p-2 tw-rounded-eemts-pill tw-mb-4 eemts-consent-context-note">
-												<strong>Permission Context:</strong> {st.consent_notes}
-											</div>
-										)}
-
-										{chainArr.length > 0 && (
-											<div className="tw-mb-4">
-												<MultiplicationChain chain={chainArr} />
-											</div>
-										)}
-
-										{st.direct_quote && (
-											<blockquote className="eemts-reader-quote tw-mb-4">{`“${st.direct_quote}”`}</blockquote>
-										)}
-
-										{activeLocale !== 'en-US' && st.caption && (
-											<div className="tw-p-4 tw-rounded-eemts-pill tw-mb-4 eemts-ui-small eemts-translated-callout">
-												<div className="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2 tw-mb-1">
-													<strong className="eemts-text-blue">{`Translated (${activeLocale})`}</strong>
-													<span className="eemts-provenance-pill">
-														<Icon name="sparkles" className="eemts-icon-xs" /> Translated · EEI Glossary Verified
-													</span>
-												</div>
-												<div className="tw-mt-1">{tr(st.caption)}</div>
-											</div>
-										)}
-
-										<div className="eemts-reader-body tw-mb-4" style={{ whiteSpace: 'pre-line' }}>
-											{st.caption || ''}
-										</div>
-
-										<div className="tw-flex tw-flex-wrap tw-gap-2 tw-mb-4">
-											<Button
-												variant="outline"
-												size="sm"
-												onClick={() =>
-													window.EEMTS_UI?.shareContent?.({
-														title: st.story_title || `${code} Field Story`,
-														text: (st.direct_quote || st.caption || '').slice(0, 180),
-														url: window.location.href,
-													})
-												}
-											>
-												<Icon name="share2" className="eemts-icon-xs" /> Share Story
-											</Button>
-											{st.drive_folder_url && (
-												<>
-													<a
-														href={st.drive_folder_url}
-														target="_blank"
-														rel="noopener noreferrer"
-														className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold"
-													>
-														<Icon name="folderOpen" className="eemts-icon-xs eemts-text-blue" /> Open Google Drive Story Folder
-														<Icon name="externalLink" className="eemts-icon-xs" />
-													</a>
-													<Button variant="light-blue" size="sm" disabled={syncingDrive} onClick={() => void handleSyncDrive()}>
-														<Icon name="refresh" className="eemts-icon-xs" />
-														{syncingDrive ? 'Syncing Drive...' : 'Sync Media & Notes From Drive'}
-													</Button>
-												</>
-											)}
-										</div>
-
-										{uniqueMedia.length > 0 ? (
-											<div className="eemts-reader-gallery">
-												{uniqueMedia.map((m, idx) => (
-													<ReaderMediaCard key={`${m.id || idx}-${m.url || ''}`} media={m} lowData={isLowData} />
-												))}
-											</div>
-										) : driveIdMatch?.[1] ? (
-											<div className="tw-mt-2 tw-rounded-eemts-pill tw-overflow-hidden tw-border tw-border-solid tw-border-eemts-border">
-												<iframe
-													src={`https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(driveIdMatch[1])}#grid`}
-													style={{ width: '100%', height: 320, border: 0 }}
-													loading="lazy"
-													title="Google Drive Story Folder"
-												/>
-											</div>
-										) : null}
-									</article>
-								);
-							})}
-						</div>
-					</div>
-				)
 			) : (
 				/* ===================================================================== */
 				/* B. EDITABLE EE STORY STUDIO                                           */
@@ -812,18 +637,22 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 														>
 															{isEditing ? tr('Done') : tr('Edit')}
 														</Button>
+														{!isEditing && Number(st.open_comments || 0) > 0 && (
+															<span className="eemts-ui-small tw-text-eemts-muted-text">{`${Number(st.open_comments)} open comment${Number(st.open_comments) === 1 ? '' : 's'}`}</span>
+														)}
 													</div>
 												</div>
 												<h6 className="eemts-card-title tw-mb-2" translate="no">{st.story_title || parentMeta.host || arch.title}</h6>
-												{st.direct_quote && <blockquote className="eemts-gov-quote tw-mb-2">{`“${st.direct_quote}”`}</blockquote>}
+												{st.direct_quote && <blockquote className="eemts-gov-quote tw-mb-2" translate="no">{`“${st.direct_quote}”`}</blockquote>}
 												{st.caption && (
-													<p className="eemts-gov-story-excerpt tw-mb-0" style={{ whiteSpace: 'pre-line' }}>
+													<p className="eemts-gov-story-excerpt tw-mb-0" style={{ whiteSpace: 'pre-line' }} translate="no">
 														{st.caption}
 													</p>
 												)}
 											</div>
 										</article>
 
+										{isEditing && st.can_comment && <StudioComments story={st} />}
 										{isEditing && (
 											<div className="eemts-card tw-p-4 tw-mb-2">
 												<div className="tw-grid tw-grid-cols-12 tw-gap-3 tw-mb-3">
@@ -1353,24 +1182,16 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 												{`${words} / ${minWords} words`}
 											</span>
 										</div>
-										<div className="tw-flex tw-flex-wrap tw-gap-1 tw-mb-2">
-											<span className="eemts-soft-badge">{activeArch.title}</span>
-											{subjectRole && <span className="eemts-soft-badge">{subjectRole.replace(/_/g, ' ')}</span>}
-										</div>
-										<h6 className="tw-font-semibold tw-text-eemts-text tw-mb-2" translate="no">
-											{titleInput.trim() || 'Your EE Story Preview'}
-										</h6>
-										{quoteInput.trim() && (
-											<div className="eemts-reader-quote tw-mb-2">{`“${quoteInput.trim()}”`}</div>
-										)}
-										<div className="eemts-live-story-text tw-mb-4" style={{ whiteSpace: 'pre-line' }}>
-											{captionInput.trim() ? (
-												captionInput
-											) : (
-												<span className="tw-text-eemts-muted-text">
-													As you answer the guided beats on the left, your authentic testimony comes to life here.
+										<StoryArticle story={previewStory} parent={parentMeta} recordType={recordType} archetypeTitle={activeArch.title} preview />
+
+										<div className="eemts-cover-ready" aria-label="Cover-ready checklist">
+											<span className="tw-font-semibold">Cover-ready:</span>
+											{coverChecks.map((c) => (
+												<span key={c.key} className={`eemts-cover-ready-item${c.done ? ' is-done' : ''}`}>
+													<Icon name={c.done ? 'check' : 'x'} className="eemts-icon-xs" />
+													<span>{c.label}</span>
 												</span>
-											)}
+											))}
 										</div>
 
 										<div className="eemts-vitality-box">

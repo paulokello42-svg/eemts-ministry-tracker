@@ -148,7 +148,28 @@ final class EmailTemplateTest extends TestCase {
 			'deletion'  => EmailTemplate::build_record_deletion_email( 'implementation', 'IMP-KEN-1', 'Grace Church', 'Kenya', 'Sam', 'Pending Approval', '', $url ),
 			'milestone' => EmailTemplate::build_milestone_story_email( 'IMP-KEN-1', 'Hope for Kids', 'Grace Church', 'Nairobi', 'Kenya', '40 graduated', '', $url ),
 			'digest'    => EmailTemplate::build_weekly_digest_email( 'Grace Achieng', 'Kenya', 1, 1, 3, $url ),
+			'comment'   => EmailTemplate::build_story_comment_email( 'Grace Achieng', 'Revival in Nakuru', 'Grace Church', 'Kenya', $url . '#story/workshop/KEN-WS-001/5' ),
 		];
+	}
+
+	public function test_story_comment_email_names_the_story_but_never_carries_the_comment(): void {
+		$url  = 'https://portal.example.org/portal#story/workshop/KEN-WS-001/5';
+		$mail = EmailTemplate::build_story_comment_email( 'Grace Achieng', 'Revival in Nakuru', 'Grace Church', 'Kenya', $url );
+		$this->assertSame( 'Grace Achieng commented on “Revival in Nakuru”', $mail['subject'] );
+		$this->assertStringContainsString( 'New comment on your story', $mail['html'] );
+		$this->assertStringContainsString( 'from Grace Church, Kenya.', $mail['text'] );
+		$this->assertStringContainsString( esc_url( $url ), $mail['html'] );
+		$this->assertStringContainsString( 'Open the story', $mail['html'] );
+		$reply = EmailTemplate::build_story_comment_email( self::XSS, '', '', 'Kenya', $url, false );
+		$this->assertStringContainsString( 'New reply in a story conversation', $reply['html'] );
+		$this->assertStringContainsString( 'a field story', $reply['text'] );
+		$this->assertStringNotContainsString( '<img/src=x', $reply['html'] );
+	}
+
+	public function test_weekly_digest_counts_stories_with_open_comments(): void {
+		$url = 'https://portal.example.org/';
+		$this->assertStringNotContainsString( 'Stories with open comments', EmailTemplate::build_weekly_digest_email( 'Grace', 'Kenya', 1, 1, 3, $url )['html'] );
+		$this->assertStringContainsString( 'Stories with open comments', EmailTemplate::build_weekly_digest_email( 'Grace', 'Kenya', 1, 1, 3, $url, false, 2 )['html'] );
 	}
 
 	public function test_type_and_colour_follow_the_brand_scale(): void {

@@ -172,6 +172,16 @@ class EmailTemplate {
 				'help_line'    => '',
 				'placeholders' => '{{category}}, {{site_host}}, {{timestamp_local}}, {{details}}, {{admin_url}}',
 			],
+			'story_comment' => [
+				'label'        => '11. Story Review Comment',
+				'category'     => 'Milestones & Stories',
+				'subject'      => '{{commenter_name}} commented on “{{story_title}}”',
+				'lead'         => '{{commenter_name}} left a comment on “{{story_title}}” from {{host_or_church}}, {{nation_name}}.',
+				'callout_body' => '',
+				'cta_label'    => 'Open the story',
+				'help_line'    => '',
+				'placeholders' => '{{commenter_name}}, {{story_title}}, {{host_or_church}}, {{nation_name}}, {{story_url}}',
+			],
 		];
 	}
 
@@ -1004,9 +1014,19 @@ class EmailTemplate {
 		int $missing_stories,
 		int $ongoing_count,
 		string $portal_url,
-		bool $inline_base64 = false
+		bool $inline_base64 = false,
+		int $open_comment_stories = 0
 	): array {
 		$cat      = self::get_template_catalog()['weekly_digest'];
+		$rows     = [
+			[ 'label' => 'Classes due to graduate', 'value' => number_format( $overdue_count ) ],
+			[ 'label' => 'Events without a story', 'value' => number_format( $missing_stories ) ],
+			[ 'label' => 'Classes in progress', 'value' => number_format( $ongoing_count ) ],
+		];
+		if ( $open_comment_stories > 0 ) {
+			// 6.11: the National Director is not emailed per comment; the weekly summary counts them instead.
+			$rows[] = [ 'label' => 'Stories with open comments', 'value' => number_format( $open_comment_stories ) ];
+		}
 		$resolved = self::resolve_template_copy(
 			'weekly_digest',
 			$cat['subject'],
@@ -1032,17 +1052,65 @@ class EmailTemplate {
 				'subject'       => $resolved['subject'],
 				'heading'       => "{$nation_name} this week",
 				'lead'          => $resolved['lead'],
-				'rows'          => [
-					[ 'label' => 'Classes due to graduate', 'value' => number_format( $overdue_count ) ],
-					[ 'label' => 'Events without a story', 'value' => number_format( $missing_stories ) ],
-					[ 'label' => 'Classes in progress', 'value' => number_format( $ongoing_count ) ],
-				],
+				'rows'          => $rows,
 				'callout_title' => 'This week',
 				'callout_body'  => $resolved['callout_body'],
 				'cta_label'     => $resolved['cta_label'],
 				'cta_url'       => $portal_url,
 				'help'          => $resolved['help_line'],
 				'reason'        => "You're receiving this weekly summary as National Director for {$nation_name} in EEMTS.",
+				'inline_base64' => $inline_base64,
+				'nation_hint'   => $nation_name,
+			]
+		);
+	}
+
+	/**
+	 * 11. Story review comment (6.11). Carries the commenter's name, the story title and a link, never the
+	 * comment itself: comments can hold personal details and stay inside the portal.
+	 *
+	 * @return array{subject: string, html: string, text: string}
+	 */
+	public static function build_story_comment_email(
+		string $commenter_name,
+		string $story_title,
+		string $host_or_church,
+		string $nation_name,
+		string $story_url,
+		bool $is_author = true,
+		bool $inline_base64 = false
+	): array {
+		$cat      = self::get_template_catalog()['story_comment'];
+		$title    = '' !== trim( $story_title ) ? trim( $story_title ) : 'a field story';
+		$place    = trim( $host_or_church );
+		$resolved = self::resolve_template_copy(
+			'story_comment',
+			$cat['subject'],
+			'' !== $place ? $cat['lead'] : '{{commenter_name}} left a comment on “{{story_title}}” from {{nation_name}}.',
+			[
+				'commenter_name' => $commenter_name,
+				'story_title'    => $title,
+				'host_or_church' => $place,
+				'nation_name'    => $nation_name,
+				'story_url'      => $story_url,
+			],
+			$cat['callout_body'],
+			$cat['cta_label'],
+			$cat['help_line']
+		);
+
+		return self::render_layout(
+			[
+				'subject'       => $resolved['subject'],
+				'heading'       => $is_author ? 'New comment on your story' : 'New reply in a story conversation',
+				'lead'          => $resolved['lead'],
+				'rows'          => [],
+				'callout_title' => '',
+				'callout_body'  => $resolved['callout_body'],
+				'cta_label'     => $resolved['cta_label'],
+				'cta_url'       => $story_url,
+				'help'          => $resolved['help_line'],
+				'reason'        => "You're receiving this because you wrote this story or took part in this conversation.",
 				'inline_base64' => $inline_base64,
 				'nation_hint'   => $nation_name,
 			]
@@ -1105,7 +1173,7 @@ class EmailTemplate {
 	}
 
 	/**
-	 * Renders a realistic sample preview for any of the 10 templates in WP Admin Template Studio
+	 * Renders a realistic sample preview for any of the 11 templates in WP Admin Template Studio
 	 * using Base64 embedded EE logos so the iframe renders 100% locally.
 	 *
 	 * @return array{subject: string, html: string, text: string}
@@ -1130,6 +1198,8 @@ class EmailTemplate {
 				return self::build_milestone_story_email( 'IMP-UGA-102', 'Hope for Kids', 'Grace Community Church', 'Kampala', 'Uganda', '48 children graduated (Semester 1)', 'Three children shared the Gospel with their parents the same week they graduated!', $portal_url, $inline_base64 );
 			case 'weekly_digest':
 				return self::build_weekly_digest_email( $recipient_name, 'Uganda', 2, 1, 14, $portal_url, $inline_base64 );
+			case 'story_comment':
+				return self::build_story_comment_email( 'Sarah Namukasa', 'Three children shared the Gospel at home', 'Grace Community Church', 'Uganda', $portal_url . '#story/implementation/IMP-UGA-102/41', true, $inline_base64 );
 			case 'system_alert':
 				return self::build_system_alert_email( 'mail', 'Sample diagnostic preview for SMTP & System Health alerts.', 'admin@eeworks.org', '', $inline_base64 );
 			case 'welcome':

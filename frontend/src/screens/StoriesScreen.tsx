@@ -1,17 +1,20 @@
 /**
- * Stories tab (#pane-stories), migrated from renderStoriesWall() in assets/js/governance-hub.js.
+ * Stories tab (#pane-stories) as a magazine index (6.11, STORIES_MAGAZINE_SPEC §3).
  *
- * Reads the governance hub's current scope (its `stories`), filters and pages them locally, and asks
- * the hub for everything that changes data: featured flags (after POST /governance/feature-story),
- * reloads after a Drive sync, and the Story Studio manager. Jumps from other tabs
- * (EEMTS_GovernanceHub.openStoriesView) arrive as a stories-view request with a filter.
+ * Reads the governance hub's current scope (its `stories` and the server-picked `storyCover`), filters
+ * and pages them locally, and asks the hub for everything that changes data: featured flags (after
+ * POST /governance/feature-story) and reloads after a Drive sync. A card opens that one story in the
+ * reader (#story/...). Jumps from other tabs (EEMTS_GovernanceHub.openStoriesView) arrive as a
+ * stories-view request with a filter.
+ *
+ * Story content (titles, quotes, names, places) carries translate="no": stories are never machine-translated.
  */
 import { memo, useDeferredValue, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { FlagImg } from '../components/FlagImg';
 import { Icon } from '../components/Icon';
 import { getGovernanceHub, type GovernanceScope, type GovernanceStory, type StoryKind } from '../governance';
 import { tr } from '../i18n';
-import { SearchField, Segmented } from '../ui';
+import { Drawer, SearchField, Segmented } from '../ui';
 import { apiPost } from '../legacy';
 import { toastError } from '../records/RecordTable';
 import { useLegacyState } from '../useLegacyState';
@@ -19,14 +22,16 @@ import { usePaneOpened } from '../usePaneOpened';
 import {
 	DEFAULT_FILTERS,
 	PAGE_SIZE,
-	consentBadge,
-	excerpt,
+	activeFilterCount,
 	filterStories,
 	fmtStoryDate,
 	hasActiveFilters,
 	isVideoCover,
+	mastheadLine,
+	permissionLabel,
+	pickCover,
+	standfirst,
 	storyFacets,
-	typeBadge,
 	wallTitle,
 	type ConsentFilter,
 	type MediaFilter,
@@ -35,11 +40,14 @@ import {
 } from './stories/model';
 
 const KIND_TABS: Array<{ id: StoryKind; label: string }> = [
-	{ id: 'all', label: 'All Stories' },
-	{ id: 'workshop', label: 'Workshop Stories' },
-	{ id: 'implementation', label: 'Implementation Stories' },
+	{ id: 'all', label: 'All' },
+	{ id: 'workshop', label: 'Workshops' },
+	{ id: 'implementation', label: 'Implementations' },
 	{ id: 'featured', label: 'Featured' },
 ];
+
+const MEDIA_LABEL: Record<MediaFilter, string> = { all: 'All media', photo: 'With photo', video: 'With video', quote: 'With quote' };
+const CONSENT_LABEL: Record<ConsentFilter, string> = { all: 'All permissions', yes: 'Consent granted', conditional: 'Conditional', no: 'Internal only' };
 
 interface SyncResult {
 	checked?: number;
@@ -52,126 +60,230 @@ interface SyncResult {
 
 const toast = (msg: string, tone: 'success' | 'danger' = 'success'): void => window.EEMTS_UI?.toast(msg, tone);
 const isLowData = (): boolean => Boolean(window.EEMTS_UI?.isLowDataMode?.());
-const isTranslatedLocale = (): boolean => {
-	const locale = window.EEMTS_I18N?.getLocale?.();
-	return Boolean(locale) && locale !== 'en-US';
-};
 
-function StoryCover({ story, index, loaded, onLoad }: { story: GovernanceStory; index: number; loaded: boolean; onLoad: () => void }) {
-	if (!story.coverUrl) return null;
-	const url = String(story.coverUrl);
+/** Opens one story in the reader (falls back to the hub's record reader). */
+function openStory(story: GovernanceStory): void {
+	const type = story.recordType === 'implementation' ? 'implementation' : 'workshop';
+	const overlays = window.EEMTS_ReactOverlays;
+	if (overlays?.openStoryReader) {
+		overlays.openStoryReader({ type, code: String(story.recordCode), storyId: Number(story.id) });
+		return;
+	}
+	getGovernanceHub()?.openStoryManager(type, String(story.recordCode));
+}
+
+function StoryMedia({ story, eager, ratio, allowPhoto = true }: { story: GovernanceStory; eager: boolean; ratio: 'wide' | 'tile'; allowPhoto?: boolean }) {
+	const [loaded, setLoaded] = useState(false);
+	const url = String(story.coverUrl || '');
 	const video = isVideoCover(story);
-	const alt = String(story.storyTitle || story.recordCode);
+	const poster = String(story.posterUrl || '');
+	const cls = `eemts-mag-media is-${ratio}`;
+	if (!url || !allowPhoto) {
+		return (
+			<div className={`${cls} is-type`} aria-hidden="true">
+				<span className="eemts-mag-type-mark">“</span>
+			</div>
+		);
+	}
 	if (isLowData() && !loaded) {
 		return (
-			<button type="button" className="eemts-gov-story-img eemts-deferred-media-box tw-border-0 tw-w-full" onClick={onLoad}>
+			<button type="button" className={`${cls} eemts-mag-deferred eemts-deferred-media-box`} onClick={() => setLoaded(true)}>
 				<Icon name={video ? 'play' : 'image'} className="eemts-icon-md eemts-text-blue tw-mb-1" />
 				<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text">{video ? 'Tap to load video' : 'Tap to load photo'}</span>
 				<span className="tw-text-eemts-muted-text tw-text-fs-xs">Low-Data Mode active</span>
 			</button>
 		);
 	}
+	const alt = String(story.storyTitle || story.recordCode);
 	return (
-		<div className="eemts-gov-story-img">
-			{video ? (
-				<video src={url} controls preload="none" playsInline autoPlay={loaded} className="eemts-rx-video-cover" />
+		<div className={cls}>
+			{video && !poster ? (
+				<video src={url} preload="metadata" muted playsInline aria-label={alt} />
 			) : (
-				<img src={url} alt={alt} decoding="async" {...(index < 3 && !loaded ? { fetchPriority: 'high' as const } : { loading: 'lazy' as const })} />
+				<img src={video ? poster : url} alt={alt} decoding="async" {...(eager ? { fetchPriority: 'high' as const } : { loading: 'lazy' as const })} />
+			)}
+			{video && (
+				<span className="eemts-mag-play" aria-hidden="true">
+					<Icon name="play" className="eemts-icon-sm" />
+				</span>
 			)}
 		</div>
 	);
 }
 
-const StoryCard = memo(function StoryCard({ story, index, scope, onKind, onStar, starBusy }: { story: GovernanceStory; index: number; scope: GovernanceScope; onKind: (k: StoryKind) => void; onStar: () => void; starBusy: boolean }) {
-	const [mediaLoaded, setMediaLoaded] = useState(false);
-	const type = typeBadge(story);
-	const consent = consentBadge(story);
-	const date = fmtStoryDate(story.storyDate);
+function Star({ story, scope, onStar, busy }: { story: GovernanceStory; scope: GovernanceScope; onStar: () => void; busy: boolean }) {
 	const featured = Boolean(story.isFeatured);
-	const showNation = scope.scopeType !== 'nation' && Boolean(story.iso2 || story.flagEmoji);
+	if (scope.canEdit) {
+		return (
+			<button
+				type="button"
+				className={`eemts-gov-star-btn eemts-mag-star${featured ? ' is-featured' : ''}`}
+				title={featured ? 'Featured Story (Click to unpin)' : 'Pin as Featured Story'}
+				aria-label={featured ? 'Unpin featured story' : 'Pin as featured story'}
+				aria-pressed={featured}
+				disabled={busy}
+				onClick={onStar}
+			>
+				★
+			</button>
+		);
+	}
+	// 6.9.6: only the scope's managers can feature stories; others just see the mark.
+	return featured ? (
+		<span className="eemts-gov-star-btn eemts-mag-star is-featured" role="img" aria-label="Featured story" title="Featured Story">
+			★
+		</span>
+	) : null;
+}
+
+function Kicker({ story, showNation }: { story: GovernanceStory; showNation: boolean }) {
 	return (
-		<div className="tw-col-span-12 md:tw-col-span-6 xl:tw-col-span-4 eemts-stagger-card" style={{ '--stagger-idx': Math.min(index, 8) } as CSSProperties}>
-			<article className="eemts-gov-story-card tw-h-full">
-				<StoryCover story={story} index={index} loaded={mediaLoaded} onLoad={() => setMediaLoaded(true)} />
-				<div className="eemts-gov-story-body">
-					<div className="tw-flex tw-justify-between tw-items-center tw-gap-1 tw-mb-2">
-						<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-1">
-							<button type="button" className={`${type.cls} tw-border-0`} onClick={() => onKind(story.recordType === 'workshop' ? 'workshop' : 'implementation')}>
-								{type.label}
-							</button>
-							{date && <span className="eemts-ui-small tw-text-eemts-muted-text eemts-tabular tw-ms-1">{date}</span>}
-						</div>
-						{scope.canEdit ? (
-							<button
-								type="button"
-								className={`eemts-gov-star-btn${featured ? ' is-featured' : ''}`}
-								title={featured ? 'Featured Story (Click to unpin)' : 'Pin as Featured Story'}
-								aria-label={featured ? 'Unpin featured story' : 'Pin as featured story'}
-								aria-pressed={featured}
-								disabled={starBusy}
-								onClick={onStar}
-							>
-								★
-							</button>
-						) : (
-							// 6.9.6: only the scope's managers can feature stories; others just see the mark.
-							featured && (
-								<span className="eemts-gov-star-btn is-featured" role="img" aria-label="Featured story" title="Featured Story">
-									★
-								</span>
-							)
-						)}
-					</div>
-					<h6 className="eemts-card-title tw-mb-1" translate="no">{String(story.storyTitle || story.hostChurch || story.recordCode)}</h6>
-					<div className="eemts-card-sub tw-mb-1">
-						{showNation && (
-							<>
-								<FlagImg nation={String(story.nationName || '')} iso2={story.iso2} className="eemts-real-flag-xs" decorative />
-								<span>{story.nationName}</span> ·{' '}
-							</>
-						)}
-						<span>{story.programName}</span> · <span className="eemts-tabular">{story.recordCode}</span>
-					</div>
-					{story.submittedBy && (
-						<div className="eemts-ui-small tw-text-eemts-muted-text tw-mb-2 tw-flex tw-items-center tw-gap-1">
-							<Icon name="user" className="eemts-icon-xs" />
-							<span>{`By ${story.submittedBy}`}</span>
-						</div>
-					)}
-					{story.directQuote && <blockquote className="eemts-gov-quote">{`“${story.directQuote}”`}</blockquote>}
-					{story.captionText && (
-						<>
-							{isTranslatedLocale() && (
-								<div className="tw-mb-1">
-									<span className="eemts-provenance-pill">
-										<Icon name="sparkles" className="eemts-icon-xs" /> Translated · EEI Glossary Verified
-									</span>
-								</div>
-							)}
-							<p className="eemts-gov-story-excerpt">{excerpt(story.captionText)}</p>
-						</>
-					)}
-					<div className="tw-flex tw-justify-between tw-items-center tw-mt-auto tw-pt-2">
-						<span className={consent.cls}>{consent.label}</span>
-						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" onClick={() => getGovernanceHub()?.openStoryManager(String(story.recordType), String(story.recordCode))}>
-							Read Story
-						</button>
-					</div>
-				</div>
-			</article>
-		</div>
+		<p className="eemts-mag-kicker">
+			{Boolean(story.isFeatured) && <span className="eemts-mag-featured">Featured</span>}
+			<span translate="no">{story.programName}</span>
+			{showNation && story.nationName && (
+				<>
+					<span aria-hidden="true"> · </span>
+					<span translate="no">{story.nationName}</span>
+				</>
+			)}
+		</p>
+	);
+}
+
+function Byline({ story, flag }: { story: GovernanceStory; flag: boolean }) {
+	const date = fmtStoryDate(story.storyDate);
+	return (
+		<p className="eemts-mag-byline">
+			{flag && story.nationName && <FlagImg nation={String(story.nationName)} iso2={story.iso2} className="eemts-real-flag-xs" decorative />}
+			{story.submittedBy && (
+				<span>
+					By <span translate="no">{story.submittedBy}</span>
+				</span>
+			)}
+			{story.submittedBy && date && <span aria-hidden="true"> · </span>}
+			{date && story.storyDate && <time dateTime={String(story.storyDate).slice(0, 10)}>{date}</time>}
+		</p>
+	);
+}
+
+const StoryCard = memo(function StoryCard({
+	story,
+	index,
+	scope,
+	onStar,
+	starBusy,
+}: {
+	story: GovernanceStory;
+	index: number;
+	scope: GovernanceScope;
+	onStar: () => void;
+	starBusy: boolean;
+}) {
+	const showNation = scope.scopeType !== 'nation';
+	const label = permissionLabel(story);
+	const open = Number(story.openComments || 0);
+	const title = String(story.storyTitle || story.hostChurch || story.recordCode);
+	const line = standfirst(story);
+	return (
+		<article className="eemts-mag-card eemts-stagger-card" style={{ '--stagger-idx': Math.min(index, 8) } as CSSProperties}>
+			<div className="eemts-mag-card-top">
+				<StoryMedia story={story} eager={index < 3} ratio="tile" />
+				<Star story={story} scope={scope} onStar={onStar} busy={starBusy} />
+			</div>
+			<div className="eemts-mag-card-body">
+				<Kicker story={story} showNation={showNation} />
+				<h3 className="eemts-mag-card-title" translate="no">
+					<button type="button" className="eemts-mag-card-link" onClick={() => openStory(story)}>
+						{title}
+					</button>
+				</h3>
+				{line && (
+					<p className="eemts-mag-standfirst" translate="no">
+						{line}
+					</p>
+				)}
+				<Byline story={story} flag={showNation} />
+				{(label || open > 0) && (
+					<p className="eemts-mag-meta">
+						{label && <span className="eemts-article-label">{label}</span>}
+						{open > 0 && <span>{`${open} open comment${open === 1 ? '' : 's'}`}</span>}
+					</p>
+				)}
+			</div>
+		</article>
 	);
 });
+
+function CoverStory({ story, photo, scope, onStar, starBusy }: { story: GovernanceStory; photo: boolean; scope: GovernanceScope; onStar: () => void; starBusy: boolean }) {
+	const showNation = scope.scopeType !== 'nation';
+	const title = String(story.storyTitle || story.hostChurch || story.recordCode);
+	const quote = String(story.directQuote || '').trim();
+	const lead = quote ? `“${quote}”` : standfirst(story, 160);
+	const typographic = !photo || !story.coverUrl;
+	return (
+		<article className={`eemts-mag-cover${typographic ? ' is-typographic' : ''}`} aria-label="Cover story">
+			<div className="eemts-mag-cover-media">
+				{typographic ? (
+					<div className="eemts-mag-cover-type">
+						<span className="eemts-mag-type-mark" aria-hidden="true">
+							“
+						</span>
+						{quote && (
+							<p className="eemts-mag-cover-quote" translate="no">
+								{quote}
+							</p>
+						)}
+					</div>
+				) : (
+					<StoryMedia story={story} eager ratio="wide" />
+				)}
+				<Star story={story} scope={scope} onStar={onStar} busy={starBusy} />
+			</div>
+			<div className="eemts-mag-cover-text">
+				<Kicker story={story} showNation={showNation} />
+				<h3 className="eemts-mag-cover-title" translate="no">
+					<button type="button" className="eemts-mag-card-link" onClick={() => openStory(story)}>
+						{title}
+					</button>
+				</h3>
+				{lead && !(typographic && quote) && (
+					<p className="eemts-mag-cover-lead" translate="no">
+						{lead}
+					</p>
+				)}
+				<Byline story={story} flag={showNation} />
+			</div>
+		</article>
+	);
+}
+
+function useIsPhone(): boolean {
+	const query = '(max-width: 639px)';
+	const [phone, setPhone] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia(query).matches);
+	useEffect(() => {
+		if (typeof window.matchMedia !== 'function') return;
+		const mq = window.matchMedia(query);
+		const on = () => setPhone(mq.matches);
+		mq.addEventListener?.('change', on);
+		return () => mq.removeEventListener?.('change', on);
+	}, []);
+	return phone;
+}
 
 export function StoriesScreen() {
 	const hub = getGovernanceHub();
 	const scope = useLegacyState(() => getGovernanceHub()?.getCurrent() ?? null);
 	const load = useLegacyState(() => getGovernanceHub()?.getLoadState?.() ?? { loading: false, error: null });
 	const request = useLegacyState(() => getGovernanceHub()?.getStoryRequest() ?? null);
+	// S3: the full Drive sync is for Global leaders and System Administrators only (the server agrees).
+	const canSyncAll = useLegacyState((s) => Boolean(s.context?.isAdmin || s.context?.isGlobal));
+	const isPhone = useIsPhone();
 
 	const [filters, setFilters] = useState<StoryFilters>(() => (request && request.seq > 0 ? { ...DEFAULT_FILTERS, kind: request.filter } : DEFAULT_FILTERS));
 	const deferredSearch = useDeferredValue(filters.search);
 	const [limit, setLimit] = useState(PAGE_SIZE);
+	const [filtersOpen, setFiltersOpen] = useState(false);
 	/** Optimistic featured flags while POST /governance/feature-story is in flight. */
 	const [pendingStars, setPendingStars] = useState<Record<string, boolean>>({});
 	const [syncLabel, setSyncLabel] = useState<string | null>(null);
@@ -228,12 +340,14 @@ export function StoriesScreen() {
 		}
 		return (
 			<div className="eemts-rx-stories">
-				<div className="eemts-card tw-p-4 md:tw-p-6 tw-mb-6" aria-busy="true">
-					<div className="eemts-skel eemts-skel-lg tw-mb-4" style={{ width: '35%' }} />
-					<div className="tw-grid tw-grid-cols-12 tw-gap-4">
+				<div className="eemts-card eemts-mag tw-mb-6" aria-busy="true">
+					<div className="eemts-skel eemts-skel-lg tw-mb-2" style={{ width: '32%' }} />
+					<div className="eemts-skel tw-mb-4" style={{ width: '22%' }} />
+					<div className="eemts-skel tw-mb-6" style={{ height: 220, width: '100%' }} />
+					<div className="eemts-mag-grid">
 						{[0, 1, 2].map((k) => (
-							<div className="tw-col-span-12 md:tw-col-span-6 xl:tw-col-span-4" key={k}>
-								<div className="eemts-skel tw-mb-2" style={{ height: 140, width: '100%' }} />
+							<div key={k}>
+								<div className="eemts-skel tw-mb-2" style={{ aspectRatio: '3 / 2', width: '100%', height: 'auto' }} />
 								<div className="eemts-skel tw-mb-2" style={{ width: '72%' }} />
 								<div className="eemts-skel" style={{ width: '48%' }} />
 							</div>
@@ -247,24 +361,34 @@ export function StoriesScreen() {
 	const all = (scope.stories ?? []).map((s) => (String(s.id) in pendingStars ? { ...s, isFeatured: pendingStars[String(s.id)] } : s));
 	const filtered = filterStories(all, deferredSearch === filters.search ? filters : { ...filters, search: deferredSearch });
 	const facets = storyFacets(all);
-	const visible = filtered.slice(0, limit);
 	const title = wallTitle(scope, filters.nation);
-	const showBadge = scope.scopeType === 'nation' || filters.nation !== 'ALL';
+	const firstView = !hasActiveFilters(filters) && filters.sort === 'newest';
+	const cover = firstView ? pickCover(all, scope.storyCover) : null;
+	const featuredRow = firstView ? all.filter((s) => s.isFeatured && s.id !== cover?.story.id).slice(0, 3) : [];
+	const lead = new Set([cover?.story.id, ...featuredRow.map((s) => s.id)].filter((v) => v !== undefined).map(String));
+	const latest = filtered.filter((s) => !lead.has(String(s.id)));
+	const visible = latest.slice(0, limit);
+	const filterCount = activeFilterCount(filters);
+	const showFlag = scope.scopeType === 'nation' || filters.nation !== 'ALL';
 
-	const update = (patch: Partial<StoryFilters>, resetPage = false): void => {
+	const update = (patch: Partial<StoryFilters>, resetPage = true): void => {
 		setFilters((f) => ({ ...f, ...patch }));
 		if (resetPage) setLimit(PAGE_SIZE);
+	};
+	const resetAll = (): void => {
+		setFilters(DEFAULT_FILTERS);
+		setLimit(PAGE_SIZE);
 	};
 
 	async function toggleStar(story: GovernanceStory): Promise<void> {
 		const id = String(story.id);
 		const next = !story.isFeatured;
 		setPendingStars((p) => ({ ...p, [id]: next }));
-		const hub = getGovernanceHub();
+		const h = getGovernanceHub();
 		try {
 			const res = await apiPost<{ featured?: boolean }>('/governance/feature-story', { scopeType: scope!.scopeType, scopeKey: scope!.scopeKey, storyId: Number(story.id) });
 			const confirmed = typeof res?.featured === 'boolean' ? res.featured : next;
-			hub?.setStoryFeatured(story.id, confirmed);
+			h?.setStoryFeatured(story.id, confirmed);
 			toast(confirmed ? 'Story pinned as Featured.' : 'Story removed from Featured.');
 		} catch (err) {
 			toastError(err, 'Could not update featured story.');
@@ -309,140 +433,170 @@ export function StoriesScreen() {
 		}
 	}
 
+	const chips: Array<{ key: string; label: string; clear: () => void }> = [];
+	if (filters.nation !== 'ALL') chips.push({ key: 'nation', label: filters.nation, clear: () => update({ nation: 'ALL' }) });
+	if (filters.programId > 0) chips.push({ key: 'program', label: facets.programs.find((p) => p.id === filters.programId)?.name ?? 'Program', clear: () => update({ programId: 0 }) });
+	if (filters.media !== 'all') chips.push({ key: 'media', label: MEDIA_LABEL[filters.media], clear: () => update({ media: 'all' }) });
+	if (filters.consent !== 'all') chips.push({ key: 'consent', label: CONSENT_LABEL[filters.consent], clear: () => update({ consent: 'all' }) });
+
+	const grid = (list: GovernanceStory[], offset = 0) =>
+		list.map((st, i) => <StoryCard key={String(st.id)} story={st} index={i + offset} scope={scope} onStar={() => void toggleStar(st)} starBusy={String(st.id) in pendingStars} />);
+
 	return (
 		<div className="eemts-rx-stories">
-			<section className="eemts-card tw-p-6 tw-mb-6 eemts-scope-entering" key={scopeId}>
-				<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-4">
-					<div className="tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
-						<h5 className="eemts-card-title tw-mb-0">{`${title} Stories`}</h5>
-						<span className="eemts-soft-badge eemts-tabular">{filtered.length.toLocaleString()}</span>
-						{showBadge && (
-							<span className="eemts-nation-badge">
-								<FlagImg nation={title} iso2={filters.nation === 'ALL' ? scope.iso2 : undefined} className="eemts-real-flag-xs" decorative />
-								<span>{title}</span>
-							</span>
-						)}
-					</div>
-					<div className="tw-flex tw-items-center tw-gap-2 tw-flex-wrap tw-ms-auto">
-						<button
-							type="button"
-							className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-inline-flex tw-items-center tw-gap-1"
-							title="Retrieve written story text and media from linked Google Drive folders"
-							disabled={syncLabel !== null}
-							onClick={() => void syncDrive()}
-						>
-							<Icon name="refresh" className="eemts-icon-xs" />
-							<span>{syncLabel ?? 'Sync Drive Stories'}</span>
-						</button>
-						<Segmented
-							size="sm"
-							label={tr('Story type')}
-							value={filters.kind}
-							onChange={(kind) => update({ kind })}
-							options={KIND_TABS.map((t) => ({ value: t.id, label: tr(t.label) }))}
-						/>
-					</div>
+			<section className="eemts-card eemts-mag tw-mb-6 eemts-scope-entering" key={scopeId}>
+				<header className="eemts-mag-masthead">
+					<h2 className="eemts-mag-title">
+						{showFlag && <FlagImg nation={title} iso2={filters.nation === 'ALL' ? scope.iso2 : undefined} className="eemts-real-flag-xs" decorative />}
+						<span>{`${title} Stories`}</span>
+					</h2>
+					<p className="eemts-mag-sub">{mastheadLine(all, filtered.length)}</p>
+				</header>
+
+				<div className="eemts-mag-controls">
+					<Segmented size="sm" label={tr('Story type')} value={filters.kind} onChange={(kind) => update({ kind })} options={KIND_TABS.map((t) => ({ value: t.id, label: tr(t.label) }))} />
+					<SearchField className="eemts-mag-search" placeholder="Search stories, churches, quotes..." label="Search stories" value={filters.search} onChange={(search) => update({ search })} />
+					<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold eemts-mag-filters-btn" aria-haspopup="dialog" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}>
+						<Icon name="slidersHorizontal" className="eemts-icon-xs" />
+						<span>{filterCount > 0 ? `Filters · ${filterCount}` : 'Filters'}</span>
+					</button>
 				</div>
 
-				<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-mb-4">
-					<SearchField
-						style={{ minWidth: 220, flex: '1 1 220px' }}
-						placeholder="Search title, church, host, quote, or story text..."
-						label="Search stories"
-						value={filters.search}
-						onChange={(search) => update({ search }, true)}
-					/>
-					{facets.nations.length > 1 && (
-						<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm eemts-pill-input tw-w-auto" aria-label="Filter Stories by Nation" value={filters.nation} onChange={(e) => update({ nation: e.target.value || 'ALL' }, true)}>
-							<option value="ALL">{`All Nations (${facets.nations.length})`}</option>
-							{facets.nations.map((n) => (
-								<option key={n} value={n}>
-									{n}
-								</option>
-							))}
-						</select>
-					)}
-					<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm eemts-pill-input tw-w-auto" aria-label="Filter Stories by Program" value={filters.programId} onChange={(e) => update({ programId: Number(e.target.value || 0) })}>
-						<option value={0}>All Programs</option>
-						{facets.programs.map((p) => (
-							<option key={p.id} value={p.id}>
-								{p.name}
-							</option>
+				{(chips.length > 0 || hasActiveFilters(filters)) && (
+					<div className="eemts-mag-chips">
+						{chips.map((c) => (
+							<button key={c.key} type="button" className="eemts-mag-chip" aria-label={`Remove filter ${c.label}`} onClick={c.clear}>
+								<span translate={c.key === 'nation' ? 'no' : undefined}>{c.label}</span>
+								<Icon name="x" className="eemts-icon-xs" />
+							</button>
 						))}
-					</select>
-					<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm eemts-pill-input tw-w-auto" aria-label="Filter Stories by Media" value={filters.media} onChange={(e) => update({ media: e.target.value as MediaFilter })}>
-						<option value="all">All Media</option>
-						<option value="photo">With Photo</option>
-						<option value="video">With Video</option>
-						<option value="quote">With Quote</option>
-					</select>
-					<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm eemts-pill-input tw-w-auto" aria-label="Filter Stories by Consent" value={filters.consent} onChange={(e) => update({ consent: e.target.value as ConsentFilter })}>
-						<option value="all">All Consent</option>
-						<option value="yes">Consent Granted</option>
-						<option value="conditional">Conditional</option>
-						<option value="no">Internal Only</option>
-					</select>
-					<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm eemts-pill-input tw-w-auto" aria-label="Sort Stories" value={filters.sort} onChange={(e) => update({ sort: e.target.value as StorySort })}>
-						<option value="newest">Newest First</option>
-						<option value="featured">Featured First</option>
-						<option value="nation">By Nation</option>
-						<option value="program">By Program</option>
-					</select>
-					{hasActiveFilters(filters) && (
-						<button
-							type="button"
-							className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold"
-							onClick={() => {
-								setFilters(DEFAULT_FILTERS);
-								setLimit(PAGE_SIZE);
-							}}
-						>
-							<Icon name="x" className="eemts-icon-xs tw-me-1" /> Reset
+						<button type="button" className="eemts-link-btn" onClick={resetAll}>
+							Reset
 						</button>
-					)}
-				</div>
+					</div>
+				)}
+
+				{cover && <CoverStory story={cover.story} photo={cover.photo} scope={scope} onStar={() => void toggleStar(cover.story)} starBusy={String(cover.story.id) in pendingStars} />}
+
+				{featuredRow.length > 0 && (
+					<section className="eemts-mag-section" aria-label="Featured stories">
+						<h3 className="eemts-mag-section-head">Featured</h3>
+						<div className="eemts-mag-grid">{grid(featuredRow)}</div>
+					</section>
+				)}
 
 				{visible.length ? (
-					<>
-						<div className="tw-grid tw-grid-cols-12 tw-gap-4">
-							{visible.map((st, i) => (
-								<StoryCard
-									key={String(st.id)}
-									story={st}
-									index={i}
-									scope={scope}
-									onKind={(k) => update({ kind: k })}
-									onStar={() => void toggleStar(st)}
-									starBusy={String(st.id) in pendingStars}
-								/>
-							))}
-						</div>
-						{filtered.length > visible.length && (
+					<section className="eemts-mag-section" aria-label="Latest stories">
+						{(cover || featuredRow.length > 0) && <h3 className="eemts-mag-section-head">Latest stories</h3>}
+						<div className="eemts-mag-grid">{grid(visible, featuredRow.length)}</div>
+						{latest.length > visible.length && (
 							<div className="tw-text-center tw-mt-6">
 								<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-px-6" onClick={() => setLimit((l) => l + PAGE_SIZE)}>
-									{`Show More Stories (${visible.length.toLocaleString()} of ${filtered.length.toLocaleString()})`}
+									{`Show More Stories (${visible.length.toLocaleString()} of ${latest.length.toLocaleString()})`}
 								</button>
 							</div>
 						)}
-					</>
-				) : (
+					</section>
+				) : cover ? null : (
 					<div className="eemts-gov-empty">
-						<div>{hasActiveFilters(filters) ? 'No stories match the selected search or filters.' : `No stories recorded for ${title} yet.`}</div>
-						{hasActiveFilters(filters) && (
-							<button
-								type="button"
-								className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-mt-2"
-								onClick={() => {
-									setFilters(DEFAULT_FILTERS);
-									setLimit(PAGE_SIZE);
-								}}
-							>
-								Clear Search &amp; Filters
-							</button>
+						{hasActiveFilters(filters) ? (
+							<>
+								<div>No stories match the selected search or filters.</div>
+								<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-mt-2" onClick={resetAll}>
+									Clear Search &amp; Filters
+								</button>
+							</>
+						) : (
+							<>
+								<div>
+									No stories from <span translate="no">{title}</span> yet. Stories appear here when a workshop or class adds one.
+								</div>
+								{scope.canEdit && <div className="tw-mt-1">Add one from a record&apos;s Stories button in the Workshops or Implementations tab.</div>}
+							</>
 						)}
 					</div>
 				)}
 			</section>
+
+			<Drawer
+				open={filtersOpen}
+				onClose={() => setFiltersOpen(false)}
+				title="Filters"
+				side={isPhone ? 'bottom' : 'end'}
+				footer={
+					<div className="eemts-mag-filters-foot">
+						{canSyncAll && (
+							<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-inline-flex tw-items-center tw-gap-1" title="Retrieve written story text and media from linked Google Drive folders" disabled={syncLabel !== null} onClick={() => void syncDrive()}>
+								<Icon name="refresh" className="eemts-icon-xs" />
+								<span>{syncLabel ?? 'Sync Drive Stories'}</span>
+							</button>
+						)}
+						<span className="tw-flex-1" />
+						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" onClick={resetAll}>
+							Reset
+						</button>
+						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary" onClick={() => setFiltersOpen(false)}>
+							{`Show ${filtered.length.toLocaleString()} ${filtered.length === 1 ? 'story' : 'stories'}`}
+						</button>
+					</div>
+				}
+			>
+				<div className="eemts-mag-filters">
+					{facets.nations.length > 1 && (
+						<label className="eemts-mag-filter">
+							<span>Nation</span>
+							<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm" aria-label="Filter Stories by Nation" value={filters.nation} onChange={(e) => update({ nation: e.target.value || 'ALL' })}>
+								<option value="ALL">{`All Nations (${facets.nations.length})`}</option>
+								{facets.nations.map((n) => (
+									<option key={n} value={n}>
+										{n}
+									</option>
+								))}
+							</select>
+						</label>
+					)}
+					<label className="eemts-mag-filter">
+						<span>Program</span>
+						<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm" aria-label="Filter Stories by Program" value={filters.programId} onChange={(e) => update({ programId: Number(e.target.value || 0) })}>
+							<option value={0}>All Programs</option>
+							{facets.programs.map((p) => (
+								<option key={p.id} value={p.id}>
+									{p.name}
+								</option>
+							))}
+						</select>
+					</label>
+					<label className="eemts-mag-filter">
+						<span>Media</span>
+						<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm" aria-label="Filter Stories by Media" value={filters.media} onChange={(e) => update({ media: e.target.value as MediaFilter })}>
+							{(Object.keys(MEDIA_LABEL) as MediaFilter[]).map((k) => (
+								<option key={k} value={k}>
+									{MEDIA_LABEL[k]}
+								</option>
+							))}
+						</select>
+					</label>
+					<label className="eemts-mag-filter">
+						<span>Permission</span>
+						<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm" aria-label="Filter Stories by Consent" value={filters.consent} onChange={(e) => update({ consent: e.target.value as ConsentFilter })}>
+							{(Object.keys(CONSENT_LABEL) as ConsentFilter[]).map((k) => (
+								<option key={k} value={k}>
+									{CONSENT_LABEL[k]}
+								</option>
+							))}
+						</select>
+					</label>
+					<label className="eemts-mag-filter">
+						<span>Sort</span>
+						<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm" aria-label="Sort Stories" value={filters.sort} onChange={(e) => update({ sort: e.target.value as StorySort })}>
+							<option value="newest">Newest first</option>
+							<option value="featured">Featured first</option>
+							<option value="nation">By nation</option>
+							<option value="program">By program</option>
+						</select>
+					</label>
+				</div>
+			</Drawer>
 		</div>
 	);
 }

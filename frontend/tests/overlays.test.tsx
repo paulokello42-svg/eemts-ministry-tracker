@@ -78,6 +78,22 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		document.body.innerHTML = '';
 	});
 
+	it('6.11: a #story link opens that story in the reader for a signed-in user', async () => {
+		vi.mocked(fake.bridge.apiFetch).mockImplementation(async (path: string) =>
+			path === '/stories/implementation/UGA-IM-002'
+				? { parent: { nation: 'Uganda', program_name: 'Hope for Kids' }, stories: [{ story_id: 4, story_number: 1, story_title: 'Children learn', caption: 'Forty children came.', media_files: [] }, { story_id: 7, story_number: 2, story_title: 'A teacher trained', caption: 'She now teaches.', media_files: [] }] }
+				: { ok: true },
+		);
+		window.history.replaceState(null, '', '#story/implementation/UGA-IM-002/7');
+		render(<OverlaysHost />);
+		const dialog = await screen.findByRole('dialog');
+		expect(await within(dialog).findByRole('heading', { name: 'A teacher trained' })).toBeTruthy();
+		expect(within(dialog).getByText('Story 2 of 2')).toBeTruthy();
+		fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]!);
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		expect(window.location.hash).toBe('');
+	});
+
 	it('opens the Health Glossary modal and closes cleanly', async () => {
 		render(<OverlaysHost />);
 		act(() => {
@@ -472,7 +488,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		expect(triggerNative).toHaveBeenCalledTimes(1);
 		fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]!);
 
-		// 3. Story Manager (Read-Only Reader)
+		// 3. Story Manager (read-only): 6.11 opens the story reader, with a #story link in the address
 		const fetchFn = vi.fn(async () => ({
 			parent: { program_category: 'adult', program_name: 'EE Classic', nation: 'Kenya', host: 'Grace Chapel' },
 			stories: [
@@ -494,7 +510,11 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		dialog = await screen.findByRole('dialog');
 		await waitFor(() => expect(within(dialog).getByText('A Bold Step of Faith')).toBeTruthy());
 		expect(within(dialog).getByText(/Jesus changed my heart/)).toBeTruthy();
+		expect(within(dialog).getByRole('heading', { name: 'A Bold Step of Faith' }).getAttribute('translate')).toBe('no');
+		await waitFor(() => expect(window.location.hash).toBe('#story/workshop/KEN-WS-001/10'));
 		fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]!);
+		await waitFor(() => expect(window.location.hash).toBe(''));
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
 		// 4. Story Manager (Editable Studio — edits existing story and saves)
 		const saveStoryFn = vi.fn(async () => {});

@@ -38,6 +38,7 @@ $tables = [
 	'eemts_audit_logs',
 	'eemts_restock_requests',
 	'eemts_inventory',
+	'eemts_story_comments',
 	'eemts_story_media',
 	'eemts_stories',
 	'eemts_implementations',

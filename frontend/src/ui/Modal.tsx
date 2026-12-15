@@ -41,6 +41,8 @@ export function Modal({
 	role = 'dialog',
 	dismissible = true,
 	onKeyDown,
+	dialogClassName,
+	labelledBy,
 }: {
 	open: boolean;
 	onClose: () => void;
@@ -60,6 +62,10 @@ export function Modal({
 	/** Set false for mandatory dialogs (e.g. inactivity timeout) that require an explicit button choice. */
 	dismissible?: boolean;
 	onKeyDown?: (e: ReactKeyboardEvent<HTMLDivElement>) => void;
+	/** Extra class on the dialog box (the story reader goes full-screen on phones). */
+	dialogClassName?: string;
+	/** Id of an element in the body that names the dialog instead of the header title (a story headline). */
+	labelledBy?: string;
 }) {
 	const titleId = useId();
 	const dialogRef = useRef<HTMLDivElement>(null);
@@ -117,7 +123,7 @@ export function Modal({
 				{...{ [REACT_MODAL_ATTR]: isTop ? 'top' : '' }}
 				role={role}
 				aria-modal="true"
-				aria-labelledby={titleId}
+				aria-labelledby={labelledBy || titleId}
 				tabIndex={-1}
 				ref={dialogRef}
 				onKeyDown={onKeyDown}
@@ -125,7 +131,7 @@ export function Modal({
 					if (dismissible && e.target === e.currentTarget) onClose();
 				}}
 			>
-				<div className={cx('eemts-ui-modal-dialog', useScroll && 'is-scrollable', size && `is-${size}`)}>
+				<div className={cx('eemts-ui-modal-dialog', useScroll && 'is-scrollable', size && `is-${size}`, dialogClassName)}>
 					<div className="eemts-ui-modal-content eemts-modal-content">
 						<div className="eemts-ui-modal-header">
 							<div>

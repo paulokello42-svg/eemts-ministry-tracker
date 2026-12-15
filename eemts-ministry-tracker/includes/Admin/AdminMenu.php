@@ -2388,6 +2388,9 @@ class AdminMenu {
 											'{{ongoing_count}}': '14',
 											'{{overdue_text}}': '2 classes to graduate',
 											'{{stories_text}}': '1 story to add',
+											'{{commenter_name}}': 'Sarah Namukasa',
+											'{{story_title}}': 'Three children shared the Gospel at home',
+											'{{story_url}}': '#story/implementation/IMP-UGA-102/41',
 											'{{category}}': 'Mail',
 											'{{site_host}}': <?php echo wp_json_encode( wp_parse_url( home_url(), PHP_URL_HOST ) ?: 'Portal' ); ?>,
 											'{{timestamp_local}}': <?php echo wp_json_encode( EmailTemplate::format_local_timestamp( 'Uganda' ) ); ?>,
@@ -3027,13 +3030,13 @@ class AdminMenu {
 						</div>
 
 					<?php else :
-						// DEDICATED SYSTEM HEALTH & DIAGNOSTICS TAB (ALL 28 TABLES, INDEXES, CRON & STORAGE)
+						// DEDICATED SYSTEM HEALTH & DIAGNOSTICS TAB (ALL 29 TABLES, INDEXES, CRON & STORAGE)
 						$tables = [
 							'eemts_continents', 'eemts_regions', 'eemts_nations', 'eemts_zones',
 							'eemts_churches', 'eemts_programs', 'eemts_program_levels',
 							'eemts_roles', 'eemts_users', 'eemts_user_passkeys', 'eemts_sessions',
 							'eemts_code_sequences', 'eemts_workshops', 'eemts_implementations',
-							'eemts_stories', 'eemts_story_media', 'eemts_multiplication_nodes',
+							'eemts_stories', 'eemts_story_media', 'eemts_story_comments', 'eemts_multiplication_nodes',
 							'eemts_inventory', 'eemts_church_custody', 'eemts_restock_requests',
 							'eemts_scope_profiles', 'eemts_scope_team', 'eemts_strategic_plans',
 							'eemts_translation_cache', 'eemts_mail_logs', 'eemts_telemetry_events',

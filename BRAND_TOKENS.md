@@ -24,6 +24,7 @@ If a value here and the CSS ever disagree, the CSS is what ships. Update this fi
 | `eemts-secondary` | `--ee-light-blue` | `#4f87a9` | EE Light Blue (Pantone 7697 C). Light-blue buttons, info, secondary chart series. |
 | `eemts-accent` | `--ee-gold` | `#d3b337` | EEI Gold (Pantone 7752 C). Milestones, pinned and featured highlights, warnings. |
 | `eemts-accent-soft` | `--ee-gold-soft` | `#fbf6e2` | Gold badge background. |
+| `eemts-comment-highlight` | `--ee-comment-highlight` | `#fbf6e2` | Story comment highlight behind commented text (6.11). |
 | `eemts-accent-border` | none | `#ebd98e` | Gold badge border. |
 | `eemts-green` | `--ee-muted-green-deep` / `--ee-classic-green` | `#34635c` | Classic green: success, graduated, green buttons. |
 | `eemts-green-muted` | `--ee-muted-green` | `#81a7a1` | EEI muted green, chart series. |
@@ -67,6 +68,7 @@ These are set on `html[data-eemts-theme="dark"]`, which also declares `color-sch
 | `--ee-gray` | `#94a3b8` |
 | `--ee-gold` | `#e6c64c` |
 | `--ee-gold-soft` | `rgba(211, 179, 55, 0.16)` |
+| `--ee-comment-highlight` | `rgba(211, 179, 55, 0.16)` |
 | `--ee-tan` | `#3a4663` |
 | `--ee-tan-soft` | `#172036` |
 

@@ -3,12 +3,13 @@
  * Mounted once in main.tsx alongside ConfirmHost; registers window.EEMTS_ReactOverlays so both
  * React screens and legacy scripts open native React modals & drawers (0 Bootstrap JS).
  */
-import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
+import { lazy, StrictMode, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { GovernanceScope, TeamMemberRecord, UpcomingEvent } from '../governance';
 import type { DrilldownSpec, RecordType } from '../legacy';
 import type { TeamFormRequest } from './GovTeamModals';
 import type { DrawerView } from './RecordDetailDrawer';
+import { parseStoryHash, storyHash, type StoryRecordType } from '../stories/model';
 import { activatePortalTab, bindPortalChrome, showPortalTabByPaneId } from './chromeController';
 
 const BugReportModal = lazy(() => import('./BugReportModal').then((m) => ({ default: m.BugReportModal })));
@@ -31,7 +32,10 @@ const ProfileModal = lazy(() => import('./ProfileModal').then((m) => ({ default:
 const RecordDetailDrawer = lazy(() => import('./RecordDetailDrawer').then((m) => ({ default: m.RecordDetailDrawer })));
 const SessionTimeoutModal = lazy(() => import('./SessionTimeoutModal').then((m) => ({ default: m.SessionTimeoutModal })));
 const StoryManagerModal = lazy(() => import('./StoryManagerModal').then((m) => ({ default: m.StoryManagerModal })));
+const StoryReaderModal = lazy(() => import('./StoryReaderModal').then((m) => ({ default: m.StoryReaderModal })));
 const StrategicPlanModal = lazy(() => import('./StrategicPlanModal').then((m) => ({ default: m.StrategicPlanModal })));
+
+const urlWithoutHash = (): string => `${window.location.pathname}${window.location.search}`;
 
 function canEditStrategicPlan(): boolean {
 	const ctx = window.EEMTS_Legacy?.getState()?.context;
@@ -62,6 +66,56 @@ export function OverlaysHost() {
 	const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 	const [mobileQuickOpen, setMobileQuickOpen] = useState(false);
 	const [drawerStack, setDrawerStack] = useState<DrawerView[]>([]);
+	const [readerSpec, setReaderSpec] = useState<EemtsStoryReaderSpec | null>(null);
+	/** The reader added a history entry for its #story link, so closing it goes Back. */
+	const pushedRef = useRef(false);
+
+	// 6.11: the reader's address is #story/{type}/{code}/{id}. Back closes it, reload reopens it.
+	const showStory = useCallback((type: StoryRecordType, code: string, id: number) => {
+		const hash = storyHash(type, code, id);
+		if (window.location.hash === hash) return;
+		if (pushedRef.current || parseStoryHash(window.location.hash)) {
+			window.history.replaceState(window.history.state, '', `${urlWithoutHash()}${hash}`);
+		} else {
+			window.history.pushState({ eemtsStory: true }, '', `${urlWithoutHash()}${hash}`);
+			pushedRef.current = true;
+		}
+	}, []);
+	const closeReader = useCallback(() => {
+		setReaderSpec(null);
+		if (pushedRef.current) {
+			pushedRef.current = false;
+			window.history.back();
+		} else if (parseStoryHash(window.location.hash)) {
+			window.history.replaceState(window.history.state, '', urlWithoutHash());
+		}
+	}, []);
+
+	useEffect(() => {
+		const fromAddress = () => {
+			const link = parseStoryHash(window.location.hash);
+			if (link) {
+				setReaderSpec((prev) => (prev && prev.code === link.code && Number(prev.storyId) === link.id ? prev : { type: link.type, code: link.code, storyId: link.id }));
+			} else {
+				pushedRef.current = false;
+				setReaderSpec(null);
+			}
+		};
+		const signedIn = () => Boolean(window.EEMTS_Legacy?.getState?.()?.context);
+		const openOnLoad = () => {
+			if (parseStoryHash(window.location.hash)) fromAddress();
+		};
+		// Read the session only when the address holds a story link: a plain boot touches no state.
+		if (parseStoryHash(window.location.hash) && signedIn()) openOnLoad();
+		else window.addEventListener('eemts:context-ready', openOnLoad, { once: true });
+		window.addEventListener('popstate', fromAddress);
+		window.addEventListener('hashchange', fromAddress);
+		return () => {
+			window.removeEventListener('eemts:context-ready', openOnLoad);
+			window.removeEventListener('popstate', fromAddress);
+			window.removeEventListener('hashchange', fromAddress);
+		};
+	}, []);
 
 	useEffect(() => {
 		const api: EemtsReactOverlays = {
@@ -154,7 +208,17 @@ export function OverlaysHost() {
 			},
 			openStoryManager: (spec: EemtsStoryManagerSpec) => {
 				if (!spec || !spec.code) return false;
+				// 6.11: reading goes to the story reader; the Studio is only for editing.
+				if (spec.canEdit === false) {
+					setReaderSpec({ type: spec.type, code: spec.code, fetchFn: spec.fetchFn });
+					return true;
+				}
 				setStorySpec(spec);
+				return true;
+			},
+			openStoryReader: (spec: EemtsStoryReaderSpec) => {
+				if (!spec || !spec.code) return false;
+				setReaderSpec({ ...spec });
 				return true;
 			},
 			openSessionTimeout: (spec: EemtsSessionTimeoutSpec) => {
@@ -204,6 +268,7 @@ export function OverlaysHost() {
 			{policyOpen && <PolicyModal open onClose={() => setPolicyOpen(false)} />}
 			{installSpec && <InstallAppModal spec={installSpec} onClose={() => setInstallSpec(null)} />}
 			{storySpec && <StoryManagerModal spec={storySpec} onClose={() => setStorySpec(null)} />}
+			{readerSpec && <StoryReaderModal spec={readerSpec} onClose={closeReader} onShowStory={showStory} onOpenOther={(next) => setReaderSpec(next)} />}
 			{sessionSpec && <SessionTimeoutModal spec={sessionSpec} onClose={() => setSessionSpec(null)} />}
 			{govPinScope && <GovPinEventModal scope={govPinScope} onClose={() => setGovPinScope(null)} />}
 			{mobileMoreOpen && <MobileMoreSheet open onClose={() => setMobileMoreOpen(false)} />}

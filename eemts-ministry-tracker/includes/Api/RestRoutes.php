@@ -13,6 +13,7 @@ use EEMTS\Mail\EmailTemplate;
 use EEMTS\Mail\SmtpMailer;
 use EEMTS\Pwa\PwaHandler;
 use EEMTS\Storage\LocalMediaStore;
+use EEMTS\Stories\StoryComments;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -132,6 +133,7 @@ class RestRoutes {
 		'story_save'  => [ 'POST', '#^/eemts/v1/stories/(workshop|implementation)/[A-Za-z0-9\-_]+$#', 60, 3600 ],
 		'drive_sync'  => [ 'POST', '#^/eemts/v1/stories/(workshop|implementation)/[A-Za-z0-9\-_]+/sync-drive$#', 20, 3600 ],
 		'drive_all'   => [ 'POST', '#^/eemts/v1/stories/sync-all-drive$#', 3, 3600 ],
+		'story_comment' => [ 'POST', '#^/eemts/v1/stories/(\d+/comments|comments/\d+/(resolve|edit|delete))$#', 60, 3600 ],
 		'bug_report'  => [ 'POST', '#^/eemts/v1/support/bug-report$#', 10, 3600 ],
 		'write'       => [ 'WRITE', '#^/eemts/v1/(?!telemetry/|logs/client$|auth/heartbeat$)#', 300, 300 ],
 	];
@@ -648,6 +650,28 @@ class RestRoutes {
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_stream_media' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_media_access' ],
 		] );
+
+		// 6.11: review comments on a story (StoryComments; access is checked inside every handler).
+		register_rest_route( $ns, '/stories/(?P<id>\d+)/comments', [
+			[
+				'methods'             => 'GET',
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ StoryComments::class, 'handle_list' ], $req ); },
+				'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+			],
+			[
+				'methods'             => 'POST',
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ StoryComments::class, 'handle_create' ], $req ); },
+				'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+			],
+		] );
+
+		foreach ( [ 'resolve' => 'handle_resolve', 'edit' => 'handle_edit', 'delete' => 'handle_delete' ] as $sc_action => $sc_handler ) {
+			register_rest_route( $ns, '/stories/comments/(?P<comment_id>\d+)/' . $sc_action, [
+				'methods'             => 'POST',
+				'callback'            => static function ( \WP_REST_Request $req ) use ( $sc_handler ) { return self::safe_dispatch( [ StoryComments::class, $sc_handler ], $req ); },
+				'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+			] );
+		}
 
 		register_rest_route( $ns, '/stories/archive', [
 			'methods'             => 'POST',
@@ -3348,8 +3372,10 @@ class RestRoutes {
 		}
 		$type = (string) $request->get_param( 'type' );
 		$code = sanitize_text_field( (string) $request->get_param( 'code' ) );
-		if ( ! self::ctx_covers_nation( $ctx, self::record_nation_name( $type, $code ) ) ) {
-			return new \WP_REST_Response( [ 'error' => 'Access denied for this nation.' ], 403 );
+		// 6.11 (S3): starting a Drive import changes the story, so it needs edit rights, not just read access.
+		$sync_nation = self::record_nation_name( $type, $code );
+		if ( '' === $sync_nation || ! RbacGuard::can_edit_nation( $ctx, $sync_nation ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Only editors of this nation can sync its stories from Google Drive.' ], 403 );
 		}
 
 		$s_table = $wpdb->prefix . 'eemts_stories';
@@ -3419,7 +3445,7 @@ class RestRoutes {
 		$host_col     = 'workshop' === $type ? 'host' : 'church';
 		$parent_row   = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT p.program_id, p.{$host_col} AS host_name, p.location, n.name AS nation_name,
+				"SELECT p.program_id, p.{$host_col} AS host_name, p.location, p.zone_id, p.church_id, n.name AS nation_name,
 				        pr.name AS program_name, pr.category AS program_category
 				 FROM {$parent_table} p
 				 INNER JOIN {$wpdb->prefix}eemts_nations n ON p.nation_id = n.id
@@ -3465,13 +3491,18 @@ class RestRoutes {
 			}
 		}
 
+		// 6.11: editors see Drive and Sync; the national team sees comments (STORIES_MAGAZINE_SPEC §4.2, §5.1).
+		$can_edit_nation = RbacGuard::can_edit_nation( $ctx, $nation_name );
+		$covered_nations = self::collect_allowed_nations( $ctx );
+		$open_by_story   = StoryComments::open_counts( array_map( static fn( $s ): int => (int) $s->id, (array) $stories ) );
+
 		$out = [];
 		foreach ( (array) $stories as $st ) {
 			if ( class_exists( '\EEMTS\Storage\DriveBackupWorker' ) ) {
 				\EEMTS\Storage\DriveBackupWorker::deduplicate_story_media( (int) $st->id );
 			}
 			$raw_files   = $wpdb->get_results(
-				$wpdb->prepare( "SELECT id, file_name, local_path, local_url, mime_type, photo_caption, is_cover, drive_file_id, file_size, backup_status FROM {$m_table} WHERE story_id = %d ORDER BY is_cover DESC, id ASC", (int) $st->id )
+				$wpdb->prepare( "SELECT id, file_name, local_path, local_url, mime_type, photo_caption, is_cover, width, height, drive_file_id, file_size, backup_status FROM {$m_table} WHERE story_id = %d ORDER BY is_cover DESC, id ASC", (int) $st->id )
 			);
 			$files       = [];
 			$seen_m_keys = [];
@@ -3506,8 +3537,13 @@ class RestRoutes {
 					? ucwords( str_replace( [ '.', '_', '-' ], ' ', $em_pref_gs ) )
 					: 'EE Field Team';
 			}
-			$out[] = [
+			$can_comment  = RbacGuard::can_comment_on_story( $ctx, $nation_name, (int) ( $parent_row->zone_id ?? 0 ), (int) ( $parent_row->church_id ?? 0 ), (string) ( $st->created_by_email ?? '' ), $covered_nations );
+			$media_hidden = 'no' === strtolower( (string) ( $st->consent_status ?? '' ) ) && ! $can_edit_nation;
+			$out[]        = [
 				'story_id'             => (int) $st->id,
+				'can_comment'          => $can_comment,
+				'open_comments'        => $can_comment ? (int) ( $open_by_story[ (int) $st->id ] ?? 0 ) : 0,
+				'media_hidden'         => $media_hidden,
 				'story_date'           => substr( trim( (string) ( $st->created_at ?? '' ) ), 0, 10 ),
 				'submitted_by'         => $sub_name_gs,
 				'story_number'         => (int) $st->story_number,
@@ -3521,9 +3557,9 @@ class RestRoutes {
 				'checklist'            => json_decode( (string) $st->checklist_json, true ) ?: [],
 				'consent_status'       => (string) ( $st->consent_status ?? ( ! empty( $st->safeguarding_confirmed ) ? 'yes' : 'yes' ) ),
 				'consent_notes'        => (string) ( $st->consent_notes ?? '' ),
-				'drive_folder_url'     => (string) $st->drive_folder_url,
+				'drive_folder_url'     => $can_edit_nation ? (string) $st->drive_folder_url : '',
 				'backup_status'        => (string) $st->backup_status,
-				'media_files'          => array_map( static function ( $f ): array {
+				'media_files'          => $media_hidden ? [] : array_map( static function ( $f ): array {
 					return [
 						'id'            => (int) $f->id,
 						'name'          => (string) $f->file_name,
@@ -3531,6 +3567,8 @@ class RestRoutes {
 						'mime_type'     => (string) $f->mime_type,
 						'photo_caption' => (string) ( $f->photo_caption ?? '' ),
 						'is_cover'      => ! empty( $f->is_cover ),
+						'width'         => (int) ( $f->width ?? 0 ),
+						'height'        => (int) ( $f->height ?? 0 ),
 						'backup_status' => (string) $f->backup_status,
 					];
 				}, (array) $files ),
@@ -3548,6 +3586,7 @@ class RestRoutes {
 				'program_id'       => (int) ( $parent_row->program_id ?? 0 ),
 				'program_name'     => (string) ( $parent_row->program_name ?? '' ),
 				'program_category' => (string) ( $parent_row->program_category ?? 'adult' ),
+				'can_edit'         => $can_edit_nation,
 			],
 			'stories' => $out,
 		], 200 );
@@ -5508,6 +5547,8 @@ class RestRoutes {
 				'host'        => (string) ( $w['host'] ?? '' ),
 				'eventDate'   => (string) ( $w['end_date'] ?: ( $w['start_date'] ?? '' ) ),
 				'createdBy'   => (string) ( $w['created_by_email'] ?? '' ),
+				'zoneId'      => (int) ( $w['zone_id'] ?? 0 ),
+				'churchId'    => (int) ( $w['church_id'] ?? 0 ),
 			];
 
 			if ( 'Cancelled' === $st ) {
@@ -5583,6 +5624,8 @@ class RestRoutes {
 				'host'        => (string) ( $im['church'] ?? '' ),
 				'eventDate'   => (string) ( $im['grad_date'] ?: ( $im['start_date'] ?? '' ) ),
 				'createdBy'   => (string) ( $im['coord_name'] ?: ( $im['created_by_email'] ?? '' ) ),
+				'zoneId'      => (int) ( $im['zone_id'] ?? 0 ),
+				'churchId'    => (int) ( $im['church_id'] ?? 0 ),
 			];
 
 			if ( $filter_prog > 0 && $pid !== $filter_prog ) {
@@ -5674,6 +5717,7 @@ class RestRoutes {
 		// Stories Wall
 		$event_codes = array_values( array_unique( array_merge( array_keys( $ws_code_meta ), array_keys( $impl_code_meta ) ) ) );
 		$stories     = [];
+		$story_cover = [ 'id' => 0, 'photo' => false ];
 		if ( ! empty( $event_codes ) ) {
 			$c_ph       = implode( ',', array_fill( 0, count( $event_codes ), '%s' ) );
 			$story_rows = $wpdb->get_results(
@@ -5707,6 +5751,7 @@ class RestRoutes {
 
 			$s_ids     = array_map( 'intval', wp_list_pluck( $story_rows, 'id' ) );
 			$media_map = [];
+			$image_map = []; // First photo per story: the poster of a video cover and the photo the cover check measures.
 			if ( ! empty( $s_ids ) ) {
 				$s_ph   = implode( ',', array_fill( 0, count( $s_ids ), '%d' ) );
 				$m_rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t_media} WHERE story_id IN ({$s_ph}) ORDER BY is_cover DESC, id ASC", ...$s_ids ), ARRAY_A ) ?: [];
@@ -5715,8 +5760,16 @@ class RestRoutes {
 					if ( ! isset( $media_map[ $sid ] ) ) {
 						$media_map[ $sid ] = $mr;
 					}
+					if ( ! isset( $image_map[ $sid ] ) && 0 === strpos( strtolower( (string) ( $mr['mime_type'] ?? '' ) ), 'image/' ) ) {
+						$image_map[ $sid ] = $mr;
+					}
 				}
 			}
+			// 6.11: comment counts only travel to people who may comment (STORIES_MAGAZINE_SPEC §5.1); the cover
+			// pick uses them for everyone but never reveals them.
+			$open_by_story   = StoryComments::open_counts( $s_ids );
+			$covered_nations = self::collect_allowed_nations( $ctx );
+			$cover_inputs    = [];
 
 			$user_name_lookup = [];
 			$u_dir_rows       = $wpdb->get_results( "SELECT email, full_name FROM {$t_users}", ARRAY_A ) ?: [];
@@ -5751,20 +5804,6 @@ class RestRoutes {
 				if ( '' === $doc_author && class_exists( '\EEMTS\Storage\DriveBackupWorker' ) ) {
 					$doc_author = \EEMTS\Storage\DriveBackupWorker::extract_submitted_by_from_text( (string) ( $sr['caption_text'] ?? '' ) );
 				}
-				if ( '' === $doc_author && ! empty( $sr['local_folder_path'] ) ) {
-					$l_dir = rtrim( (string) $sr['local_folder_path'], '/\\' );
-					if ( is_dir( $l_dir ) ) {
-						foreach ( (array) glob( $l_dir . '/*.txt' ) as $txt_f ) {
-							if ( is_readable( $txt_f ) && class_exists( '\EEMTS\Storage\DriveBackupWorker' ) ) {
-								$found_a = \EEMTS\Storage\DriveBackupWorker::extract_submitted_by_from_text( (string) file_get_contents( $txt_f ) );
-								if ( '' !== $found_a ) {
-									$doc_author = $found_a;
-									break;
-								}
-							}
-						}
-					}
-				}
 				$generic_prefixes = [ 'hello', 'info', 'admin', 'support', 'noreply', 'no-reply', 'contact', 'office', 'mail', 'system', 'wp-admin' ];
 				$raw_sub          = trim( (string) ( $sr['created_by_email'] ?? '' ) );
 				$sub_lower        = strtolower( $raw_sub );
@@ -5787,6 +5826,23 @@ class RestRoutes {
 				if ( '' === $story_date_iso ) {
 					$story_date_iso = substr( trim( (string) ( $sr['created_at'] ?? '' ) ), 0, 10 );
 				}
+				$consent_lc  = strtolower( (string) ( $sr['consent_status'] ?? '' ) );
+				$show_media  = 'no' !== $consent_lc || RbacGuard::can_edit_nation( $ctx, (string) $n_nm );
+				$poster      = $image_map[ $sid ] ?? null;
+				$is_video    = $cov && 0 === strpos( strtolower( (string) ( $cov['mime_type'] ?? '' ) ), 'video/' );
+				$can_comment = RbacGuard::can_comment_on_story( $ctx, (string) $n_nm, (int) ( $meta['zoneId'] ?? 0 ), (int) ( $meta['churchId'] ?? 0 ), (string) ( $sr['created_by_email'] ?? '' ), $covered_nations );
+				$cover_inputs[] = [
+					'id'           => $sid,
+					'title'        => (string) ( $sr['story_title'] ?? '' ),
+					'quote'        => (string) ( $sr['direct_quote'] ?? '' ),
+					'consent'      => $consent_lc,
+					'hasVideo'     => (bool) $is_video,
+					'photoWidth'   => $poster ? (int) ( $poster['width'] ?? 0 ) : 0,
+					'photoHeight'  => $poster ? (int) ( $poster['height'] ?? 0 ) : 0,
+					'openComments' => (int) ( $open_by_story[ $sid ] ?? 0 ),
+					'isFeatured'   => in_array( $sid, $featured_ids, true ),
+					'createdAt'    => (string) ( $sr['created_at'] ?? '' ),
+				];
 				$stories[] = [
 					'storyDate'           => $story_date_iso,
 					'submittedBy'         => $submitter_name,
@@ -5807,8 +5863,11 @@ class RestRoutes {
 					'multiplicationDepth' => (int) ( $sr['multiplication_depth'] ?? 0 ),
 					'consentStatus'       => (string) ( $sr['consent_status'] ?? 'yes' ),
 					'consentNotes'        => (string) ( $sr['consent_notes'] ?? '' ),
-					'coverUrl'            => $cov && ( 'no' !== strtolower( (string) ( $sr['consent_status'] ?? '' ) ) || RbacGuard::can_edit_nation( $ctx, (string) $n_nm ) ) ? LocalMediaStore::client_url( $cov ) : '',
+					'coverUrl'            => $cov && $show_media ? LocalMediaStore::client_url( $cov ) : '',
 					'coverMime'           => $cov ? (string) ( $cov['mime_type'] ?? '' ) : '',
+					'posterUrl'           => $is_video && $poster && $show_media ? LocalMediaStore::client_url( $poster ) : '',
+					'canComment'          => $can_comment,
+					'openComments'        => $can_comment ? (int) ( $open_by_story[ $sid ] ?? 0 ) : 0,
 					'driveFolderUrl'      => (string) ( $sr['drive_folder_url'] ?? '' ),
 					'isFeatured'          => in_array( $sid, $featured_ids, true ),
 					'createdAt'           => (string) ( $sr['created_at'] ?? '' ),
@@ -5821,6 +5880,7 @@ class RestRoutes {
 				}
 				return strcmp( $b['createdAt'], $a['createdAt'] );
 			} );
+			$story_cover = self::pick_cover_story( $cover_inputs, time() );
 		}
 
 		// Hydrate child nation profiles
@@ -6169,7 +6229,58 @@ class RestRoutes {
 			'continents'       => array_values( $continents_summary ),
 			'targets'          => $targets_out,
 			'stories'          => $stories,
+			'storyCover'       => $story_cover,
 		], 200 );
+	}
+
+	/** Minimum width, in pixels, of a landscape photo that can carry the cover story. */
+	public const COVER_MIN_WIDTH = 1200;
+	/** A cover story posted within this many days counts as fresh. */
+	public const COVER_FRESH_DAYS = 90;
+
+	/**
+	 * The Stories tab's cover story (STORIES_MAGAZINE_SPEC §3.2). Worked out here because it uses
+	 * comment state that read-only users never receive.
+	 *
+	 * Candidates must be showable (never "Internal only") and have no open comments. Among them: Featured
+	 * first, then complete (title, quote and a real photo: landscape, at least COVER_MIN_WIDTH wide; a video
+	 * counts only with such a photo as its poster), then fresh (last COVER_FRESH_DAYS days), then newest.
+	 * With no candidate, the newest story is the cover. 'photo' says whether the cover may show its photo;
+	 * when false the client draws the typographic cover.
+	 *
+	 * @param list<array{id:int, title:string, quote:string, consent:string, hasVideo:bool, photoWidth:int, photoHeight:int, openComments:int, isFeatured:bool, createdAt:string}> $items
+	 * @return array{id:int, photo:bool}
+	 */
+	public static function pick_cover_story( array $items, int $now ): array {
+		if ( empty( $items ) ) {
+			return [ 'id' => 0, 'photo' => false ];
+		}
+		$fresh_after = gmdate( 'Y-m-d H:i:s', $now - self::COVER_FRESH_DAYS * 86400 );
+		$real_photo  = static fn( array $s ): bool => (int) $s['photoWidth'] >= self::COVER_MIN_WIDTH && (int) $s['photoWidth'] > (int) $s['photoHeight'];
+		$ranked      = [];
+		foreach ( $items as $s ) {
+			if ( 'no' === strtolower( (string) $s['consent'] ) || (int) $s['openComments'] > 0 ) {
+				continue;
+			}
+			$photo    = $real_photo( $s );
+			$complete = '' !== trim( (string) $s['title'] ) && '' !== trim( (string) $s['quote'] ) && $photo;
+			$ranked[] = [
+				'key'   => [ ! empty( $s['isFeatured'] ) ? 1 : 0, $complete ? 1 : 0, (string) $s['createdAt'] >= $fresh_after ? 1 : 0, (string) $s['createdAt'], (int) $s['id'] ],
+				'id'    => (int) $s['id'],
+				'photo' => $photo,
+			];
+		}
+		if ( empty( $ranked ) ) {
+			$newest = $items[0];
+			foreach ( $items as $s ) {
+				if ( [ (string) $s['createdAt'], (int) $s['id'] ] > [ (string) $newest['createdAt'], (int) $newest['id'] ] ) {
+					$newest = $s;
+				}
+			}
+			return [ 'id' => (int) $newest['id'], 'photo' => false ];
+		}
+		usort( $ranked, static fn( array $a, array $b ): int => $b['key'] <=> $a['key'] );
+		return [ 'id' => $ranked[0]['id'], 'photo' => $ranked[0]['photo'] ];
 	}
 
 	public static function handle_save_governance_profile( \WP_REST_Request $request ): \WP_REST_Response {
@@ -6446,7 +6557,7 @@ class RestRoutes {
 		return '' !== $nation && in_array( $nation, self::collect_allowed_nations( $ctx ), true );
 	}
 
-	private static function collect_allowed_nations( array $ctx ): array {
+	public static function collect_allowed_nations( array $ctx ): array {
 		$out  = [];
 		$cmap = $ctx['continentMap'] ?? [];
 		foreach ( $cmap as $regions ) {

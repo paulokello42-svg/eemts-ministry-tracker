@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Installer {
 
 	private const DB_VERSION_OPTION = 'eemts_db_version';
-	private const DB_VERSION        = '6.10.0';
+	private const DB_VERSION        = '6.11.0';
 
 	public static function activate(): void {
 		self::migrate_integrity_6_9_6(); // idempotent; also lets "Verify & Repair Schema" finish a manual user merge
@@ -48,6 +48,10 @@ class Installer {
 			self::migrate_privacy_6_9_5();
 			if ( class_exists( '\EEMTS\Storage\DriveBackupWorker' ) ) {
 				\EEMTS\Storage\DriveBackupWorker::deduplicate_story_media();
+				// 6.11: photo sizes for the cover story, and story authors resolved once here instead of
+				// reading story folders on every GET /governance.
+				\EEMTS\Storage\DriveBackupWorker::backfill_media_dimensions();
+				\EEMTS\Storage\DriveBackupWorker::backfill_all_story_authors();
 			}
 			if ( class_exists( '\EEMTS\I18n\Translator' ) ) {
 				$cur_g = (string) get_option( \EEMTS\I18n\Translator::OPTION_GLOSSARY, '' );
@@ -477,9 +481,20 @@ class Installer {
 					$miss_ws = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(w.id) FROM {$p}eemts_workshops w WHERE w.nation_id = %d AND w.status = 'Completed' AND NOT EXISTS (SELECT 1 FROM {$p}eemts_stories s WHERE s.record_type = 'workshop' AND s.record_code = w.code)", $nid ) );
 					$miss_im = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(i.id) FROM {$p}eemts_implementations i WHERE i.nation_id = %d AND i.status = 'Graduated' AND NOT EXISTS (SELECT 1 FROM {$p}eemts_stories s WHERE s.record_type = 'implementation' AND s.record_code = i.code)", $nid ) );
 					$missing = $miss_ws + $miss_im;
-					if ( $overdue > 0 || $missing > 0 ) {
+					// 6.11: stories with unresolved review comments (the ND is not emailed per comment).
+					$open_cm = (int) $wpdb->get_var(
+						$wpdb->prepare(
+							"SELECT COUNT(DISTINCT c.story_id) FROM {$wpdb->prefix}eemts_story_comments c
+							 INNER JOIN {$wpdb->prefix}eemts_stories s ON c.story_id = s.id
+							 LEFT JOIN {$wpdb->prefix}eemts_workshops w ON s.record_type = 'workshop' AND w.code = s.record_code
+							 LEFT JOIN {$wpdb->prefix}eemts_implementations i ON s.record_type = 'implementation' AND i.code = s.record_code
+							 WHERE c.parent_id = 0 AND c.resolved_at IS NULL AND COALESCE(w.nation_id, i.nation_id) = %d",
+							$nid
+						)
+					);
+					if ( $overdue > 0 || $missing > 0 || $open_cm > 0 ) {
 						$nd_name = sanitize_text_field( (string) ( $nat->nd_name ?: 'National Director' ) );
-						$tpl     = \EEMTS\Mail\EmailTemplate::build_weekly_digest_email( $nd_name, (string) $nat->name, $overdue, $missing, $ongoing, $portal_url );
+						$tpl     = \EEMTS\Mail\EmailTemplate::build_weekly_digest_email( $nd_name, (string) $nat->name, $overdue, $missing, $ongoing, $portal_url, false, $open_cm );
 						\EEMTS\Mail\SmtpMailer::send( $nd_email, $tpl['subject'], $tpl['html'], false, 'weekly_digest', $tpl['text'] );
 					}
 				}
@@ -751,6 +766,8 @@ class Installer {
 			file_size BIGINT NOT NULL DEFAULT 0,
 			photo_caption VARCHAR(255) NOT NULL DEFAULT '',
 			is_cover TINYINT(1) NOT NULL DEFAULT 0,
+			width INT UNSIGNED NOT NULL DEFAULT 0,
+			height INT UNSIGNED NOT NULL DEFAULT 0,
 			drive_file_id VARCHAR(190) NULL,
 			backup_status VARCHAR(20) NOT NULL DEFAULT 'pending',
 			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -759,6 +776,28 @@ class Installer {
 			KEY backup_status (backup_status),
 			KEY idx_story_cover (story_id, is_cover),
 			KEY idx_story_drive_fid (story_id, drive_file_id)
+		) {$charset};";
+
+		// 6.11: review comments on a story, anchored to a quoted passage of one field. Plain text only;
+		// never sent to Google Drive or to machine translation. Deleted with the story.
+		$sql[] = "CREATE TABLE {$p}eemts_story_comments (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			story_id BIGINT UNSIGNED NOT NULL,
+			parent_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			field_key VARCHAR(40) NOT NULL DEFAULT '',
+			quote TEXT NULL,
+			quote_occurrence SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+			body TEXT NOT NULL,
+			author_email VARCHAR(190) NOT NULL DEFAULT '',
+			author_name VARCHAR(150) NOT NULL DEFAULT '',
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			edited_at DATETIME NULL,
+			resolved_at DATETIME NULL,
+			resolved_by VARCHAR(190) NOT NULL DEFAULT '',
+			PRIMARY KEY  (id),
+			KEY story_id (story_id),
+			KEY parent_id (parent_id),
+			KEY author_email (author_email)
 		) {$charset};";
 
 		$sql[] = "CREATE TABLE {$p}eemts_inventory (

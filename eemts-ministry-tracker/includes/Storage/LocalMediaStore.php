@@ -59,6 +59,23 @@ class LocalMediaStore {
 		}
 	}
 
+	/** Longest side kept for story photos, on upload (client) and Drive import (server). */
+	public const IMAGE_MAX_DIM = 1600;
+
+	/**
+	 * Pixel size of a stored image, [0, 0] when it is not an image or cannot be read (6.11: the cover
+	 * story needs a wide photo).
+	 *
+	 * @return array{0: int, 1: int}
+	 */
+	public static function image_dimensions( string $abs_path, string $mime = '' ): array {
+		if ( '' === $abs_path || ( '' !== $mime && 0 !== strpos( $mime, 'image/' ) ) || ! is_readable( $abs_path ) ) {
+			return [ 0, 0 ];
+		}
+		$info = @getimagesize( $abs_path );
+		return is_array( $info ) ? [ max( 0, (int) $info[0] ), max( 0, (int) $info[1] ) ] : [ 0, 0 ];
+	}
+
 	/**
 	 * URL the portal should use for a media row: the authenticated streaming endpoint for
 	 * files stored under the protected media root, otherwise the stored (external) URL.
@@ -423,6 +440,7 @@ class LocalMediaStore {
 
 			$stored = '' !== $tmp_path ? move_uploaded_file( $tmp_path, $dest_path ) : ( false !== file_put_contents( $dest_path, $binary ) );
 			if ( $stored ) {
+				[ $img_w, $img_h ] = self::image_dimensions( $dest_path, $real_mime );
 				$wpdb->insert(
 					$media_table,
 					[
@@ -434,6 +452,8 @@ class LocalMediaStore {
 						'file_size'     => '' !== $tmp_path ? (int) filesize( $dest_path ) : strlen( $binary ),
 						'photo_caption' => sanitize_text_field( (string) ( $f['photo_caption'] ?? '' ) ),
 						'is_cover'      => ! empty( $f['is_cover'] ) ? 1 : 0,
+						'width'         => $img_w,
+						'height'        => $img_h,
 						'backup_status' => 'pending',
 					]
 				);

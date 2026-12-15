@@ -485,8 +485,9 @@ class DriveBackupWorker {
 						$is_img = strpos( $real_mime, 'image/' ) === 0;
 						$is_vid = strpos( $real_mime, 'video/' ) === 0;
 						if ( $is_img && 'image/gif' !== $real_mime ) {
-							self::optimize_local_image_file( $dest_path, 880, 80 );
+							self::optimize_local_image_file( $dest_path, LocalMediaStore::IMAGE_MAX_DIM, 80 );
 						}
+						[ $img_w, $img_h ] = LocalMediaStore::image_dimensions( $dest_path, $real_mime );
 						$final_bytes = file_exists( $dest_path ) ? (int) filesize( $dest_path ) : strlen( $binary );
 						// Secondary duplicate check on (story_id, drive_file_id) or identical (story_id, mime_type, file_size)
 						$dup_id = (int) $wpdb->get_var(
@@ -517,6 +518,8 @@ class DriveBackupWorker {
 								'file_size'     => $final_bytes,
 								'photo_caption' => sanitize_text_field( str_replace( [ '_', '-' ], ' ', $stem ) ),
 								'is_cover'      => $make_cov,
+								'width'         => $img_w,
+								'height'        => $img_h,
 								'drive_file_id' => $fid,
 								'backup_status' => 'synced',
 							]
@@ -757,7 +760,7 @@ class DriveBackupWorker {
 		return $removed;
 	}
 
-	public static function optimize_local_image_file( string $abs_path, int $max_dim = 880, int $quality = 80 ): bool {
+	public static function optimize_local_image_file( string $abs_path, int $max_dim = LocalMediaStore::IMAGE_MAX_DIM, int $quality = 80 ): bool {
 		if ( '' === $abs_path || ! file_exists( $abs_path ) || ! is_writable( $abs_path ) ) {
 			return false;
 		}
@@ -777,24 +780,54 @@ class DriveBackupWorker {
 		return ! is_wp_error( $saved );
 	}
 
-	public static function optimize_oversized_media_batch( int $limit = 15 ): int {
+	/**
+	 * 6.11 upgrade: measures stored story photos that have no recorded size (header read only, no
+	 * re-save). Unreadable files are stored as 1×1 so they are not measured again.
+	 */
+	public static function backfill_media_dimensions( int $limit = 2000 ): int {
 		global $wpdb;
 		$m_table = $wpdb->prefix . 'eemts_story_media';
 		$rows    = $wpdb->get_results(
+			$wpdb->prepare( "SELECT id, local_path, mime_type FROM {$wpdb->prefix}eemts_story_media WHERE width = 0 AND mime_type LIKE %s ORDER BY id DESC LIMIT %d", 'image/%', $limit )
+		) ?: [];
+		foreach ( $rows as $r ) {
+			[ $w, $h ] = LocalMediaStore::image_dimensions( (string) ( $r->local_path ?? '' ), (string) $r->mime_type );
+			$wpdb->update( $m_table, [ 'width' => $w > 0 ? $w : 1, 'height' => $h > 0 ? $h : 1 ], [ 'id' => (int) $r->id ] );
+		}
+		return count( $rows );
+	}
+
+	/**
+	 * Shrinks story photos larger than LocalMediaStore::IMAGE_MAX_DIM and records every photo's size.
+	 * 6.11: a photo already within the limit is measured, never re-saved, so repeated runs do not
+	 * re-compress the same files. A photo that cannot be read is stored as 1×1 so it is not picked again.
+	 */
+	public static function optimize_oversized_media_batch( int $limit = 15 ): int {
+		global $wpdb;
+		$m_table = $wpdb->prefix . 'eemts_story_media';
+		$max     = LocalMediaStore::IMAGE_MAX_DIM;
+		$rows    = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, local_path FROM {$m_table} WHERE mime_type IN ('image/jpeg', 'image/png', 'image/webp') AND file_size > 220000 ORDER BY id DESC LIMIT %d",
+				"SELECT id, local_path, mime_type FROM {$m_table} WHERE mime_type IN ('image/jpeg', 'image/png', 'image/webp') AND (width = 0 OR width > %d OR height > %d) ORDER BY id DESC LIMIT %d",
+				$max,
+				$max,
 				$limit
 			)
 		) ?: [];
 		$count = 0;
 		foreach ( $rows as $r ) {
 			$p = (string) ( $r->local_path ?? '' );
-			if ( '' !== $p && file_exists( $p ) && self::optimize_local_image_file( $p, 880, 80 ) ) {
+			[ $w, $h ] = LocalMediaStore::image_dimensions( $p, (string) $r->mime_type );
+			$upd       = [];
+			if ( ( $w > $max || $h > $max ) && self::optimize_local_image_file( $p, $max, 80 ) ) {
 				clearstatcache( true, $p );
-				$new_sz = (int) filesize( $p );
-				$wpdb->update( $m_table, [ 'file_size' => $new_sz ], [ 'id' => (int) $r->id ] );
+				$upd['file_size'] = (int) filesize( $p );
+				[ $w, $h ]         = LocalMediaStore::image_dimensions( $p, (string) $r->mime_type );
 				$count++;
 			}
+			$upd['width']  = $w > 0 ? $w : 1;
+			$upd['height'] = $h > 0 ? $h : 1;
+			$wpdb->update( $m_table, $upd, [ 'id' => (int) $r->id ] );
 		}
 		return $count;
 	}
