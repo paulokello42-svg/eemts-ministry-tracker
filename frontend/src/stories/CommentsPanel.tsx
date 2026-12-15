@@ -178,6 +178,8 @@ export function CommentsPanel({
 	onClearAnchor,
 	onFocusThread,
 	onRetry,
+	showTitle = true,
+	selectable = true,
 }: {
 	threads: StoryComment[];
 	loading: boolean;
@@ -193,6 +195,10 @@ export function CommentsPanel({
 	onClearAnchor: () => void;
 	onFocusThread: (id: number) => void;
 	onRetry: () => void;
+	/** False where the container already shows the title (the phone sheet). */
+	showTitle?: boolean;
+	/** False where words cannot be picked (the Studio), so the note does not promise it. */
+	selectable?: boolean;
 }) {
 	const [showResolved, setShowResolved] = useState(false);
 	const [replyTo, setReplyTo] = useState<number | null>(null);
@@ -203,7 +209,7 @@ export function CommentsPanel({
 	return (
 		<div className="eemts-comments">
 			<div className="eemts-comments-head">
-				<span className="eemts-comments-title">{`Comments · ${open.length}`}</span>
+				{showTitle && <span className="eemts-comments-title">{`Comments · ${open.length}`}</span>}
 				{resolved.length > 0 && (
 					<label className="eemts-comments-toggle">
 						<input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} />
@@ -212,7 +218,9 @@ export function CommentsPanel({
 				)}
 			</div>
 			<p className="eemts-comments-note">
-				Only this story&apos;s national team can see these comments. Select words in the story to comment on them.
+				{selectable
+					? "Only this story's national team can see these comments. Select words in the story to comment on them."
+					: "Only this story's national team can see these comments. Open the story to comment on particular words."}
 			</p>
 
 			{anchor && (

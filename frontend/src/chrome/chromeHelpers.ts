@@ -1,15 +1,13 @@
 import { allTimeLabel } from '../runtime/dataWindow';
 /**
  * Shared helpers for the React Outer Workspace Chrome components
- * (TopNavbar, GreetingFilterBar, StickyScopeBar, MobileBottomNav, PortalFooter).
+ * (TopNavbar, GreetingFilterBar, MobileBottomNav, PortalFooter).
  */
 import { useEffect, useState } from 'react';
 import type { LegacyState } from '../legacy';
 import { TAB_SHOWN_EVENT } from '../overlays/chromeController';
 
 export type PortalTabId = 'analytics' | 'workshops' | 'implementations' | 'calendar' | 'restocks' | 'stories' | 'admin';
-
-export const OPEN_FILTERS_EVENT = 'eemts:open-filters';
 
 export function readActiveTabId(): PortalTabId {
 	const activeBtn = document.querySelector<HTMLElement>('#eemtsMainTabs .eemts-tab-link.active');

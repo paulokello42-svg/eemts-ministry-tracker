@@ -10,7 +10,6 @@ import { mountAuthGateLazy } from './auth/mountAuthGate';
 import { mountGreetingFilterBar } from './chrome/GreetingFilterBar';
 import { mountMobileBottomNav } from './chrome/MobileBottomNav';
 import { mountPortalFooter } from './chrome/PortalFooter';
-import { mountStickyScopeBar } from './chrome/StickyScopeBar';
 import { mountTopNavbar } from './chrome/TopNavbar';
 import { mountUpcomingEventsStrip } from './chrome/UpcomingEventsStrip';
 import { mountForms } from './forms/FormsHost';
@@ -32,7 +31,6 @@ if (mounted.length > 0 || formsOn) {
 	mountAuthGateLazy();
 	mountTopNavbar();
 	mountGreetingFilterBar();
-	mountStickyScopeBar();
 	mountMobileBottomNav();
 	mountPortalFooter();
 	if (mounted.some((m) => m.id === 'analytics')) mountUpcomingEventsStrip();

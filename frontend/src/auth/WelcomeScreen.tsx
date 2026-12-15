@@ -12,9 +12,9 @@ import { tr } from '../i18n';
 import { LEGACY_EVENTS } from '../legacy';
 import { prefersReducedMotion, readLoginLocales } from './welcome';
 
-const BODY_COPY =
-	'This platform helps you manage and track your ministry activities, and coaches you to gather, build and share EE stories.';
-const CTA_APPEAR_MS = 1710;
+const BODY_COPY = 'Manage your ministry activities, track progress, and get coaching to gather, build and share EE stories.';
+/** The full welcome sequence (6.11.1): the button has risen by 3.36 s; tap anywhere to skip to the end. */
+const CTA_APPEAR_MS = 3360;
 
 export function AuthLanguagePicker({
 	locale,
@@ -194,7 +194,7 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 		return () => window.removeEventListener('keydown', onKeyDown);
 	}, [skipped, reducedMotion]);
 
-	// Focus CTA when it appears (1710 ms, or immediately under reduced motion), unless user focused something else
+	// Focus CTA when it appears (3360 ms, or immediately under reduced motion), unless user focused something else
 	useEffect(() => {
 		if (exiting) return;
 		const delay = reducedMotion ? 0 : CTA_APPEAR_MS;
@@ -221,7 +221,6 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 	};
 
 	const orgName = window.EEMTS_CONFIG?.orgName || 'Evangelism Explosion International';
-	const eyebrow = tr('Welcome to');
 	const headline1 = tr('Evangelism Explosion');
 	const headline2 = tr('Ministry Tracking System');
 	const body = tr(BODY_COPY);
@@ -296,7 +295,7 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 							</div>
 							<div className="eemts-welcome-col-body">
 								<span className="eemts-welcome-bar-title">Analytics</span>
-								<span className="eemts-welcome-bar-sub">Global to local progress</span>
+								<span className="eemts-welcome-bar-sub">National to global impact</span>
 							</div>
 							<span className="eemts-welcome-col-icon is-green">
 								<AnimatedAnalyticsIcon />
@@ -307,8 +306,6 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 							<span className="eemts-welcome-accent-icon">
 								<AnimatedCoachingIcon />
 							</span>
-							<span className="eemts-welcome-accent-tag">Guided</span>
-							<span className="eemts-welcome-accent-sep">·</span>
 							<span className="eemts-welcome-accent-title">EE Story Coaching</span>
 						</div>
 					</div>
@@ -316,8 +313,6 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 
 				{/* Lower start-aligned smooth editorial copy + official EEMTS primary CTA (fonts, sizes & button preserved) */}
 				<div className="eemts-welcome-editorial">
-					<p className="eemts-welcome-eyebrow">{eyebrow}</p>
-
 					<h1 id="eemts-welcome-heading" className="eemts-welcome-heading">
 						<span className="eemts-welcome-line-mask">
 							<span className="eemts-welcome-line eemts-welcome-line-1">{headline1}</span>

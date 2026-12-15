@@ -306,7 +306,6 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 			<section id="eemts-dashboard-upcoming-events-section" class="eemts-card tw-p-6 eemts-stagger-2 tw-mb-6" aria-label="Upcoming Events"></section>
 
 			<!-- Sticky Scope Bar Mount Host (React StickyScopeBar) -->
-			<div id="eemts-sticky-scope-bar" class="eemts-sticky-scope-bar" aria-live="polite" style="display:none;"></div>
 
 			<!-- Tab Panes (Mounted on demand by React ES module chunks) -->
 			<div class="eemts-tab-content">

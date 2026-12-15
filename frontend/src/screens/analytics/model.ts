@@ -70,6 +70,35 @@ export function monthNumberOf(dateStr: unknown): number {
 }
 
 /**
+ * Why the trajectory chart has no bars (6.11.1). It counts people trained in Completed workshops and
+ * children reached by Ongoing or Graduated classes, so a period full of scheduled records draws nothing.
+ * `overdueWorkshops` are open workshops whose last day (end date, else start date) is before `todayIso`.
+ */
+export interface TrajectoryEmptyHint {
+	openWorkshops: number;
+	overdueWorkshops: number;
+	scheduledClasses: number;
+}
+
+export function trajectoryEmptyHint(
+	workshops: Array<Record<string, unknown>>,
+	implementations: Array<Record<string, unknown>>,
+	todayIso: string,
+): TrajectoryEmptyHint {
+	let openWorkshops = 0;
+	let overdueWorkshops = 0;
+	for (const w of workshops) {
+		const status = str(w.status);
+		if (status === 'Completed' || status === 'Cancelled') continue;
+		openWorkshops += 1;
+		const last = str(w.endDate || w.startDate).slice(0, 10);
+		if (/^\d{4}-\d{2}-\d{2}$/.test(last) && last < todayIso) overdueWorkshops += 1;
+	}
+	const scheduledClasses = implementations.filter((i) => str(i.status) === 'Scheduled').length;
+	return { openWorkshops, overdueWorkshops, scheduledClasses };
+}
+
+/**
  * How the monthly charts group time (6.9.7). Records within one calendar year show Jan-Dec; a longer
  * period shows each month with its year (up to 24 months), then quarters, so March 2024 and March 2025
  * are never added together.

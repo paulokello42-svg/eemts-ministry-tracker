@@ -2291,33 +2291,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		document.getElementById('btn-open-strategic-plan')?.addEventListener('click', openStrategicPlanModal);
 		document.getElementById('btn-manage-nation-programs')?.addEventListener('click', openManageProgramsModal);
 		document.getElementById('btn-sp-add-books')?.addEventListener('click', () => window.EEMTS_Modals.openAddBooksModal(state.activeProgramId, state.activeNation));
-		const stickyBar = document.getElementById('eemts-sticky-scope-bar');
-		const mainFilterWrap = document.getElementById('eemts-main-filter-bar-wrap');
-		let syncStickyScopeBar = () => {};
-		if (stickyBar && mainFilterWrap && !window.__eemtsStickyScrollBound) {
-			window.__eemtsStickyScrollBound = true;
-			const syncStickyVisibility = () => {
-				if (stickyBar.classList.contains('eemts-react-owned')) return;
-				const hideStickyTabs = ['tab-btn-restocks', 'tab-btn-calendar', 'tab-btn-stories', 'tab-btn-admin'];
-				const isHiddenTab = hideStickyTabs.some((id) => document.getElementById(id)?.classList.contains('active'));
-				// On phones the directional filter bar takes this place when it sticks (same top): never show both.
-				const filterStuck = mainFilterWrap.classList.contains('is-mobile-stuck');
-				if (isHiddenTab || filterStuck || mainFilterWrap.offsetParent === null) {
-					stickyBar.style.display = 'none';
-					return;
-				}
-				const topbarH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eemts-topbar-h')) || 66;
-				const rect = mainFilterWrap.getBoundingClientRect();
-				stickyBar.style.display = rect.bottom < topbarH ? 'block' : 'none';
-			};
-			syncStickyScopeBar = syncStickyVisibility;
-			window.addEventListener('scroll', syncStickyVisibility, { passive: true });
-			window.addEventListener('resize', syncStickyVisibility, { passive: true });
-			document.getElementById('btn-sticky-jump-filters')?.addEventListener('click', () => {
-				mainFilterWrap.scrollIntoView({ behavior: 'smooth', block: 'center' }); setGeneralFilterOpen(true);
-			});
-		}
-
 		const genFilterBtn = document.getElementById('btn-toggle-general-filters');
 		const genFilterDrawer = document.getElementById('eemts-filter-drawer');
 		const genFilterWrap = document.getElementById('eemts-main-filter-bar-wrap');
@@ -2330,20 +2303,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			genFilterDrawer.classList.toggle('is-open', nextOpen);
 			genFilterDrawer.setAttribute('aria-hidden', nextOpen ? 'false' : 'true');
 			if (genFilterWrap) genFilterWrap.classList.toggle('is-drawer-open', nextOpen);
-			if (nextOpen && genFilterWrap && genFilterWrap.classList.contains('is-mobile-stuck')) {
-				const wRect = genFilterWrap.getBoundingClientRect();
-				genFilterDrawer.style.position = 'fixed';
-				genFilterDrawer.style.top = `${Math.round(wRect.bottom)}px`;
-				genFilterDrawer.style.left = '0';
-				genFilterDrawer.style.right = '0';
-				genFilterDrawer.style.zIndex = '1024';
-			} else {
-				genFilterDrawer.style.position = '';
-				genFilterDrawer.style.top = '';
-				genFilterDrawer.style.left = '';
-				genFilterDrawer.style.right = '';
-				genFilterDrawer.style.zIndex = '';
-			}
 		};
 		genFilterBtn?.addEventListener('click', (ev) => {
 			ev.stopPropagation();
@@ -2361,66 +2320,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				setGeneralFilterOpen(false);
 			}
 		});
-
-		// Mobile-Only Directional Sticky Filter Bar (Region/Continent/Global jurisdictions on Dashboard, Workshops, Implementations, Scope tabs)
-		const stickySentinel = document.getElementById('eemts-filter-sticky-sentinel');
-		if (stickySentinel && genFilterWrap && !window.__eemtsFilterStickyBound) {
-			window.__eemtsFilterStickyBound = true;
-			let lastScrollY = window.scrollY || 0;
-			const isEligibleMobileStickyContext = () => {
-				if (window.innerWidth >= 768) return false;
-				// Must be a multi-nation jurisdiction (Region, Continent, or Global — not single-nation locked)
-				const isMultiNationScope = (state.activeNation === 'ALL_REGION');
-				if (!isMultiNationScope) return false;
-				// Must be on Dashboard, Workshops, Implementations, or Region/Continent/Global tab
-				const activeTabId = document.querySelector('#eemtsMainTabs .eemts-tab-link.active')?.id || 'tab-btn-analytics';
-				return ['tab-btn-analytics', 'tab-btn-workshops', 'tab-btn-implementations', 'tab-btn-restocks'].includes(activeTabId);
-			};
-
-			const syncMobileDirectionalSticky = () => {
-				if (document.querySelector('.eemts-greeting-bar')?.classList.contains('eemts-react-owned')) return;
-				const curY = Math.max(0, window.scrollY || window.pageYOffset || 0);
-				if (!isEligibleMobileStickyContext()) {
-					genFilterWrap.classList.remove('is-mobile-stuck', 'is-sticky-visible', 'is-sticky-hidden');
-					lastScrollY = curY;
-					return;
-				}
-				const topbarH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eemts-topbar-h')) || 66;
-				const sRect = stickySentinel.getBoundingClientRect();
-				const pastRestingSpot = sRect.top < (topbarH - 6);
-
-				if (!pastRestingSpot) {
-					// At rest near top: transparent background, inline placement
-					genFilterWrap.classList.remove('is-mobile-stuck', 'is-sticky-visible', 'is-sticky-hidden');
-					if (genFilterDrawer?.classList.contains('is-open')) {
-						genFilterDrawer.style.position = '';
-						genFilterDrawer.style.top = '';
-					}
-				} else {
-					genFilterWrap.classList.add('is-mobile-stuck');
-					const drawerOpen = Boolean(genFilterDrawer?.classList.contains('is-open'));
-					if (drawerOpen || curY > lastScrollY + 4) {
-						// Scrolling DOWN (or drawer open): show white sticky filter bar
-						genFilterWrap.classList.add('is-sticky-visible');
-						genFilterWrap.classList.remove('is-sticky-hidden');
-					} else if (curY < lastScrollY - 4) {
-						// Scrolling UP: hide sticky filter bar cleanly
-						genFilterWrap.classList.add('is-sticky-hidden');
-						genFilterWrap.classList.remove('is-sticky-visible');
-					}
-				}
-				lastScrollY = curY;
-				// Runs after the class change above, so the scope bar never shows for a frame under the stuck filter bar.
-				syncStickyScopeBar();
-			};
-
-			window.addEventListener('scroll', syncMobileDirectionalSticky, { passive: true });
-			window.addEventListener('resize', syncMobileDirectionalSticky, { passive: true });
-			document.querySelectorAll('#eemtsMainTabs button[role="tab"]').forEach((tBtn) => {
-				tBtn.addEventListener('eemts:tab-shown', syncMobileDirectionalSticky);
-			});
-			syncMobileDirectionalSticky();
-		}
 
 		// Sync Mobile Bottom Navigation Bar with Bootstrap Tabs
 		document.querySelectorAll('.eemts-mbn-item[data-tab-target]').forEach((btn) => {

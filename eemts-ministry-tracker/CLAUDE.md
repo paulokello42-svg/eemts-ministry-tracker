@@ -125,9 +125,8 @@ EEMTS follows a calm, high-trust, executive light-first aesthetic grounded in Ev
 * **Hero Action & Filter Row:**
   * `Filters` button sits on the **left** and `Install App` + `+ New Record` sit on the **right** of the **same row** (`.eemts-hero-action-row`) with zero negative-margin overlap.
   * Expanding `Filters` opens `.eemts-filter-drawer` cleanly below the row; on mobile (`< 768px`), the 6 filters render as a compact **2-column × 3-row grid**.
-* **Mobile-Only Directional Sticky Filter Bar:**
-  * Never stick the filter bar on desktop or tablet (`>= 768px`).
-  * On mobile (`< 768px`), enable sticky behavior **only** on multi-nation jurisdictions (`Region`, `Continent`, `Global`) and **only** on `Dashboard`, `Workshops`, `Implementations`, and `Region/Continent/Global` tabs: transparent at rest, appearing on a white surface when **scrolling down**, and hiding when **scrolling up**.
+  * The row fits one line down to 320px (6.11.1): on phones `Filters` shrinks and truncates (icon + count when filters are set), `Install App` and `Reset` are icon buttons, and `New Record` reads `New` at `<= 400px`; the hidden words stay for screen readers. The action group never shrinks, so nothing overlaps.
+* **No Sticky Filter or Scope Bar (6.11.1):** the filter row scrolls with the page on every tab and every device. The directional sticky filter bar and the sticky scope bar (`#eemts-sticky-scope-bar`) were removed; do not bring back `position: sticky`/`fixed` or scroll listeners for them. `frontend/tests/mobile-nav.test.ts` checks this.
 * **Authentic Flags & Scope Icons:**
   * Render actual national flags (`flagcdn.com` SVG with `w80` PNG + `flag-icons` fallbacks, cached Cache-First in `PwaHandler.php`).
   * Render realistic multi-layer SVG emblems for **Global** (shaded Earth with continents), **Continent** (continental landmass silhouette), and **Region** (connected multi-nation territory & pin map).
@@ -214,7 +213,7 @@ Every screen, modal, drawer, and WP Admin panel in EEMTS must comply with these 
 These 13 transferable patterns align directly with EEMTS's global field ministry mission and calm executive aesthetic:
 
 * **Mobile Ergonomics & Feedback:**
-  * **Bottom-Anchored Ergonomics:** Keep primary mobile tab switching (`#eemts-mobile-bottom-nav`) in the bottom thumb zone (`< 768px`) and pair it with the directional sticky `Filters` bar (`appears on scroll-down, hides on scroll-up` on multi-nation views).
+  * **Bottom-Anchored Ergonomics:** Keep primary mobile tab switching (`#eemts-mobile-bottom-nav`) in the bottom thumb zone (`< 768px`). The `Filters` row is not sticky (§3C).
   * **Proportional Visual Timelines:** Render multi-day workshops, implementation semesters, and calendar blocks proportionally to their date span while highlighting open schedule windows.
   * **Celebratory Micro-Feedback:** Pair tactile button press scale-down (`scale(0.985)`) and `EEMTS_UI.haptic('tap' | 'success')` with calm confirmation toasts when fieldworkers complete onboarding, submit a story, or graduate a class.
   * **Live Surface Pinning:** Surface time-sensitive operational counts (pending HFK restock approvals, overdue graduations, offline sync queue count) directly on top-level badges without forcing leaders into nested menus.

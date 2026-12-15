@@ -20,6 +20,7 @@ import {
 	scoreBarPct,
 	sortLeaderboard,
 	type LeaderRow,
+	trajectoryEmptyHint,
 } from '../src/screens/analytics/model';
 import { __resetLegacyStoreForTests } from '../src/useLegacyState';
 import { makeLegacy, makeUi } from './fakeLegacy';
@@ -563,5 +564,22 @@ describe('AnalyticsScreen', () => {
 			__resetChartLoaderForTests();
 			delete window.EEMTS_CONFIG;
 		}
+	});
+});
+
+describe('trajectoryEmptyHint (6.11.1)', () => {
+	it('counts open workshops, those past their last day, and scheduled classes', () => {
+		const hint = trajectoryEmptyHint(
+			[
+				{ status: 'Scheduled', startDate: '2026-03-01', endDate: '2026-03-03' },
+				{ status: 'Ongoing', startDate: '2026-12-20' },
+				{ status: 'Completed', startDate: '2026-01-10' },
+				{ status: 'Cancelled', startDate: '2026-01-10' },
+				{ status: 'Scheduled', startDate: '' },
+			],
+			[{ status: 'Scheduled' }, { status: 'Currently Ongoing' }, { status: 'Scheduled' }],
+			'2026-12-15',
+		);
+		expect(hint).toEqual({ openWorkshops: 3, overdueWorkshops: 1, scheduledClasses: 2 });
 	});
 });

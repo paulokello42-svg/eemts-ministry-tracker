@@ -1291,8 +1291,9 @@ html[data-eemts-theme="dark"]:not(.eemts-session-active) .eemts-portal-body #eem
 	100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 @keyframes eemtsWelcomePeekFan {
-	from { opacity: 0.45; transform: translate3d(0, 2px, 0) scale(0.94); }
-	to { opacity: 0.72; transform: translate3d(0, 0, 0) scale(1); }
+	/* The stacked card behind Bar 1 is Bar 2 before it fans out: it folds away as Bar 2 appears. */
+	from { opacity: 0.72; transform: translate3d(0, 0, 0) scale(1); }
+	to { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.96); }
 }
 @keyframes eemtsWelcomeBar2Fan {
 	from { opacity: 0; transform: translate3d(0, -62px, 0) scale(0.94); }
@@ -1323,11 +1324,22 @@ html[data-eemts-theme="dark"]:not(.eemts-session-active) .eemts-portal-body #eem
 	from { opacity: 0; transform: translate3d(0, 108%, 0); }
 	to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
-@keyframes eemtsWelcomeShine {
-	0% { opacity: 0; transform: translateX(-120%); }
-	20% { opacity: 1; }
-	80% { opacity: 1; }
-	100% { opacity: 0; transform: translateX(120%); }
+/* 6.11.1 full welcome sequence: statuses arrive, a gold glint crosses Story Coaching, the arrow invites, the deck breathes. */
+@keyframes eemtsWelcomeStatusIn {
+	from { opacity: 0; transform: translate3d(-8px, 0, 0); }
+	to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes eemtsWelcomeGlint {
+	from { transform: translate3d(-130%, 0, 0) skewX(-18deg); }
+	to { transform: translate3d(330%, 0, 0) skewX(-18deg); }
+}
+@keyframes eemtsWelcomeArrowNudge {
+	0%, 100% { transform: translate3d(0, 0, 0); }
+	45% { transform: translate3d(5px, 0, 0); }
+}
+@keyframes eemtsWelcomeFloat {
+	0%, 100% { transform: translate3d(0, 0, 0); }
+	50% { transform: translate3d(0, -5px, 0); }
 }
 @keyframes eemtsWelcomeExit {
 	from { opacity: 1; transform: translateY(0); }
@@ -1486,6 +1498,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome.is-kb-nav .eemts
 
 /* Upper Video 2 drop -> rebound-rise -> fan-open 3-bar deck */
 .eemts-portal-body .eemts-welcome .eemts-welcome-deck-stage {
+	animation: eemtsWelcomeFloat 6s ease-in-out 3600ms infinite;
 	position: relative;
 	width: 100%;
 	display: flex;
@@ -1501,7 +1514,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome.is-kb-nav .eemts
 	width: 100%;
 	max-width: 440px;
 	will-change: transform, opacity;
-	--eemts-welcome-drop: clamp(88px, 15vh, 148px);
+	--eemts-welcome-drop: clamp(72px, 12vh, 124px);
 	animation: eemtsWelcomeDeckDropRise 1650ms linear 0ms both;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-peek {
@@ -1513,7 +1526,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome.is-kb-nav .eemts
 	border: 1px solid #e4e8ec;
 	border-bottom: 0;
 	box-shadow: 0 4px 14px rgba(16, 24, 40, 0.035);
-	animation: eemtsWelcomePeekFan 520ms cubic-bezier(0.22, 1, 0.36, 1) 825ms both;
+	animation: eemtsWelcomePeekFan 480ms cubic-bezier(0.22, 1, 0.36, 1) 900ms both;
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-peek {
 	background: #131c31;
@@ -1546,9 +1559,15 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-b
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-bar.is-bar-2 {
 	z-index: 1;
-	animation: eemtsWelcomeBar2Fan 560ms cubic-bezier(0.22, 1, 0.36, 1) 825ms both;
+	animation: eemtsWelcomeBar2Fan 640ms cubic-bezier(0.22, 1, 0.36, 1) 880ms both;
 }
 
+.eemts-portal-body .eemts-welcome .eemts-welcome-bar.is-bar-1 .eemts-welcome-col-status {
+	animation: eemtsWelcomeStatusIn 460ms cubic-bezier(0.22, 1, 0.36, 1) 1250ms both;
+}
+.eemts-portal-body .eemts-welcome .eemts-welcome-bar.is-bar-2 .eemts-welcome-col-status {
+	animation: eemtsWelcomeStatusIn 460ms cubic-bezier(0.22, 1, 0.36, 1) 1480ms both;
+}
 .eemts-portal-body .eemts-welcome .eemts-welcome-col-status {
 	display: flex;
 	flex-direction: column;
@@ -1640,42 +1659,60 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-c
 .eemts-portal-body .eemts-welcome .eemts-welcome-svg-check {
 	stroke-dasharray: 1;
 	stroke-dashoffset: 0;
-	animation: eemtsWelcomeSvgDraw 440ms cubic-bezier(0.22, 1, 0.36, 1) 1380ms both;
+	animation: eemtsWelcomeSvgDraw 560ms cubic-bezier(0.22, 1, 0.36, 1) 1400ms both;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-chart-bar {
 	transform-box: fill-box;
 	transform-origin: 50% 100%;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-chart-bar.is-b1 {
-	animation: eemtsWelcomeChartGrow 380ms cubic-bezier(0.22, 1, 0.36, 1) 1440ms both;
+	animation: eemtsWelcomeChartGrow 460ms cubic-bezier(0.22, 1, 0.36, 1) 1580ms both;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-chart-bar.is-b2 {
-	animation: eemtsWelcomeChartGrow 380ms cubic-bezier(0.22, 1, 0.36, 1) 1510ms both;
+	animation: eemtsWelcomeChartGrow 460ms cubic-bezier(0.22, 1, 0.36, 1) 1670ms both;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-chart-bar.is-b3 {
-	animation: eemtsWelcomeChartGrow 380ms cubic-bezier(0.22, 1, 0.36, 1) 1580ms both;
+	animation: eemtsWelcomeChartGrow 460ms cubic-bezier(0.22, 1, 0.36, 1) 1760ms both;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-svg-spark {
 	transform-box: fill-box;
 	transform-origin: 50% 50%;
-	animation: eemtsWelcomeSparkPulse 480ms cubic-bezier(0.22, 1, 0.36, 1) 1560ms both;
+	animation: eemtsWelcomeSparkPulse 560ms cubic-bezier(0.22, 1, 0.36, 1) 1980ms both;
 }
 
-/* Bar 3: Video-2 compact centered EE Gold accent bar ('Guided · EE Story Coaching') */
+/* Bar 3: centred EE Gold accent bar ('EE Story Coaching') */
 .eemts-portal-body .eemts-welcome .eemts-welcome-accent-bar {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 8px;
-	margin-block-start: 4px;
-	padding: 8px 16px;
+	gap: 10px;
+	min-height: 46px;
+	margin-block-start: 6px;
+	padding: 10px 22px;
+	box-sizing: border-box;
 	border-radius: 12px;
 	background: #fbf6e2;
 	border: 1px solid #ebd98e;
 	color: #231f20;
-	font-size: 0.82rem;
+	font-size: 1rem;
 	box-shadow: 0 4px 14px rgba(16, 24, 40, 0.045);
-	animation: eemtsWelcomeAccentPop 440ms cubic-bezier(0.22, 1, 0.36, 1) 1120ms both;
+	position: relative;
+	overflow: hidden;
+	animation: eemtsWelcomeAccentPop 560ms cubic-bezier(0.22, 1, 0.36, 1) 1620ms both;
+}
+.eemts-portal-body .eemts-welcome .eemts-welcome-accent-bar::after {
+	content: "";
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: 0;
+	width: 40%;
+	background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.85) 50%, rgba(255, 255, 255, 0) 100%);
+	transform: translate3d(-130%, 0, 0) skewX(-18deg);
+	pointer-events: none;
+	animation: eemtsWelcomeGlint 1100ms cubic-bezier(0.45, 0, 0.55, 1) 2250ms 1 both;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-accent-bar::after {
+	background: linear-gradient(90deg, rgba(240, 220, 138, 0) 0%, rgba(240, 220, 138, 0.32) 50%, rgba(240, 220, 138, 0) 100%);
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-accent-bar {
 	background: #2b2614;
@@ -1692,18 +1729,8 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-a
 	color: #e6c64c;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-accent-icon .eemts-welcome-anim-svg {
-	width: 17px;
-	height: 17px;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-accent-tag {
-	font-weight: 600;
-	color: #231f20;
-}
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-accent-tag {
-	color: #f0dc8a;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-accent-sep {
-	opacity: 0.45;
+	width: 21px;
+	height: 21px;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-accent-title {
 	font-weight: 600;
@@ -1719,6 +1746,10 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-a
 		width: 38px;
 		height: 38px;
 	}
+	/* Narrow phones: subtitles wrap instead of being cut off. */
+	.eemts-portal-body .eemts-welcome .eemts-welcome-bar-sub {
+		white-space: normal;
+	}
 }
 
 /* Lower start-aligned smooth editorial typography (fonts & sizes preserved verbatim; Video 2 word movement) */
@@ -1729,17 +1760,9 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-a
 	text-align: start;
 	width: 100%;
 }
-.eemts-portal-body .eemts-welcome .eemts-welcome-eyebrow {
-	margin: 0 0 8px 0;
-	font-size: clamp(14px, 2vw, 16px);
-	font-weight: 500;
-	letter-spacing: 0.02em;
-	color: var(--ee-blue, #003595);
-	animation: eemtsWelcomeWordRise 420ms cubic-bezier(0.22, 1, 0.36, 1) 1400ms both;
-}
 .eemts-portal-body .eemts-welcome .eemts-welcome-heading {
 	margin: 0 0 16px 0;
-	font-size: clamp(19px, 4.9vw, 40px);
+	font-size: clamp(20px, 6vw, 40px);
 	font-weight: 400;
 	line-height: 1.18;
 	letter-spacing: -0.025em;
@@ -1756,16 +1779,21 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-h
 	display: block;
 	overflow: hidden;
 	max-width: 100%;
+	/* Room for descenders (y, p) inside the reveal mask. */
+	padding-block-end: 0.06em;
+}
+.eemts-portal-body .eemts-welcome .eemts-welcome-line-mask + .eemts-welcome-line-mask {
+	margin-block-start: 0.1em;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-line {
 	display: inline-block;
 	white-space: nowrap;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-line-1 {
-	animation: eemtsWelcomeLineMask 480ms cubic-bezier(0.22, 1, 0.36, 1) 1470ms both;
+	animation: eemtsWelcomeLineMask 620ms cubic-bezier(0.22, 1, 0.36, 1) 2100ms both;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-line-2 {
-	animation: eemtsWelcomeLineMask 480ms cubic-bezier(0.22, 1, 0.36, 1) 1540ms both;
+	animation: eemtsWelcomeLineMask 620ms cubic-bezier(0.22, 1, 0.36, 1) 2260ms both;
 }
 
 .eemts-portal-body .eemts-welcome .eemts-welcome-body {
@@ -1776,7 +1804,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-h
 	max-width: 36em;
 	color: var(--ee-text, #231f20);
 	opacity: 0.78;
-	animation: eemtsWelcomeWordRise 440ms cubic-bezier(0.22, 1, 0.36, 1) 1630ms both;
+	animation: eemtsWelcomeWordRise 560ms cubic-bezier(0.22, 1, 0.36, 1) 2520ms both;
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-body {
 	color: #f1f5f9;
@@ -1787,7 +1815,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-b
 	width: 100%;
 	display: flex;
 	justify-content: flex-start;
-	animation: eemtsWelcomeWordRise 420ms cubic-bezier(0.22, 1, 0.36, 1) 1710ms both;
+	animation: eemtsWelcomeWordRise 560ms cubic-bezier(0.22, 1, 0.36, 1) 2800ms both;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-cta {
 	position: relative;
@@ -1800,9 +1828,9 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-b
 	min-height: 48px;
 	padding-block: 12px;
 	padding-inline: 26px;
-	border: 1px solid #00246b;
+	border: 0;
 	border-radius: 12px;
-	background: linear-gradient(180deg, #003595 0%, #003595 100%);
+	background: #003595;
 	color: #ffffff;
 	font-family: inherit;
 	font-size: 0.96rem;
@@ -1810,11 +1838,8 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-b
 	line-height: 1.25;
 	letter-spacing: -0.005em;
 	cursor: pointer;
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 4px 14px rgba(0, 53, 149, 0.22);
-	transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, background-color 160ms ease, border-color 160ms ease;
-}
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-cta {
-	border-color: transparent;
+	box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12), 0 4px 12px rgba(0, 53, 149, 0.16);
+	transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, background-color 160ms ease;
 }
 @media (min-width: 768px) {
 	.eemts-portal-body .eemts-welcome .eemts-welcome-cta {
@@ -1823,23 +1848,9 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-c
 	}
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-cta:hover {
-	background: linear-gradient(180deg, #002770 0%, #002b7a 100%);
-	border-color: #001f5c;
+	background: #002770;
 	color: #ffffff;
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 6px 18px rgba(0, 53, 149, 0.3);
-}
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-cta:hover {
-	border-color: transparent;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-cta::after {
-	content: '';
-	position: absolute;
-	inset: 0;
-	pointer-events: none;
-	background: linear-gradient(110deg, transparent 22%, rgba(255, 255, 255, 0.26) 50%, transparent 78%);
-	opacity: 0;
-	transform: translateX(-120%);
-	animation: eemtsWelcomeShine 700ms cubic-bezier(0.22, 1, 0.36, 1) 2740ms 1 both;
+	box-shadow: 0 2px 4px rgba(16, 24, 40, 0.14), 0 6px 16px rgba(0, 53, 149, 0.2);
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-cta:active {
 	transform: scale(0.975);
@@ -1847,7 +1858,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-c
 .eemts-portal-body .eemts-welcome .eemts-welcome-cta:focus,
 .eemts-portal-body .eemts-welcome .eemts-welcome-cta:focus-visible {
 	outline: none !important;
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 4px 14px rgba(0, 53, 149, 0.22) !important;
+	box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12), 0 4px 12px rgba(0, 53, 149, 0.16) !important;
 }
 .eemts-portal-body .eemts-welcome.is-kb-nav .eemts-welcome-cta:focus-visible {
 	outline: 2px solid var(--ee-text, #231f20) !important;
@@ -1860,6 +1871,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome.is-kb-nav .eemts
 	width: 18px;
 	height: 18px;
 	flex-shrink: 0;
+	animation: eemtsWelcomeArrowNudge 900ms cubic-bezier(0.45, 0, 0.55, 1) 3500ms 2 both;
 }
 
 /* Pointer down / keypress skip: jump deck, icons & copy to resting state immediately */
@@ -1867,16 +1879,19 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome.is-kb-nav .eemts
 .eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-deck,
 .eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-bar,
 .eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-accent-bar,
-.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-eyebrow,
 .eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-line,
 .eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-cta-wrap,
 .eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-chart-bar,
 .eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-svg-spark,
+.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-col-status,
+.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-cta-arrow,
+.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-col-status,
+.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-cta-arrow,
+.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-deck-stage,
 .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-logo,
 .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-deck,
 .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-bar,
 .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-accent-bar,
-.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-eyebrow,
 .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-line,
 .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-cta-wrap,
 .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-chart-bar,
@@ -1888,7 +1903,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome.is-kb-nav .eemts
 .eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-peek,
 .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-peek {
 	animation: none !important;
-	opacity: 0.72 !important;
+	opacity: 0 !important;
 	transform: none !important;
 }
 .eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-body,
@@ -1902,8 +1917,8 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome.is-kb-nav .eemts
 	animation: none !important;
 	stroke-dashoffset: 0 !important;
 }
-.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-cta::after,
-.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-cta::after {
+.eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-accent-bar::after,
+.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-accent-bar::after {
 	animation: none !important;
 	opacity: 0 !important;
 }
@@ -1950,11 +1965,17 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome.is-kb-nav .eemts
 	.eemts-portal-body .eemts-welcome .eemts-welcome-svg-check,
 	.eemts-portal-body .eemts-welcome .eemts-welcome-chart-bar,
 	.eemts-portal-body .eemts-welcome .eemts-welcome-svg-spark,
-	.eemts-portal-body .eemts-welcome .eemts-welcome-eyebrow,
 	.eemts-portal-body .eemts-welcome .eemts-welcome-line,
 	.eemts-portal-body .eemts-welcome .eemts-welcome-body,
 	.eemts-portal-body .eemts-welcome .eemts-welcome-cta-wrap,
-	.eemts-portal-body .eemts-welcome .eemts-welcome-cta::after {
+	.eemts-portal-body .eemts-welcome .eemts-welcome-col-status,
+	.eemts-portal-body .eemts-welcome .eemts-welcome-cta-arrow,
+	.eemts-portal-body .eemts-welcome .eemts-welcome-deck-stage {
+		animation: none !important;
+	}
+	.eemts-portal-body .eemts-welcome .eemts-welcome-peek,
+	.eemts-portal-body .eemts-welcome .eemts-welcome-accent-bar::after {
+		opacity: 0;
 		animation: none !important;
 	}
 	.eemts-portal-body .eemts-welcome .eemts-welcome-logo-img,
@@ -2850,14 +2871,37 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-mag-play {
 	min-width: 0;
 }
 .eemts-portal-body .eemts-reader-rail {
-	position: sticky;
-	top: 0;
-	flex: 0 0 320px;
-	width: 320px;
-	max-height: calc(100vh - 220px);
-	overflow-y: auto;
+	flex: 0 0 340px;
+	width: 340px;
+	box-sizing: border-box;
 	padding-inline-start: 20px;
 	border-inline-start: 1px solid var(--ee-border);
+}
+/* With the comments panel open, the story and the panel scroll on their own at full height, so neither is
+   clipped on short screens (6.11.1). */
+@media (min-width: 1024px) {
+	.eemts-portal-body .eemts-ui-modal-dialog.eemts-story-reader.has-rail .eemts-ui-modal-body {
+		display: flex;
+		overflow: hidden;
+		padding: 0;
+	}
+	.eemts-portal-body .eemts-story-reader.has-rail .eemts-reader-layout {
+		flex: 1 1 auto;
+		align-items: stretch;
+		gap: 0;
+		min-height: 0;
+	}
+	.eemts-portal-body .eemts-story-reader.has-rail .eemts-reader-main {
+		overflow-y: auto;
+		padding: 22px 24px;
+		overscroll-behavior: contain;
+	}
+	.eemts-portal-body .eemts-story-reader.has-rail .eemts-reader-rail {
+		overflow-y: auto;
+		padding: 22px 20px;
+		background: var(--ee-surface);
+		overscroll-behavior: contain;
+	}
 }
 .eemts-portal-body .eemts-article-comments-btn {
 	display: inline-flex;
@@ -2891,7 +2935,10 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-mag-play {
 	z-index: 1075;
 	display: flex;
 	flex-direction: column;
+	max-width: 760px;
+	margin-inline: auto;
 	max-height: 75vh;
+	max-height: 75dvh;
 	border-radius: 16px 16px 0 0;
 	background: var(--ee-surface);
 	box-shadow: 0 -8px 32px rgba(16, 24, 40, 0.18);
@@ -3212,6 +3259,36 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-lightbox {
 	.eemts-portal-body .eemts-comments-sheet {
 		animation: none;
 	}
+}
+
+/* Dashboard charts with nothing to draw (6.11.1): no empty 0-1 grid, just the reason and what to do. */
+.eemts-portal-body .is-chart-empty > canvas {
+	visibility: hidden;
+}
+.eemts-portal-body .eemts-chart-empty-state {
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	height: fit-content;
+	max-width: 440px;
+	padding: 20px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	text-align: center;
+}
+.eemts-portal-body .eemts-chart-empty-title {
+	margin: 0;
+	font-size: var(--ee-fs-md);
+	font-weight: 600;
+	color: var(--ee-text);
+}
+.eemts-portal-body .eemts-chart-empty-note {
+	margin: 0;
+	font-size: var(--ee-fs-sm);
+	line-height: 1.55;
+	color: var(--ee-muted-text);
 }
 
 @tailwind utilities;

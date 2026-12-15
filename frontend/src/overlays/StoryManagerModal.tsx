@@ -95,6 +95,7 @@ function StudioComments({ story }: { story: LoadedStory }) {
 				onClearAnchor={() => {}}
 				onFocusThread={() => {}}
 				onRetry={c.reload}
+				selectable={false}
 			/>
 		</div>
 	);

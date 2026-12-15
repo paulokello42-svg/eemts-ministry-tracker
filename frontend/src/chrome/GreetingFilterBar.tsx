@@ -2,7 +2,7 @@
  * React Workspace Greeting, Hero Action Row & Expandable Filter Tray (.eemts-greeting-bar).
  * Drives the backing #filter-* controls in state.js so RBAC cascades, URL deep-linking,
  * calendar jumps, and workspace fetches remain 100% consistent.
- * Includes mobile-only directional sticky filter bar (CLAUDE.md §3C).
+ * The filter row scrolls with the page on every device: it never sticks under the header (6.11.1).
  * 0 Bootstrap classes; 0 Bootstrap JS; strict BRAND_TOKENS.md compliance.
  */
 import { Component, StrictMode, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
@@ -13,7 +13,7 @@ import { tr } from '../i18n';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
 import { Button } from '../ui';
 import { useLegacyState } from '../useLegacyState';
-import { deriveScopeInfo, OPEN_FILTERS_EVENT, useActivePortalTab } from './chromeHelpers';
+import { deriveScopeInfo, useActivePortalTab } from './chromeHelpers';
 
 interface SelectSnapshot {
 	value: string;
@@ -52,8 +52,6 @@ export function GreetingFilterBar() {
 	const newMenu = useMenu();
 	const [resetSpinning, setResetSpinning] = useState(false);
 	const [domTick, setDomTick] = useState(0);
-	const [mobileSticky, setMobileSticky] = useState<'rest' | 'visible' | 'hidden'>('rest');
-	const [stickyBottom, setStickyBottom] = useState<number>(0);
 	const [pwaInstalled, setPwaInstalled] = useState<boolean>(() => {
 		try {
 			const legacyBtn = document.getElementById('btn-hero-install-app');
@@ -66,7 +64,6 @@ export function GreetingFilterBar() {
 	});
 
 	const rootRef = useRef<HTMLDivElement>(null);
-	const sentinelRef = useRef<HTMLDivElement>(null);
 	const filterWrapRef = useRef<HTMLDivElement>(null);
 
 	// Re-snapshot hidden RBAC-populated selects and Install App visibility whenever legacy mutates them
@@ -98,13 +95,6 @@ export function GreetingFilterBar() {
 		};
 	}, []);
 
-	// Listen for StickyScopeBar "Filters ↑" open requests
-	useEffect(() => {
-		const onOpen = () => setDrawerOpen(true);
-		window.addEventListener(OPEN_FILTERS_EVENT, onOpen);
-		return () => window.removeEventListener(OPEN_FILTERS_EVENT, onOpen);
-	}, []);
-
 	// Close the filter drawer on outside click / Escape (the New Record menu handles its own: useMenu).
 	useEffect(() => {
 		if (!drawerOpen) return;
@@ -121,59 +111,6 @@ export function GreetingFilterBar() {
 			document.removeEventListener('keydown', onKey);
 		};
 	}, [drawerOpen]);
-
-	// Mobile-only directional sticky filter bar (CLAUDE.md §3C: <768px, multi-nation scope, eligible tabs)
-	useEffect(() => {
-		let lastY = window.scrollY || 0;
-		let topbarH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eemts-topbar-h')) || 66;
-		let rafId = 0;
-		const eligibleTabs = new Set(['analytics', 'workshops', 'implementations', 'restocks']);
-
-		const sync = () => {
-			const curY = Math.max(0, window.scrollY || 0);
-			const isMultiNation = String(state.activeNation || 'ALL_REGION') === 'ALL_REGION';
-			if (window.innerWidth >= 768 || !isMultiNation || !eligibleTabs.has(activeTab)) {
-				setMobileSticky('rest');
-				lastY = curY;
-				return;
-			}
-			const sentinel = sentinelRef.current;
-			if (!sentinel) return;
-			const pastRest = sentinel.getBoundingClientRect().top < topbarH - 6;
-			if (!pastRest) {
-				setMobileSticky('rest');
-			} else if (drawerOpen || curY > lastY + 4) {
-				setMobileSticky('visible');
-				const rect = filterWrapRef.current?.getBoundingClientRect();
-				if (rect) setStickyBottom(Math.round(rect.bottom));
-			} else if (curY < lastY - 4) {
-				setMobileSticky('hidden');
-			}
-			lastY = curY;
-		};
-
-		const onScroll = () => {
-			if (rafId) return;
-			rafId = window.requestAnimationFrame(() => {
-				rafId = 0;
-				sync();
-			});
-		};
-
-		const onResize = () => {
-			topbarH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eemts-topbar-h')) || 66;
-			onScroll();
-		};
-
-		sync();
-		window.addEventListener('scroll', onScroll, { passive: true });
-		window.addEventListener('resize', onResize, { passive: true });
-		return () => {
-			if (rafId) window.cancelAnimationFrame(rafId);
-			window.removeEventListener('scroll', onScroll);
-			window.removeEventListener('resize', onResize);
-		};
-	}, [activeTab, state.activeNation, drawerOpen]);
 
 	void domTick;
 	const contSel = readSelect('filter-continent');
@@ -200,14 +137,6 @@ export function GreetingFilterBar() {
 		const p = (state.programs || []).find((x) => Number(x.id) === pid);
 		return String(p?.logo_url || '');
 	})();
-
-	const isStuck = mobileSticky !== 'rest';
-	const wrapStickyCls =
-		mobileSticky === 'visible'
-			? ' is-mobile-stuck is-sticky-visible'
-			: mobileSticky === 'hidden'
-				? ' is-mobile-stuck is-sticky-hidden'
-				: '';
 
 	const handleResetAll = () => {
 		const btn = document.querySelector<HTMLElement>('#btn-reset-all-filters');
@@ -251,17 +180,15 @@ export function GreetingFilterBar() {
 				</h1>
 			)}
 
-			<div ref={sentinelRef} aria-hidden="true" style={{ height: 1, marginBottom: -1, pointerEvents: 'none' }} />
-
 			<div className="eemts-hero-action-row">
 				{/* Left: General Filter Button + Reset */}
 				{!hideFilterBar ? (
 					<div
 						ref={filterWrapRef}
 						data-eemts-react-filter-bar="1"
-						className={`eemts-filter-bar-wrap${wrapStickyCls}${drawerOpen ? ' is-drawer-open' : ''}`}
+						className={`eemts-filter-bar-wrap${drawerOpen ? ' is-drawer-open' : ''}`}
 					>
-						<div className="tw-flex tw-items-center tw-gap-2 tw-flex-nowrap">
+						<div className="eemts-filter-bar-inner tw-flex tw-items-center tw-gap-2 tw-flex-nowrap">
 							<button
 								type="button"
 								className={`eemts-ui-btn eemts-filter-toggle-btn tw-font-semibold tw-inline-flex tw-items-center tw-gap-2${drawerOpen ? ' is-open' : ''}`}
@@ -273,7 +200,7 @@ export function GreetingFilterBar() {
 								}}
 							>
 								<Icon name="slidersHorizontal" />
-								<span>Filters</span>
+								<span className="eemts-filter-toggle-label">Filters</span>
 								<span className="eemts-filter-scope-tag">
 									{scope.scopeLabel} · {scope.programLabel}
 								</span>
@@ -284,9 +211,9 @@ export function GreetingFilterBar() {
 							</button>
 
 							{scope.activeFilterCount > 0 && (
-								<Button size="sm" variant="outline" className="tw-shrink-0" title="Reset all filters" onClick={handleResetAll}>
+								<Button size="sm" variant="outline" className="eemts-filter-reset-btn tw-shrink-0" title="Reset all filters" onClick={handleResetAll}>
 									<Icon name="x" />
-									<span>Reset</span>
+									<span className="eemts-hero-cta-label">Reset</span>
 								</Button>
 							)}
 						</div>
@@ -296,19 +223,20 @@ export function GreetingFilterBar() {
 				)}
 
 				{/* Right: Stationary Hero Action Buttons */}
-				<div className="tw-flex tw-items-center tw-gap-2 tw-flex-nowrap">
+				<div className="eemts-hero-actions tw-flex tw-items-center tw-gap-2 tw-flex-nowrap">
 					{!pwaInstalled && (
-						<Button variant="light-blue" className="eemts-hero-cta-btn" onClick={handleInstallApp}>
+						<Button variant="light-blue" className="eemts-hero-cta-btn eemts-hero-install-btn" title={tr('Install App')} onClick={handleInstallApp}>
 							<Icon name="download" className="eemts-icon-sm" />
-							<span>Install App</span>
+							<span className="eemts-hero-cta-label">{tr('Install App')}</span>
 						</Button>
 					)}
 
 					{canEnter && (
 						<div className="eemts-ui-menu-anchor" ref={newMenu.anchorRef}>
-						<Button {...newMenu.triggerProps} variant="primary" className="eemts-hero-cta-btn eemts-ui-caret">
+						<Button {...newMenu.triggerProps} variant="primary" className="eemts-hero-cta-btn eemts-hero-new-btn eemts-ui-caret">
 								<Icon name="plus" className="eemts-icon-sm" />
-								<span>{tr('New Record')}</span>
+								<span className="eemts-hero-cta-label is-long">{tr('New Record')}</span>
+								<span className="eemts-hero-cta-label is-short" aria-hidden="true">{tr('New')}</span>
 							</Button>
 							{newMenu.open && (
 							<ul {...newMenu.menuProps} aria-label={tr('New Record')} className="eemts-ui-menu is-end is-open eemts-dropdown-menu">
@@ -345,11 +273,6 @@ export function GreetingFilterBar() {
 			<div
 				className={`eemts-filter-drawer${drawerOpen ? ' is-open' : ''}`}
 				aria-hidden={!drawerOpen}
-				style={
-					drawerOpen && isStuck
-						? { position: 'fixed', top: stickyBottom || 66, left: 0, right: 0, zIndex: 1024 }
-						: undefined
-				}
 			>
 				<div className="eemts-filter-drawer-inner">
 					<div className="eemts-filter-strip tw-pt-3">

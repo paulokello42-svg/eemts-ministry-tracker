@@ -111,7 +111,7 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 		expect(shouldShowWelcome('email', new URLSearchParams(''))).toBe(false);
 
 		render(<AuthGate />);
-		expect(screen.queryByText('Welcome to')).toBeNull();
+		expect(screen.queryByText(/^Manage your ministry activities/)).toBeNull();
 		expect(screen.getByLabelText('Your Email Address')).toBeTruthy();
 	});
 
@@ -121,18 +121,18 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 
 		window.history.replaceState({}, '', '/eemts-portal/?eemts_pin_reset=reset-tok');
 		render(<AuthGate />);
-		expect(screen.queryByText('Welcome to')).toBeNull();
+		expect(screen.queryByText(/^Manage your ministry activities/)).toBeNull();
 		expect(screen.getByLabelText('Choose 4-Digit PIN *')).toBeTruthy();
 
 		cleanup();
 		window.history.replaceState({}, '', '/eemts-portal/?eemts_first_setup=first-tok');
 		render(<AuthGate />);
-		expect(screen.queryByText('Welcome to')).toBeNull();
+		expect(screen.queryByText(/^Manage your ministry activities/)).toBeNull();
 	});
 
 	it('6. replaces the welcome when /bootstrap dispatches nd-wizard or ifw-pending', () => {
 		render(<AuthGate />);
-		expect(screen.getByText('Welcome to')).toBeTruthy();
+		expect(screen.getByText(/^Manage your ministry activities/)).toBeTruthy();
 
 		act(() => {
 			window.dispatchEvent(
@@ -141,12 +141,12 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 				}),
 			);
 		});
-		expect(screen.queryByText('Welcome to')).toBeNull();
+		expect(screen.queryByText(/^Manage your ministry activities/)).toBeNull();
 		expect(screen.getByText('Step 1 of 3')).toBeTruthy();
 
 		cleanup();
 		render(<AuthGate />);
-		expect(screen.getByText('Welcome to')).toBeTruthy();
+		expect(screen.getByText(/^Manage your ministry activities/)).toBeTruthy();
 
 		act(() => {
 			window.dispatchEvent(
@@ -158,7 +158,7 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 				}),
 			);
 		});
-		expect(screen.queryByText('Welcome to')).toBeNull();
+		expect(screen.queryByText(/^Manage your ministry activities/)).toBeNull();
 		expect(screen.getByText('National Dashboard Setup Pending')).toBeTruthy();
 	});
 
@@ -192,14 +192,14 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 		// Remount after sign-out (no active session)
 		document.documentElement.classList.remove('eemts-session-active');
 		const second = render(<AuthGate />);
-		expect(screen.getByText('Welcome to')).toBeTruthy();
+		expect(screen.getByText(/^Manage your ministry activities/)).toBeTruthy();
 		expect(screen.getByRole('button', { name: /Sign In/ })).toBeTruthy();
 		second.unmount();
 
 		// Remount after session timeout (notice stored in sessionStorage, no active session)
 		sessionStorage.setItem('eemts_signout_notice', 'You were signed out automatically after 30 minutes of inactivity.');
 		render(<AuthGate />);
-		expect(screen.getByText('Welcome to')).toBeTruthy();
+		expect(screen.getByText(/^Manage your ministry activities/)).toBeTruthy();
 		expect(screen.getByRole('button', { name: /Sign In/ })).toBeTruthy();
 	});
 
@@ -214,7 +214,7 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 		await waitFor(() => expect(screen.getByLabelText('4-Digit Login PIN')).toBeTruthy());
 
 		fireEvent.click(screen.getByRole('button', { name: /Switch account/ }));
-		expect(screen.queryByText('Welcome to')).toBeNull();
+		expect(screen.queryByText(/^Manage your ministry activities/)).toBeNull();
 		expect(screen.getByLabelText('Your Email Address')).toBeTruthy();
 	});
 
@@ -239,7 +239,7 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 		sessionStorage.setItem('eemts_signout_notice', 'Your session expired. Please sign in again.');
 
 		render(<AuthGate />);
-		expect(screen.getByText('Welcome to')).toBeTruthy();
+		expect(screen.getByText(/^Manage your ministry activities/)).toBeTruthy();
 		expect(screen.queryByText('Your session expired. Please sign in again.')).toBeNull();
 
 		fireEvent.click(screen.getByRole('button', { name: /Get Started/ }));
@@ -288,12 +288,13 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 		expect(section.getAttribute('aria-live')).toBeNull();
 
 		// Exact copy checks (two rows inside one h1, no underline on EE stories)
-		expect(container.querySelector('.eemts-welcome-eyebrow')?.textContent).toBe('Welcome to');
+		expect(container.querySelector('.eemts-welcome-eyebrow')).toBeNull();
+		expect(screen.queryByText('Welcome to')).toBeNull();
 		expect(h1.textContent?.replace(/\s+/g, ' ').trim()).toBe('Evangelism Explosion Ministry Tracking System');
 		expect(h1.querySelector('br')).not.toBeNull();
 		expect(h1.querySelectorAll('.eemts-welcome-line')).toHaveLength(2);
 		expect(container.querySelector('.eemts-welcome-body')?.textContent).toBe(
-			'This platform helps you manage and track your ministry activities, and coaches you to gather, build and share EE stories.',
+			'Manage your ministry activities, track progress, and get coaching to gather, build and share EE stories.',
 		);
 		expect(container.querySelector('.eemts-welcome-underline')).toBeNull();
 
@@ -317,7 +318,8 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 		expect(deckStage?.textContent).toContain('Training Events');
 		expect(deckStage?.textContent).toContain('Live');
 		expect(deckStage?.textContent).toContain('Analytics');
-		expect(deckStage?.textContent).toContain('Guided');
+		expect(deckStage?.textContent).not.toContain('Guided');
+		expect(deckStage?.textContent).toContain('National to global impact');
 		expect(deckStage?.textContent).toContain('EE Story Coaching');
 		expect(container.querySelectorAll('.eemts-welcome-anim-svg')).toHaveLength(3);
 		expect(screen.getByRole('button', { name: /Get Started/ }).classList.contains('eemts-btn-primary')).toBe(true);
@@ -372,11 +374,11 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 		const deck = css.slice(css.indexOf('@keyframes eemtsWelcomeDeckDropRise'), css.indexOf('@keyframes eemtsWelcomePeekFan'));
 		expect(deck.match(/animation-timing-function/g)).toHaveLength(3);
 		expect(deck).toContain('var(--eemts-welcome-drop');
-		expect(css).toContain('--eemts-welcome-drop: clamp(88px, 15vh, 148px);');
+		expect(css).toContain('--eemts-welcome-drop: clamp(72px, 12vh, 124px);');
 		expect(css).toMatch(/\.eemts-welcome-chart-bar \{\n\ttransform-box: fill-box;\n\ttransform-origin: 50% 100%;/);
 		expect(css).toMatch(/\.eemts-welcome-svg-spark \{\n\ttransform-box: fill-box;\n\ttransform-origin: 50% 50%;/);
-		// The peek card is softly visible (not hidden) while the deck drops.
-		expect(css).toMatch(/@keyframes eemtsWelcomePeekFan \{\n\tfrom \{ opacity: 0\.45;/);
+		// The peek card is softly visible behind the dropping deck, then folds away.
+		expect(css).toMatch(/@keyframes eemtsWelcomePeekFan \{\n\t\/\*[^\n]*\*\/\n\tfrom \{ opacity: 0\.72;/);
 		// view-transition-name sits on the logo itself, never on the full-width brand row.
 		expect(css).not.toMatch(/\.eemts-auth-brand \{\n\tview-transition-name/);
 		expect(css).toMatch(/\.eemts-welcome-logo-img \{\n\tview-transition-name: eemts-auth-logo;/);

@@ -107,7 +107,7 @@ export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, traine
 			},
 			scales: {
 				x: { grid: { display: false }, border: { display: false } },
-				y: { beginAtZero: true, grid: { color: t.grid }, border: { display: false } },
+				y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: t.grid }, border: { display: false } },
 			},
 		},
 	};
@@ -172,7 +172,7 @@ export function churchConfig(m: AnalyticsModel, t: ChartTheme, drill: Drill): Co
 			},
 			plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: legendFont } } },
 			scales: {
-				y: { beginAtZero: true, grid: { color: t.grid }, border: { display: false } },
+				y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: t.grid }, border: { display: false } },
 				x: { grid: { display: false }, border: { display: false } },
 			},
 		},

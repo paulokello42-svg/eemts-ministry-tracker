@@ -6,7 +6,7 @@
  * Evangelism Explosion Identity Wall, the health gauge and cards, the three breakdown charts and
  * the Top 10 leaderboard. Drilldowns, nation drill and tab jumps go through the bridge.
  */
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from '../components/Icon';
 import { NationBadge } from '../components/NationBadge';
 import { KpiSkeletonStrip, TableSkeleton } from '../components/Skeleton';
@@ -14,7 +14,7 @@ import { currentLocale, requestTranslations, tr } from '../i18n';
 import { getLegacy, type DrilldownSpec } from '../legacy';
 import { LoadErrorAlert } from '../components/LoadErrorAlert';
 import { useLegacyState } from '../useLegacyState';
-import { Segmented, SortableTh, sortRows, useSort, type SortDir } from '../ui';
+import { Button, Segmented, SortableTh, sortRows, useSort, type SortDir } from '../ui';
 import { CHART_TEXTS, chartTheme, churchConfig, compareConfig, isDarkTheme, statusConfig, trajectoryConfig } from './analytics/charts';
 import { loadChartJs } from './analytics/chartLoader';
 import { IdentityWallCard } from './analytics/IdentityWallCard';
@@ -27,10 +27,12 @@ import {
 	gaugeSegments,
 	leaderboardCsv,
 	scoreBarPct,
+	trajectoryEmptyHint,
 	type GaugeMetric,
 	type GaugeMode,
 	type LeaderRow,
 	type LeaderSortKey,
+	type TrajectoryEmptyHint,
 } from './analytics/model';
 
 /** localStorage keys shared with bindCollapsibleSection() in state.js ('1' = collapsed). */
@@ -143,6 +145,7 @@ function ChartCanvas({
 	wrapClass,
 	empty,
 	emptyMsg,
+	emptyNote,
 	label,
 	table,
 }: {
@@ -152,6 +155,8 @@ function ChartCanvas({
 	wrapClass: string;
 	empty?: boolean;
 	emptyMsg?: string;
+	/** Shown under the empty message: why there is nothing to draw and what to do. */
+	emptyNote?: ReactNode;
 	label: string;
 	table?: ChartTable;
 }) {
@@ -216,12 +221,18 @@ function ChartCanvas({
 	}, [dataKey]);
 
 	return (
-		<div className={wrapClass}>
-			<canvas ref={canvasRef} role="img" aria-label={tr(label)} />
+		<div className={`${wrapClass}${empty ? ' is-chart-empty' : ''}`}>
+			<canvas ref={canvasRef} role="img" aria-label={tr(label)} aria-hidden={empty || undefined} />
 			{loadingChart && !empty && (
 				<div className="eemts-skel tw-absolute tw-inset-0 tw-rounded-eemts-card" aria-hidden="true" />
 			)}
-			{empty && <div className="eemts-chart-empty-pill" style={{ display: 'inline-flex' }}>{tr(emptyMsg ?? 'No records in selected filter window')}</div>}
+			{empty && !emptyNote && <div className="eemts-chart-empty-pill" style={{ display: 'inline-flex' }}>{tr(emptyMsg ?? 'No records in selected filter window')}</div>}
+			{empty && emptyNote && (
+				<div className="eemts-chart-empty-state" role="status">
+					<p className="eemts-chart-empty-title">{tr(emptyMsg ?? 'No records in selected filter window')}</p>
+					{emptyNote}
+				</div>
+			)}
 			{table && !empty && table.rows.length > 0 && (
 				<table className="tw-sr-only">
 					<caption>{tr(label)}</caption>
@@ -329,6 +340,34 @@ function downloadCsv(csv: string, filename: string): void {
 	setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
+/** Today as YYYY-MM-DD in the user's own time zone (never through UTC). */
+function localIsoDate(d: Date): string {
+	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** The empty trajectory chart says why it is empty, so 40 scheduled workshops never look like a broken chart (6.11.1). */
+function TrajectoryEmptyNote({ hint, onOpenWorkshops }: { hint: TrajectoryEmptyHint; onOpenWorkshops: () => void }) {
+	let note: string;
+	if (hint.overdueWorkshops > 0) {
+		note = `${hint.overdueWorkshops.toLocaleString()} ${tr(hint.overdueWorkshops === 1 ? 'workshop has ended but is not marked Completed yet.' : 'workshops have ended but are not marked Completed yet.')} ${tr('Mark them Completed to count the people trained.')}`;
+	} else if (hint.openWorkshops > 0 || hint.scheduledClasses > 0) {
+		note = `${tr('Scheduled in this period:')} ${hint.openWorkshops.toLocaleString()} ${tr(hint.openWorkshops === 1 ? 'workshop' : 'workshops')}, ${hint.scheduledClasses.toLocaleString()} ${tr(hint.scheduledClasses === 1 ? 'class' : 'classes')}. ${tr('Bars appear when a workshop is Completed or a class is Ongoing or Graduated.')}`;
+	} else {
+		note = tr('Add a workshop or a class to start this chart.');
+	}
+	return (
+		<>
+			<p className="eemts-chart-empty-note">{note}</p>
+			{(hint.openWorkshops > 0 || hint.overdueWorkshops > 0) && (
+				<Button size="sm" variant="outline" onClick={onOpenWorkshops}>
+					<Icon name="presentation" className="eemts-icon-xs" />
+					<span>{tr('Open Workshops')}</span>
+				</Button>
+			)}
+		</>
+	);
+}
+
 export function AnalyticsScreen() {
 	const input = useLegacyState(() => getLegacy().getAnalyticsInput());
 	const isLoading = useLegacyState((s) => Boolean(s.isLoading && !s.hasLoadedData));
@@ -395,6 +434,8 @@ export function AnalyticsScreen() {
 	};
 	const compareTitle = tr(contributors.groupByProgram ? 'Top EE Programs' : 'Top Nations');
 	const hasChurchActivity = m.monthly.churchesTrained.some((v) => v > 0) || m.monthly.churchesLaunching.some((v) => v > 0);
+	const trajEmpty = m.monthly.maxMonthVal === 0;
+	const trajHint = trajEmpty ? trajectoryEmptyHint(input.workshops, input.implementations, localIsoDate(new Date())) : null;
 
 	const loadError = useLegacyState((s) => (s.hasLoadedData ? '' : s.loadError || ''));
 	if (loadError) return <LoadErrorAlert message={loadError} />;
@@ -477,8 +518,9 @@ export function AnalyticsScreen() {
 							rebuildKey={rebuildKey}
 							table={trajTable}
 							config={() => trajectoryConfig(m, reachedLabel, trainedLabel, chartTheme(isDark))}
-							empty={m.monthly.maxMonthVal === 0}
+							empty={trajEmpty}
 							emptyMsg="No completed workshops or active classes in this period"
+							emptyNote={trajHint && <TrajectoryEmptyNote hint={trajHint} onOpenWorkshops={() => actions.showTab('workshops')} />}
 						/>
 					</div>
 				</div>

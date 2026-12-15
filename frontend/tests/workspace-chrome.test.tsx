@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GreetingFilterBar, mountGreetingFilterBar } from '../src/chrome/GreetingFilterBar';
 import { MobileBottomNav, mountMobileBottomNav } from '../src/chrome/MobileBottomNav';
 import { PortalFooter, mountPortalFooter } from '../src/chrome/PortalFooter';
-import { StickyScopeBar, mountStickyScopeBar } from '../src/chrome/StickyScopeBar';
 import { TopNavbar, mountTopNavbar } from '../src/chrome/TopNavbar';
 import { OWNED_CLASS, ROOT_ATTR } from '../src/mount';
 import { __resetLegacyStoreForTests } from '../src/useLegacyState';
@@ -44,7 +43,6 @@ function setupShellDom() {
 			<input id="filter-date-from" type="date" value="" />
 			<input id="filter-date-to" type="date" value="" />
 		</div>
-		<div id="eemts-sticky-scope-bar" style="display:none;"></div>
 		<div class="eemts-tab-content">
 			<div id="pane-analytics" class="eemts-tab-pane active"></div>
 			<div id="pane-workshops" class="eemts-tab-pane"></div>
@@ -59,7 +57,7 @@ function setupShellDom() {
 	`;
 }
 
-describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, StickyScopeBar, MobileBottomNav, PortalFooter)', () => {
+describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, MobileBottomNav, PortalFooter)', () => {
 	beforeEach(() => {
 		delete (window as unknown as Record<string, unknown>).bootstrap;
 		window.EEMTS_UI = makeUi();
@@ -170,7 +168,7 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, StickyScop
 		expect(openWorkshopModal).toHaveBeenCalledWith(null, 1, 'ALL_REGION');
 	});
 
-	it('StickyScopeBar, MobileBottomNav, and PortalFooter work natively and mount cleanly', () => {
+	it('MobileBottomNav and PortalFooter work natively and mount cleanly', () => {
 		const openMobileMore = vi.fn().mockReturnValue(true);
 		const openMobileQuick = vi.fn().mockReturnValue(true);
 		const openPolicy = vi.fn().mockReturnValue(true);
@@ -186,15 +184,10 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, StickyScop
 
 		render(
 			<>
-				<StickyScopeBar />
 				<MobileBottomNav />
 				<PortalFooter author="EEI Tech" />
 			</>,
 		);
-
-		expect(screen.getByText('Uganda')).toBeTruthy();
-		expect(screen.getByText('EE Adult')).toBeTruthy();
-		expect(screen.getByText('Year 2026')).toBeTruthy();
 
 		// MobileBottomNav actions
 		fireEvent.click(screen.getByRole('button', { name: 'New record or request' }));
@@ -206,21 +199,19 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, StickyScop
 		fireEvent.click(screen.getByRole('button', { name: /Terms, Privacy & Safeguarding/ }));
 		expect(openPolicy).toHaveBeenCalledTimes(1);
 
-		// Verify all 5 mount helpers attach OWNED_CLASS + ROOT_ATTR cleanly
+		// Verify all 4 mount helpers attach OWNED_CLASS + ROOT_ATTR cleanly
 		cleanup();
 		const roots: Array<ReturnType<typeof mountTopNavbar>> = [];
 		act(() => {
 			roots.push(
 				mountTopNavbar(document),
 				mountGreetingFilterBar(document),
-				mountStickyScopeBar(document),
 				mountMobileBottomNav(document),
 				mountPortalFooter(document),
 			);
 		});
 		expect(document.getElementById('eemts-top-navbar')!.classList.contains(OWNED_CLASS)).toBe(true);
 		expect(document.querySelector('.eemts-greeting-bar')!.classList.contains(OWNED_CLASS)).toBe(true);
-		expect(document.getElementById('eemts-sticky-scope-bar')!.classList.contains(OWNED_CLASS)).toBe(true);
 		expect(document.getElementById('eemts-mobile-bottom-nav')!.classList.contains(OWNED_CLASS)).toBe(true);
 		expect(document.getElementById('eemts-portal-footer')!.classList.contains(OWNED_CLASS)).toBe(true);
 		expect(document.querySelector(`[${ROOT_ATTR}="top-navbar"]`)).not.toBeNull();
@@ -244,7 +235,6 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, StickyScop
 			<>
 				<TopNavbar />
 				<GreetingFilterBar />
-				<StickyScopeBar />
 				<MobileBottomNav />
 			</>,
 		);
@@ -260,7 +250,6 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, StickyScop
 			window.dispatchEvent(new CustomEvent('eemts:data-updated'));
 		});
 
-		expect(screen.getByText('Uganda')).toBeTruthy();
 		expect(screen.getByText(/Uganda · All Programs/)).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'Reset' })).toBeTruthy();
 		expect(screen.getByRole('button', { name: /More: 1 pending/ })).toBeTruthy();

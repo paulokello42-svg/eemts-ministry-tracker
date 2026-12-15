@@ -113,13 +113,16 @@ describe('static mobile bottom bar behaviour (runtime/state.ts)', () => {
 	});
 });
 
-describe('sticky scope bar never doubles the stuck mobile filter bar', () => {
-	it('runtime/state.ts', () => {
+describe('the filter bar never sticks under the header (6.11.1)', () => {
+	it('has no sticky filter or scope bar in the runtime, the React chrome, the shell or the stylesheet', () => {
 		const js = runtimeState();
-		const scope = js.match(/const syncStickyVisibility[\s\S]*?syncStickyScopeBar\s*=\s*syncStickyVisibility/)![0];
-		expect(scope).toMatch(/classList\.contains\(\s*["']is-mobile-stuck["']\s*\)/);
-		expect(scope).toMatch(/--eemts-topbar-h/);
-		const directional = js.match(/const syncMobileDirectionalSticky[\s\S]*?addEventListener\(\s*["']scroll["']\s*,\s*syncMobileDirectionalSticky/)![0];
-		expect(directional).toMatch(/syncStickyScopeBar\(\)/);
+		expect(js).not.toMatch(/is-mobile-stuck|syncMobileDirectionalSticky|eemts-sticky-scope-bar/);
+		const root = resolve(__dirname, '..', '..');
+		const bar = readFileSync(resolve(root, 'frontend', 'src', 'chrome', 'GreetingFilterBar.tsx'), 'utf8');
+		expect(bar).not.toMatch(/is-mobile-stuck|addEventListener\(\s*'scroll'/);
+		const shell = readFileSync(resolve(root, 'eemts-ministry-tracker', 'templates', 'portal-shell.php'), 'utf8');
+		expect(shell).not.toContain('eemts-sticky-scope-bar');
+		const css = readFileSync(resolve(root, 'eemts-ministry-tracker', 'assets', 'css', 'eemts-portal.css'), 'utf8');
+		expect(css).not.toMatch(/is-mobile-stuck|eemts-sticky-scope/);
 	});
 });

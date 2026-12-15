@@ -210,6 +210,7 @@ export function StoryReaderModal({
 			onClearAnchor={() => setAnchor(null)}
 			onFocusThread={focusMark}
 			onRetry={comments.reload}
+			showTitle={wide}
 		/>
 	) : null;
 
@@ -349,7 +350,7 @@ export function StoryReaderModal({
 				// Inside the dialog (not a portal), so the reader's focus trap keeps the sheet usable.
 				<section className="eemts-comments-sheet" aria-label="Comments">
 					<div className="eemts-comments-sheet-head">
-						<span className="tw-font-semibold">Comments</span>
+						<span className="tw-font-semibold">{`Comments · ${openCount}`}</span>
 						<button type="button" className="eemts-ui-modal-close" aria-label="Close comments" onClick={() => setPanelOpen(false)}>
 							<Icon name="x" className="eemts-icon-xs" />
 						</button>

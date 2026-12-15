@@ -3772,38 +3772,7 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	flex: 0 0 auto;
 }
 
-/* v2.9.12 Sticky Scope & Period Bar + Inspectable Table Rows & Drawer */
-.eemts-sticky-scope-bar {
-	position: fixed;
-	top: var(--eemts-topbar-h, 66px);
-	left: 0;
-	right: 0;
-	z-index: 1020;
-	background: rgba(255, 255, 255, 0.96);
-	backdrop-filter: blur(8px);
-	border-bottom: 1px solid var(--ee-border);
-	padding: 8px 0;
-	box-shadow: 0 4px 14px rgba(16, 24, 40, 0.05);
-}
-
-.eemts-sticky-scope-pill {
-	display: inline-flex;
-	align-items: center;
-	background: var(--ee-bg);
-	border: 1px solid var(--ee-border);
-	border-radius: 12px;
-	padding: 4px 12px;
-	font-size: var(--ee-fs-xs);
-	color: var(--ee-text);
-}
-
-.eemts-sticky-scope-pill.is-accent {
-	background: var(--ee-blue-soft);
-	border-color: #cfe0f5;
-	color: var(--ee-blue);
-	font-weight: 600;
-}
-
+/* v2.9.12 Inspectable Table Rows & Drawer */
 .eemts-inspectable-row {
 	cursor: pointer;
 	transition: background-color 0.12s ease;
@@ -4050,9 +4019,8 @@ html[data-eemts-theme="dark"] body.eemts-portal-body {
 	color: #f1f5f9 !important;
 }
 
-/* Top Navbar, Sticky Scope Bar & Mobile Bottom Nav */
+/* Top Navbar & Mobile Bottom Nav */
 html[data-eemts-theme="dark"] .eemts-top-shell,
-html[data-eemts-theme="dark"] .eemts-sticky-scope-bar,
 html[data-eemts-theme="dark"] .eemts-mobile-bottom-nav {
 	background: rgba(19, 28, 49, 0.94) !important;
 	border-color: transparent !important;
@@ -4655,21 +4623,9 @@ html[data-eemts-theme="dark"] .eemts-cmd-search-box:focus-within {
 		justify-content: center !important;
 		border-radius: 50% !important;
 	}
-	.eemts-filter-bar-wrap {
-		position: sticky;
-		top: 66px;
-		z-index: 1020;
-		background: var(--ee-surface);
-		margin-left: -14px;
-		margin-right: -14px;
-		padding: 10px 14px 12px;
-		border-bottom: 1px solid var(--ee-border);
-		box-shadow: 0 4px 12px rgba(16, 24, 40, 0.04);
-	}
 }
 
-html[data-eemts-theme="dark"] .eemts-top-shell,
-html[data-eemts-theme="dark"] .eemts-filter-bar-wrap {
+html[data-eemts-theme="dark"] .eemts-top-shell {
 	background: #131c31 !important;
 	border-bottom-color: transparent !important;
 }
@@ -4738,9 +4694,6 @@ body.admin-bar .eemts-top-shell {
 @media (max-width: 782px) {
 	body.admin-bar .eemts-top-shell {
 		top: 46px !important;
-	}
-	body.admin-bar .eemts-filter-bar-wrap {
-		top: 112px !important;
 	}
 }
 
@@ -5125,16 +5078,9 @@ html[data-eemts-theme="dark"] .eemts-exec-toast.is-danger {
 
 
 /* =========================================================================
-   v4.5.0 POLISH: CENTERED MOBILE FILTER BAR, CARD-CORNER CAPSULES, MOBILE PROFILE
+   v4.5.0 POLISH: CARD-CORNER CAPSULES, MOBILE PROFILE
    & CLICKABLE PUSH NOTIFICATIONS
    ========================================================================= */
-/* 1. Vertically Centered Mobile Filter Toggle Strip */
-@media (max-width: 767.98px) {
-	.eemts-filter-bar-wrap {
-		padding: 12px 14px !important;
-	}
-}
-
 /* 2. Card-Matched Corners (16px) Across All Multi-Item Background Capsules */
 .eemts-sort-group,
 .eemts-seg-pills,
@@ -5185,27 +5131,6 @@ html[data-eemts-theme="dark"] .eemts-exec-toast.is-danger {
    v4.7.0 POLISH: ZERO-GAP STICKY FILTER BAR, SELECT ARROW CLEARANCE,
    SWIPEABLE NOTIFICATIONS & FEATURED STORY STAR
    ========================================================================= */
-/* 1. Zero-Gap Sticky Scope Bar Flush Beneath Top Header */
-.eemts-sticky-scope-bar {
-	top: var(--eemts-topbar-h, 68px) !important;
-	background: var(--ee-surface) !important;
-	backdrop-filter: none !important;
-	-webkit-backdrop-filter: none !important;
-	border-top: 1px solid var(--ee-border);
-	border-bottom: 1px solid var(--ee-border);
-	margin-top: 0 !important;
-}
-
-body.admin-bar .eemts-sticky-scope-bar {
-	top: calc(32px + var(--eemts-topbar-h, 68px)) !important;
-}
-
-@media (max-width: 782px) {
-	body.admin-bar .eemts-sticky-scope-bar {
-		top: calc(46px + var(--eemts-topbar-h, 68px)) !important;
-	}
-}
-
 /* 2. Swipeable Notification Cards */
 
 /* 3. System-Wide Select Dropdown Arrow Clearance (Never Squeezed Into Text) */
@@ -5340,7 +5265,6 @@ html[data-eemts-theme="dark"] .eemts-gov-star-btn.is-featured {
 .eemts-badge-gray,
 .eemts-period-chip,
 .eemts-cal-prog-pill,
-.eemts-sticky-scope-pill,
 .eemts-formula-pill,
 .eemts-wall-label-pill,
 .eemts-wall-counter-pill,
@@ -5596,17 +5520,6 @@ html[data-eemts-theme="dark"] .eemts-gov-star-btn.is-featured {
 	}
 }
 
-/* 2. Single-Line Section Toggle & Action Buttons Across All Screens */
-#btn-sticky-jump-filters {
-	white-space: nowrap !important;
-	flex-shrink: 0 !important;
-	display: inline-flex !important;
-	align-items: center !important;
-	justify-content: center !important;
-	width: auto !important;
-	min-width: max-content !important;
-}
-
 /* 5. Uniform 34px Vertical Height for List/Carousel Switcher & Schedule Toolbar */
 .eemts-view-switcher {
 	height: 34px !important;
@@ -5682,10 +5595,6 @@ html[data-eemts-theme="dark"] .eemts-gov-star-btn.is-featured {
 		padding: 0 8px !important;
 		font-size: var(--ee-fs-xs) !important;
 		gap: 3px !important;
-	}
-	.eemts-sticky-scope-pill {
-		padding: 4px 9px !important;
-		font-size: var(--ee-fs-xs) !important;
 	}
 }
 
@@ -6257,12 +6166,11 @@ html[data-eemts-theme="dark"] .eemts-cal-list-row {
 .eemts-badge-red,
 .eemts-badge-gray,
 .eemts-period-chip,
-.eemts-sticky-scope-pill,
 .eemts-exec-toast-btn {
 	border-radius: var(--ee-pill-radius) !important;
 }
 
-/* 2. Progressive-Disclosure General Filter Button & Spring Drawer (All Devices + Sticky Mobile) */
+/* 2. Progressive-Disclosure General Filter Button & Spring Drawer (All Devices; the row never sticks) */
 
 .eemts-filter-toggle-btn {
 	background: var(--ee-surface);
@@ -6339,19 +6247,6 @@ html[data-eemts-theme="dark"] .eemts-cal-list-row {
 	.eemts-filter-strip {
 		display: flex !important;
 		width: 100%;
-	}
-	.eemts-filter-bar-wrap {
-		position: sticky;
-		top: var(--eemts-topbar-h, 66px);
-		z-index: 1020;
-		background: rgba(255, 255, 255, 0.96);
-		backdrop-filter: blur(10px);
-		-webkit-backdrop-filter: blur(10px);
-		margin-left: -14px;
-		margin-right: -14px;
-		padding: 10px 14px !important;
-		border-bottom: 1px solid var(--ee-border);
-		box-shadow: 0 4px 14px rgba(16, 24, 40, 0.05);
 	}
 	.eemts-filter-scope-tag {
 		display: none;
@@ -6697,7 +6592,7 @@ html[data-eemts-theme="dark"] .eemts-filter-toggle-btn {
 	background: rgba(15, 23, 42, 0.72) !important;
 }
 
-/* Desktop & Tablet (>= 768px): Never sticky; Filters on left, Install App + New Record on right */
+/* The filter row scrolls with the page on every device (6.11.1). Filters on the left, Install App + New Record on the right. */
 @media (min-width: 768px) {
 	.eemts-filter-bar-wrap {
 		position: static !important;
@@ -6707,66 +6602,86 @@ html[data-eemts-theme="dark"] .eemts-filter-toggle-btn {
 		box-shadow: none !important;
 		border: 0 !important;
 	}
-	#eemts-hero-stationary-actions {
+	.eemts-hero-actions {
 		margin-inline-start: auto;
 	}
 }
 
-/* Mobile (< 768px): Same-row compact controls at rest on transparent bg; directional sticky white bar on scroll */
+.eemts-hero-cta-label.is-short {
+	display: none;
+}
+
+/* Mobile (< 768px): one row that fits a 320px screen. Filters shrinks and truncates; the action buttons never
+   shrink, so nothing can overlap. Install App and Reset become icon buttons (their names stay for screen readers). */
 @media (max-width: 767.98px) {
 	.eemts-hero-action-row {
 		flex-wrap: nowrap;
-		gap: 6px;
+		gap: 8px;
 	}
 	.eemts-filter-bar-wrap {
-		flex: 0 1 auto;
+		position: static;
+		flex: 1 1 auto;
 		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		box-shadow: none;
 		background: transparent !important;
 	}
+	.eemts-filter-bar-inner {
+		min-width: 0;
+	}
 	.eemts-filter-toggle-btn {
-		padding: 0 10px;
+		position: relative;
+		min-width: 0;
+		max-width: 100%;
+		overflow: hidden;
+		padding: 0 12px;
 		font-size: var(--ee-fs-sm);
-		height: 36px;
 	}
-	#eemts-hero-stationary-actions {
+	.eemts-filter-toggle-label {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	/* With filters set, the icon and the count say enough: the word stays for screen readers. */
+	.eemts-filter-toggle-btn:has(.eemts-soft-badge) .eemts-filter-toggle-label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+	.eemts-filter-toggle-btn > svg,
+	.eemts-filter-toggle-btn > .eemts-soft-badge {
+		flex-shrink: 0;
+	}
+	.eemts-hero-actions {
 		flex: 0 0 auto;
-		gap: 6px !important;
+		gap: 8px !important;
 	}
-	#eemts-hero-stationary-actions .eemts-hero-cta-btn {
-		padding: 0 10px !important;
-		height: 36px !important;
+	.eemts-hero-actions .eemts-hero-cta-btn {
+		padding: 0 12px !important;
 		font-size: var(--ee-fs-sm) !important;
+		gap: 6px;
 	}
-	.eemts-filter-bar-wrap.is-mobile-stuck {
-		position: fixed;
-		top: var(--eemts-topbar-h, 66px);
-		left: 0;
-		right: 0;
-		z-index: 1025;
-		background: var(--ee-surface) !important;
-		padding: 8px 14px !important;
-		border-bottom: 1px solid var(--ee-border);
-		box-shadow: 0 4px 14px rgba(16, 24, 40, 0.08);
-		transition: transform 0.22s var(--ee-spring, cubic-bezier(0.22, 1, 0.36, 1)), opacity 0.18s ease;
+	.eemts-hero-actions .eemts-hero-install-btn,
+	.eemts-filter-reset-btn {
+		width: 44px;
+		min-height: 44px;
+		padding: 0 !important;
+		justify-content: center;
 	}
-	html[data-eemts-theme="dark"] .eemts-filter-bar-wrap.is-mobile-stuck {
-		background: #131c31 !important;
-		border-bottom-color: transparent;
-	}
-	.eemts-filter-bar-wrap.is-mobile-stuck .eemts-filter-toggle-btn {
-		width: 100%;
-		justify-content: space-between;
-		background: var(--ee-bg);
-	}
-	.eemts-filter-bar-wrap.is-mobile-stuck.is-sticky-visible {
-		transform: translateY(0);
-		opacity: 1;
-		pointer-events: auto;
-	}
-	.eemts-filter-bar-wrap.is-mobile-stuck.is-sticky-hidden {
-		transform: translateY(-115%);
-		opacity: 0;
-		pointer-events: none;
+	.eemts-hero-install-btn .eemts-hero-cta-label,
+	.eemts-filter-reset-btn .eemts-hero-cta-label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
 	}
 	.eemts-filter-drawer.is-open {
 		background: var(--ee-surface);
@@ -7026,6 +6941,24 @@ html[data-eemts-theme="dark"] .eemts-filter-pill-accent {
 @media (max-width: 420px) {
 	.eemts-filter-pill-range {
 		grid-column: 1 / -1;
+	}
+}
+
+/* Small phones: "New Record" shortens to "New" (the full name stays for screen readers) and the chevron goes. */
+@media (max-width: 400px) {
+	.eemts-hero-new-btn .eemts-hero-cta-label.is-long {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+	.eemts-hero-new-btn .eemts-hero-cta-label.is-short {
+		display: inline;
+	}
+	.eemts-filter-toggle-btn .eemts-filter-chevron {
+		display: none;
 	}
 }
 
