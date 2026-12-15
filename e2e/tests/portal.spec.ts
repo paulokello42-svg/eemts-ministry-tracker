@@ -32,7 +32,7 @@ async function signIn(page: Page): Promise<void> {
 
 async function fillWorkshop(page: Page, host: string): Promise<void> {
 	await page.getByRole('button', { name: /New Record/ }).click();
-	await page.getByRole('button', { name: /Add Workshop/ }).click();
+	await page.getByRole('menuitem', { name: /Add Workshop/ }).click();
 	const dialog = page.getByRole('dialog');
 	await expect(dialog).toBeVisible();
 
@@ -86,7 +86,7 @@ test('queues a workshop offline and syncs it when the connection returns', async
 test('signs out and the portal asks for sign-in again', async ({ page }) => {
 	await signIn(page);
 	await page.locator('.eemts-avatar-pill').click();
-	await page.getByRole('button', { name: /Logout/ }).click();
+	await page.getByRole('menuitem', { name: /Logout/ }).click();
 	// Signing out revokes the session on the server, then reloads onto the sign-in screen.
 	const newRecord = page.getByRole('button', { name: /New Record/ });
 	await expect(page.locator('#eemts-auth-screen')).toBeVisible();
