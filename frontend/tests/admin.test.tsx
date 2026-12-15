@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LegacyBridge, LegacyState } from '../src/legacy';
 import { AdminScreen } from '../src/screens/AdminScreen';
-import { addScopeToken, canManageUsers, durationText, levelClass, scopeOptions, scopeTokens, systemLogSummary, userPayload, validateUserForm } from '../src/screens/admin/model';
+import { addScopeToken, auditCsv, canManageUsers, distinctValues, durationText, editValues, filterAudit, filterUsers, lastSignInText, levelClass, scopeOptions, scopeTokens, systemLogSummary, userPayload, validateUserForm } from '../src/screens/admin/model';
 import { __resetLegacyStoreForTests } from '../src/useLegacyState';
 import { makeLegacy, makeUi } from './fakeLegacy';
 
@@ -44,6 +44,38 @@ describe('admin model', () => {
 
 	it('builds the REST payload with trimmed values', () => {
 		expect(userPayload({ fullName: ' Ann ', email: ' ann@ee.org ', roles: ['ND'], scope: ' Kenya ' })).toEqual({ full_name: 'Ann', email: 'ann@ee.org', roles: ['ND'], jurisdiction_scope: 'Kenya' });
+	});
+
+	it('fills the edit form, searches people and describes the last sign-in (6.11.1)', () => {
+		const u = { id: 1, full_name: 'Ann', email: 'ann@ee.org', role: 'National Director, Data Clerk', jurisdiction_scope: 'Kenya, ,Uganda' };
+		expect(editValues(u)).toEqual({ fullName: 'Ann', email: 'ann@ee.org', roles: ['National Director', 'Data Clerk'], scope: 'Kenya, Uganda' });
+		const people = [u, { id: 2, full_name: 'Ben Otieno', email: 'ben@ee.org', role: 'Data Clerk', jurisdiction_scope: 'Kenya' }];
+		expect(filterUsers(people, '').length).toBe(2);
+		expect(filterUsers(people, 'ben clerk').map((p) => p.id)).toEqual([2]);
+		expect(filterUsers(people, 'UGANDA').map((p) => p.id)).toEqual([1]);
+		const now = new Date(2026, 11, 15, 12, 0, 0);
+		expect(lastSignInText(null, now)).toBe('Never');
+		expect(lastSignInText('0000-00-00 00:00:00', now)).toBe('Never');
+		expect(lastSignInText('2026-12-15 08:00:00', now)).toBe('Today');
+		expect(lastSignInText('2026-12-14 23:00:00', now)).toBe('Yesterday');
+		expect(lastSignInText('2026-12-10 08:00:00', now)).toBe('5 days ago');
+		expect(lastSignInText('2026-01-02 08:00:00', now)).toBe('2026-01-02');
+	});
+
+	it('filters the audit log and exports safe CSV (6.11.1)', () => {
+		const logs = [
+			{ logged_at: '2026-12-01 09:00:00', user_name: 'Ann', action_type: 'USER_SAVE', details: 'Granted "Kenya", ok' },
+			{ logged_at: '2026-12-10 09:00:00', user_name: 'Ben', action_type: 'ADMIN_SEND_PIN_RESET', details: '=HYPERLINK("x")' },
+		];
+		expect(distinctValues(logs, 'user_name')).toEqual(['Ann', 'Ben']);
+		expect(filterAudit(logs, { user: 'Ben', action: '', from: '', to: '' }).length).toBe(1);
+		expect(filterAudit(logs, { user: '', action: 'USER_SAVE', from: '', to: '' }).length).toBe(1);
+		expect(filterAudit(logs, { user: '', action: '', from: '2026-12-02', to: '' }).map((l) => l.user_name)).toEqual(['Ben']);
+		expect(filterAudit(logs, { user: '', action: '', from: '', to: '2026-12-01' }).map((l) => l.user_name)).toEqual(['Ann']);
+		const csv = auditCsv(logs).split('\r\n');
+		expect(csv[0]).toBe('Time,User,Action,Details');
+		expect(csv[1]).toBe('2026-12-01 09:00:00,Ann,USER_SAVE,"Granted ""Kenya"", ok"');
+		expect(csv[2]).toBe(`2026-12-10 09:00:00,Ben,ADMIN_SEND_PIN_RESET,"'=HYPERLINK(""x"")"`);
 	});
 
 	it('formats telemetry like the legacy console', () => {
@@ -119,7 +151,7 @@ describe('AdminScreen', () => {
 		setup({ context: { isAdmin: true } });
 		expect(await screen.findByText('grace@ee.org')).toBeTruthy();
 		expect(screen.getByRole('checkbox', { name: 'Data Clerk' })).toBeTruthy();
-		expect(screen.getByText('USER_SAVE')).toBeTruthy();
+		expect(screen.getByText('USER_SAVE', { selector: 'span' })).toBeTruthy();
 		expect(await screen.findByText('Slow /data')).toBeTruthy();
 		expect(screen.getByText('1200 ms')).toBeTruthy();
 		expect(screen.getByText(/Last 24h: 1 Error\(s\)/)).toBeTruthy();
@@ -249,6 +281,101 @@ describe('AdminScreen', () => {
 		expect(api).not.toHaveBeenCalledWith('/admin/users/7', { method: 'DELETE' });
 	});
 
+	it('edits a person: fills the form, keeps the email fixed and saves the update (6.11.1)', async () => {
+		setup({ context: { isAdmin: true } });
+		await screen.findByText('grace@ee.org');
+		fireEvent.click(screen.getByRole('button', { name: 'Edit access for Grace N' }));
+		expect(screen.getByText(/Editing access for/).textContent).toContain('Grace N');
+		expect((screen.getByLabelText('Full Name') as HTMLInputElement).value).toBe('Grace N');
+		const email = screen.getByLabelText('Email Address') as HTMLInputElement;
+		expect(email.value).toBe('grace@ee.org');
+		expect(email.readOnly).toBe(true);
+		expect((screen.getByRole('checkbox', { name: 'National Director' }) as HTMLInputElement).checked).toBe(true);
+		await act(async () => {
+			fireEvent.click(screen.getByRole('button', { name: 'Update Access' }));
+		});
+		expect(api).toHaveBeenCalledWith('/admin/users', { method: 'POST', body: JSON.stringify({ full_name: 'Grace N', email: 'grace@ee.org', roles: ['National Director'], jurisdiction_scope: 'Kenya' }) });
+		expect(screen.queryByText(/Editing access for/)).toBeNull();
+		expect((screen.getByLabelText('Full Name') as HTMLInputElement).value).toBe('');
+	});
+
+	it('cancels an edit and empties the form', async () => {
+		setup({ context: { isAdmin: true } });
+		await screen.findByText('grace@ee.org');
+		fireEvent.click(screen.getByRole('button', { name: 'Edit access for Grace N' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+		expect((screen.getByLabelText('Full Name') as HTMLInputElement).value).toBe('');
+		expect((screen.getByLabelText('Email Address') as HTMLInputElement).readOnly).toBe(false);
+	});
+
+	it('runs account help after confirmation and only offers a 2FA reset when 2FA is on (6.11.1)', async () => {
+		users[0] = { ...users[0], totp_enabled: '0', last_login_at: null };
+		routes['POST /admin/users/\\d+/support'] = () => ({ success: true, message: 'PIN reset link sent.' });
+		setup({ context: { isAdmin: true } });
+		await screen.findByText('grace@ee.org');
+		expect(screen.getByText('Never')).toBeTruthy();
+		fireEvent.click(screen.getByRole('button', { name: 'Edit access for Grace N' }));
+		expect((screen.getByRole('button', { name: 'Reset 2FA' }) as HTMLButtonElement).disabled).toBe(true);
+		await act(async () => {
+			fireEvent.click(screen.getByRole('button', { name: 'Send PIN reset link' }));
+		});
+		expect(ui.confirmDialog).toHaveBeenCalledWith('Send PIN reset link', 'Email Grace N a link to choose a new PIN?', 'Send', false);
+		expect(api).toHaveBeenCalledWith('/admin/users/7/support', { method: 'POST', body: JSON.stringify({ action: 'reset_pin' }) });
+		await waitFor(() => expect(ui.toast).toHaveBeenCalledWith('PIN reset link sent.', 'success'));
+	});
+
+	it('searches and sorts the people table', async () => {
+		users = [
+			{ id: 7, full_name: 'Grace N', email: 'grace@ee.org', role: 'National Director', jurisdiction_scope: 'Kenya' },
+			{ id: 9, full_name: 'Abel K', email: 'abel@ee.org', role: 'Data Clerk', jurisdiction_scope: 'Uganda' },
+		];
+		setup({ context: { isAdmin: true } });
+		await screen.findByText('grace@ee.org');
+		const table = screen.getByText('grace@ee.org').closest('table')!;
+		fireEvent.click(within(table).getByRole('button', { name: 'Name' }));
+		const names = () => within(table).getAllByRole('row').slice(1).map((r) => r.querySelector('strong')?.textContent);
+		expect(names()).toEqual(['Abel K', 'Grace N']);
+		fireEvent.change(screen.getByLabelText('Search people'), { target: { value: 'uganda' } });
+		await waitFor(() => expect(names()).toEqual(['Abel K']));
+		expect(screen.getByText('1 of 2')).toBeTruthy();
+	});
+
+	it('filters the audit log by person and exports what is shown', async () => {
+		routes['GET /admin/audit-logs'] = () => ({
+			logs: [
+				{ id: 1, logged_at: '2026-06-15 09:00', user_name: 'Admin', action_type: 'USER_SAVE', details: 'Granted access' },
+				{ id: 2, logged_at: '2026-06-16 09:00', user_name: 'Grace N', action_type: 'USER_REVOKE', details: 'Revoked' },
+			],
+		});
+		const created: Blob[] = [];
+		const origCreate = URL.createObjectURL;
+		const origRevoke = URL.revokeObjectURL;
+		URL.createObjectURL = vi.fn((b: Blob) => {
+			created.push(b);
+			return 'blob:x';
+		}) as typeof URL.createObjectURL;
+		URL.revokeObjectURL = vi.fn();
+		const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+		try {
+			setup({ context: { isAdmin: true } });
+			await screen.findByText('USER_REVOKE', { selector: 'span' });
+			fireEvent.change(screen.getByLabelText('Person'), { target: { value: 'Grace N' } });
+			expect(screen.queryByText('USER_SAVE', { selector: 'span' })).toBeNull();
+			expect(screen.getByText('1 of 2 events')).toBeTruthy();
+			fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+			expect(click).toHaveBeenCalled();
+			const text = await created[0]!.text();
+			expect(text).toContain('USER_REVOKE');
+			expect(text).not.toContain('USER_SAVE');
+			fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+			expect(screen.getByText('USER_SAVE', { selector: 'span' })).toBeTruthy();
+		} finally {
+			URL.createObjectURL = origCreate;
+			URL.revokeObjectURL = origRevoke;
+			click.mockRestore();
+		}
+	});
+
 	it('shows a load error in the table instead of failing the screen', async () => {
 		routes['GET /admin/users'] = () => {
 			throw new Error('Forbidden');
@@ -256,6 +383,6 @@ describe('AdminScreen', () => {
 		setup({ context: { isAdmin: true } });
 		const table = (await screen.findByText('Forbidden')).closest('table')!;
 		expect(within(table).getByRole('columnheader', { name: 'Name' })).toBeTruthy();
-		expect(screen.getByText('USER_SAVE')).toBeTruthy();
+		expect(screen.getByText('USER_SAVE', { selector: 'span' })).toBeTruthy();
 	});
 });

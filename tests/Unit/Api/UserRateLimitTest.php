@@ -40,6 +40,7 @@ final class UserRateLimitTest extends TestCase {
 			'drive sync'       => [ 'POST', '/eemts/v1/stories/implementation/IM-7/sync-drive', 'drive_sync' ],
 			'drive sync all'   => [ 'POST', '/eemts/v1/stories/sync-all-drive', 'drive_all' ],
 			'bug report'       => [ 'POST', '/eemts/v1/support/bug-report', 'bug_report' ],
+			'user support'     => [ 'POST', '/eemts/v1/admin/users/12/support', 'user_support' ],
 			'generic write'    => [ 'DELETE', '/eemts/v1/records/5', 'write' ],
 			'generic put'      => [ 'PUT', '/eemts/v1/workshops/9', 'write' ],
 			'read'             => [ 'GET', '/eemts/v1/data', '' ],

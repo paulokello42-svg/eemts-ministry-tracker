@@ -135,6 +135,7 @@ class RestRoutes {
 		'drive_all'   => [ 'POST', '#^/eemts/v1/stories/sync-all-drive$#', 3, 3600 ],
 		'story_comment' => [ 'POST', '#^/eemts/v1/stories/(\d+/comments|comments/\d+/(resolve|edit|delete))$#', 60, 3600 ],
 		'bug_report'  => [ 'POST', '#^/eemts/v1/support/bug-report$#', 10, 3600 ],
+		'user_support' => [ 'POST', '#^/eemts/v1/admin/users/\d+/support$#', 20, 3600 ],
 		'write'       => [ 'WRITE', '#^/eemts/v1/(?!telemetry/|logs/client$|auth/heartbeat$)#', 300, 300 ],
 	];
 
@@ -695,6 +696,12 @@ class RestRoutes {
 		register_rest_route( $ns, '/admin/users/(?P<id>\d+)', [
 			'methods'             => 'DELETE',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_delete_user' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_user_manager' ],
+		] );
+
+		register_rest_route( $ns, '/admin/users/(?P<id>\d+)/support', [
+			'methods'             => 'POST',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_user_support' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_user_manager' ],
 		] );
 
@@ -4041,7 +4048,7 @@ class RestRoutes {
 	public static function handle_list_users( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
 		$ctx  = self::current_context();
-		$rows = $wpdb->get_results( "SELECT id, full_name, email, role, jurisdiction_scope, program_ids, is_comms, is_active FROM {$wpdb->prefix}eemts_users WHERE is_active = 1 ORDER BY id DESC" );
+		$rows = $wpdb->get_results( "SELECT id, full_name, email, role, jurisdiction_scope, program_ids, is_comms, is_active, last_login_at, totp_enabled FROM {$wpdb->prefix}eemts_users WHERE is_active = 1 ORDER BY id DESC" );
 
 		if ( empty( $ctx['isAdmin'] ) ) {
 			$allowed = self::manageable_scope_names( $ctx );
@@ -4117,6 +4124,66 @@ class RestRoutes {
 
 		UserManager::deactivate_user( $id, $ctx );
 		return self::handle_list_users( $request );
+	}
+
+	/**
+	 * Per-user support from the portal Admin tab (6.11.1): resend the welcome email with a new
+	 * setup link, send a PIN reset link, or reset Authenticator 2FA. The same jurisdiction ceiling
+	 * as revoking applies, and every action is written to the audit log.
+	 */
+	public static function handle_user_support( \WP_REST_Request $request ): \WP_REST_Response {
+		global $wpdb;
+		$ctx    = self::current_context();
+		$id     = (int) $request->get_param( 'id' );
+		$params = $request->get_json_params() ?: $request->get_params();
+		$action = is_array( $params ) ? sanitize_key( (string) ( $params['action'] ?? '' ) ) : '';
+		if ( ! in_array( $action, [ 'resend_welcome', 'reset_pin', 'reset_2fa' ], true ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Unknown support action.' ], 400 );
+		}
+
+		$target = $wpdb->get_row( $wpdb->prepare( "SELECT id, email, full_name, role, jurisdiction_scope FROM {$wpdb->prefix}eemts_users WHERE id = %d AND is_active = 1", $id ) );
+		if ( ! $target ) {
+			return new \WP_REST_Response( [ 'error' => 'User not found.' ], 404 );
+		}
+		if ( empty( $ctx['isAdmin'] ) ) {
+			$err = self::existing_user_within_ceiling( $target, $ctx );
+			if ( null !== $err ) {
+				return new \WP_REST_Response( [ 'error' => $err ], 403 );
+			}
+		}
+
+		$email = (string) $target->email;
+		$who   = "{$email} ({$target->full_name})";
+		if ( 'reset_2fa' === $action ) {
+			$res = UserManager::admin_reset_user_totp( $id, $ctx );
+			if ( isset( $res['error'] ) ) {
+				return new \WP_REST_Response( [ 'error' => (string) $res['error'] ], 400 );
+			}
+			return new \WP_REST_Response( [ 'success' => true, 'message' => 'Authenticator 2FA was reset. They can set it up again at their next sign-in.' ], 200 );
+		}
+
+		if ( 'reset_pin' === $action ) {
+			$res = SessionManager::send_pin_reset_link( $email, true );
+			if ( empty( $res['success'] ) ) {
+				return new \WP_REST_Response( [ 'error' => (string) ( $res['error'] ?? 'Could not send the PIN reset link.' ) ], 400 );
+			}
+			RbacGuard::log_audit( (string) ( $ctx['email'] ?? '' ), (string) ( $ctx['name'] ?? '' ), (string) ( $ctx['role'] ?? '' ), 'ADMIN_SEND_PIN_RESET', "Sent a PIN reset link to {$who}." );
+			return new \WP_REST_Response( [ 'success' => true, 'message' => (string) ( $res['message'] ?? 'PIN reset link sent.' ) ], 200 );
+		}
+
+		$tctx      = RbacGuard::build_context_for_email( $email );
+		$scope_lbl = ! empty( $tctx['userNation'] )
+			? (string) $tctx['userNation']
+			: ( ! empty( $tctx['authRegions'] ) ? (string) $tctx['authRegions'][0] : ( ! empty( $tctx['authContinents'] ) ? (string) $tctx['authContinents'][0] : 'Global' ) );
+		$cont_lbl  = ! empty( $tctx['authContinents'] ) ? (string) $tctx['authContinents'][0] : 'Global';
+		$setup_url = SessionManager::issue_first_time_setup_link( $email );
+		$tpl       = EmailTemplate::build_welcome_email( (string) $target->full_name, (string) $target->role, $scope_lbl, $cont_lbl, $setup_url );
+		$res       = SmtpMailer::send( $email, $tpl['subject'], $tpl['html'], false, 'welcome', $tpl['text'] );
+		if ( empty( $res['sent'] ) ) {
+			return new \WP_REST_Response( [ 'error' => (string) ( $res['error'] ?? 'Could not send the welcome email.' ) ], 400 );
+		}
+		RbacGuard::log_audit( (string) ( $ctx['email'] ?? '' ), (string) ( $ctx['name'] ?? '' ), (string) ( $ctx['role'] ?? '' ), 'ADMIN_RESEND_WELCOME', "Resent the welcome email with a new setup link to {$who}." );
+		return new \WP_REST_Response( [ 'success' => true, 'message' => 'Welcome email with a new setup link sent.' ], 200 );
 	}
 
 	public static function handle_list_roles( \WP_REST_Request $request ): \WP_REST_Response {

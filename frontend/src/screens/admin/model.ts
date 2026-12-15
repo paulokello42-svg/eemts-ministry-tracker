@@ -10,6 +10,9 @@ export interface AdminUser {
 	email: string;
 	role: string;
 	jurisdiction_scope: string;
+	/** Last successful sign-in (MySQL datetime, site time), or null if never (6.11.1). */
+	last_login_at?: string | null;
+	totp_enabled?: number | string | boolean | null;
 }
 
 export interface AdminRole {
@@ -167,4 +170,100 @@ export function levelClass(level: string): string {
 export function durationText(ms: unknown): string {
 	const n = Number(ms);
 	return n > 0 ? `${n} ms` : '—';
+}
+
+// ---- Users table (6.11.1): search, edit, support actions, last sign-in ----
+
+/** The form values for editing an existing person (roles are stored comma-joined). */
+export function editValues(u: AdminUser): UserFormValues {
+	return {
+		fullName: String(u.full_name ?? ''),
+		email: String(u.email ?? ''),
+		roles: String(u.role ?? '')
+			.split(',')
+			.map((r) => r.trim())
+			.filter(Boolean),
+		scope: scopeTokens(String(u.jurisdiction_scope ?? '')).join(', '),
+	};
+}
+
+/** Users whose name, email, role or scope contains every word typed (case-insensitive). */
+export function filterUsers(users: readonly AdminUser[], query: string): AdminUser[] {
+	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+	if (!words.length) return [...users];
+	return users.filter((u) => {
+		const hay = `${u.full_name} ${u.email} ${u.role} ${u.jurisdiction_scope}`.toLowerCase();
+		return words.every((w) => hay.includes(w));
+	});
+}
+
+export function hasTwoFactor(u: AdminUser): boolean {
+	const v = u.totp_enabled;
+	return v === true || v === 1 || v === '1';
+}
+
+/** "Never", "Today", "Yesterday", "5 days ago", or the date for anything older than 30 days. */
+export function lastSignInText(at: string | null | undefined, now: Date = new Date()): string {
+	const raw = String(at ?? '').trim();
+	const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
+	if (!m || raw.startsWith('0000')) return 'Never';
+	const then = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+	const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+	const days = Math.round((today - then) / 86_400_000);
+	if (days <= 0) return 'Today';
+	if (days === 1) return 'Yesterday';
+	if (days <= 30) return `${days} days ago`;
+	return `${m[1]}-${m[2]}-${m[3]}`;
+}
+
+export type SupportAction = 'resend_welcome' | 'reset_pin' | 'reset_2fa';
+
+export const SUPPORT_ACTIONS: ReadonlyArray<{ id: SupportAction; label: string; confirm: string; button: string }> = [
+	{ id: 'resend_welcome', label: 'Resend welcome email', confirm: 'Send {name} a new welcome email with a fresh setup link?', button: 'Send' },
+	{ id: 'reset_pin', label: 'Send PIN reset link', confirm: 'Email {name} a link to choose a new PIN?', button: 'Send' },
+	{ id: 'reset_2fa', label: 'Reset 2FA', confirm: 'Turn off Authenticator 2FA for {name}? They can set it up again at their next sign-in.', button: 'Reset 2FA' },
+];
+
+// ---- Audit log (6.11.1): filters and CSV export over the loaded entries ----
+
+export interface AuditFilter {
+	user: string;
+	action: string;
+	/** YYYY-MM-DD, inclusive; '' = open. Compared as strings (CLAUDE.md §9 rule 7). */
+	from: string;
+	to: string;
+}
+
+export const EMPTY_AUDIT_FILTER: AuditFilter = { user: '', action: '', from: '', to: '' };
+
+export function auditFilterActive(f: AuditFilter): boolean {
+	return Boolean(f.user || f.action || f.from || f.to);
+}
+
+export function filterAudit(logs: readonly AuditLog[], f: AuditFilter): AuditLog[] {
+	return logs.filter((l) => {
+		const day = String(l.logged_at ?? '').slice(0, 10);
+		if (f.user && l.user_name !== f.user) return false;
+		if (f.action && l.action_type !== f.action) return false;
+		if (f.from && day < f.from) return false;
+		if (f.to && day > f.to) return false;
+		return true;
+	});
+}
+
+/** The distinct non-empty values of one column, sorted. */
+export function distinctValues(logs: readonly AuditLog[], key: 'user_name' | 'action_type'): string[] {
+	return [...new Set(logs.map((l) => String(l[key] ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+}
+
+function csvCell(v: unknown): string {
+	let s = String(v ?? '');
+	// Spreadsheet formula injection: a cell starting with = + - @ (or a tab / CR) is read as text.
+	if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+	return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+export function auditCsv(logs: readonly AuditLog[]): string {
+	const rows = [['Time', 'User', 'Action', 'Details'], ...logs.map((l) => [l.logged_at, l.user_name, l.action_type, l.details])];
+	return rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }

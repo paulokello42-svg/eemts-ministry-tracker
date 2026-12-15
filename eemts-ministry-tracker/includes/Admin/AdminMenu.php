@@ -82,6 +82,66 @@ class AdminMenu {
 		}
 	}
 
+	/**
+	 * Lucide 0.469.0 glyphs used in WP Admin, inlined (6.11.1) so admin pages no longer load the icon
+	 * library from unpkg at runtime. Same markup lucide.createIcons() produced. ISC licence (lucide.dev).
+	 */
+	private const ICONS = [
+		'activity' => '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+		'alert-circle' => '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
+		'alert-triangle' => '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+		'arrow-up-right' => '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',
+		'award' => '<path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/><circle cx="12" cy="8" r="6"/>',
+		'bar-chart-3' => '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+		'book-open' => '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+		'chevron-left' => '<path d="m15 18-6-6 6-6"/>',
+		'chevron-right' => '<path d="m9 18 6-6-6-6"/>',
+		'clock' => '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+		'cloud-upload' => '<path d="M12 13v8"/><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="m8 17 4-4 4 4"/>',
+		'cpu' => '<rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>',
+		'database' => '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
+		'database-zap' => '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 15 21.84"/><path d="M21 5V8"/><path d="M21 12L18 17H22L19 22"/><path d="M3 12A9 3 0 0 0 14.59 14.87"/>',
+		'download' => '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+		'file-spreadsheet' => '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/>',
+		'folder-check' => '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="m9 13 2 2 4-4"/>',
+		'gauge' => '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+		'globe' => '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+		'hard-drive' => '<line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/>',
+		'image' => '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+		'key-round' => '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
+		'languages' => '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
+		'layout-dashboard' => '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
+		'link' => '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+		'lock' => '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+		'mail' => '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+		'mail-check' => '<path d="M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="m16 19 2 2 4-4"/>',
+		'mouse-pointer-click' => '<path d="M14 4.1 12 6"/><path d="m5.1 8-2.9-.8"/><path d="m6 12-1.9 2"/><path d="M7.2 2.2 8 5.1"/><path d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"/>',
+		'package' => '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/>',
+		'palette' => '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+		'refresh-cw' => '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+		'send' => '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
+		'server' => '<rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>',
+		'shield-check' => '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+		'smartphone' => '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+		'sparkles' => '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>',
+		'terminal' => '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+		'user-check' => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/>',
+		'users' => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+		'wrench' => '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+	];
+
+	/** Prints an inline Lucide icon (see icon()). */
+	private static function the_icon( string $name, string $class = '' ): void {
+		echo self::icon( $name, $class ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static markup from self::ICONS; the class attribute is escaped in icon().
+	}
+	/** An inline Lucide icon; an unknown name renders nothing. Internal names only, never user input. */
+	private static function icon( string $name, string $class = '' ): string {
+		if ( ! isset( self::ICONS[ $name ] ) ) {
+			return '';
+		}
+		return '<svg class="' . esc_attr( trim( 'lucide lucide-' . $name . ' ' . $class ) ) . '" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . self::ICONS[ $name ] . '</svg>';
+	}
+
 	public static function enqueue_admin_assets( string $hook ): void {
 		if ( strpos( $hook, 'eemts-dashboard' ) === false ) {
 			return;
@@ -90,7 +150,6 @@ class AdminMenu {
 		wp_enqueue_style( 'eemts-admin-inter', 'https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&display=swap', [], EEMTS_VERSION );
 		wp_enqueue_style( 'eemts-admin-css', EEMTS_PLUGIN_URL . 'assets/css/eemts-admin.min.css', [ 'eemts-admin-inter' ], EEMTS_VERSION );
 		// Version is pinned in the URL; null keeps WordPress from appending ?ver= so the SRI hash always matches.
-		wp_enqueue_script( 'eemts-lucide', 'https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js', [], null, true );
 		wp_enqueue_script( 'eemts-admin-chartjs', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', [], null, true );
 	}
 
@@ -100,7 +159,6 @@ class AdminMenu {
 	 */
 	public static function add_cdn_sri_attributes( string $tag, string $handle ): string {
 		$sri = [
-			'eemts-lucide'         => 'sha384-hJnF5AwidE18GSWTAGHv3ByzzvfNZ1Tcx5y1UUV3WkauuMCEzBJBMSwSt/PUPXnM',
 			'eemts-admin-chartjs'  => 'sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4',
 		];
 		if ( ! isset( $sri[ $handle ] ) || false !== strpos( $tag, 'integrity=' ) ) {
@@ -131,17 +189,19 @@ class AdminMenu {
 			26
 		);
 
+		// Same order as the five groups of the in-page navigation (6.11.1): Setup, People, Operations,
+		// Communications, System.
 		$sub_pages = [
 			'overview'    => 'Admin Dashboard',
 			'branding'    => 'Branding & Logos',
 			'programs'    => 'Programs & Materials',
-			'geography'   => '4-Tier Geography',
+			'geography'   => 'Geography',
 			'users'       => 'Roles & Users',
 			'inventory'   => 'Program Stock',
 			'importer'    => 'Data Importer',
 			'mail'        => 'SMTP Auth',
 			'templates'   => 'Email Templates',
-			'translation' => 'LLM Translation',
+			'translation' => 'Translation',
 			'backup'      => 'Cloud Backup',
 			'analytics'   => 'System Analytics',
 			'diagnostics' => 'System Health',
@@ -250,23 +310,25 @@ class AdminMenu {
 			'Overview' => [
 				[ 'slug' => 'overview',    'label' => 'Admin Dashboard',      'icon' => 'layout-dashboard' ],
 			],
-			'Portal Setup' => [
+			'Setup' => [
 				[ 'slug' => 'branding',    'label' => 'Branding & Logos',     'icon' => 'palette' ],
 				[ 'slug' => 'programs',    'label' => 'Programs & Materials', 'icon' => 'book-open' ],
-				[ 'slug' => 'geography',   'label' => '4-Tier Geography',     'icon' => 'globe' ],
+				[ 'slug' => 'geography',   'label' => 'Geography',            'icon' => 'globe' ],
 			],
-			'Access & Operations' => [
+			'People' => [
 				[ 'slug' => 'users',       'label' => 'Roles & Users',        'icon' => 'users' ],
+			],
+			'Operations' => [
 				[ 'slug' => 'inventory',   'label' => 'Program Stock',        'icon' => 'package' ],
 				[ 'slug' => 'importer',    'label' => 'Data Importer',        'icon' => 'file-spreadsheet' ],
 			],
-			'Communication & AI' => [
+			'Communications' => [
 				[ 'slug' => 'mail',        'label' => 'SMTP Auth',            'icon' => 'server' ],
 				[ 'slug' => 'templates',   'label' => 'Email Templates',      'icon' => 'mail-check' ],
-				[ 'slug' => 'translation', 'label' => 'LLM Translation',      'icon' => 'languages' ],
-				[ 'slug' => 'backup',      'label' => 'Cloud Backup',         'icon' => 'cloud-upload' ],
+				[ 'slug' => 'translation', 'label' => 'Translation',          'icon' => 'languages' ],
 			],
-			'Monitoring' => [
+			'System' => [
+				[ 'slug' => 'backup',      'label' => 'Cloud Backup',         'icon' => 'cloud-upload' ],
 				[ 'slug' => 'analytics',   'label' => 'System Analytics',     'icon' => 'bar-chart-3' ],
 				[ 'slug' => 'diagnostics', 'label' => 'System Health',        'icon' => 'activity' ],
 				[ 'slug' => 'logs',        'label' => 'System Logs',          'icon' => 'terminal', 'badge' => (int) ( $log_stats['errors24h'] ?? 0 ) ],
@@ -304,13 +366,13 @@ class AdminMenu {
 
 				<div class="eemts-adm-top-actions">
 					<a class="eemts-adm-btn eemts-adm-btn-outline" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=mail' ) ); ?>">
-						<i data-lucide="mail" class="eemts-adm-icon-xs"></i>
+						<?php self::the_icon( 'mail', 'eemts-adm-icon-xs' ); ?>
 						<span><?php echo $smtp_ready ? 'SMTP Active' : 'Configure SMTP'; ?></span>
 					</a>
 					<?php if ( $portal_url ) : ?>
 						<a class="eemts-adm-btn eemts-adm-btn-primary" href="<?php echo esc_url( $portal_url ); ?>" target="_blank" rel="noopener noreferrer">
 							<span>Launch EEMTS Portal</span>
-							<i data-lucide="arrow-up-right" class="eemts-adm-icon-xs"></i>
+							<?php self::the_icon( 'arrow-up-right', 'eemts-adm-icon-xs' ); ?>
 						</a>
 					<?php else : ?>
 						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0;">
@@ -336,7 +398,7 @@ class AdminMenu {
 							?>
 								<a href="<?php echo esc_url( $url ); ?>" class="eemts-adm-nav-link <?php echo $is_cur ? 'is-active' : ''; ?>">
 									<span class="eemts-adm-nav-link-left">
-										<i data-lucide="<?php echo esc_attr( $item['icon'] ); ?>" class="eemts-adm-icon-sm"></i>
+										<?php self::the_icon( (string) $item['icon'], 'eemts-adm-icon-sm' ); ?>
 										<span><?php echo esc_html( $item['label'] ); ?></span>
 									</span>
 									<?php if ( ! empty( $item['badge'] ) ) : ?>
@@ -441,22 +503,22 @@ class AdminMenu {
 
 						<div class="eemts-adm-grid-4" style="margin-bottom:20px;">
 							<a class="eemts-adm-kpi" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=users' ) ); ?>">
-								<div class="eemts-adm-kpi-top"><i data-lucide="users" class="eemts-adm-icon-md"></i><span class="eemts-adm-pill eemts-adm-pill-blue"><?php echo esc_html( count( $roles ) . ' Roles' ); ?></span></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'users', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill eemts-adm-pill-blue"><?php echo esc_html( count( $roles ) . ' Roles' ); ?></span></div>
 								<div class="eemts-adm-kpi-val"><?php echo esc_html( number_format_i18n( count( (array) $users ) ) ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Authorized Leaders</div>
 							</a>
 							<a class="eemts-adm-kpi" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=programs' ) ); ?>">
-								<div class="eemts-adm-kpi-top"><i data-lucide="book-open" class="eemts-adm-icon-md"></i><span class="eemts-adm-pill eemts-adm-pill-ok">Active</span></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'book-open', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill eemts-adm-pill-ok">Active</span></div>
 								<div class="eemts-adm-kpi-val"><?php echo esc_html( (string) $active_progs ); ?></div>
 								<div class="eemts-adm-kpi-lbl">EE Training Programs</div>
 							</a>
 							<a class="eemts-adm-kpi" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=geography' ) ); ?>">
-								<div class="eemts-adm-kpi-top"><i data-lucide="globe" class="eemts-adm-icon-md"></i><span class="eemts-adm-pill eemts-adm-pill-neutral"><?php echo esc_html( count( $flat_regions ) . ' Regions' ); ?></span></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'globe', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill eemts-adm-pill-neutral"><?php echo esc_html( count( $flat_regions ) . ' Regions' ); ?></span></div>
 								<div class="eemts-adm-kpi-val"><?php echo esc_html( (string) count( $flat_nations ) ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Configured Nations</div>
 							</a>
 							<a class="eemts-adm-kpi" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=logs' ) ); ?>">
-								<div class="eemts-adm-kpi-top"><i data-lucide="activity" class="eemts-adm-icon-md"></i><span class="eemts-adm-pill <?php echo (int) $log_stats['errors24h'] > 0 ? 'eemts-adm-pill-err' : 'eemts-adm-pill-ok'; ?>"><?php echo (int) $log_stats['errors24h'] > 0 ? esc_html( $log_stats['errors24h'] . ' Errors' ) : 'Healthy'; ?></span></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'activity', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill <?php echo (int) $log_stats['errors24h'] > 0 ? 'eemts-adm-pill-err' : 'eemts-adm-pill-ok'; ?>"><?php echo (int) $log_stats['errors24h'] > 0 ? esc_html( $log_stats['errors24h'] . ' Errors' ) : 'Healthy'; ?></span></div>
 								<div class="eemts-adm-kpi-val"><?php echo esc_html( ( $log_stats['avgMs24h'] ?? 0 ) . ' ms' ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Avg EEMTS API Speed (24h)</div>
 							</a>
@@ -475,70 +537,70 @@ class AdminMenu {
 										<h4 class="eemts-adm-qtile-title">SMTP Auth &amp; Transport</h4>
 										<p class="eemts-adm-qtile-sub"><?php echo $smtp_ready ? 'Authenticated SMTP active (' . esc_html( (string) $mail_cfg['host'] ) . '). Run socket &amp; delivery probes.' : 'Configure authenticated SMTP so Welcome Setup &amp; system emails land in Primary inbox.'; ?></p>
 									</div>
-									<span class="eemts-adm-arrow-circle"><i data-lucide="arrow-up-right" class="eemts-adm-icon-xs"></i></span>
+									<span class="eemts-adm-arrow-circle"><?php self::the_icon( 'arrow-up-right', 'eemts-adm-icon-xs' ); ?></span>
 								</a>
 								<a class="eemts-adm-qtile" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=templates' ) ); ?>">
 									<div>
 										<h4 class="eemts-adm-qtile-title">Email Templates (10)</h4>
 										<p class="eemts-adm-qtile-sub">Customize Welcome Setup, PIN Reset, Logistics, Governance &amp; Digest emails with Light/Dark preview.</p>
 									</div>
-									<span class="eemts-adm-arrow-circle"><i data-lucide="arrow-up-right" class="eemts-adm-icon-xs"></i></span>
+									<span class="eemts-adm-arrow-circle"><?php self::the_icon( 'arrow-up-right', 'eemts-adm-icon-xs' ); ?></span>
 								</a>
 								<a class="eemts-adm-qtile" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=backup' ) ); ?>">
 									<div>
 										<h4 class="eemts-adm-qtile-title">Cloud Backup &amp; Drive</h4>
 										<p class="eemts-adm-qtile-sub">Connect &amp; deduplicate your active Google Drive story archive for zero-duplicate mirroring.</p>
 									</div>
-									<span class="eemts-adm-arrow-circle"><i data-lucide="arrow-up-right" class="eemts-adm-icon-xs"></i></span>
+									<span class="eemts-adm-arrow-circle"><?php self::the_icon( 'arrow-up-right', 'eemts-adm-icon-xs' ); ?></span>
 								</a>
 								<a class="eemts-adm-qtile" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=branding' ) ); ?>">
 									<div>
 										<h4 class="eemts-adm-qtile-title">Branding &amp; Logos</h4>
 										<p class="eemts-adm-qtile-sub">Upload your ministry color logo, navbar logo, and browser favicon.</p>
 									</div>
-									<span class="eemts-adm-arrow-circle"><i data-lucide="arrow-up-right" class="eemts-adm-icon-xs"></i></span>
+									<span class="eemts-adm-arrow-circle"><?php self::the_icon( 'arrow-up-right', 'eemts-adm-icon-xs' ); ?></span>
 								</a>
 								<a class="eemts-adm-qtile" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=geography' ) ); ?>">
 									<div>
 										<h4 class="eemts-adm-qtile-title">4-Tier Geography</h4>
 										<p class="eemts-adm-qtile-sub">Organize Continents, Regions, and World Nations with National Directors.</p>
 									</div>
-									<span class="eemts-adm-arrow-circle"><i data-lucide="arrow-up-right" class="eemts-adm-icon-xs"></i></span>
+									<span class="eemts-adm-arrow-circle"><?php self::the_icon( 'arrow-up-right', 'eemts-adm-icon-xs' ); ?></span>
 								</a>
 								<a class="eemts-adm-qtile" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=users' ) ); ?>">
 									<div>
 										<h4 class="eemts-adm-qtile-title">Roles &amp; Multi-Role Access</h4>
 										<p class="eemts-adm-qtile-sub">Grant multi-role access across nations, regions, continents, and programs.</p>
 									</div>
-									<span class="eemts-adm-arrow-circle"><i data-lucide="arrow-up-right" class="eemts-adm-icon-xs"></i></span>
+									<span class="eemts-adm-arrow-circle"><?php self::the_icon( 'arrow-up-right', 'eemts-adm-icon-xs' ); ?></span>
 								</a>
 								<a class="eemts-adm-qtile" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=inventory' ) ); ?>">
 									<div>
 										<h4 class="eemts-adm-qtile-title">Program Stock &amp; Restocks</h4>
 										<p class="eemts-adm-qtile-sub">Audit national book balances and process Hope for Kids restock requests.</p>
 									</div>
-									<span class="eemts-adm-arrow-circle"><i data-lucide="arrow-up-right" class="eemts-adm-icon-xs"></i></span>
+									<span class="eemts-adm-arrow-circle"><?php self::the_icon( 'arrow-up-right', 'eemts-adm-icon-xs' ); ?></span>
 								</a>
 								<a class="eemts-adm-qtile" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=translation' ) ); ?>">
 									<div>
 										<h4 class="eemts-adm-qtile-title">LLM Translation &amp; Glossary</h4>
 										<p class="eemts-adm-qtile-sub">Configure Gemini Free Tier / Ollama and protect EE ministry terms.</p>
 									</div>
-									<span class="eemts-adm-arrow-circle"><i data-lucide="arrow-up-right" class="eemts-adm-icon-xs"></i></span>
+									<span class="eemts-adm-arrow-circle"><?php self::the_icon( 'arrow-up-right', 'eemts-adm-icon-xs' ); ?></span>
 								</a>
 								<a class="eemts-adm-qtile" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=analytics' ) ); ?>">
 									<div>
 										<h4 class="eemts-adm-qtile-title">System Analytics</h4>
 										<p class="eemts-adm-qtile-sub">Track active leaders, geo-location access, device/OS/browser mix, and PWA installs.</p>
 									</div>
-									<span class="eemts-adm-arrow-circle"><i data-lucide="arrow-up-right" class="eemts-adm-icon-xs"></i></span>
+									<span class="eemts-adm-arrow-circle"><?php self::the_icon( 'arrow-up-right', 'eemts-adm-icon-xs' ); ?></span>
 								</a>
 								<a class="eemts-adm-qtile" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=diagnostics' ) ); ?>">
 									<div>
 										<h4 class="eemts-adm-qtile-title">System Health</h4>
 										<p class="eemts-adm-qtile-sub">Verify all 28 MySQL tables, Portal page, OpenSSL, and Fileinfo security.</p>
 									</div>
-									<span class="eemts-adm-arrow-circle"><i data-lucide="arrow-up-right" class="eemts-adm-icon-xs"></i></span>
+									<span class="eemts-adm-arrow-circle"><?php self::the_icon( 'arrow-up-right', 'eemts-adm-icon-xs' ); ?></span>
 								</a>
 							</div>
 						</div>
@@ -593,7 +655,7 @@ class AdminMenu {
 									<input type="hidden" name="sa_days" value="<?php echo esc_attr( (string) $sa_days ); ?>">
 									<?php wp_nonce_field( 'eemts_recompute_geo_nonce' ); ?>
 									<button type="submit" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm" title="Resolve any unmapped geo-location entries from browser timezones and leader profiles">
-										<i data-lucide="globe" class="eemts-adm-icon-xs"></i>
+										<?php self::the_icon( 'globe', 'eemts-adm-icon-xs' ); ?>
 										<span>Re-Resolve Geo</span>
 									</button>
 								</form>
@@ -602,7 +664,7 @@ class AdminMenu {
 									<input type="hidden" name="sa_days" value="<?php echo esc_attr( (string) $sa_days ); ?>">
 									<?php wp_nonce_field( 'eemts_export_analytics_nonce' ); ?>
 									<button type="submit" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm">
-										<i data-lucide="download" class="eemts-adm-icon-xs"></i>
+										<?php self::the_icon( 'download', 'eemts-adm-icon-xs' ); ?>
 										<span>Export CSV</span>
 									</button>
 								</form>
@@ -619,22 +681,22 @@ class AdminMenu {
 						<!-- 4 EXECUTIVE ANALYTICS KPIs -->
 						<div class="eemts-adm-grid-4" style="margin-bottom:20px;">
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="users" class="eemts-adm-icon-md"></i><span class="eemts-adm-pill eemts-adm-pill-blue"><?php echo esc_html( $sa_days . 'd Window' ); ?></span></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'users', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill eemts-adm-pill-blue"><?php echo esc_html( $sa_days . 'd Window' ); ?></span></div>
 								<div class="eemts-adm-kpi-val eemts-adm-num"><?php echo esc_html( number_format_i18n( (int) $sa['uniqueUsers'] ) ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Active Leaders</div>
 							</div>
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="globe" class="eemts-adm-icon-md"></i><span class="eemts-adm-pill eemts-adm-pill-ok">Geo Active</span></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'globe', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill eemts-adm-pill-ok">Geo Active</span></div>
 								<div class="eemts-adm-kpi-val eemts-adm-num"><?php echo esc_html( number_format_i18n( $active_countries_cnt ) ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Countries Reached</div>
 							</div>
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="mouse-pointer-click" class="eemts-adm-icon-md"></i><span class="eemts-adm-pill eemts-adm-pill-neutral eemts-adm-num"><?php echo esc_html( $avg_actions_per_session . ' / session' ); ?></span></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'mouse-pointer-click', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill eemts-adm-pill-neutral eemts-adm-num"><?php echo esc_html( $avg_actions_per_session . ' / session' ); ?></span></div>
 								<div class="eemts-adm-kpi-val eemts-adm-num"><?php echo esc_html( number_format_i18n( (int) $sa['totalEvents'] ) ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Portal Views &amp; Actions</div>
 							</div>
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="smartphone" class="eemts-adm-icon-md"></i><span class="eemts-adm-pill eemts-adm-pill-blue eemts-adm-num"><?php echo esc_html( $pwa_pct . '% Share' ); ?></span></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'smartphone', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill eemts-adm-pill-blue eemts-adm-num"><?php echo esc_html( $pwa_pct . '% Share' ); ?></span></div>
 								<div class="eemts-adm-kpi-val eemts-adm-num"><?php echo esc_html( number_format_i18n( (int) $sa['pwaSessions'] ) ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Installed App (PWA) Sessions</div>
 							</div>
@@ -1350,24 +1412,29 @@ class AdminMenu {
 							</div>
 						</div>
 
+						<div class="eemts-adm-alert eemts-adm-alert-info">
+							<strong>Day-to-day access is managed in the portal.</strong>
+							Grant, edit and revoke access, resend welcome emails, send PIN reset links and reset 2FA from the portal's Admin tab<?php if ( $portal_url ) : ?> (<a href="<?php echo esc_url( $portal_url ); ?>" target="_blank" rel="noopener noreferrer">open the portal</a>)<?php endif; ?>. Use this page for roles and their capabilities, and for emergency recovery when no one can sign in.
+						</div>
+
 						<div class="eemts-adm-grid-4" style="margin-bottom:20px;">
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="users" class="eemts-adm-icon-md"></i><span class="eemts-adm-pill eemts-adm-pill-ok">Active</span></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'users', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill eemts-adm-pill-ok">Active</span></div>
 								<div class="eemts-adm-kpi-val eemts-adm-num"><?php echo esc_html( number_format_i18n( $active_user_cnt ) ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Active Leaders</div>
 							</div>
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="key-round" class="eemts-adm-icon-md"></i><span class="eemts-adm-pill eemts-adm-pill-blue">PIN Ready</span></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'key-round', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill eemts-adm-pill-blue">PIN Ready</span></div>
 								<div class="eemts-adm-kpi-val eemts-adm-num"><?php echo esc_html( number_format_i18n( $verified_cnt ) ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Onboarded Accounts</div>
 							</div>
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="shield-check" class="eemts-adm-icon-md"></i><span class="eemts-adm-pill eemts-adm-pill-neutral">2FA</span></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'shield-check', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill eemts-adm-pill-neutral">2FA</span></div>
 								<div class="eemts-adm-kpi-val eemts-adm-num"><?php echo esc_html( number_format_i18n( $totp_user_cnt ) ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Authenticator 2FA Active</div>
 							</div>
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="award" class="eemts-adm-icon-md"></i></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'award', 'eemts-adm-icon-md' ); ?></div>
 								<div class="eemts-adm-kpi-val eemts-adm-num"><?php echo esc_html( number_format_i18n( count( $roles ) ) ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Configured Roles</div>
 							</div>
@@ -1759,7 +1826,7 @@ class AdminMenu {
 									<input type="hidden" name="action" value="eemts_cleanup_zero_inventory">
 									<?php wp_nonce_field( 'eemts_cleanup_zero_inventory_nonce' ); ?>
 									<button type="submit" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm" title="Removes all 0-stock rows, zero-stock nations, and CURR-prefixed rows while normalizing INIT language labels">
-										<i data-lucide="sparkles" class="eemts-adm-icon-xs"></i>
+										<?php self::the_icon( 'sparkles', 'eemts-adm-icon-xs' ); ?>
 										<span>Clean Up 0-Stock &amp; CURR Rows</span>
 									</button>
 								</form>
@@ -1806,7 +1873,7 @@ class AdminMenu {
 							</div>
 							<div style="display:flex;gap:8px;flex-wrap:wrap;">
 								<button type="button" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm" id="imp-dl-template-btn">
-									<i data-lucide="download" class="eemts-adm-icon-xs"></i>
+									<?php self::the_icon( 'download', 'eemts-adm-icon-xs' ); ?>
 									<span>Download Sample CSV</span>
 								</button>
 							</div>
@@ -1910,7 +1977,7 @@ class AdminMenu {
 									<div style="display:flex;justify-content:flex-end;">
 										<button type="button" class="eemts-adm-btn eemts-adm-btn-primary" data-wiz-next="2">
 											<span>Next: Map Columns</span>
-											<i data-lucide="chevron-right" class="eemts-adm-icon-xs"></i>
+											<?php self::the_icon( 'chevron-right', 'eemts-adm-icon-xs' ); ?>
 										</button>
 									</div>
 								</div>
@@ -1940,12 +2007,12 @@ class AdminMenu {
 
 									<div style="display:flex;justify-content:space-between;gap:10px;">
 										<button type="button" class="eemts-adm-btn eemts-adm-btn-outline" data-wiz-prev="1">
-											<i data-lucide="chevron-left" class="eemts-adm-icon-xs"></i>
+											<?php self::the_icon( 'chevron-left', 'eemts-adm-icon-xs' ); ?>
 											<span>Back</span>
 										</button>
 										<button type="button" class="eemts-adm-btn eemts-adm-btn-primary" id="imp-preview-btn" data-wiz-next="3">
 											<span>Next: Validate &amp; Preview Rows</span>
-											<i data-lucide="chevron-right" class="eemts-adm-icon-xs"></i>
+											<?php self::the_icon( 'chevron-right', 'eemts-adm-icon-xs' ); ?>
 										</button>
 									</div>
 								</div>
@@ -1956,11 +2023,11 @@ class AdminMenu {
 
 									<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
 										<button type="button" class="eemts-adm-btn eemts-adm-btn-outline" data-wiz-prev="2">
-											<i data-lucide="chevron-left" class="eemts-adm-icon-xs"></i>
+											<?php self::the_icon( 'chevron-left', 'eemts-adm-icon-xs' ); ?>
 											<span>Back to Column Mapping</span>
 										</button>
 										<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary" id="imp-confirm-btn">
-											<i data-lucide="database-zap" class="eemts-adm-icon-xs"></i>
+											<?php self::the_icon( 'database-zap', 'eemts-adm-icon-xs' ); ?>
 											<span>Confirm &amp; Execute Transactional Import</span>
 										</button>
 									</div>
@@ -2129,7 +2196,7 @@ class AdminMenu {
 										<input id="eemts-adm-f-test_email" type="email" name="test_email" class="eemts-adm-input" value="<?php echo esc_attr( (string) get_option( 'admin_email', '' ) ); ?>" required>
 									</div>
 									<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary" style="width:100%;">
-										<i data-lucide="send" class="eemts-adm-icon-xs"></i>
+										<?php self::the_icon( 'send', 'eemts-adm-icon-xs' ); ?>
 										<span>Send Live Test Welcome Email</span>
 									</button>
 								</form>
@@ -2303,7 +2370,7 @@ class AdminMenu {
 										<?php wp_nonce_field( 'eemts_test_mail_nonce' ); ?>
 										<input type="email" name="test_email" class="eemts-adm-input" style="flex:1;min-width:200px;" value="<?php echo esc_attr( (string) get_option( 'admin_email', '' ) ); ?>" required>
 										<button type="submit" class="eemts-adm-btn eemts-adm-btn-outline">
-											<i data-lucide="send" class="eemts-adm-icon-xs"></i>
+											<?php self::the_icon( 'send', 'eemts-adm-icon-xs' ); ?>
 											<span>Send Live Test</span>
 										</button>
 									</form>
@@ -2786,22 +2853,22 @@ class AdminMenu {
 
 						<div class="eemts-adm-grid-4" style="margin-bottom:20px;">
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="folder-check" class="eemts-adm-icon-md"></i><span class="eemts-adm-pill eemts-adm-pill-blue">Deduplicated</span></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'folder-check', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill eemts-adm-pill-blue">Deduplicated</span></div>
 								<div class="eemts-adm-kpi-val"><?php echo esc_html( number_format_i18n( $bk_stats['linkedStories'] ) ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Linked Drive Story Folders</div>
 							</div>
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="image" class="eemts-adm-icon-md"></i><span class="eemts-adm-pill eemts-adm-pill-ok">Synced</span></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'image', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill eemts-adm-pill-ok">Synced</span></div>
 								<div class="eemts-adm-kpi-val"><?php echo esc_html( number_format_i18n( $bk_stats['syncedMedia'] ) ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Mirrored Photos &amp; Videos</div>
 							</div>
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="clock" class="eemts-adm-icon-md"></i></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'clock', 'eemts-adm-icon-md' ); ?></div>
 								<div class="eemts-adm-kpi-val"><?php echo esc_html( number_format_i18n( $bk_stats['pendingMedia'] ) ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Pending Local Media</div>
 							</div>
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="hard-drive" class="eemts-adm-icon-md"></i></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'hard-drive', 'eemts-adm-icon-md' ); ?></div>
 								<div class="eemts-adm-kpi-val" style="font-size:0.95rem;word-break:break-all;"><?php echo esc_html( $bk_stats['masterFolderId'] ?: 'Not Set' ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Connected Master Folder ID</div>
 							</div>
@@ -2824,7 +2891,7 @@ class AdminMenu {
 										<input type="hidden" name="action" value="eemts_drive_test_hierarchy">
 										<?php wp_nonce_field( 'eemts_drive_test_hierarchy_nonce' ); ?>
 										<button type="submit" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm">
-											<i data-lucide="shield-check" class="eemts-adm-icon-xs"></i>
+											<?php self::the_icon( 'shield-check', 'eemts-adm-icon-xs' ); ?>
 											<span>Verify Drive Connection &amp; Hierarchy</span>
 										</button>
 									</form>
@@ -2832,7 +2899,7 @@ class AdminMenu {
 										<input type="hidden" name="action" value="eemts_drive_backfill_authors">
 										<?php wp_nonce_field( 'eemts_drive_backfill_authors_nonce' ); ?>
 										<button type="submit" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm">
-											<i data-lucide="user-check" class="eemts-adm-icon-xs"></i>
+											<?php self::the_icon( 'user-check', 'eemts-adm-icon-xs' ); ?>
 											<span>Map Story Authors from Text Files</span>
 										</button>
 									</form>
@@ -2840,7 +2907,7 @@ class AdminMenu {
 										<input type="hidden" name="action" value="eemts_drive_discover">
 										<?php wp_nonce_field( 'eemts_drive_discover_nonce' ); ?>
 										<button type="submit" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm">
-											<i data-lucide="link" class="eemts-adm-icon-xs"></i>
+											<?php self::the_icon( 'link', 'eemts-adm-icon-xs' ); ?>
 											<span>Connect &amp; Deduplicate Existing Archive</span>
 										</button>
 									</form>
@@ -2848,7 +2915,7 @@ class AdminMenu {
 										<input type="hidden" name="action" value="eemts_drive_sync_now">
 										<?php wp_nonce_field( 'eemts_drive_sync_now_nonce' ); ?>
 										<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm">
-											<i data-lucide="refresh-cw" class="eemts-adm-icon-xs"></i>
+											<?php self::the_icon( 'refresh-cw', 'eemts-adm-icon-xs' ); ?>
 											<span>Sync Pending Stories Now</span>
 										</button>
 									</form>
@@ -2930,22 +2997,22 @@ class AdminMenu {
 
 						<div class="eemts-adm-grid-4" style="margin-bottom:20px;">
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="alert-circle" class="eemts-adm-icon-md"></i></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'alert-circle', 'eemts-adm-icon-md' ); ?></div>
 								<div class="eemts-adm-kpi-val" style="color:<?php echo $stats['errors24h'] > 0 ? '#c22026' : '#34635c'; ?>;"><?php echo esc_html( (string) $stats['errors24h'] ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Errors (Last 24h)</div>
 							</div>
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="alert-triangle" class="eemts-adm-icon-md"></i></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'alert-triangle', 'eemts-adm-icon-md' ); ?></div>
 								<div class="eemts-adm-kpi-val" style="color:<?php echo $stats['cautions24h'] > 0 ? '#231f20' : '#003595'; ?>;"><?php echo esc_html( (string) $stats['cautions24h'] ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Cautions (Last 24h)</div>
 							</div>
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="gauge" class="eemts-adm-icon-md"></i></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'gauge', 'eemts-adm-icon-md' ); ?></div>
 								<div class="eemts-adm-kpi-val"><?php echo esc_html( $stats['avgMs24h'] . ' ms' ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Avg Speed (Peak <?php echo esc_html( $stats['maxMs24h'] . ' ms' ); ?>)</div>
 							</div>
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="cpu" class="eemts-adm-icon-md"></i></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'cpu', 'eemts-adm-icon-md' ); ?></div>
 								<div class="eemts-adm-kpi-val"><?php echo esc_html( $stats['peakMemMb'] . ' MB' ); ?></div>
 								<div class="eemts-adm-kpi-lbl"><?php echo esc_html( number_format_i18n( (int) $stats['totalRows'] ) ); ?> Total Stored Logs</div>
 							</div>
@@ -3082,12 +3149,12 @@ class AdminMenu {
 									<input type="hidden" name="action" value="eemts_repair_schema">
 									<?php wp_nonce_field( 'eemts_repair_schema_nonce' ); ?>
 									<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm">
-										<i data-lucide="wrench" class="eemts-adm-icon-xs"></i>
+										<?php self::the_icon( 'wrench', 'eemts-adm-icon-xs' ); ?>
 										<span>Verify &amp; Repair Schema / Indexes</span>
 									</button>
 								</form>
 								<a class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=mail' ) ); ?>">
-									<i data-lucide="server" class="eemts-adm-icon-xs"></i>
+									<?php self::the_icon( 'server', 'eemts-adm-icon-xs' ); ?>
 									<span>SMTP Auth</span>
 								</a>
 							</div>
@@ -3095,22 +3162,22 @@ class AdminMenu {
 
 						<div class="eemts-adm-grid-4" style="margin-bottom:20px;">
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="database" class="eemts-adm-icon-md"></i><span class="eemts-adm-pill <?php echo $tables_ok === count( $tables ) ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-err'; ?>"><?php echo $tables_ok === count( $tables ) ? 'All OK' : 'Check'; ?></span></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'database', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill <?php echo $tables_ok === count( $tables ) ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-err'; ?>"><?php echo $tables_ok === count( $tables ) ? 'All OK' : 'Check'; ?></span></div>
 								<div class="eemts-adm-kpi-val eemts-adm-num"><?php echo esc_html( $tables_ok . ' / ' . count( $tables ) ); ?></div>
 								<div class="eemts-adm-kpi-lbl">Tables (<?php echo esc_html( (string) $total_idx ); ?> Indexes)</div>
 							</div>
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="server" class="eemts-adm-icon-md"></i><span class="eemts-adm-pill eemts-adm-pill-ok">Compatible</span></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'server', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill eemts-adm-pill-ok">Compatible</span></div>
 								<div class="eemts-adm-kpi-val">PHP <?php echo esc_html( PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION ); ?></div>
 								<div class="eemts-adm-kpi-lbl"><?php echo esc_html( PHP_VERSION . ' • ' . ini_get( 'memory_limit' ) ); ?></div>
 							</div>
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="lock" class="eemts-adm-icon-md"></i><span class="eemts-adm-pill <?php echo function_exists( 'openssl_sign' ) ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-err'; ?>"><?php echo function_exists( 'openssl_sign' ) ? 'Active' : 'Missing'; ?></span></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'lock', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill <?php echo function_exists( 'openssl_sign' ) ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-err'; ?>"><?php echo function_exists( 'openssl_sign' ) ? 'Active' : 'Missing'; ?></span></div>
 								<div class="eemts-adm-kpi-val">OpenSSL</div>
 								<div class="eemts-adm-kpi-lbl">AES-256 &amp; Drive JWT</div>
 							</div>
 							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><i data-lucide="shield-check" class="eemts-adm-icon-md"></i><span class="eemts-adm-pill <?php echo $dir_writable ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-err'; ?>"><?php echo $dir_writable ? 'Writable' : 'Check'; ?></span></div>
+								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'shield-check', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill <?php echo $dir_writable ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-err'; ?>"><?php echo $dir_writable ? 'Writable' : 'Check'; ?></span></div>
 								<div class="eemts-adm-kpi-val">Media Store</div>
 								<div class="eemts-adm-kpi-lbl"><?php echo $shield_ok ? '.htaccess & index.php active' : 'Upload guards ready'; ?></div>
 							</div>
@@ -3296,9 +3363,6 @@ class AdminMenu {
 
 			<script>
 			jQuery(function($){
-				if (window.lucide && window.lucide.createIcons) {
-					window.lucide.createIcons();
-				}
 				$('#eemts_adm_world_nation').on('change', function(){
 					var opt = $(this).find('option:selected');
 					$('#eemts_adm_iso3').val(opt.data('iso3') || '');

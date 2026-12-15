@@ -3614,4 +3614,284 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-studio-mini-row {
 	color: var(--ee-muted-text);
 }
 
+/* EE Story Coach illustrations (6.11.1, storyCoachArt.tsx): one set, brand colours, dark-mode values. */
+.eemts-coach-art {
+	--sc-bg: #f3f5f7;
+	--sc-ground: #e4e8ec;
+	--sc-surface: #ffffff;
+	--sc-skin: #d2cba4;
+	--sc-eye: #231f20;
+	--sc-hair: #231f20;
+	--sc-blue: var(--ee-blue);
+	--sc-lblue: #4f87a9;
+	--sc-green: #81a7a1;
+	--sc-gold: var(--ee-gold);
+	--sc-tan: #d2cba4;
+	--sc-muted: #c7c8ca;
+	--sc-device: #231f20;
+	--sc-screen: #ebf0f9;
+	--sc-line: #5f686d;
+	--sc-soft: #c7c8ca;
+	--sc-danger: #c22026;
+	--sc-do: #34635c;
+	--sc-glow: #fbf6e2;
+	--sc-light: #fbf6e2;
+	--sc-shadow: #231f20;
+	display: block;
+	width: 100%;
+}
+html[data-eemts-theme="dark"] .eemts-coach-art {
+	--sc-bg: #18233c;
+	--sc-ground: #253452;
+	--sc-surface: #131c31;
+	--sc-lblue: #6bb0d9;
+	--sc-green: #88b8b1;
+	--sc-tan: #3a4663;
+	--sc-muted: #3b4d70;
+	--sc-device: #0f172a;
+	--sc-screen: #16223d;
+	--sc-line: #94a3b8;
+	--sc-soft: #3b4d70;
+	--sc-danger: #f5a3a7;
+	--sc-do: #9fd0c7;
+	--sc-glow: rgba(230, 198, 76, 0.22);
+	--sc-hair: #94a3b8;
+	--sc-light: #f0dc8a;
+	--sc-shadow: #0b1120;
+}
+.eemts-coach-art > svg,
+.eemts-coach-art-panel > svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+.eemts-coach-art:not(.is-pair) {
+	max-width: 520px;
+	margin-inline: auto;
+}
+.eemts-coach-art > svg {
+	aspect-ratio: 16 / 9;
+	overflow: visible;
+}
+.eemts-coach-art.is-pair {
+	max-width: 640px;
+	margin-inline: auto;
+}
+.eemts-coach-art.is-pair {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 2px;
+}
+.eemts-coach-art-panel {
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+}
+.eemts-coach-art-cap {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	padding: 4px 8px;
+	font-size: var(--ee-fs-xs);
+	font-weight: 600;
+	line-height: 1.5;
+}
+.eemts-coach-art-panel.is-do .eemts-coach-art-cap {
+	background: #eef5f4;
+	color: #34635c;
+}
+.eemts-coach-art-panel.is-avoid .eemts-coach-art-cap {
+	background: #fdf0f0;
+	color: #c22026;
+}
+html[data-eemts-theme="dark"] .eemts-coach-art-panel.is-do .eemts-coach-art-cap {
+	background: #14272a;
+	color: #9fd0c7;
+}
+html[data-eemts-theme="dark"] .eemts-coach-art-panel.is-avoid .eemts-coach-art-cap {
+	background: #2a1518;
+	color: #f5a3a7;
+}
+.eemts-coach-art .sc-bg { fill: var(--sc-bg); }
+.eemts-coach-art .sc-ground { fill: var(--sc-ground); }
+.eemts-coach-art .sc-surface { fill: var(--sc-surface); }
+.eemts-coach-art .sc-skin { fill: var(--sc-skin); }
+.eemts-coach-art .sc-eye { fill: var(--sc-eye); }
+.eemts-coach-art .sc-hair { fill: var(--sc-hair); }
+.eemts-coach-art .sc-blue { fill: var(--sc-blue); }
+.eemts-coach-art .sc-lblue { fill: var(--sc-lblue); }
+.eemts-coach-art .sc-green { fill: var(--sc-green); }
+.eemts-coach-art .sc-gold { fill: var(--sc-gold); }
+.eemts-coach-art .sc-tan { fill: var(--sc-tan); }
+.eemts-coach-art .sc-muted { fill: var(--sc-muted); }
+.eemts-coach-art .sc-device { fill: var(--sc-device); }
+.eemts-coach-art .sc-screen { fill: var(--sc-screen); }
+.eemts-coach-art .sc-line { fill: var(--sc-line); }
+.eemts-coach-art .sc-soft { fill: var(--sc-soft); }
+.eemts-coach-art .sc-danger { fill: var(--sc-danger); }
+.eemts-coach-art .sc-do { fill: var(--sc-do); }
+.eemts-coach-art .sc-glow { fill: var(--sc-glow); }
+.eemts-coach-art .sc-light { fill: var(--sc-light); }
+.eemts-coach-art .sc-shadow { fill: var(--sc-shadow); }
+.eemts-coach-art .sc-shadow-soft { fill: var(--sc-shadow); opacity: 0.18; }
+.eemts-coach-art .sc-smudge { fill: var(--sc-muted); opacity: 0.7; }
+.eemts-coach-art [class*="sc-s-"] { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.eemts-coach-art .sc-surface[class*="sc-s-"] { fill: var(--sc-surface); }
+.eemts-coach-art .sc-light[class*="sc-s-"] { fill: var(--sc-light); }
+.eemts-coach-art .sc-s-blue { stroke: var(--sc-blue); }
+.eemts-coach-art .sc-s-lblue { stroke: var(--sc-lblue); }
+.eemts-coach-art .sc-s-green { stroke: var(--sc-green); }
+.eemts-coach-art .sc-s-gold { stroke: var(--sc-gold); }
+.eemts-coach-art .sc-s-tan { stroke: var(--sc-tan); }
+.eemts-coach-art .sc-s-muted { stroke: var(--sc-muted); }
+.eemts-coach-art .sc-s-device { stroke: var(--sc-device); }
+.eemts-coach-art .sc-s-eye { stroke: var(--sc-eye); }
+.eemts-coach-art .sc-s-line { stroke: var(--sc-line); }
+.eemts-coach-art .sc-s-soft { stroke: var(--sc-soft); }
+.eemts-coach-art .sc-s-surface { stroke: var(--sc-surface); }
+.eemts-coach-art .sc-s-danger { stroke: var(--sc-danger); }
+.eemts-coach-art .sc-s-do { stroke: var(--sc-do); }
+.eemts-coach-art .sc-s-shadow { stroke: var(--sc-shadow); }
+
+/* Story Studio story types (6.11.1): a radio list, compact on phones. */
+.eemts-portal-body .eemts-arch-card input[type="radio"] {
+	flex-shrink: 0;
+	margin: 2px 0 0;
+	accent-color: var(--ee-blue);
+}
+@media (max-width: 767.98px) {
+	.eemts-portal-body .eemts-arch-grid {
+		grid-template-columns: 1fr;
+		gap: 6px;
+	}
+	.eemts-portal-body .eemts-arch-card {
+		padding: 9px 12px;
+	}
+	.eemts-portal-body .eemts-arch-card:not(.is-selected) .eemts-arch-sub {
+		display: none;
+	}
+}
+
+/* Record forms (6.11.1): titled field groups and the two-step completion bar. */
+.eemts-portal-body .eemts-rx-form-section {
+	margin: 8px 0 -4px;
+	padding-block-start: 12px;
+	border-top: 1px solid var(--ee-border);
+	font-size: var(--ee-fs-sm);
+	font-weight: 600;
+	letter-spacing: var(--ee-tracking-caps);
+	text-transform: uppercase;
+	color: var(--ee-muted-text);
+}
+.eemts-portal-body .eemts-rx-steps {
+	display: flex;
+	gap: 8px;
+	margin: 0 0 16px;
+	padding: 0;
+	list-style: none;
+}
+.eemts-portal-body .eemts-rx-steps li {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	flex: 1 1 0;
+	padding: 8px 12px;
+	border-radius: 12px;
+	background: var(--ee-bg);
+	color: var(--ee-muted-text);
+	font-size: var(--ee-fs-sm);
+	font-weight: 600;
+}
+.eemts-portal-body .eemts-rx-steps li.is-current {
+	background: var(--ee-blue-soft);
+	color: var(--ee-blue);
+}
+.eemts-portal-body .eemts-rx-step-num {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	border-radius: 50%;
+	background: var(--ee-surface);
+	font-size: var(--ee-fs-xs);
+}
+.eemts-portal-body .eemts-rx-steps li.is-current .eemts-rx-step-num {
+	background: var(--ee-blue);
+	color: #ffffff;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-steps li.is-current {
+	background: #16223d;
+	color: #9db8ec;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-form-section {
+	border-top-color: #253452;
+}
+
+/* Admin users and audit log (6.11.1): search, edit, account help, audit filters */
+.eemts-portal-body .eemts-rx-admin .eemts-rx-users-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 12px;
+	margin-bottom: 12px;
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-users-toolbar .eemts-ui-search {
+	flex: 1 1 220px;
+	max-width: 360px;
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-user-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 6px;
+}
+.eemts-portal-body .eemts-rx-admin tr.is-editing > td {
+	background: var(--ee-blue-soft, #ebf0f9);
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-editing-banner {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 12px;
+	padding: 10px 12px;
+	border-radius: 12px;
+	background: var(--ee-blue-soft, #ebf0f9);
+	font-size: var(--ee-fs-sm);
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-account-help .eemts-rx-form-section {
+	margin-bottom: 4px;
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-account-help-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-audit-filters {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+	margin-bottom: 12px;
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-audit-filter {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin: 0;
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-audit-count {
+	grid-column: 1 / -1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-admin tr.is-editing > td,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-admin .eemts-rx-editing-banner {
+	background: #18233c;
+}
+
 @tailwind utilities;

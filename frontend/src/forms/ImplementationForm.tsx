@@ -210,6 +210,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 	const numberField = (f: ImplementationField, label: string, cls = 'tw-col-span-12 md:tw-col-span-4', extra: Record<string, unknown> = {}) => field(f, label, cls, <input type="number" min={0} {...WHOLE_NUMBER} {...ctl(f)} {...extra} />);
 
 	const zonesNation = values.nation;
+	const zones = nationZones(dh.zones ?? [], values.nation);
 	const workshops = sourceWorkshops(dh.workshops ?? [], zonesNation);
 	const levels = programLevels(dh.programLevels ?? [], values.programId);
 
@@ -261,6 +262,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 								{statusHint('implementation', values.status)}
 							</div>
 						</div>
+						<h3 className="tw-col-span-12 eemts-rx-form-section">Program</h3>
 						{field(
 							'programId',
 							'Training Program *',
@@ -285,8 +287,6 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 								))}
 							</select>,
 						)}
-						{field('church', 'Local Church *', 'tw-col-span-12 md:tw-col-span-6', <input type="text" {...ctl('church')} />)}
-						{field('location', 'Location *', 'tw-col-span-12 md:tw-col-span-6', <input type="text" {...ctl('location')} />)}
 						{field(
 							'sourceWorkshopCode',
 							'Source Training Workshop (Funnel Link)',
@@ -313,6 +313,25 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 								))}
 							</select>,
 						)}
+						<h3 className="tw-col-span-12 eemts-rx-form-section">Place</h3>
+						{field('church', 'Local Church *', 'tw-col-span-12 md:tw-col-span-6', <input type="text" {...ctl('church')} />)}
+						{field('location', 'Location *', 'tw-col-span-12 md:tw-col-span-6', <input type="text" {...ctl('location')} />)}
+						{zones.length > 0
+							? field(
+									'zoneId',
+									'Zone (optional)',
+									'tw-col-span-12 md:tw-col-span-6',
+									<select {...ctl('zoneId', 'eemts-ui-control eemts-ui-select')}>
+										<option value="0">No zone</option>
+										{zones.map((z) => (
+											<option key={z.id} value={z.id}>
+												{z.name}
+											</option>
+										))}
+									</select>,
+								)
+							: null}
+						<h3 className="tw-col-span-12 eemts-rx-form-section">Coordinator</h3>
 						{field('coordName', 'Local Coordinator', 'tw-col-span-12 md:tw-col-span-4', <input type="text" autoComplete="off" {...ctl('coordName')} />)}
 						{field(
 							'coordPhone',
@@ -328,6 +347,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 							/>,
 						)}
 						{field('coordEmail', 'Coordinator Email', 'tw-col-span-12 md:tw-col-span-4', <EmailInput autoComplete="off" {...ctl('coordEmail')} />)}
+						<h3 className="tw-col-span-12 eemts-rx-form-section">Schedule</h3>
 						{field('semester', 'Semester *', 'tw-col-span-12 md:tw-col-span-3', <input type="text" {...ctl('semester')} />)}
 						{field(
 							'language',
@@ -339,6 +359,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 						)}
 						{field('startDate', 'Start Date *', 'tw-col-span-12 md:tw-col-span-3', <input type="date" {...ctl('startDate')} />)}
 						{field('distDate', 'Graduation Date *', 'tw-col-span-12 md:tw-col-span-3', <input type="date" {...ctl('distDate')} />)}
+						<h3 className="tw-col-span-12 eemts-rx-form-section">Numbers</h3>
 						{numberField('targetChildren', `${labels.target} *`)}
 						{numberField('actualEnrolled', labels.enrolled)}
 						{numberField('gradChildren', labels.graduated, 'tw-col-span-12 md:tw-col-span-4', { ref: gradInput })}

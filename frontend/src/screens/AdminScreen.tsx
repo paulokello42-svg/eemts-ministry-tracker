@@ -3,22 +3,32 @@
  * #eemts-portal-user-form handler in state.js. Talks to the REST API only through the shared
  * legacy apiFetch (auth header, CSRF, retries); the server still enforces require_user_manager.
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Icon } from '../components/Icon';
 import { TableBodySkeleton } from '../components/Skeleton';
 import { apiFetch, apiPost } from '../legacy';
 import { tr } from '../i18n';
 import { toastError } from '../records/RecordTable';
-import { FieldError as UiFieldError } from '../ui';
+import { FieldError as UiFieldError, SearchField, SortableTh, sortRows, useSort } from '../ui';
 import { useLegacyState } from '../useLegacyState';
 import { usePaneOpened } from '../usePaneOpened';
 import {
 	DEFAULT_SYSLOG_SUMMARY,
+	EMPTY_AUDIT_FILTER,
 	EMPTY_USER_FORM,
 	LOG_LEVELS,
+	SUPPORT_ACTIONS,
+	auditCsv,
+	auditFilterActive,
 	canManageUsers,
+	distinctValues,
 	durationText,
 	addScopeToken,
+	editValues,
+	filterAudit,
+	filterUsers,
+	hasTwoFactor,
+	lastSignInText,
 	levelClass,
 	scopeOptions,
 	scopeTokens,
@@ -27,7 +37,9 @@ import {
 	validateUserForm,
 	type AdminRole,
 	type AdminUser,
+	type AuditFilter,
 	type AuditLog,
+	type SupportAction,
 	type SystemLog,
 	type SystemLogStats,
 	type UserFormErrors,
@@ -52,6 +64,10 @@ function UserAccessCard({
 	onSaved,
 	continentMap,
 	allowGlobal,
+	editing,
+	onCancelEdit,
+	onSupport,
+	supportBusy,
 }: {
 	roles: AdminRole[];
 	rolesError: string;
@@ -59,6 +75,11 @@ function UserAccessCard({
 	onSaved: () => Promise<void>;
 	continentMap: Record<string, Record<string, string[]>> | undefined;
 	allowGlobal: boolean;
+	/** The person being edited (6.11.1), or null for a new grant. */
+	editing: AdminUser | null;
+	onCancelEdit: () => void;
+	onSupport: (u: AdminUser, action: SupportAction) => void;
+	supportBusy: SupportAction | null;
 }) {
 	const uid = useId();
 	const [values, setValues] = useState<UserFormValues>(EMPTY_USER_FORM);
@@ -68,6 +89,20 @@ function UserAccessCard({
 	const [submitted, setSubmitted] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<{ tone: 'danger' | 'info'; text: string } | null>(null);
+
+	// Edit fills the form with the person's access; Cancel (or a save) empties it again.
+	useEffect(() => {
+		setValues(editing ? editValues(editing) : EMPTY_USER_FORM);
+		setScopeDraft('');
+		setErrors({});
+		setSubmitted(false);
+		setNotice(null);
+		if (editing) {
+			const el = document.getElementById(`${uid}-fullName`);
+			el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+			el?.focus({ preventScroll: true });
+		}
+	}, [editing, uid]);
 
 	const set = <K extends keyof UserFormValues>(key: K, value: UserFormValues[K]) => {
 		const next = { ...values, [key]: value };
@@ -102,6 +137,7 @@ function UserAccessCard({
 			setScopeDraft('');
 			setSubmitted(false);
 			setErrors({});
+			if (editing) onCancelEdit();
 			if (res && res.queued) {
 				setNotice({ tone: 'info', text: 'Saved locally — syncing when you are back online.' });
 			} else {
@@ -123,6 +159,16 @@ function UserAccessCard({
 
 	return (
 		<form noValidate onSubmit={(e) => void submit(e)} aria-label="Grant or update user access">
+			{editing && (
+				<div className="eemts-rx-editing-banner" role="status">
+					<span>
+						{tr('Editing access for')} <strong translate="no">{editing.full_name}</strong>
+					</span>
+					<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-link tw-p-0 tw-font-semibold" onClick={onCancelEdit}>
+						{tr('Cancel')}
+					</button>
+				</div>
+			)}
 			<div className="tw-grid tw-grid-cols-12 tw-gap-2">
 				<div className="tw-col-span-12 md:tw-col-span-6">
 					<label className="eemts-ui-label eemts-ui-small tw-font-semibold tw-mb-1" htmlFor={`${uid}-fullName`}>
@@ -150,9 +196,16 @@ function UserAccessCard({
 						className="eemts-ui-control eemts-ui-control-sm eemts-pill-input"
 						placeholder="name@example.org"
 						value={values.email}
+						readOnly={Boolean(editing)}
 						onChange={(e) => set('email', e.target.value)}
 						{...field('email')}
+						aria-describedby={errors.email ? `${uid}-email-err` : editing ? `${uid}-email-hint` : undefined}
 					/>
+					{editing && !errors.email && (
+						<div id={`${uid}-email-hint`} className="eemts-ui-small tw-text-eemts-muted-text tw-mt-1">
+							{tr('The email identifies the account, so it cannot be changed here.')}
+						</div>
+					)}
 					<FieldError id={`${uid}-email-err`} message={errors.email} />
 				</div>
 				<div className="tw-col-span-12">
@@ -216,80 +269,252 @@ function UserAccessCard({
 				)}
 				<div className="tw-col-span-12 tw-mt-2">
 					<button type="submit" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary tw-font-semibold tw-px-4" disabled={saving}>
-						{saving ? 'Saving...' : 'Save User Access'}
+						{saving ? 'Saving...' : editing ? 'Update Access' : 'Save User Access'}
 					</button>
 				</div>
+				{editing && (
+					<div className="tw-col-span-12">
+						<section className="eemts-rx-account-help" aria-labelledby={`${uid}-help-h`}>
+							<h6 id={`${uid}-help-h`} className="eemts-rx-form-section">
+								{tr('Account help')}
+							</h6>
+							<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-2">{tr('Each action emails the person or changes their sign-in, and is written to the audit log.')}</p>
+							<div className="eemts-rx-account-help-actions">
+								{SUPPORT_ACTIONS.map((a) => {
+									const off = a.id === 'reset_2fa' && !hasTwoFactor(editing);
+									return (
+										<button
+											key={a.id}
+											type="button"
+											className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold"
+											disabled={supportBusy !== null || off}
+											title={off ? tr('2FA is not turned on for this person.') : undefined}
+											onClick={() => onSupport(editing, a.id)}
+										>
+											{supportBusy === a.id ? tr('Working...') : tr(a.label)}
+										</button>
+									);
+								})}
+							</div>
+						</section>
+					</div>
+				)}
 			</div>
 		</form>
 	);
 }
 
-function UsersTable({ load, onRevoke, onRetry, revoking }: { load: Load<AdminUser[]>; onRevoke: (u: AdminUser) => void; onRetry: () => void; revoking: string | null }) {
+type UserSortKey = 'name' | 'role' | 'scope' | 'last';
+const USER_SORT_KEYS: readonly UserSortKey[] = ['name', 'role', 'scope', 'last'];
+
+function UsersTable({
+	load,
+	onRevoke,
+	onRetry,
+	revoking,
+	onEdit,
+	editingId,
+}: {
+	load: Load<AdminUser[]>;
+	onRevoke: (u: AdminUser) => void;
+	onRetry: () => void;
+	revoking: string | null;
+	onEdit: (u: AdminUser) => void;
+	editingId: string | null;
+}) {
+	const [query, setQuery] = useState('');
+	const deferred = useDeferredValue(query);
+	const [sort, setSort] = useSort<UserSortKey>('admin-users', USER_SORT_KEYS, { key: null, dir: 'asc' }, (k) => (k === 'last' ? 'desc' : 'asc'));
+	const all = useMemo<AdminUser[]>(() => (load.status === 'ready' ? load.data : []), [load]);
+	const rows = useMemo(() => {
+		const found = filterUsers(all, deferred);
+		if (!sort.key) return found;
+		const pick: Record<UserSortKey, (u: AdminUser) => string> = {
+			name: (u) => u.full_name,
+			role: (u) => u.role,
+			scope: (u) => u.jurisdiction_scope,
+			last: (u) => (u.last_login_at && !String(u.last_login_at).startsWith('0000') ? String(u.last_login_at) : ''),
+		};
+		return sortRows(found, pick[sort.key], sort.dir);
+	}, [all, deferred, sort]);
+
 	return (
-		<div className="eemts-ui-table-wrap tw-mt-6">
-			<table className="eemts-ui-table eemts-airy-table tw-align-middle tw-mb-0">
-				<thead>
-					<tr>
-						<th>{tr('Name')}</th>
-						<th>{tr('Role')}</th>
-						<th>{tr('Scope')}</th>
-						<th>
-							<span className="tw-sr-only">Actions</span>
-						</th>
-					</tr>
-				</thead>
-				<tbody>
-					{load.status === 'loading' ? (
-						<TableBodySkeleton rows={3} colSpan={4} />
-					) : load.status === 'error' ? (
+		<div className="tw-mt-6">
+			{load.status === 'ready' && load.data.length > 0 && (
+				<div className="eemts-rx-users-toolbar">
+					<SearchField size="sm" value={query} onChange={setQuery} placeholder="Search people" label="Search people" />
+					<span className="eemts-ui-small tw-text-eemts-muted-text" aria-live="polite">
+						{rows.length === all.length ? `${all.length} ${tr(all.length === 1 ? 'person' : 'people')}` : `${rows.length} ${tr('of')} ${all.length}`}
+					</span>
+				</div>
+			)}
+			<div className="eemts-ui-table-wrap">
+				<table className="eemts-ui-table eemts-airy-table tw-align-middle tw-mb-0">
+					<thead>
 						<tr>
-							<td colSpan={4} className="tw-text-center tw-py-4" role="alert">
-								<span className="eemts-rx-danger-text eemts-ui-small tw-me-2">{load.message}</span>
-								<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" onClick={onRetry}>
-									Retry
-								</button>
-							</td>
+							<SortableTh sortKey="name" sort={sort} onSort={setSort}>
+								{tr('Name')}
+							</SortableTh>
+							<SortableTh sortKey="role" sort={sort} onSort={setSort}>
+								{tr('Role')}
+							</SortableTh>
+							<SortableTh sortKey="scope" sort={sort} onSort={setSort}>
+								{tr('Scope')}
+							</SortableTh>
+							<SortableTh sortKey="last" sort={sort} onSort={setSort}>
+								{tr('Last sign-in')}
+							</SortableTh>
+							<th>
+								<span className="tw-sr-only">Actions</span>
+							</th>
 						</tr>
-					) : load.data.length ? (
-						load.data.map((u) => (
-							<tr key={String(u.id)}>
-								<td>
-									<strong>{u.full_name}</strong>
-									<div className="eemts-ui-small tw-text-eemts-muted-text">{u.email}</div>
-								</td>
-								<td>{u.role}</td>
-								<td className="eemts-ui-small">{u.jurisdiction_scope}</td>
-								<td>
-									<button
-										type="button"
-										className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-danger-outline"
-										title="Revoke access"
-										aria-label={`Revoke access for ${u.full_name}`}
-										disabled={revoking === String(u.id)}
-										onClick={() => onRevoke(u)}
-									>
-										<Icon name="userX" />
+					</thead>
+					<tbody>
+						{load.status === 'loading' ? (
+							<TableBodySkeleton rows={3} colSpan={5} />
+						) : load.status === 'error' ? (
+							<tr>
+								<td colSpan={5} className="tw-text-center tw-py-4" role="alert">
+									<span className="eemts-rx-danger-text eemts-ui-small tw-me-2">{load.message}</span>
+									<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" onClick={onRetry}>
+										Retry
 									</button>
 								</td>
 							</tr>
-						))
-					) : (
-						<tr>
-							<td colSpan={4} className="tw-text-center tw-text-eemts-muted-text">
-								No users added yet.
-							</td>
-						</tr>
-					)}
-				</tbody>
-			</table>
+						) : rows.length ? (
+							rows.map((u) => (
+								<tr key={String(u.id)} className={editingId === String(u.id) ? 'is-editing' : undefined}>
+									<td translate="no">
+										<strong>{u.full_name}</strong>
+										<div className="eemts-ui-small tw-text-eemts-muted-text">{u.email}</div>
+									</td>
+									<td translate="no">{u.role}</td>
+									<td className="eemts-ui-small" translate="no">
+										{u.jurisdiction_scope}
+									</td>
+									<td className="eemts-ui-small tw-whitespace-nowrap" title={u.last_login_at ? String(u.last_login_at) : undefined}>
+										{tr(lastSignInText(u.last_login_at))}
+									</td>
+									<td>
+										<div className="eemts-rx-user-actions">
+											<button
+												type="button"
+												className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline"
+												title={tr('Edit access')}
+												aria-label={`${tr('Edit access for')} ${u.full_name}`}
+												aria-pressed={editingId === String(u.id)}
+												onClick={() => onEdit(u)}
+											>
+												<Icon name="pencil" />
+											</button>
+											<button
+												type="button"
+												className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-danger-outline"
+												title="Revoke access"
+												aria-label={`Revoke access for ${u.full_name}`}
+												disabled={revoking === String(u.id)}
+												onClick={() => onRevoke(u)}
+											>
+												<Icon name="userX" />
+											</button>
+										</div>
+									</td>
+								</tr>
+							))
+						) : (
+							<tr>
+								<td colSpan={5} className="tw-text-center tw-text-eemts-muted-text">
+									{all.length ? tr('No one matches this search.') : 'No users added yet.'}
+								</td>
+							</tr>
+						)}
+					</tbody>
+				</table>
+			</div>
 		</div>
 	);
 }
 
+function downloadCsv(name: string, csv: string): void {
+	// The byte-order mark makes Excel read the file as UTF-8 (names with accents).
+	const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
+	const url = URL.createObjectURL(blob);
+	const a = document.createElement('a');
+	a.href = url;
+	a.download = name;
+	document.body.appendChild(a);
+	a.click();
+	a.remove();
+	window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function AuditCard({ load, onRetry }: { load: Load<AuditLog[]>; onRetry: () => void }) {
+	const uid = useId();
+	const [filter, setFilter] = useState<AuditFilter>(EMPTY_AUDIT_FILTER);
+	const all = useMemo<AuditLog[]>(() => (load.status === 'ready' ? load.data : []), [load]);
+	const users = useMemo(() => distinctValues(all, 'user_name'), [all]);
+	const actions = useMemo(() => distinctValues(all, 'action_type'), [all]);
+	const rows = useMemo(() => filterAudit(all, filter), [all, filter]);
+	const active = auditFilterActive(filter);
+	const setF = <K extends keyof AuditFilter>(k: K, v: AuditFilter[K]) => setFilter((f) => ({ ...f, [k]: v }));
+	const exportCsv = () => {
+		const today = new Date();
+		const stamp = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+		downloadCsv(`eemts-audit-log-${stamp}.csv`, auditCsv(rows));
+	};
+
 	return (
 		<div className="eemts-card tw-p-4 md:tw-p-6">
-			<h6 className="eemts-card-title tw-mb-4">{tr('Recent System Audit Log')}</h6>
+			<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-4">
+				<h6 className="eemts-card-title tw-mb-0">{tr('Recent System Audit Log')}</h6>
+				<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" disabled={!rows.length} onClick={exportCsv}>
+					<Icon name="download" className="eemts-icon-xs tw-me-1" /> {tr('Export CSV')}
+				</button>
+			</div>
+			{load.status === 'ready' && load.data.length > 0 && (
+				<div className="eemts-rx-audit-filters" role="group" aria-label={tr('Filter the audit log')}>
+					<label className="eemts-rx-audit-filter">
+						<span className="eemts-ui-label eemts-ui-small">{tr('Person')}</span>
+						<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm eemts-pill-input" value={filter.user} onChange={(e) => setF('user', e.target.value)}>
+							<option value="">{tr('Everyone')}</option>
+							{users.map((u) => (
+								<option key={u} value={u} translate="no">
+									{u}
+								</option>
+							))}
+						</select>
+					</label>
+					<label className="eemts-rx-audit-filter">
+						<span className="eemts-ui-label eemts-ui-small">{tr('Action')}</span>
+						<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm eemts-pill-input" value={filter.action} onChange={(e) => setF('action', e.target.value)}>
+							<option value="">{tr('All actions')}</option>
+							{actions.map((a) => (
+								<option key={a} value={a}>
+									{a}
+								</option>
+							))}
+						</select>
+					</label>
+					<label className="eemts-rx-audit-filter">
+						<span className="eemts-ui-label eemts-ui-small">{tr('From')}</span>
+						<input type="date" className="eemts-ui-control eemts-ui-control-sm eemts-pill-input" value={filter.from} max={filter.to || undefined} onChange={(e) => setF('from', e.target.value)} />
+					</label>
+					<label className="eemts-rx-audit-filter">
+						<span className="eemts-ui-label eemts-ui-small">{tr('To')}</span>
+						<input type="date" className="eemts-ui-control eemts-ui-control-sm eemts-pill-input" value={filter.to} min={filter.from || undefined} onChange={(e) => setF('to', e.target.value)} />
+					</label>
+					<div className="eemts-rx-audit-count" id={`${uid}-count`} aria-live="polite">
+						<span className="eemts-ui-small tw-text-eemts-muted-text">
+							{active ? `${rows.length} ${tr('of')} ${all.length} ${tr('events')}` : `${all.length} ${tr('events')}`}
+						</span>
+						{active && (
+							<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-link tw-p-0 tw-font-semibold" onClick={() => setFilter(EMPTY_AUDIT_FILTER)}>
+								{tr('Clear filters')}
+							</button>
+						)}
+					</div>
+				</div>
+			)}
 			<div className="eemts-ui-table-wrap" style={{ maxHeight: 380, overflow: 'auto' }}>
 				<table className="eemts-ui-table eemts-airy-table tw-align-middle tw-mb-0 eemts-ui-small">
 					<thead>
@@ -312,21 +537,21 @@ function AuditCard({ load, onRetry }: { load: Load<AuditLog[]>; onRetry: () => v
 									</button>
 								</td>
 							</tr>
-						) : load.data.length ? (
-							load.data.map((l, i) => (
+						) : rows.length ? (
+							rows.map((l, i) => (
 								<tr key={String(l.id ?? `${l.logged_at}-${i}`)}>
 									<td className="tw-whitespace-nowrap">{l.logged_at}</td>
-									<td>{l.user_name}</td>
+									<td translate="no">{l.user_name}</td>
 									<td>
 										<span className="eemts-soft-badge">{l.action_type}</span>
 									</td>
-									<td>{l.details}</td>
+									<td translate="no">{l.details}</td>
 								</tr>
 							))
 						) : (
 							<tr>
 								<td colSpan={4} className="tw-text-center tw-text-eemts-muted-text">
-									No audit events recorded yet.
+									{all.length ? tr('No events match these filters.') : 'No audit events recorded yet.'}
 								</td>
 							</tr>
 						)}
@@ -438,6 +663,8 @@ export function AdminScreen() {
 	const [rolesError, setRolesError] = useState('');
 	const [audit, setAudit] = useState<Load<AuditLog[]>>({ status: 'loading' });
 	const [revoking, setRevoking] = useState<string | null>(null);
+	const [editing, setEditing] = useState<AdminUser | null>(null);
+	const [supportBusy, setSupportBusy] = useState<SupportAction | null>(null);
 	const consoleSeq = useRef(0);
 
 	const loadConsole = useCallback(async () => {
@@ -471,11 +698,31 @@ export function AdminScreen() {
 		try {
 			await apiFetch(`/admin/users/${encodeURIComponent(String(u.id))}`, { method: 'DELETE' });
 			window.EEMTS_UI?.toast(`Access revoked for ${u.full_name}.`, 'success');
+			if (editing && String(editing.id) === String(u.id)) setEditing(null);
 			await loadConsole();
 		} catch (err) {
 			toastError(err, 'Could not revoke access.');
 		} finally {
 			setRevoking(null);
+		}
+	};
+
+	// Account help for the person being edited (6.11.1): asks first, never queued offline.
+	const support = async (u: AdminUser, action: SupportAction) => {
+		const meta = SUPPORT_ACTIONS.find((a) => a.id === action);
+		if (!meta) return;
+		const confirm = window.EEMTS_UI?.confirmDialog;
+		if (confirm && !(await confirm(tr(meta.label), tr(meta.confirm).replace('{name}', u.full_name), tr(meta.button), action === 'reset_2fa'))) return;
+		setSupportBusy(action);
+		try {
+			const res = await apiPost<{ message?: string }>(`/admin/users/${encodeURIComponent(String(u.id))}/support`, { action });
+			window.EEMTS_UI?.toast(res?.message || 'Done.', 'success');
+			await loadConsole();
+			if (action === 'reset_2fa') setEditing((cur) => (cur && String(cur.id) === String(u.id) ? { ...cur, totp_enabled: 0 } : cur));
+		} catch (err) {
+			toastError(err, 'That did not work. Please try again.');
+		} finally {
+			setSupportBusy(null);
 		}
 	};
 
@@ -508,8 +755,19 @@ export function AdminScreen() {
 						onSaved={loadConsole}
 						continentMap={ctx?.continentMap as Record<string, Record<string, string[]>> | undefined}
 						allowGlobal={Boolean(ctx?.isAdmin || ctx?.isGlobal)}
+						editing={editing}
+						onCancelEdit={() => setEditing(null)}
+						onSupport={(u, a) => void support(u, a)}
+						supportBusy={supportBusy}
 					/>
-					<UsersTable load={users} onRevoke={(u) => void revoke(u)} onRetry={() => void loadConsole()} revoking={revoking} />
+					<UsersTable
+						load={users}
+						onRevoke={(u) => void revoke(u)}
+						onRetry={() => void loadConsole()}
+						revoking={revoking}
+						onEdit={(u) => setEditing((cur) => (cur && String(cur.id) === String(u.id) ? null : u))}
+						editingId={editing ? String(editing.id) : null}
+					/>
 				</div>
 			</div>
 			<div className="tw-col-span-12 lg:tw-col-span-6">

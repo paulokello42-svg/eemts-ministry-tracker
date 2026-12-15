@@ -308,6 +308,11 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 		type(/Workshop Status/, 'Completed');
 		expect(dialog()!.textContent).toContain('Leader Guide Given by National (1x)');
 		expect(within(dialog()!).queryByLabelText(/AB Implementation/)).toBeNull();
+		// 6.11.1: two steps, numbers and materials first, then the story; one save at the end.
+		expect(within(dialog()!).queryByRole('button', { name: /Save Workshop/ })).toBeNull();
+		expect(within(dialog()!).queryByLabelText(/Authentic Written Story/)).toBeNull();
+		fireEvent.click(within(dialog()!).getByRole('button', { name: 'Next: Story' }));
+		expect(within(dialog()!).getByText('Story').closest('li')!.getAttribute('aria-current')).toBe('step');
 		await save();
 		expect(legacy.bridge.apiFetch).not.toHaveBeenCalled();
 		expect(dialog()!.textContent).toContain('Story required before Completion');
@@ -326,11 +331,28 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 		expect(ui.toast).toHaveBeenCalledWith('Workshop & story saved successfully!', 'success');
 	});
 
-	it('weaves beats and takes dictation into the story', async () => {
+	it('stays on the numbers step until the workshop fields are valid, and Back returns to them (6.11.1)', async () => {
 		setup();
 		await open();
 		await screen.findByRole('dialog');
 		type(/Workshop Status/, 'Completed');
+		fireEvent.click(within(dialog()!).getByRole('button', { name: 'Next: Story' }));
+		expect(dialog()!.textContent).toContain('Please fix the highlighted fields.');
+		expect(within(dialog()!).queryByLabelText(/Authentic Written Story/)).toBeNull();
+		fillRequired();
+		fireEvent.click(within(dialog()!).getByRole('button', { name: 'Next: Story' }));
+		expect(within(dialog()!).getByLabelText(/Authentic Written Story/)).toBeTruthy();
+		fireEvent.click(within(dialog()!).getByRole('button', { name: 'Back' }));
+		expect(field(/Host Church/).value).toBe('Grace Chapel');
+	});
+
+	it('weaves beats and takes dictation into the story', async () => {
+		setup();
+		await open();
+		await screen.findByRole('dialog');
+		fillRequired();
+		type(/Workshop Status/, 'Completed');
+		fireEvent.click(within(dialog()!).getByRole('button', { name: 'Next: Story' }));
 		type(/^Before$/, 'Lost');
 		type(/^After$/, 'Found');
 		fireEvent.click(within(dialog()!).getByRole('button', { name: 'Weave into Story' }));

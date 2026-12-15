@@ -7,7 +7,7 @@ import { Icon } from '../../components/Icon';
 import { tr } from '../../i18n';
 import { Button, Modal, SearchField } from '../../ui';
 import { useLegacyState } from '../../useLegacyState';
-import { COACH_GUIDES, COACH_PILLARS, StoryCoachDiagram, type CoachGuide, type CoachPillarId } from './storyCoachData';
+import { COACH_GUIDES, COACH_PILLARS, StoryCoachArt, type CoachGuide, type CoachPillarId } from './storyCoachData';
 
 const STORAGE_KEY_IDX = 'eemts_story_coach_idx';
 
@@ -48,7 +48,7 @@ function GuideDetail({ guide }: { guide: CoachGuide }) {
 	return (
 		<>
 			<div className="eemts-coach-diagram tw-mb-4">
-				<StoryCoachDiagram type={guide.diagram} />
+				<StoryCoachArt id={guide.art} />
 			</div>
 			<p className="eemts-coach-lesson-body tw-mb-4">{tr(guide.body)}</p>
 			<div className="eemts-coach-compare">
@@ -204,7 +204,7 @@ function PlaybookModal({
 										<div className="tw-grid tw-grid-cols-12 tw-gap-4 tw-items-center">
 											<div className="tw-col-span-12 md:tw-col-span-5">
 												<div className="eemts-coach-diagram">
-													<StoryCoachDiagram type={guide.diagram} />
+													<StoryCoachArt id={guide.art} />
 												</div>
 											</div>
 											<div className="tw-col-span-12 md:tw-col-span-7">

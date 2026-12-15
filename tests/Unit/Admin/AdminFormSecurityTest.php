@@ -145,13 +145,13 @@ final class AdminFormSecurityTest extends TestCase {
 
 	public function test_cdn_scripts_get_subresource_integrity(): void {
 		Functions\stubEscapeFunctions();
-		$tag = "<script src='https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js' id='eemts-lucide-js'></script>\n";
+		$tag = "<script src='https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js' id='eemts-admin-chartjs-js'></script>\n";
 
-		$out = AdminMenu::add_cdn_sri_attributes( $tag, 'eemts-lucide' );
+		$out = AdminMenu::add_cdn_sri_attributes( $tag, 'eemts-admin-chartjs' );
 		$this->assertStringContainsString( 'integrity="sha384-', $out );
 		$this->assertStringContainsString( 'crossorigin="anonymous"', $out );
 
 		$this->assertSame( $tag, AdminMenu::add_cdn_sri_attributes( $tag, 'some-other-handle' ), 'Unrelated scripts are untouched.' );
-		$this->assertSame( $out, AdminMenu::add_cdn_sri_attributes( $out, 'eemts-lucide' ), 'Never adds a second integrity attribute.' );
+		$this->assertSame( $out, AdminMenu::add_cdn_sri_attributes( $out, 'eemts-admin-chartjs' ), 'Never adds a second integrity attribute.' );
 	}
 }

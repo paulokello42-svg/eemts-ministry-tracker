@@ -77,11 +77,11 @@ function ConsentBadge({ status }: { status?: string }) {
 }
 
 /** 6.11 (STORIES_MAGAZINE_SPEC §5.3): authors answer review comments where they fix the story. */
-function StudioComments({ story }: { story: LoadedStory }) {
+function StudioComments({ story, id }: { story: LoadedStory; id: string }) {
 	const c = useStoryComments(story.story_id, true);
 	const detached = useMemo(() => new Set(c.threads.filter((t) => isDetached(story as ReaderStory, t)).map((t) => t.id)), [c.threads, story]);
 	return (
-		<div className="eemts-card tw-p-4 tw-mb-2">
+		<div id={id} className="eemts-card tw-p-4 tw-mb-2 eemts-studio-comments">
 			<CommentsPanel
 				threads={c.threads}
 				loading={c.loading}
@@ -717,7 +717,24 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 															{isEditing ? tr('Done') : tr('Edit')}
 														</Button>
 														{!isEditing && Number(st.open_comments || 0) > 0 && (
-															<span className="eemts-ui-small tw-text-eemts-muted-text">{`${Number(st.open_comments)} open comment${Number(st.open_comments) === 1 ? '' : 's'}`}</span>
+															st.can_comment ? (
+																// 6.11.1: opens the story with its comments in view.
+																<Button
+																	variant="link"
+																	size="sm"
+																	onClick={() => {
+																		setOpenEditorIdx(idx);
+																		window.setTimeout(() => {
+																			const el = document.getElementById(`${uid}-cm-${st.story_id}`);
+																			if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+																		}, 60);
+																	}}
+																>
+																	{`${Number(st.open_comments)} open comment${Number(st.open_comments) === 1 ? '' : 's'}`}
+																</Button>
+															) : (
+																<span className="eemts-ui-small tw-text-eemts-muted-text">{`${Number(st.open_comments)} open comment${Number(st.open_comments) === 1 ? '' : 's'}`}</span>
+															)
 														)}
 													</div>
 												</div>
@@ -731,7 +748,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 											</div>
 										</article>
 
-										{isEditing && st.can_comment && <StudioComments story={st} />}
+										{isEditing && st.can_comment && <StudioComments story={st} id={`${uid}-cm-${st.story_id}`} />}
 										{isEditing && (
 											<div className="eemts-card tw-p-4 tw-mb-2">
 												<div className="tw-grid tw-grid-cols-12 tw-gap-3 tw-mb-3">
@@ -907,28 +924,31 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 									{step === 1 && (
 										<div className="eemts-studio-pane">
 											<div className="tw-flex tw-items-center tw-justify-between tw-mb-2 tw-gap-2">
-												<h6 className="tw-font-semibold eemts-text-blue tw-mb-0">
+												<h6 id={`${uid}-arch-h`} className="tw-font-semibold eemts-text-blue tw-mb-0">
 													{`What kind of ${recordType === 'implementation' ? 'Implementation' : 'Workshop'} story is Story ${String(nextStoryNum).padStart(2, '0')}?`}
 												</h6>
 												<span className="eemts-ui-small tw-text-eemts-muted-text">You can pick the same type again</span>
 											</div>
-											<div className="eemts-arch-grid tw-mb-4">
+											{/* 6.11.1: a radio list; on phones only the chosen type shows its description. */}
+											<div className="eemts-arch-grid tw-mb-4" role="radiogroup" aria-labelledby={`${uid}-arch-h`}>
 												{archetypes.map((a) => (
-													<button
-														key={a.key}
-														type="button"
-														className={`eemts-arch-card${activeArch.key === a.key ? ' is-selected' : ''}`}
-														onClick={() => {
-															setArchKey(a.key);
-															setBeats({});
-															setCaptionEditedManually(false);
-														}}
-													>
+													<label key={a.key} className={`eemts-arch-card${activeArch.key === a.key ? ' is-selected' : ''}`}>
+														<input
+															type="radio"
+															name={`${uid}-arch`}
+															value={a.key}
+															checked={activeArch.key === a.key}
+															onChange={() => {
+																setArchKey(a.key);
+																setBeats({});
+																setCaptionEditedManually(false);
+															}}
+														/>
 														<div className="tw-text-start">
 															<div className="eemts-arch-title">{a.title}</div>
 															{a.short && <div className="eemts-arch-sub">{a.short}</div>}
 														</div>
-													</button>
+													</label>
 												))}
 											</div>
 
