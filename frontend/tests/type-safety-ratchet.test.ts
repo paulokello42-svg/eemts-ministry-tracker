@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  * opt out of type checking, and state.ts may only shrink: move code out into typed modules (as
  * 6.9.6 did with runtime/multipart.ts and runtime/dataWindow.ts) and lower STATE_MAX_LINES.
  */
-const STATE_MAX_LINES = 2737;
+const STATE_MAX_LINES = 2707;
 
 const src = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
 const files = (d: string): string[] =>

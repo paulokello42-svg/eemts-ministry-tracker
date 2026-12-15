@@ -3,7 +3,7 @@
  * #eemts-portal-user-form handler in state.js. Talks to the REST API only through the shared
  * legacy apiFetch (auth header, CSRF, retries); the server still enforces require_user_manager.
  */
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Icon } from '../components/Icon';
 import { TableBodySkeleton } from '../components/Skeleton';
 import { apiFetch, apiPost } from '../legacy';
@@ -18,7 +18,10 @@ import {
 	LOG_LEVELS,
 	canManageUsers,
 	durationText,
+	addScopeToken,
 	levelClass,
+	scopeOptions,
+	scopeTokens,
 	systemLogSummary,
 	userPayload,
 	validateUserForm,
@@ -30,6 +33,7 @@ import {
 	type UserFormErrors,
 	type UserFormValues,
 } from './admin/model';
+import { ScopePicker } from './admin/ScopePicker';
 
 type Load<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: T };
 
@@ -41,9 +45,25 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 	return <UiFieldError id={id}>{message}</UiFieldError>;
 }
 
-function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: AdminRole[]; rolesError: string; onRetryRoles: () => void; onSaved: () => Promise<void> }) {
+function UserAccessCard({
+	roles,
+	rolesError,
+	onRetryRoles,
+	onSaved,
+	continentMap,
+	allowGlobal,
+}: {
+	roles: AdminRole[];
+	rolesError: string;
+	onRetryRoles: () => void;
+	onSaved: () => Promise<void>;
+	continentMap: Record<string, Record<string, string[]>> | undefined;
+	allowGlobal: boolean;
+}) {
 	const uid = useId();
 	const [values, setValues] = useState<UserFormValues>(EMPTY_USER_FORM);
+	const [scopeDraft, setScopeDraft] = useState('');
+	const places = useMemo(() => scopeOptions(continentMap, allowGlobal), [continentMap, allowGlobal]);
 	const [errors, setErrors] = useState<UserFormErrors>({});
 	const [submitted, setSubmitted] = useState(false);
 	const [saving, setSaving] = useState(false);
@@ -60,22 +80,26 @@ function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: A
 		e.preventDefault();
 		setSubmitted(true);
 		setNotice(null);
-		const errs = validateUserForm(values);
+		// A place typed but not yet added with Enter still counts (6.11.1).
+		const typed = scopeDraft.trim();
+		const known = typed ? places.find((o) => o.value.toLowerCase() === typed.toLowerCase())?.value ?? typed : '';
+		const ready = typed ? { ...values, scope: addScopeToken(scopeTokens(values.scope), known).join(', ') } : values;
+		if (typed) {
+			setValues(ready);
+			setScopeDraft('');
+		}
+		const errs = validateUserForm(ready);
 		setErrors(errs);
 		const first = (Object.keys(errs) as Array<keyof UserFormValues>)[0];
 		if (first) {
-			const el = document.getElementById(`${uid}-${first}`);
-			// On phones the role list is hidden in favour of the tap chips: focus the first chip instead.
-			const chip = first === 'roles' && el && getComputedStyle(el).display === 'none'
-				? document.getElementById(`${uid}-roles-chips`)?.querySelector<HTMLElement>('button')
-				: null;
-			(chip ?? el)?.focus();
+			document.getElementById(`${uid}-${first}`)?.focus();
 			return;
 		}
 		setSaving(true);
 		try {
-			const res = await apiPost<{ queued?: boolean }>('/admin/users', userPayload(values));
+			const res = await apiPost<{ queued?: boolean }>('/admin/users', userPayload(ready));
 			setValues(EMPTY_USER_FORM);
+			setScopeDraft('');
 			setSubmitted(false);
 			setErrors({});
 			if (res && res.queued) {
@@ -101,13 +125,13 @@ function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: A
 		<form noValidate onSubmit={(e) => void submit(e)} aria-label="Grant or update user access">
 			<div className="tw-grid tw-grid-cols-12 tw-gap-2">
 				<div className="tw-col-span-12 md:tw-col-span-6">
-					<label className="tw-sr-only" htmlFor={`${uid}-fullName`}>
+					<label className="eemts-ui-label eemts-ui-small tw-font-semibold tw-mb-1" htmlFor={`${uid}-fullName`}>
 						Full Name
 					</label>
 					<input
 						type="text"
+						autoComplete="off"
 						className="eemts-ui-control eemts-ui-control-sm eemts-pill-input"
-						placeholder="Full Name *"
 						value={values.fullName}
 						onChange={(e) => set('fullName', e.target.value)}
 						{...field('fullName')}
@@ -115,13 +139,16 @@ function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: A
 					<FieldError id={`${uid}-fullName-err`} message={errors.fullName} />
 				</div>
 				<div className="tw-col-span-12 md:tw-col-span-6">
-					<label className="tw-sr-only" htmlFor={`${uid}-email`}>
+					<label className="eemts-ui-label eemts-ui-small tw-font-semibold tw-mb-1" htmlFor={`${uid}-email`}>
 						Email Address
 					</label>
 					<input
 						type="email"
+						inputMode="email"
+						autoComplete="off"
+						spellCheck={false}
 						className="eemts-ui-control eemts-ui-control-sm eemts-pill-input"
-						placeholder="Email Address *"
+						placeholder="name@example.org"
 						value={values.email}
 						onChange={(e) => set('email', e.target.value)}
 						{...field('email')}
@@ -129,52 +156,31 @@ function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: A
 					<FieldError id={`${uid}-email-err`} message={errors.email} />
 				</div>
 				<div className="tw-col-span-12">
-					<label className="eemts-ui-label eemts-ui-small tw-font-semibold tw-mb-1" htmlFor={`${uid}-roles`} id={`${uid}-roles-lbl`}>
-						Assign Role(s) <span className="tw-text-eemts-muted-text tw-font-normal tw-hidden md:tw-inline">(Hold Ctrl/Cmd to select multiple)</span>
-					</label>
-					<select
-						multiple
-						size={4}
-						className="eemts-ui-control eemts-ui-control-sm eemts-rx-role-select tw-hidden md:tw-block"
-						value={values.roles}
-						onChange={(e) =>
-							set(
-								'roles',
-								Array.from(e.target.selectedOptions, (o) => o.value),
-							)
-						}
-						{...field('roles')}
+					<fieldset
+						className="eemts-rx-role-fieldset"
+						aria-invalid={errors.roles ? true : undefined}
+						aria-describedby={errors.roles ? `${uid}-roles-err` : undefined}
 					>
-						{roles.map((r) => (
-							<option key={r.name} value={r.name}>
-								{r.name}
-							</option>
-						))}
-					</select>
-					{roles.length > 0 && (
-						<div
-							id={`${uid}-roles-chips`}
-							className="eemts-rx-role-chips md:tw-mt-2 md:tw-hidden"
-							role="group"
-							aria-labelledby={`${uid}-roles-lbl`}
-							aria-describedby={errors.roles ? `${uid}-roles-err` : undefined}
-						>
-							{roles.map((r) => {
-								const picked = values.roles.includes(r.name);
-								return (
-									<button
-										key={r.name}
-										type="button"
-										aria-pressed={picked}
-										className={`eemts-rx-role-chip${picked ? ' is-picked' : ''}`}
-										onClick={() => set('roles', picked ? values.roles.filter((x) => x !== r.name) : [...values.roles, r.name])}
-									>
-										{r.name}
-									</button>
-								);
-							})}
-						</div>
-					)}
+						<legend className="eemts-ui-label eemts-ui-small tw-font-semibold tw-mb-1">{tr('Roles')}</legend>
+						{roles.length > 0 && (
+							<div className="eemts-rx-role-chips">
+								{roles.map((r, i) => {
+									const picked = values.roles.includes(r.name);
+									return (
+										<label key={r.name} className={`eemts-rx-role-chip${picked ? ' is-picked' : ''}`}>
+											<input
+												type="checkbox"
+												id={i === 0 ? `${uid}-roles` : undefined}
+												checked={picked}
+												onChange={() => set('roles', picked ? values.roles.filter((x) => x !== r.name) : [...values.roles, r.name])}
+											/>
+											<span>{r.name}</span>
+										</label>
+									);
+								})}
+							</div>
+						)}
+					</fieldset>
 					{rolesError && (
 						<div className="eemts-ui-small eemts-rx-danger-text tw-mt-1" role="alert">
 							{rolesError}{' '}
@@ -185,17 +191,19 @@ function UserAccessCard({ roles, rolesError, onRetryRoles, onSaved }: { roles: A
 					)}
 					<FieldError id={`${uid}-roles-err`} message={errors.roles} />
 				</div>
-				<div className="tw-col-span-12 md:tw-col-span-6">
-					<label className="tw-sr-only" htmlFor={`${uid}-scope`}>
+				<div className="tw-col-span-12">
+					<label className="eemts-ui-label eemts-ui-small tw-font-semibold tw-mb-1" htmlFor={`${uid}-scope`}>
 						Scope
 					</label>
-					<input
-						type="text"
-						className="eemts-ui-control eemts-ui-control-sm eemts-pill-input"
-						placeholder="Scope (e.g. East Africa or Uganda, Kenya)"
+					<ScopePicker
+						id={`${uid}-scope`}
 						value={values.scope}
-						onChange={(e) => set('scope', e.target.value)}
-						{...field('scope')}
+						onChange={(v) => set('scope', v)}
+						draft={scopeDraft}
+						onDraftChange={setScopeDraft}
+						options={places}
+						invalid={Boolean(errors.scope)}
+						errorId={errors.scope ? `${uid}-scope-err` : undefined}
 					/>
 					<FieldError id={`${uid}-scope-err`} message={errors.scope} />
 				</div>
@@ -493,7 +501,14 @@ export function AdminScreen() {
 			<div className="tw-col-span-12 lg:tw-col-span-6">
 				<div className="eemts-card tw-p-4 md:tw-p-6">
 					<h6 className="eemts-card-title tw-mb-4">{tr('Grant / Update User Access')}</h6>
-					<UserAccessCard roles={roles} rolesError={rolesError} onRetryRoles={() => void loadConsole()} onSaved={loadConsole} />
+					<UserAccessCard
+						roles={roles}
+						rolesError={rolesError}
+						onRetryRoles={() => void loadConsole()}
+						onSaved={loadConsole}
+						continentMap={ctx?.continentMap as Record<string, Record<string, string[]>> | undefined}
+						allowGlobal={Boolean(ctx?.isAdmin || ctx?.isGlobal)}
+					/>
 					<UsersTable load={users} onRevoke={(u) => void revoke(u)} onRetry={() => void loadConsole()} revoking={revoking} />
 				</div>
 			</div>

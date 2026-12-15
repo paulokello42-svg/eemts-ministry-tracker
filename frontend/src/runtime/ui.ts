@@ -179,7 +179,7 @@ export function createUiRuntime(): UiRuntime {
 	function renderFlagImg(iso2: string, nationName?: string, cls = 'eemts-nation-flag-img'): string {
 		const code = String(iso2 || '').trim().toLowerCase();
 		if (!code) {
-			return '<span class="eemts-nation-flag-globe" aria-hidden="true">🌐</span>';
+			return '<span class="eemts-nation-flag-globe" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-globe eemts-icon-xs"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></span>';
 		}
 		const alt = escapeHtml(nationName || code.toUpperCase());
 		const cEsc = escapeHtml(code);
@@ -723,6 +723,7 @@ export function createUiRuntime(): UiRuntime {
 		return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${pixelSize}" height="${pixelSize}" shape-rendering="crispEdges" role="img" aria-label="2FA QR Code"><rect width="${total}" height="${total}" fill="#ffffff"/><g fill="#0f172a">${rects}</g></svg>`;
 	}
 
+	/** Keeps --eemts-topbar-h in step with the real header height (the filter-row overlap check went with the old hero row, 6.11.1). */
 	function runSpatialAudit(): void {
 		try {
 			const topNav = document.getElementById('eemts-top-navbar');
@@ -730,18 +731,6 @@ export function createUiRuntime(): UiRuntime {
 				const h = Math.round(topNav.getBoundingClientRect().height);
 				if (h > 40) {
 					document.documentElement.style.setProperty('--eemts-topbar-h', `${h}px`);
-				}
-			}
-			const filtBtn = document.getElementById('btn-toggle-general-filters');
-			const heroActs = document.getElementById('eemts-hero-stationary-actions');
-			if (filtBtn && heroActs && filtBtn.offsetParent && heroActs.offsetParent) {
-				const r1 = filtBtn.getBoundingClientRect();
-				const r2 = heroActs.getBoundingClientRect();
-				const overlapX = Math.min(r1.right, r2.right) - Math.max(r1.left, r2.left);
-				const overlapY = Math.min(r1.bottom, r2.bottom) - Math.max(r1.top, r2.top);
-				if (overlapX > 2 && overlapY > 2) {
-					const row = filtBtn.closest<HTMLElement>('.eemts-hero-action-row');
-					if (row) row.style.flexWrap = 'wrap';
 				}
 			}
 		} catch { /* noop */ }

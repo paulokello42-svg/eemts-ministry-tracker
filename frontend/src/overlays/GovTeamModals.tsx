@@ -7,7 +7,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { getGovernanceHub, type GovernanceScope, type TeamMemberRecord } from '../governance';
 import { tr } from '../i18n';
 import { apiPost } from '../legacy';
-import { Alert, Button, FieldError, Label, Modal, controlClass } from '../ui';
+import { Alert, Button, FieldError, Label, Modal, PhoneField, controlClass } from '../ui';
 
 export function GovMemberDetailModal({
 	scope,
@@ -312,13 +312,11 @@ export function GovTeamFormModal({ request, onClose }: { request: TeamFormReques
 
 					<div className="tw-col-span-12 md:tw-col-span-6">
 						<Label htmlFor={phoneId}>{tr('Phone Number')}</Label>
-						<input
+						<PhoneField
 							id={phoneId}
-							type="text"
-							className={controlClass('input')}
-							placeholder="e.g., +256 700 000 000"
 							value={phoneNumber}
-							onChange={(e) => setPhoneNumber(e.target.value)}
+							onChange={setPhoneNumber}
+							nation={request?.scope.scopeType === 'nation' ? request.scope.scopeKey : ''}
 							disabled={saving}
 						/>
 					</div>

@@ -124,14 +124,14 @@ function Star({ story, scope, onStar, busy }: { story: GovernanceStory; scope: G
 				disabled={busy}
 				onClick={onStar}
 			>
-				★
+				<Icon name="star" className="eemts-icon-xs" />
 			</button>
 		);
 	}
 	// 6.9.6: only the scope's managers can feature stories; others just see the mark.
 	return featured ? (
 		<span className="eemts-gov-star-btn eemts-mag-star is-featured" role="img" aria-label="Featured story" title="Featured Story">
-			★
+			<Icon name="star" className="eemts-icon-xs" />
 		</span>
 	) : null;
 }

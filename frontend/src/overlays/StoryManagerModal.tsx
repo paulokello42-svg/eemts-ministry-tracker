@@ -121,6 +121,10 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 
 	// New story wizard state
 	const [wizardOpen, setWizardOpen] = useState(false);
+	// 6.11.1: while a new story is being written, the submitted stories fold to one-line rows.
+	const [showListWhileWriting, setShowListWhileWriting] = useState(false);
+	const wizardRef = useRef<HTMLDivElement>(null);
+	const wizardOpenedByUser = useRef(false);
 	const [step, setStep] = useState<1 | 2 | 3>(1);
 	const [archKey, setArchKey] = useState('');
 	const [subjectRole, setSubjectRole] = useState('');
@@ -329,6 +333,38 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 		}
 	};
 
+	useEffect(() => {
+		if (!wizardOpen || !wizardOpenedByUser.current) return;
+		const el = wizardRef.current;
+		if (el && typeof el.scrollIntoView === 'function') {
+			const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+		}
+	}, [wizardOpen, step]);
+
+	// Existing stories count as changed only when an edit differs from what was loaded.
+	const editsChanged = loadedStories.some((st) => {
+		const ed = edits[st.story_id];
+		if (!ed) return false;
+		return (
+			ed.story_title !== (st.story_title || '') ||
+			ed.direct_quote !== (st.direct_quote || '') ||
+			ed.caption !== (st.caption || '') ||
+			ed.consent_notes !== (st.consent_notes || '') ||
+			ed.consent_status !== (['yes', 'no', 'context'].includes(String(st.consent_status || '')) ? String(st.consent_status) : 'yes')
+		);
+	});
+
+	const openWizard = () => {
+		wizardOpenedByUser.current = true;
+		setShowListWhileWriting(false);
+		setWizardOpen(true);
+	};
+	const goToStep = (next: 1 | 2 | 3) => {
+		wizardOpenedByUser.current = true;
+		setStep(next);
+	};
+
 	const validateStep = (targetStep: number): boolean => {
 		if (targetStep === 2) {
 			const txt = captionInput.trim();
@@ -531,23 +567,46 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 	const videoOver = videoBytes > maxMb * 1024 * 1024;
 	const hasSpeech = Boolean((window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }).SpeechRecognition || (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition);
 
-	const modalTitle = `EE Story Studio — ${recordType === 'implementation' ? 'Implementation' : 'Workshop'} (${code})`;
+	// 6.11.1: a short title that fits one line on phones; the record goes underneath.
+	const modalTitle = tr('Story Studio');
+	const modalSubtitle = `${recordType === 'implementation' ? tr('Implementation') : tr('Workshop')} · ${code}`;
 
 	return (
 		<Modal
 			open={open}
 			onClose={onClose}
 			title={modalTitle}
+			eyebrow={modalSubtitle}
 			size="xl"
 			actions={
 				canEdit && !loading && !loadError ? (
-					<div className="tw-flex tw-justify-end tw-gap-2 tw-w-full">
+					<div className="eemts-studio-footer">
 						<Button variant="outline" size="sm" disabled={saving} onClick={onClose}>
 							{tr('Close')}
 						</Button>
-						<Button variant="primary" size="sm" disabled={saving} onClick={() => void handleSave()}>
-							{saving ? saveLabel : tr('Save Story')}
-						</Button>
+						<div className="eemts-studio-footer-flow">
+							{wizardOpen && step > 1 ? (
+								<Button variant="outline" size="sm" disabled={saving} onClick={() => goToStep(step === 3 ? 2 : 1)}>
+									<Icon name="chevronLeft" className="eemts-icon-xs" /> {tr('Back')}
+								</Button>
+							) : null}
+							{wizardOpen && step < 3 ? (
+								<Button
+									variant="primary"
+									size="sm"
+									onClick={() => {
+										if (validateStep(step)) goToStep(step === 1 ? 2 : 3);
+									}}
+								>
+									{tr('Next')} <Icon name="chevronRight" className="eemts-icon-xs" />
+								</Button>
+							) : null}
+							{(wizardOpen && step === 3) || (!wizardOpen && (openEditorIdx !== null || editsChanged)) ? (
+								<Button variant="primary" size="sm" disabled={saving} aria-busy={saving} onClick={() => void handleSave()}>
+									{saving ? saveLabel : tr('Save Story')}
+								</Button>
+							) : null}
+						</div>
 					</div>
 				) : undefined
 			}
@@ -573,14 +632,33 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 								<span className="eemts-ui-small tw-font-semibold eemts-text-blue tw-uppercase" style={{ letterSpacing: 'var(--ee-tracking-caps)' }}>
 									{`Submitted Stories (${loadedStories.length})`}
 								</span>
-								{!wizardOpen && (
-									<Button variant="primary" size="sm" onClick={() => setWizardOpen(true)}>
-										<Icon name="plus" className="eemts-icon-xs" /> {`Add Story ${String(nextStoryNum).padStart(2, '0')} (Any Archetype)`}
+								{!wizardOpen ? (
+									<Button variant="primary" size="sm" onClick={openWizard}>
+										<Icon name="plus" className="eemts-icon-xs" /> {tr('Add another story')}
+									</Button>
+								) : (
+									<Button variant="link" size="sm" aria-expanded={showListWhileWriting} onClick={() => setShowListWhileWriting((v) => !v)}>
+										{showListWhileWriting ? tr('Hide stories') : tr('Show stories')}
 									</Button>
 								)}
 							</div>
 
-							{loadedStories.map((st, idx) => {
+							{wizardOpen && !showListWhileWriting ? (
+								<ul className="eemts-studio-mini-list">
+									{loadedStories.map((st) => {
+										const arch = storiesApi?.findArchetype(recordType, st.story_type || '') ?? FALLBACK_ARCH;
+										return (
+											<li key={st.story_id} className="eemts-studio-mini-row">
+												<span className="eemts-badge-green">{`Story ${String(st.story_number).padStart(2, '0')}`}</span>
+												<span className="eemts-studio-mini-title" translate="no">
+													{st.story_title || parentMeta.host || arch.title}
+												</span>
+												<span className="eemts-studio-mini-type">{arch.title}</span>
+											</li>
+										);
+									})}
+								</ul>
+							) : loadedStories.map((st, idx) => {
 								const arch = storiesApi?.findArchetype(recordType, st.story_type || '') ?? FALLBACK_ARCH;
 								const ed = edits[st.story_id] ?? {
 									story_title: st.story_title || '',
@@ -777,7 +855,23 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 					)}
 
 					{wizardOpen && (
-						<div>
+						<div ref={wizardRef} className="eemts-studio-wizard">
+							{loadedStories.length > 0 ? (
+								<div className="eemts-studio-wizard-head">
+									<h3 className="eemts-studio-wizard-title">{`${tr('New story')} ${String(nextStoryNum).padStart(2, '0')}`}</h3>
+									<Button
+										variant="link"
+										size="sm"
+										disabled={saving}
+										onClick={() => {
+											setWizardOpen(false);
+											setStep(1);
+										}}
+									>
+										{tr('Cancel new story')}
+									</Button>
+								</div>
+							) : null}
 							<div className="eemts-studio-authentic-banner tw-mb-4">
 								<Icon name="sparkles" className="eemts-icon-sm tw-shrink-0" />
 								<div>
@@ -799,7 +893,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 										className={`eemts-wstep${step === num ? ' is-active' : ''}`}
 										onClick={() => {
 											if (num > step && !validateStep(step)) return;
-											setStep(num);
+											goToStep(num);
 										}}
 									>
 										<span>{num}</span> {label}
@@ -816,7 +910,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 												<h6 className="tw-font-semibold eemts-text-blue tw-mb-0">
 													{`What kind of ${recordType === 'implementation' ? 'Implementation' : 'Workshop'} story is Story ${String(nextStoryNum).padStart(2, '0')}?`}
 												</h6>
-												<span className="eemts-ui-small tw-text-eemts-muted-text">Pick freely — duplicates allowed</span>
+												<span className="eemts-ui-small tw-text-eemts-muted-text">You can pick the same type again</span>
 											</div>
 											<div className="eemts-arch-grid tw-mb-4">
 												{archetypes.map((a) => (
@@ -1151,27 +1245,6 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 											</div>
 										</div>
 									)}
-
-									<div className="tw-flex tw-justify-between tw-items-center tw-mt-4 tw-pt-3 tw-border-0 tw-border-t tw-border-solid tw-border-eemts-border">
-										{step > 1 ? (
-											<Button variant="outline" size="sm" onClick={() => setStep((s) => (s === 3 ? 2 : 1))}>
-												<Icon name="chevronLeft" className="eemts-icon-xs" /> Previous Step
-											</Button>
-										) : (
-											<span />
-										)}
-										{step < 3 && (
-											<Button
-												variant="primary"
-												size="sm"
-												onClick={() => {
-													if (validateStep(step)) setStep((s) => (s === 1 ? 2 : 3));
-												}}
-											>
-												Next Step <Icon name="chevronRight" className="eemts-icon-xs" />
-											</Button>
-										)}
-									</div>
 								</div>
 
 								{/* RIGHT PANE: LIVE STORY PREVIEW & VITALITY METER */}
@@ -1186,18 +1259,19 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 										<StoryArticle story={previewStory} parent={parentMeta} recordType={recordType} archetypeTitle={activeArch.title} preview />
 
 										<div className="eemts-cover-ready" aria-label="Cover-ready checklist">
-											<span className="tw-font-semibold">Cover-ready:</span>
+											<span className="tw-font-semibold">{`Cover-ready: ${coverChecks.filter((c) => c.done).length} of ${coverChecks.length}`}</span>
 											{coverChecks.map((c) => (
 												<span key={c.key} className={`eemts-cover-ready-item${c.done ? ' is-done' : ''}`}>
-													<Icon name={c.done ? 'check' : 'x'} className="eemts-icon-xs" />
+													<Icon name={c.done ? 'check' : 'circle'} className="eemts-icon-xs" />
 													<span>{c.label}</span>
+													<span className="tw-sr-only">{c.done ? tr('done') : tr('missing')}</span>
 												</span>
 											))}
 										</div>
 
 										<div className="eemts-vitality-box">
 											<div className="tw-flex tw-items-center tw-justify-between tw-mb-2">
-												<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text">Story Vitality</span>
+												<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text">Story strength</span>
 												<span className="eemts-ui-small tw-font-semibold eemts-text-blue">{vitalityLabel}</span>
 											</div>
 											<div className="eemts-vitality-grid">

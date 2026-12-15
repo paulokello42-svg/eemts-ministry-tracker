@@ -3,7 +3,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Alert, Button, buttonClass, controlClass, FieldError, Label } from '../src/ui';
+import { useState } from 'react';
+import { Alert, Button, buttonClass, controlClass, EmailInput, FieldError, joinPhone, Label, PhoneField, splitPhone } from '../src/ui';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const styles = readFileSync(join(root, 'frontend/src/styles.css'), 'utf8');
@@ -115,5 +116,61 @@ describe('UI primitives (React moving off Bootstrap)', () => {
 		// No physical left/right in the primitives (RTL).
 		const ui = styles.slice(styles.indexOf('/* ---- UI primitives'));
 		expect(ui).not.toMatch(/(?:padding|margin)-(?:left|right)\s*:/);
+	});
+});
+
+describe('PhoneField and EmailInput (6.11.1)', () => {
+	const nations = [
+		{ name: 'United States', dial: '+1', iso2: 'US' },
+		{ name: 'Canada', dial: '+1', iso2: 'CA' },
+		{ name: 'Uganda', dial: '+256', iso2: 'UG' },
+		{ name: 'Kenya', dial: '+254', iso2: 'KE' },
+	];
+
+	afterEach(() => {
+		cleanup();
+		delete (window as { EEMTS_UI?: unknown }).EEMTS_UI;
+	});
+
+	it('splits a stored number into its country code and the rest, and joins it back', () => {
+		expect(splitPhone('+256 700 123 456', nations)).toEqual({ iso2: 'UG', number: '700 123 456' });
+		expect(splitPhone('+256700123456', nations)).toEqual({ iso2: 'UG', number: '700123456' });
+		expect(splitPhone('+1 (416) 555-0100', nations, 'CA')).toEqual({ iso2: 'CA', number: '(416) 555-0100' });
+		expect(splitPhone('0700 123 456', nations)).toEqual({ iso2: '', number: '0700 123 456' });
+		expect(joinPhone('+256', ' 700 123 456 ')).toBe('+256 700 123 456');
+		expect(joinPhone('+256', '  ')).toBe('');
+	});
+
+	it('defaults the code to the record nation and stores one string', () => {
+		(window as { EEMTS_UI?: unknown }).EEMTS_UI = { getWorldNations: () => nations.map((n) => ({ ...n, flag: '' })) };
+		const seen: string[] = [];
+		function Host() {
+			const [v, setV] = useState('');
+			return (
+				<>
+					<label htmlFor="ph">Phone</label>
+					<PhoneField id="ph" value={v} nation="Kenya" onChange={(x) => { seen.push(x); setV(x); }} />
+				</>
+			);
+		}
+		render(<Host />);
+		const num = screen.getByLabelText('Phone') as HTMLInputElement;
+		expect(num.type).toBe('tel');
+		expect(num.getAttribute('autocomplete')).toBe('tel-national');
+		expect((screen.getByLabelText('Country code') as HTMLSelectElement).value).toBe('KE');
+		fireEvent.change(num, { target: { value: '712 000 111' } });
+		expect(seen.at(-1)).toBe('+254 712 000 111');
+		fireEvent.change(screen.getByLabelText('Country code'), { target: { value: 'UG' } });
+		expect(seen.at(-1)).toBe('+256 712 000 111');
+		expect(num.value).toBe('712 000 111');
+	});
+
+	it('gives email boxes the email keyboard and no autocorrect', () => {
+		render(<EmailInput aria-label="Email" autoComplete="off" />);
+		const el = screen.getByLabelText('Email');
+		expect(el.getAttribute('type')).toBe('email');
+		expect(el.getAttribute('inputmode')).toBe('email');
+		expect(el.getAttribute('autocomplete')).toBe('off');
+		expect(el.getAttribute('spellcheck')).toBe('false');
 	});
 });

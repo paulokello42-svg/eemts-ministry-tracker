@@ -649,6 +649,7 @@ export function ProfileModal({
 									id={ids.dial}
 									className={controlClass('select')}
 									value={phoneCountryCode}
+									autoComplete="tel-country-code"
 									onChange={(e) => setPhoneCountryCode(e.target.value)}
 									disabled={savingProfile}
 								>
@@ -668,6 +669,8 @@ export function ProfileModal({
 								<input
 									id={ids.phone}
 									type="tel"
+									inputMode="tel"
+									autoComplete="tel-national"
 									className={controlClass('input')}
 									placeholder="700 123 456"
 									value={phoneNumber}

@@ -276,6 +276,19 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 		expect(legacy.bridge.apiFetch).not.toHaveBeenCalled();
 	});
 
+	it('puts Status first and says what the chosen status will ask for (6.11.1)', async () => {
+		setup();
+		await open();
+		await screen.findByRole('dialog');
+		const first = dialog()!.querySelector('select, input, textarea');
+		expect(first).toBe(within(dialog()!).getByLabelText(/Workshop Status/));
+		expect(first!.getAttribute('aria-describedby')).toBeTruthy();
+		type(/Workshop Status/, 'Completed');
+		expect(dialog()!.textContent).toContain('Completed asks for the books used and one story');
+		type(/Workshop Status/, 'Cancelled');
+		expect(dialog()!.textContent).toContain('Cancelled asks for a short reason.');
+	});
+
 	it('requires the cancellation reason only for cancelled workshops', async () => {
 		setup();
 		await open();

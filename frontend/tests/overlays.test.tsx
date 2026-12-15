@@ -463,7 +463,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		});
 		let dialog = await screen.findByRole('dialog');
 		expect(within(dialog).getByText(/Strictly Internal Affiliated Use Only/)).toBeTruthy();
-		fireEvent.click(within(dialog).getByRole('tab', { name: 'Child Safeguarding & Media' }));
+		fireEvent.click(within(dialog).getByRole('tab', { name: 'Child Safeguarding' }));
 		expect(within(dialog).getByText(/Child & Youth Protection/)).toBeTruthy();
 		fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]!);
 		expect(screen.queryByRole('dialog')).toBeNull();
@@ -533,6 +533,16 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		});
 		dialog = await screen.findByRole('dialog');
 		await waitFor(() => expect(within(dialog).getByText('Submitted Stories (1)')).toBeTruthy());
+		// 6.11.1: one footer flow. Only Close shows until something can be saved.
+		expect(within(dialog).queryByRole('button', { name: 'Save Story' })).toBeNull();
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Add another story' }));
+		expect(within(dialog).getByRole('heading', { name: 'New story 02' })).toBeTruthy();
+		expect(dialog.querySelector('.eemts-studio-mini-list')?.textContent).toContain('A Bold Step of Faith');
+		expect(within(dialog).getByRole('button', { name: /^Next/ })).toBeTruthy();
+		expect(within(dialog).queryByRole('button', { name: 'Save Story' })).toBeNull();
+		expect(within(dialog).queryByRole('button', { name: /Next Step|Previous Step/ })).toBeNull();
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel new story' }));
+		expect(dialog.querySelector('.eemts-studio-mini-list')).toBeNull();
 		fireEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
 		fireEvent.change(within(dialog).getByLabelText('Story Headline'), { target: { value: 'Updated Bold Step' } });
 		fireEvent.click(within(dialog).getByRole('button', { name: 'Save Story' }));

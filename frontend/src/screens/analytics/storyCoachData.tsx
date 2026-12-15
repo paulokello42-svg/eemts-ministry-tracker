@@ -442,7 +442,7 @@ function diagramBody(type: CoachDiagramId): ReactNode {
 					<circle cx="52" cy="56" r="14" fill="#ebf0f9" />
 					<path d="M47 52h10M47 56h7M47 60h9" stroke="#003595" strokeWidth="2" strokeLinecap="round" />
 					<text x="148" y="52" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#003595" fontFamily={FONT}>Your Heart. Your Words.</text>
-					<text x="148" y="69" textAnchor="middle" fontSize="8.5" fill="#7b858b" fontFamily={FONT}>Speak from the heart in the believer’s own words</text>
+					<text x="148" y="69" textAnchor="middle" fontSize="8.5" fill="#5f686d" fontFamily={FONT}>In the believer’s own words</text>
 				</>
 			);
 		case 'watermark':
@@ -458,25 +458,28 @@ function diagramBody(type: CoachDiagramId): ReactNode {
 				</>
 			);
 		case 'lighting':
+			// Window light behind the photographer, falling on the subject's face (6.11.1: it used to show a backlit subject).
 			return (
 				<>
 					<rect x="8" y="8" width="244" height="96" rx="14" fill="#fbf6e2" />
-					<rect x="20" y="20" width="20" height="72" rx="4" fill="#d3b337" />
-					<text x="30" y="16" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#231f20" fontFamily={FONT}>LIGHT</text>
-					<path d="M46 42l32 8M46 56l32 0M46 70l32-8" stroke="#d3b337" strokeWidth="2" strokeLinecap="round" />
-					<circle cx="118" cy="46" r="12" fill="#003595" />
-					<path d="M98 84c0-11 9-18 20-18s20 7 20 18" fill="#003595" />
-					<rect x="182" y="38" width="38" height="24" rx="5" fill="#231f20" />
-					<circle cx="195" cy="50" r="6" fill="#4f87a9" />
-					<text x="201" y="76" textAnchor="middle" fontSize="8" fontWeight="700" fill="#231f20" fontFamily={FONT}>PHONE</text>
+					<rect x="22" y="20" width="18" height="66" rx="4" fill="#d3b337" />
+					<text x="31" y="98" textAnchor="middle" fontSize="8" fontWeight="600" fill="#231f20" fontFamily={FONT}>WINDOW</text>
+					<path d="M44 32L172 42M44 53H172M44 74L172 64" stroke="#d3b337" strokeWidth="2" strokeLinecap="round" strokeDasharray="5 5" opacity="0.7" />
+					<rect x="80" y="42" width="30" height="21" rx="5" fill="#231f20" />
+					<circle cx="102" cy="52.5" r="5" fill="#4f87a9" />
+					<text x="95" y="98" textAnchor="middle" fontSize="8" fontWeight="600" fill="#231f20" fontFamily={FONT}>YOU</text>
+					<circle cx="196" cy="42" r="12" fill="#003595" />
+					<path d="M185 38a12 12 0 0 0 0 8" stroke="#d3b337" strokeWidth="3" strokeLinecap="round" fill="none" />
+					<path d="M176 84c0-11 9-18 20-18s20 7 20 18" fill="#003595" />
+					<text x="196" y="98" textAnchor="middle" fontSize="8" fontWeight="600" fill="#231f20" fontFamily={FONT}>FACE LIT</text>
 				</>
 			);
 		case 'wall_distance':
 			return (
 				<>
 					<rect x="8" y="8" width="244" height="96" rx="14" fill="#eef5f4" />
-					<rect x="22" y="18" width="12" height="76" rx="3" fill="#7b858b" />
-					<text x="28" y="102" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#7b858b" fontFamily={FONT}>WALL</text>
+					<rect x="22" y="26" width="12" height="68" rx="3" fill="#7b858b" />
+					<text x="28" y="21" textAnchor="middle" fontSize="8" fontWeight="600" fill="#5f686d" fontFamily={FONT}>WALL</text>
 					<line x1="40" y1="56" x2="112" y2="56" stroke="#34635c" strokeWidth="2" strokeDasharray="4 3" />
 					<rect x="52" y="37" width="48" height="16" rx="6" fill="#ffffff" stroke="#34635c" />
 					<text x="76" y="48" textAnchor="middle" fontSize="8" fontWeight="700" fill="#34635c" fontFamily={FONT}>1–2 m</text>

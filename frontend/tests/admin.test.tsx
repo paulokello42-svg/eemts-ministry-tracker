@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LegacyBridge, LegacyState } from '../src/legacy';
 import { AdminScreen } from '../src/screens/AdminScreen';
-import { canManageUsers, durationText, levelClass, systemLogSummary, userPayload, validateUserForm } from '../src/screens/admin/model';
+import { addScopeToken, canManageUsers, durationText, levelClass, scopeOptions, scopeTokens, systemLogSummary, userPayload, validateUserForm } from '../src/screens/admin/model';
 import { __resetLegacyStoreForTests } from '../src/useLegacyState';
 import { makeLegacy, makeUi } from './fakeLegacy';
 
@@ -23,10 +23,23 @@ describe('admin model', () => {
 			fullName: 'Enter the person’s full name.',
 			email: 'Enter an email address.',
 			roles: 'Choose at least one role.',
-			scope: 'Enter the scope, e.g. East Africa or Uganda, Kenya.',
+			scope: 'Choose at least one place this person can see.',
 		});
 		expect(validateUserForm({ fullName: 'A', email: 'not-an-email', roles: ['Viewer'], scope: 'Kenya' })).toEqual({ email: 'Enter a valid email address, like name@example.org.' });
 		expect(validateUserForm({ fullName: 'A', email: 'a@b.org', roles: ['Viewer'], scope: 'Kenya' })).toEqual({});
+	});
+
+	it('keeps the scope a clean list of places (6.11.1)', () => {
+		expect(scopeTokens(' Kenya, , uganda ,Kenya,Uganda ')).toEqual(['Kenya', 'uganda']);
+		expect(addScopeToken(['Kenya'], 'Uganda')).toEqual(['Kenya', 'Uganda']);
+		expect(addScopeToken(['Kenya'], 'kenya')).toEqual(['Kenya']);
+		expect(addScopeToken(['Kenya', 'Uganda'], 'Global')).toEqual(['Global']);
+		expect(addScopeToken(['Global'], 'Kenya')).toEqual(['Kenya']);
+		expect(validateUserForm({ fullName: 'A', email: 'a@b.org', roles: ['Viewer'], scope: ' , ' }).scope).toBe('Choose at least one place this person can see.');
+		const opts = scopeOptions({ Africa: { 'East Africa': ['Uganda', 'Kenya'] } }, false);
+		expect(opts.map((o) => `${o.kind}:${o.value}`)).toEqual(['Continent:Africa', 'Region:East Africa', 'Nation:Kenya', 'Nation:Uganda']);
+		expect(opts[2]!.sub).toBe('East Africa · Africa');
+		expect(scopeOptions({}, true)[0]).toEqual({ value: 'Global', kind: 'Global', sub: '' });
 	});
 
 	it('builds the REST payload with trimmed values', () => {
@@ -105,7 +118,7 @@ describe('AdminScreen', () => {
 	it('loads users, roles, the audit log and system logs', async () => {
 		setup({ context: { isAdmin: true } });
 		expect(await screen.findByText('grace@ee.org')).toBeTruthy();
-		expect(screen.getByRole('option', { name: 'Data Clerk' })).toBeTruthy();
+		expect(screen.getByRole('checkbox', { name: 'Data Clerk' })).toBeTruthy();
 		expect(screen.getByText('USER_SAVE')).toBeTruthy();
 		expect(await screen.findByText('Slow /data')).toBeTruthy();
 		expect(screen.getByText('1200 ms')).toBeTruthy();
@@ -139,16 +152,32 @@ describe('AdminScreen', () => {
 		expect(screen.queryByText('Enter the person’s full name.')).toBeNull();
 	});
 
-	it('shows one role picker per screen size: the list from 768px, tap chips on phones, both named', async () => {
-		setup({ context: { canManageUsers: true } });
+	it('picks roles with checkbox chips and the scope from the geography list (6.11.1)', async () => {
+		setup({ context: { canManageUsers: true, continentMap: { Africa: { 'East Africa': ['Kenya', 'Uganda'] } } } });
 		await screen.findByText('grace@ee.org');
-		const list = screen.getByRole('listbox', { name: /Assign Role/ });
-		const chips = screen.getByRole('group', { name: /Assign Role/ });
-		expect(list.className).toContain('tw-hidden md:tw-block');
-		expect(chips.className).toContain('md:tw-hidden');
-		fireEvent.click(screen.getByRole('button', { name: 'Data Clerk' }));
-		expect(screen.getByRole('button', { name: 'Data Clerk' }).getAttribute('aria-pressed')).toBe('true');
-		expect((list as HTMLSelectElement).selectedOptions[0]?.value).toBe('Data Clerk');
+		expect(screen.queryByRole('listbox', { name: /Assign Role/ })).toBeNull();
+		const clerk = screen.getByRole('checkbox', { name: 'Data Clerk' }) as HTMLInputElement;
+		fireEvent.click(clerk);
+		expect(clerk.checked).toBe(true);
+		expect(clerk.closest('label')!.className).toContain('is-picked');
+
+		const scope = screen.getByRole('combobox', { name: 'Scope' });
+		fireEvent.focus(scope);
+		fireEvent.change(scope, { target: { value: 'ug' } });
+		const list = screen.getByRole('listbox', { name: 'Places' });
+		expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['UgandaNation · East Africa · Africa']);
+		fireEvent.keyDown(scope, { key: 'Enter' });
+		expect(screen.getByRole('button', { name: 'Remove Uganda' })).toBeTruthy();
+		expect((scope as HTMLInputElement).value).toBe('');
+		// A zone or church is typed and kept as its own chip.
+		fireEvent.change(scope, { target: { value: 'Kampala Zone' } });
+		fireEvent.keyDown(scope, { key: 'Enter' });
+		expect(screen.getByText('Kampala Zone').closest('li')!.className).toContain('is-custom');
+		fireEvent.click(screen.getByRole('button', { name: 'Remove Uganda' }));
+		expect(screen.queryByRole('button', { name: 'Remove Uganda' })).toBeNull();
+		// Global is offered only to people who see everything.
+		fireEvent.change(scope, { target: { value: 'glob' } });
+		expect(screen.queryByRole('listbox', { name: 'Places' })?.hidden ?? true).toBe(true);
 	});
 
 	it('saves a user with a loading state, resets the form and reloads the table', async () => {
@@ -156,9 +185,7 @@ describe('AdminScreen', () => {
 		await screen.findByText('grace@ee.org');
 		fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Ann Wanjiru' } });
 		fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'ann@ee.org' } });
-		const roles = screen.getByRole('listbox', { name: /Assign Role/ }) as HTMLSelectElement;
-		roles.options[1]!.selected = true;
-		fireEvent.change(roles);
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Data Clerk' }));
 		fireEvent.change(screen.getByLabelText('Scope'), { target: { value: 'Kenya' } });
 
 		await act(async () => {
@@ -178,9 +205,7 @@ describe('AdminScreen', () => {
 		await screen.findByText('grace@ee.org');
 		fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Ann' } });
 		fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'ann@ee.org' } });
-		const roles = screen.getByRole('listbox', { name: /Assign Role/ }) as HTMLSelectElement;
-		roles.options[0]!.selected = true;
-		fireEvent.change(roles);
+		fireEvent.click(screen.getByRole('checkbox', { name: 'National Director' }));
 		fireEvent.change(screen.getByLabelText('Scope'), { target: { value: 'Europe' } });
 		await act(async () => {
 			fireEvent.click(screen.getByRole('button', { name: 'Save User Access' }));
@@ -196,9 +221,7 @@ describe('AdminScreen', () => {
 		await screen.findByText('grace@ee.org');
 		fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Ann' } });
 		fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'ann@ee.org' } });
-		const roles = screen.getByRole('listbox', { name: /Assign Role/ }) as HTMLSelectElement;
-		roles.options[0]!.selected = true;
-		fireEvent.change(roles);
+		fireEvent.click(screen.getByRole('checkbox', { name: 'National Director' }));
 		fireEvent.change(screen.getByLabelText('Scope'), { target: { value: 'Kenya' } });
 		await act(async () => {
 			fireEvent.click(screen.getByRole('button', { name: 'Save User Access' }));

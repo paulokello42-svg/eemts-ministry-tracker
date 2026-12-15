@@ -149,9 +149,6 @@ html[dir="rtl"] .eemts-portal-body .eemts-rx-records .eemts-ui-menu.is-open {
 }
 
 /* ---- Admin console (AdminScreen.tsx) ---- */
-.eemts-portal-body .eemts-rx-admin .eemts-rx-role-select {
-	border-radius: 12px;
-}
 .eemts-portal-body .eemts-rx-admin .eemts-rx-log-badge {
 	border-radius: 12px;
 	font-weight: 600;
@@ -186,6 +183,135 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-admin .eemts-rx-log-b
 	border-color: var(--ee-blue, #003595);
 	color: var(--ee-blue, #003595);
 	font-weight: 600;
+}
+/* 6.11.1: roles are checkbox chips at every size; scope is a list of places, not free text. */
+.eemts-portal-body .eemts-rx-admin .eemts-rx-role-fieldset {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	min-width: 0;
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-role-fieldset > legend {
+	padding: 0;
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-role-chip input {
+	margin: 0;
+	accent-color: var(--ee-blue);
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-role-chip:has(input:focus-visible) {
+	outline: 2px solid var(--ee-muted);
+	outline-offset: 2px;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-admin .eemts-rx-role-chip {
+	border-color: #253452;
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-scope-chips {
+	list-style: none;
+	margin: 0 0 8px;
+	padding: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-scope-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 32px;
+	padding: 2px 4px 2px 10px;
+	border-radius: 12px;
+	background: var(--ee-blue-soft);
+	color: var(--ee-blue);
+	font-size: var(--ee-fs-sm);
+	font-weight: 600;
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-scope-chip.is-custom {
+	background: var(--ee-gold-soft);
+	color: var(--ee-text);
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-scope-chip-kind {
+	font-size: var(--ee-fs-xs);
+	font-weight: 400;
+	color: var(--ee-muted-text);
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-scope-chip-x {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-scope-chip-x:hover {
+	background: rgba(0, 53, 149, 0.08);
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-scope-field {
+	position: relative;
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-scope-list {
+	position: absolute;
+	z-index: 30;
+	inset-inline: 0;
+	top: calc(100% + 4px);
+	margin: 0;
+	padding: 4px;
+	list-style: none;
+	max-height: 288px;
+	overflow-y: auto;
+	border-radius: 12px;
+	background: var(--ee-surface);
+	box-shadow: 0 8px 28px rgba(16, 24, 40, 0.14);
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-scope-list[hidden] {
+	display: none;
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-scope-opt {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 40px;
+	padding: 8px 10px;
+	border-radius: 8px;
+	cursor: pointer;
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-scope-opt.is-active {
+	background: var(--ee-blue-soft);
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-scope-opt-name {
+	font-size: var(--ee-fs-md);
+	font-weight: 600;
+	color: var(--ee-text);
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-scope-opt-sub {
+	flex-shrink: 0;
+	font-size: var(--ee-fs-xs);
+	color: var(--ee-muted-text);
+}
+.eemts-portal-body .eemts-rx-admin .eemts-rx-scope-hint {
+	margin-block-start: 4px;
+	font-size: var(--ee-fs-xs);
+	color: var(--ee-muted-text);
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-admin .eemts-rx-scope-list {
+	background: #18233c;
+	box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-admin .eemts-rx-scope-chip {
+	background: #16223d;
+	color: #9db8ec;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-admin .eemts-rx-scope-chip.is-custom {
+	background: #2b2614;
+	color: #f0dc8a;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-admin .eemts-rx-scope-chip-x:hover {
+	background: rgba(157, 184, 236, 0.14);
 }
 
 /* ---- Analytics dashboard (AnalyticsScreen.tsx) ---- */
@@ -3288,6 +3414,203 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-lightbox {
 	margin: 0;
 	font-size: var(--ee-fs-sm);
 	line-height: 1.55;
+	color: var(--ee-muted-text);
+}
+
+/* Internal policies (6.11.1): reading-size text, a plain-language summary per tab, a short fade between tabs. */
+@keyframes eemtsPolicyPanelIn {
+	from { opacity: 0; transform: translate3d(0, 6px, 0); }
+	to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.eemts-portal-body .eemts-policy-meta {
+	margin: 0 0 12px;
+	font-size: var(--ee-fs-sm);
+	color: var(--ee-muted-text);
+}
+.eemts-portal-body .eemts-policy-tabs {
+	margin-block-end: 16px;
+	max-width: 100%;
+	overflow-x: auto;
+}
+.eemts-portal-body .eemts-policy-panel {
+	max-width: 70ch;
+	font-size: var(--ee-fs-base);
+	line-height: 1.65;
+	color: var(--ee-text);
+	animation: eemtsPolicyPanelIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.eemts-portal-body .eemts-policy-panel:focus {
+	outline: none;
+}
+.eemts-portal-body .eemts-policy-panel:focus-visible {
+	outline: 2px solid var(--ee-muted);
+	outline-offset: 4px;
+	border-radius: 12px;
+}
+.eemts-portal-body .eemts-policy-short {
+	margin-block-end: 20px;
+	padding: 14px 18px;
+	border-radius: 12px;
+	background: var(--ee-blue-soft);
+}
+.eemts-portal-body .eemts-policy-short-title {
+	margin: 0 0 6px;
+	font-weight: 600;
+	color: var(--ee-blue);
+}
+.eemts-portal-body .eemts-policy-short-list {
+	margin: 0;
+	padding-inline-start: 1.2em;
+}
+.eemts-portal-body .eemts-policy-short-list li + li {
+	margin-block-start: 4px;
+}
+.eemts-portal-body .eemts-policy-section + .eemts-policy-section {
+	margin-block-start: 18px;
+}
+.eemts-portal-body .eemts-policy-h {
+	margin: 0 0 6px;
+	font-size: var(--ee-fs-lg);
+	letter-spacing: var(--ee-tracking-snug);
+	font-weight: 600;
+	color: var(--ee-text);
+}
+.eemts-portal-body .eemts-policy-section p {
+	margin: 0 0 10px;
+}
+.eemts-portal-body .eemts-policy-section p:last-child {
+	margin-block-end: 0;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-policy-short {
+	background: #16223d;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-policy-short-title {
+	color: #9db8ec;
+}
+@media (prefers-reduced-motion: reduce) {
+	.eemts-portal-body .eemts-policy-panel {
+		animation: none;
+	}
+}
+
+/* Record forms: Status comes first (6.11.1), with a line on what the status will ask for. */
+.eemts-portal-body .eemts-rx-status-first {
+	padding: 12px 14px;
+	border-radius: 12px;
+	background: var(--ee-blue-soft);
+}
+.eemts-portal-body .eemts-rx-status-first .eemts-ui-select {
+	max-width: 360px;
+}
+.eemts-portal-body .eemts-rx-status-hint {
+	margin-block-start: 6px;
+	font-size: var(--ee-fs-sm);
+	line-height: 1.45;
+	color: var(--ee-muted-text);
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-status-first {
+	background: #16223d;
+}
+
+/* Story Studio (6.11.1): one footer flow, and the submitted stories fold while a new one is written. */
+.eemts-portal-body .eemts-studio-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	width: 100%;
+}
+.eemts-portal-body .eemts-studio-footer-flow {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.eemts-portal-body .eemts-studio-mini-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.eemts-portal-body .eemts-studio-mini-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	padding: 8px 12px;
+	border-radius: 12px;
+	background: var(--ee-surface);
+	box-shadow: 0 2px 12px rgba(16, 24, 40, 0.045);
+}
+.eemts-portal-body .eemts-studio-mini-title {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 600;
+	color: var(--ee-text);
+}
+.eemts-portal-body .eemts-studio-mini-type {
+	flex-shrink: 0;
+	font-size: var(--ee-fs-sm);
+	color: var(--ee-muted-text);
+}
+.eemts-portal-body .eemts-studio-wizard {
+	scroll-margin-block-start: 12px;
+}
+.eemts-portal-body .eemts-studio-wizard-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-block-end: 12px;
+}
+.eemts-portal-body .eemts-studio-wizard-title {
+	margin: 0;
+	font-size: var(--ee-fs-lg);
+	font-weight: 600;
+	letter-spacing: var(--ee-tracking-snug);
+	color: var(--ee-text);
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-studio-mini-row {
+	background: #131c31;
+}
+@media (max-width: 480px) {
+	.eemts-portal-body .eemts-studio-mini-type {
+		display: none;
+	}
+}
+
+/* Shared phone field (6.11.1): country code + number in one row. */
+.eemts-portal-body .eemts-ui-phone {
+	display: flex;
+	gap: 6px;
+	min-width: 0;
+}
+.eemts-portal-body .eemts-ui-phone .eemts-ui-phone-code {
+	flex: 0 0 auto;
+	width: 132px;
+}
+.eemts-portal-body .eemts-ui-phone .eemts-ui-phone-number {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+/* 6.11.1: Lucide icons in place of the ★ and 🌐 emoji. */
+.eemts-portal-body .eemts-gov-star-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+.eemts-portal-body .eemts-gov-star-btn.is-featured svg {
+	fill: var(--ee-gold);
+	stroke: var(--ee-gold);
+}
+.eemts-portal-body .eemts-nation-flag-globe {
+	display: inline-flex;
+	align-items: center;
 	color: var(--ee-muted-text);
 }
 

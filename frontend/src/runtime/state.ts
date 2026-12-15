@@ -2291,36 +2291,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		document.getElementById('btn-open-strategic-plan')?.addEventListener('click', openStrategicPlanModal);
 		document.getElementById('btn-manage-nation-programs')?.addEventListener('click', openManageProgramsModal);
 		document.getElementById('btn-sp-add-books')?.addEventListener('click', () => window.EEMTS_Modals.openAddBooksModal(state.activeProgramId, state.activeNation));
-		const genFilterBtn = document.getElementById('btn-toggle-general-filters');
-		const genFilterDrawer = document.getElementById('eemts-filter-drawer');
-		const genFilterWrap = document.getElementById('eemts-main-filter-bar-wrap');
-		const greetingBar = document.querySelector('.eemts-greeting-bar');
-		const setGeneralFilterOpen = (openState) => {
-			if (!genFilterBtn || !genFilterDrawer) return;
-			const nextOpen = Boolean(openState);
-			genFilterBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
-			genFilterBtn.classList.toggle('is-open', nextOpen);
-			genFilterDrawer.classList.toggle('is-open', nextOpen);
-			genFilterDrawer.setAttribute('aria-hidden', nextOpen ? 'false' : 'true');
-			if (genFilterWrap) genFilterWrap.classList.toggle('is-drawer-open', nextOpen);
-		};
-		genFilterBtn?.addEventListener('click', (ev) => {
-			ev.stopPropagation();
-			const isCurOpen = genFilterDrawer?.classList.contains('is-open');
-			setGeneralFilterOpen(!isCurOpen);
-			if (window.EEMTS_UI && window.EEMTS_UI.haptic) window.EEMTS_UI.haptic('tap');
-		});
-		document.addEventListener('click', (ev) => {
-			if (genFilterDrawer?.classList.contains('is-open') && greetingBar && !greetingBar.contains(ev.target)) {
-				setGeneralFilterOpen(false);
-			}
-		});
-		document.addEventListener('keydown', (ev) => {
-			if (ev.key === 'Escape' && genFilterDrawer?.classList.contains('is-open')) {
-				setGeneralFilterOpen(false);
-			}
-		});
-
 		// Sync Mobile Bottom Navigation Bar with Bootstrap Tabs
 		document.querySelectorAll('.eemts-mbn-item[data-tab-target]').forEach((btn) => {
 			btn.addEventListener('click', () => {

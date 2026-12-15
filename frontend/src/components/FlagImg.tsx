@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Icon } from './Icon';
 
 /**
  * React version of EEMTS_UI.renderFlagImg(): flagcdn SVG, then the w80 PNG, then the flag-icons SVG,
@@ -27,7 +28,7 @@ export function FlagImg({ nation, iso2: givenIso2, className = 'eemts-nation-fla
 	if (!iso2) {
 		return (
 			<span className="eemts-nation-flag-globe" aria-hidden="true">
-				🌐
+				<Icon name="globe" className="eemts-icon-xs" />
 			</span>
 		);
 	}

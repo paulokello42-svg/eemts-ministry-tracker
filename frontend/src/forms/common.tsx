@@ -61,3 +61,35 @@ export function focusFirstInvalid(): void {
 		if (typeof el?.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 	}, 0);
 }
+
+/**
+ * One line under a record's Status (6.11.1): what the chosen status will ask for, so nobody
+ * finds the required fields only after scrolling to the end of the form.
+ */
+const STATUS_HINTS: Record<string, string> = {
+	'workshop:Scheduled': 'Planned. Add the numbers and a story after the workshop has taken place.',
+	'workshop:Confirmed': 'The dates and the host are confirmed.',
+	'workshop:Ongoing': 'The workshop is taking place now.',
+	'workshop:Completed': 'Completed asks for the books used and one story from the workshop.',
+	'workshop:Cancelled': 'Cancelled asks for a short reason.',
+	'implementation:Scheduled': 'Planned. Classes have not started yet.',
+	'implementation:Currently Ongoing': 'Classes are meeting now. Update enrolment as it changes.',
+	'implementation:Graduated': 'Graduated asks for the number of graduates, one story, and whether the class continues next semester.',
+	'implementation:Halted': 'Halted asks for the reason the classes stopped.',
+};
+
+export function statusHint(kind: 'workshop' | 'implementation', status: string): string {
+	return STATUS_HINTS[`${kind}:${status}`] ?? '';
+}
+
+/**
+ * Whole-number fields (6.11.1): the numeric keypad on phones, and no "e", "+", "-" or decimals,
+ * which type="number" accepts by default. Spread onto <input type="number">.
+ */
+export const WHOLE_NUMBER = {
+	inputMode: 'numeric' as const,
+	step: 1,
+	onKeyDown: (e: { key: string; preventDefault: () => void }) => {
+		if (e.key === 'e' || e.key === 'E' || e.key === '+' || e.key === '-' || e.key === '.' || e.key === ',') e.preventDefault();
+	},
+};

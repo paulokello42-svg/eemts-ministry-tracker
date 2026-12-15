@@ -1337,6 +1337,26 @@ body.eemts-portal-body button {
 	color: #ffffff;
 }
 
+/* 6.11.1: the Studio steps had no dark rules (white buttons with pale text). */
+html[data-eemts-theme="dark"] .eemts-wstep {
+	background: #18233c;
+	border-color: #253452;
+	color: var(--ee-muted-text);
+}
+html[data-eemts-theme="dark"] .eemts-wstep span {
+	background: #0f172a;
+	color: #f1f5f9;
+}
+html[data-eemts-theme="dark"] .eemts-wstep.is-active {
+	border-color: var(--ee-blue);
+	color: var(--ee-blue);
+	background: var(--ee-blue-soft);
+}
+html[data-eemts-theme="dark"] .eemts-wstep.is-active span {
+	background: var(--ee-blue);
+	color: #ffffff;
+}
+
 /* Low-Connectivity Status Bar */
 .eemts-low-conn-bar {
 	background: #003595;
@@ -2220,6 +2240,11 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	padding: 10px 14px;
 	font-size: var(--ee-fs-sm);
 	line-height: 1.45;
+}
+
+html[data-eemts-theme="dark"] .eemts-studio-authentic-banner {
+	border-color: rgba(136, 184, 177, 0.3);
+	color: var(--ee-muted-green-deep);
 }
 
 .eemts-arch-grid {
@@ -4156,7 +4181,7 @@ html[data-eemts-theme="dark"] .eemts-gov-record-grid,
 html[data-eemts-theme="dark"] .eemts-gov-crumb-btn,
 html[data-eemts-theme="dark"] .eemts-prog-logo-prominent-btn {
 	background-color: #18233c !important;
-	border-color: #273757 !important;
+	border-color: #253452 !important;
 	color: #f1f5f9 !important;
 }
 

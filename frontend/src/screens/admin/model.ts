@@ -71,8 +71,79 @@ export function validateUserForm(v: UserFormValues): UserFormErrors {
 	if (!v.email.trim()) errors.email = 'Enter an email address.';
 	else if (!EMAIL_RE.test(v.email.trim())) errors.email = 'Enter a valid email address, like name@example.org.';
 	if (!v.roles.length) errors.roles = 'Choose at least one role.';
-	if (!v.scope.trim()) errors.scope = 'Enter the scope, e.g. East Africa or Uganda, Kenya.';
+	if (!scopeTokens(v.scope).length) errors.scope = 'Choose at least one place this person can see.';
 	return errors;
+}
+
+// ---- Access scope (6.11.1): a list of places instead of free text ----
+
+export interface ScopeOption {
+	value: string;
+	kind: 'Global' | 'Continent' | 'Region' | 'Nation';
+	/** Where it sits, e.g. "East Africa · Africa" for a nation. */
+	sub: string;
+}
+
+/** Names the server reads as "everywhere" (RbacGuard: all, global, all continents, all global). */
+const GLOBAL_WORDS = new Set(['all', 'global', 'all continents', 'all global']);
+
+export function isGlobalScope(token: string): boolean {
+	return GLOBAL_WORDS.has(token.trim().toLowerCase());
+}
+
+/** The places in a scope string, trimmed and without repeats (case-insensitive). */
+export function scopeTokens(scope: string): string[] {
+	const seen = new Set<string>();
+	const out: string[] = [];
+	for (const raw of scope.split(',')) {
+		const t = raw.trim();
+		if (!t || seen.has(t.toLowerCase())) continue;
+		seen.add(t.toLowerCase());
+		out.push(t);
+	}
+	return out;
+}
+
+/** Adds a place. Global replaces everything; any other place replaces Global. */
+export function addScopeToken(tokens: readonly string[], token: string): string[] {
+	const t = token.trim();
+	if (!t) return [...tokens];
+	if (isGlobalScope(t)) return ['Global'];
+	const rest = tokens.filter((x) => !isGlobalScope(x));
+	return rest.some((x) => x.toLowerCase() === t.toLowerCase()) ? rest : [...rest, t];
+}
+
+export function removeScopeToken(tokens: readonly string[], token: string): string[] {
+	return tokens.filter((x) => x.toLowerCase() !== token.toLowerCase());
+}
+
+/**
+ * The places this user can hand out, from their own geography (context.continentMap:
+ * continent → region → nations). Global only for those who see everything; the server checks
+ * the scope again (RestRoutes / RbacGuard::scope_rank).
+ */
+export function scopeOptions(continentMap: Record<string, Record<string, string[]>> | null | undefined, allowGlobal: boolean): ScopeOption[] {
+	const out: ScopeOption[] = [];
+	if (allowGlobal) out.push({ value: 'Global', kind: 'Global', sub: '' });
+	const cmap = continentMap ?? {};
+	const seen = new Set<string>(['global']);
+	const push = (o: ScopeOption) => {
+		const k = o.value.toLowerCase();
+		if (seen.has(k)) return;
+		seen.add(k);
+		out.push(o);
+	};
+	const continents = Object.keys(cmap).sort((a, b) => a.localeCompare(b));
+	for (const c of continents) push({ value: c, kind: 'Continent', sub: '' });
+	for (const c of continents) {
+		for (const r of Object.keys(cmap[c] ?? {}).sort((a, b) => a.localeCompare(b))) push({ value: r, kind: 'Region', sub: c });
+	}
+	for (const c of continents) {
+		for (const r of Object.keys(cmap[c] ?? {}).sort((a, b) => a.localeCompare(b))) {
+			for (const n of [...(cmap[c]?.[r] ?? [])].sort((a, b) => a.localeCompare(b))) push({ value: n, kind: 'Nation', sub: r === n ? c : `${r} · ${c}` });
+		}
+	}
+	return out;
 }
 
 /** Request body for POST /admin/users (field names expected by RestRoutes::handle_save_user). */

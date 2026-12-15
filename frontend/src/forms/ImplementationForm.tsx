@@ -4,9 +4,9 @@
  * table's Graduate button (forceStatus: 'Graduated').
  */
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
-import { FieldError, Modal } from '../ui';
+import { EmailInput, FieldError, Modal, PhoneField } from '../ui';
 import { getLegacy } from '../legacy';
-import { LanguageOptions, afterSave, confirmAsk as confirm, editableNations, focusFirstInvalid } from './common';
+import { LanguageOptions, afterSave, confirmAsk as confirm, WHOLE_NUMBER, editableNations, focusFirstInvalid, statusHint } from './common';
 import {
 	IMPLEMENTATION_STATUSES,
 	graduationConfirmations,
@@ -207,7 +207,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 			{err(f)}
 		</div>
 	);
-	const numberField = (f: ImplementationField, label: string, cls = 'tw-col-span-12 md:tw-col-span-4', extra: Record<string, unknown> = {}) => field(f, label, cls, <input type="number" min={0} {...ctl(f)} {...extra} />);
+	const numberField = (f: ImplementationField, label: string, cls = 'tw-col-span-12 md:tw-col-span-4', extra: Record<string, unknown> = {}) => field(f, label, cls, <input type="number" min={0} {...WHOLE_NUMBER} {...ctl(f)} {...extra} />);
 
 	const zonesNation = values.nation;
 	const workshops = sourceWorkshops(dh.workshops ?? [], zonesNation);
@@ -246,6 +246,21 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 				) : null}
 				<fieldset disabled={Boolean(busy)}>
 					<div className="tw-grid tw-grid-cols-12 tw-gap-4">
+						<div className="tw-col-span-12 eemts-rx-status-first">
+							<label className="eemts-ui-label" htmlFor={id('status')}>
+								Status *
+							</label>
+							<select {...ctl('status', 'eemts-ui-control eemts-ui-select tw-font-semibold')} aria-describedby={id('status-hint')}>
+								{IMPLEMENTATION_STATUSES.map((s) => (
+									<option key={s} value={s}>
+										{s}
+									</option>
+								))}
+							</select>
+							<div id={id('status-hint')} className="eemts-rx-status-hint">
+								{statusHint('implementation', values.status)}
+							</div>
+						</div>
 						{field(
 							'programId',
 							'Training Program *',
@@ -298,9 +313,21 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 								))}
 							</select>,
 						)}
-						{field('coordName', 'Local Coordinator', 'tw-col-span-12 md:tw-col-span-4', <input type="text" {...ctl('coordName')} />)}
-						{field('coordPhone', 'Coordinator Phone', 'tw-col-span-12 md:tw-col-span-4', <input type="tel" {...ctl('coordPhone')} />)}
-						{field('coordEmail', 'Coordinator Email', 'tw-col-span-12 md:tw-col-span-4', <input type="email" {...ctl('coordEmail')} />)}
+						{field('coordName', 'Local Coordinator', 'tw-col-span-12 md:tw-col-span-4', <input type="text" autoComplete="off" {...ctl('coordName')} />)}
+						{field(
+							'coordPhone',
+							'Coordinator Phone',
+							'tw-col-span-12 md:tw-col-span-4',
+							<PhoneField
+								id={id('coordPhone')}
+								value={values.coordPhone}
+								onChange={(v) => set('coordPhone', v)}
+								nation={values.nation}
+								invalid={Boolean(errors.coordPhone)}
+								describedBy={errors.coordPhone ? id('coordPhone-err') : undefined}
+							/>,
+						)}
+						{field('coordEmail', 'Coordinator Email', 'tw-col-span-12 md:tw-col-span-4', <EmailInput autoComplete="off" {...ctl('coordEmail')} />)}
 						{field('semester', 'Semester *', 'tw-col-span-12 md:tw-col-span-3', <input type="text" {...ctl('semester')} />)}
 						{field(
 							'language',
@@ -312,18 +339,6 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 						)}
 						{field('startDate', 'Start Date *', 'tw-col-span-12 md:tw-col-span-3', <input type="date" {...ctl('startDate')} />)}
 						{field('distDate', 'Graduation Date *', 'tw-col-span-12 md:tw-col-span-3', <input type="date" {...ctl('distDate')} />)}
-						{field(
-							'status',
-							'Status *',
-							'tw-col-span-12 md:tw-col-span-4',
-							<select {...ctl('status', 'eemts-ui-control eemts-ui-select tw-font-semibold')}>
-								{IMPLEMENTATION_STATUSES.map((s) => (
-									<option key={s} value={s}>
-										{s}
-									</option>
-								))}
-							</select>,
-						)}
 						{numberField('targetChildren', `${labels.target} *`)}
 						{numberField('actualEnrolled', labels.enrolled)}
 						{numberField('gradChildren', labels.graduated, 'tw-col-span-12 md:tw-col-span-4', { ref: gradInput })}
@@ -386,8 +401,8 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 									{field('nextSemester', 'Next Sem # *', 'tw-col-span-6 md:tw-col-span-2', <input type="text" {...ctl('nextSemester', 'eemts-ui-control eemts-ui-control-sm')} />)}
 									{field('nextStartDate', 'Next Start *', 'tw-col-span-6 md:tw-col-span-3', <input type="date" {...ctl('nextStartDate', 'eemts-ui-control eemts-ui-control-sm')} />)}
 									{field('nextDistDate', 'Next Grad Date', 'tw-col-span-6 md:tw-col-span-3', <input type="date" {...ctl('nextDistDate', 'eemts-ui-control eemts-ui-control-sm')} />)}
-									{field('nextTargetChildren', 'Next Target', 'tw-col-span-6 md:tw-col-span-2', <input type="number" min={0} {...ctl('nextTargetChildren', 'eemts-ui-control eemts-ui-control-sm')} />)}
-									{field('nextAbIssued', 'Next Books', 'tw-col-span-6 md:tw-col-span-2', <input type="number" min={0} {...ctl('nextAbIssued', 'eemts-ui-control eemts-ui-control-sm')} />)}
+									{field('nextTargetChildren', 'Next Target', 'tw-col-span-6 md:tw-col-span-2', <input type="number" min={0} {...WHOLE_NUMBER} {...ctl('nextTargetChildren', 'eemts-ui-control eemts-ui-control-sm')} />)}
+									{field('nextAbIssued', 'Next Books', 'tw-col-span-6 md:tw-col-span-2', <input type="number" min={0} {...WHOLE_NUMBER} {...ctl('nextAbIssued', 'eemts-ui-control eemts-ui-control-sm')} />)}
 								</div>
 							) : null}
 						</div>

@@ -1398,6 +1398,18 @@ class RestRoutes {
 		], 200 );
 	}
 
+	/**
+	 * A 400 response when an optional email parameter is filled in but not a valid address, else null.
+	 * sanitize_email() would otherwise turn it into '' and the save would look successful (6.11.1).
+	 */
+	private static function invalid_email_param( \WP_REST_Request $request, string $param ): ?\WP_REST_Response {
+		$raw = trim( (string) $request->get_param( $param ) );
+		if ( '' === $raw || is_email( $raw ) ) {
+			return null;
+		}
+		return new \WP_REST_Response( [ 'error' => 'Enter a valid email address.', 'field' => $param ], 400 );
+	}
+
 	public static function handle_save_zone( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
 		$ctx = self::current_context();
@@ -1407,6 +1419,10 @@ class RestRoutes {
 		$nation_name = sanitize_text_field( (string) $request->get_param( 'nation' ) );
 		if ( ! RbacGuard::can_edit_nation( $ctx, $nation_name ) ) {
 			return new \WP_REST_Response( [ 'error' => 'Permission denied for nation: ' . $nation_name ], 403 );
+		}
+		$bad_email = self::invalid_email_param( $request, 'coordEmail' );
+		if ( null !== $bad_email ) {
+			return $bad_email;
 		}
 		$nid = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$wpdb->prefix}eemts_nations WHERE name = %s LIMIT 1", $nation_name ) );
 		if ( $nid <= 0 ) {
@@ -1435,6 +1451,10 @@ class RestRoutes {
 		$nation_name = sanitize_text_field( (string) $request->get_param( 'nation' ) );
 		if ( ! RbacGuard::can_edit_nation( $ctx, $nation_name ) ) {
 			return new \WP_REST_Response( [ 'error' => 'Permission denied for nation: ' . $nation_name ], 403 );
+		}
+		$bad_email = self::invalid_email_param( $request, 'coordEmail' );
+		if ( null !== $bad_email ) {
+			return $bad_email;
 		}
 		$nid = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$wpdb->prefix}eemts_nations WHERE name = %s LIMIT 1", $nation_name ) );
 		if ( $nid <= 0 ) {
@@ -2787,6 +2807,10 @@ class RestRoutes {
 		$nation_name = sanitize_text_field( (string) $request->get_param( 'nation' ) );
 		if ( ! RbacGuard::can_edit_nation( $ctx, $nation_name ) ) {
 			return new \WP_REST_Response( [ 'error' => 'Permission denied for nation: ' . $nation_name ], 403 );
+		}
+		$bad_email = self::invalid_email_param( $request, 'coordEmail' );
+		if ( null !== $bad_email ) {
+			return $bad_email;
 		}
 
 		$nation_row = $wpdb->get_row( $wpdb->prepare( "SELECT id, name FROM {$wpdb->prefix}eemts_nations WHERE name = %s", $nation_name ) );

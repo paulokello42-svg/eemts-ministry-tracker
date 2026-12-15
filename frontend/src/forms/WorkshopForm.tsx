@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { FieldError, Modal } from '../ui';
 import { getLegacy } from '../legacy';
-import { LanguageOptions, afterSave, confirmAsk as confirm, editableNations, focusFirstInvalid } from './common';
+import { LanguageOptions, afterSave, confirmAsk as confirm, WHOLE_NUMBER, editableNations, focusFirstInvalid, statusHint } from './common';
 import { defaultStoryPicks, storyArchetype, StoryFields } from './story/StoryFields';
 import { emptyStory, encodeStoryMedia, storyBundle, storyDirty, validateStory, type StoryDraft, type StoryErrors } from './story/model';
 import {
@@ -170,7 +170,7 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 			<label className="eemts-ui-label" htmlFor={id(f)}>
 				{label}
 			</label>
-			<input type="number" min={0} {...ctl(f)} />
+			<input type="number" min={0} {...WHOLE_NUMBER} {...ctl(f)} />
 			{err(f)}
 		</div>
 	);
@@ -208,6 +208,21 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 				) : null}
 				<fieldset disabled={Boolean(busy)}>
 					<div className="tw-grid tw-grid-cols-12 tw-gap-4">
+						<div className="tw-col-span-12 eemts-rx-status-first">
+							<label className="eemts-ui-label" htmlFor={id('status')}>
+								Workshop Status *
+							</label>
+							<select {...ctl('status', 'eemts-ui-control eemts-ui-select tw-font-semibold')} aria-describedby={id('status-hint')}>
+								{WORKSHOP_STATUSES.map((s) => (
+									<option key={s} value={s}>
+										{s}
+									</option>
+								))}
+							</select>
+							<div id={id('status-hint')} className="eemts-rx-status-hint">
+								{statusHint('workshop', values.status)}
+							</div>
+						</div>
 						<div className="tw-col-span-12 md:tw-col-span-6">
 							<label className="eemts-ui-label" htmlFor={id('programId')}>
 								Training Program *
@@ -272,18 +287,6 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 								<LanguageOptions selected={values.language} />
 							</select>
 							{err('language')}
-						</div>
-						<div className="tw-col-span-12 md:tw-col-span-6">
-							<label className="eemts-ui-label" htmlFor={id('status')}>
-								Workshop Status *
-							</label>
-							<select {...ctl('status', 'eemts-ui-control eemts-ui-select tw-font-semibold')}>
-								{WORKSHOP_STATUSES.map((s) => (
-									<option key={s} value={s}>
-										{s}
-									</option>
-								))}
-							</select>
 						</div>
 					</div>
 

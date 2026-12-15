@@ -497,8 +497,14 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 											<span className={`eemts-ui-small ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-font-semibold tw-text-eemts-text'}`}>
 												{l.label}
 											</span>
-											<span className={`tw-text-fs-xs ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-text-eemts-muted-text'}`}>
-												{isAct ? '✓ Active' : l.code.split('-')[0]?.toUpperCase()}
+											<span className={`tw-text-fs-xs tw-inline-flex tw-items-center tw-gap-1 ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-text-eemts-muted-text'}`}>
+												{isAct ? (
+													<>
+														<Icon name="check" className="eemts-icon-xs" /> Active
+													</>
+												) : (
+													l.code.split('-')[0]?.toUpperCase()
+												)}
 											</span>
 										</button>
 									);
