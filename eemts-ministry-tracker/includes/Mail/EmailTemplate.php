@@ -11,6 +11,23 @@ class EmailTemplate {
 
 	public const OPTION_CUSTOM_TEMPLATES = 'eemts_mail_templates';
 
+	/**
+	 * Mail apps rarely load web fonts: Open Sans where installed, then each platform's own UI
+	 * font (San Francisco, Segoe UI, Roboto), then Helvetica/Arial. Same order as the portal.
+	 */
+	private const FONT = "'Open Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+
+	/** Brand tokens (BRAND_TOKENS.md): text, secondary text (5.69:1 on white), border, surfaces, EEI Blue. */
+	private const C_TEXT   = '#231f20';
+	private const C_MUTED  = '#5f686d';
+	private const C_BORDER = '#e4e8ec';
+	private const C_CANVAS = '#ebf0f9';
+	private const C_BAND   = '#f3f5f7';
+	private const C_BLUE   = '#003595';
+
+	/** Card width in px (Outlook holds it with a fixed-width table). */
+	private const WIDTH = 560;
+
 	private static string $active_recipient_email  = '';
 	private static string $active_recipient_nation = '';
 
@@ -48,6 +65,8 @@ class EmailTemplate {
 
 	/**
 	 * Catalog of all 10 automated EEMTS system email templates with full customizable defaults.
+	 * Copy rules: subject and heading say what the email is about; the lead says what to do;
+	 * plain words, sentence case, no bracket prefixes.
 	 *
 	 * @return array<string, array<string, string>>
 	 */
@@ -56,100 +75,100 @@ class EmailTemplate {
 			'welcome' => [
 				'label'        => '1. Leader Access Granted & First-Time Setup Link',
 				'category'     => 'Identity & Access',
-				'subject'      => 'Welcome to EEMTS — Your {{role_name}} access is ready',
-				'lead'         => 'We are grateful to serve together toward every nation equipping every people group and every age group to witness to every person. Your EE Ministry Tracking System (EEMTS) account is now active.',
-				'callout_body' => 'Click the button below within 72 hours to verify your email, create your personal 4-digit Login PIN, and optionally enable Fingerprint / Face ID or Authenticator App 2FA.',
-				'cta_label'    => 'Complete First-Time Setup',
-				'help_line'    => 'Questions about your scope, permissions, or technical access? Contact your Continental Communications Coordinator or System Administrator.',
+				'subject'      => 'Set up your EEMTS account',
+				'lead'         => 'Hi {{first_name}}, you now have {{role_name}} access to the EE Ministry Tracking System for {{scope_name}}. Set your 4-digit PIN to sign in. This link works for 72 hours.',
+				'callout_body' => 'You can also turn on fingerprint or Face ID sign-in, or an authenticator app, for extra security.',
+				'cta_label'    => 'Set up your account',
+				'help_line'    => 'Questions about your access? Contact your Continental Communications Coordinator or EEMTS administrator.',
 				'placeholders' => '{{first_name}}, {{role_name}}, {{scope_name}}, {{continent_name}}, {{portal_url}}',
 			],
 			'pin_reset' => [
 				'label'        => '2. 4-Digit Login PIN Reset Link',
 				'category'     => 'Identity & Access',
-				'subject'      => 'Reset your EEMTS 4-digit Login PIN',
-				'lead'         => 'We received a request to reset your EEMTS 4-digit Login PIN. Click the button below within 15 minutes to choose a new 4-digit PIN.',
-				'callout_body' => 'If you did not request a PIN reset, no action is needed and your current 4-digit Login PIN remains unchanged.',
-				'cta_label'    => 'Reset 4-Digit Login PIN',
-				'help_line'    => 'Need technical or access assistance? Contact your Continental Communications Coordinator or EEMTS System Administrator.',
+				'subject'      => 'Reset your EEMTS PIN',
+				'lead'         => 'Hi {{first_name}}, we received a request to reset the PIN for your EEMTS account. This link works for 15 minutes and can be used once.',
+				'callout_body' => 'You can ignore this email. Your current PIN will keep working.',
+				'cta_label'    => 'Reset your PIN',
+				'help_line'    => 'Need help? Contact your EEMTS administrator.',
 				'placeholders' => '{{first_name}}, {{portal_url}}',
 			],
 			'nation_setup_complete' => [
 				'label'        => '3. National Setup Completed (Team Unlock)',
 				'category'     => 'Setup & Strategic Planning',
-				'subject'      => '{{nation_name}} EEMTS Portal is Live — Start recording ministry activity',
-				'lead'         => 'National Director {{nd_name}} has completed {{nation_name}}\'s {{year}} program and inventory setup. You can now sign in to record workshops, implementations, and field stories.',
+				'subject'      => '{{nation_name}} is live in EEMTS',
+				'lead'         => '{{nd_name}}, National Director for {{nation_name}}, has finished setting up programs and book stock for {{year}}. You can now sign in to record workshops, implementations and stories.',
 				'callout_body' => '',
-				'cta_label'    => 'Open EEMTS Portal',
-				'help_line'    => 'Questions about your scope or technical access? Contact your Continental Communications Coordinator or System Administrator.',
+				'cta_label'    => 'Open EEMTS',
+				'help_line'    => 'Questions about your access? Contact your Continental Communications Coordinator or EEMTS administrator.',
 				'placeholders' => '{{nation_name}}, {{nd_name}}, {{year}}, {{programs_list}}, {{portal_url}}',
 			],
 			'strategic_plan_reminder' => [
 				'label'        => '4. Annual Strategic Plan & Target Reminder',
 				'category'     => 'Setup & Strategic Planning',
-				'subject'      => 'Action Needed: Set {{nation_name}}\'s {{year}} EE training targets',
-				'lead'         => 'Hello, {{nd_name}}. Please enter {{nation_name}}\'s planned {{year}} training events across your offered EE programs to align global prayer and material supply.',
+				'subject'      => 'Set {{nation_name}}\'s {{year}} training targets',
+				'lead'         => 'Hi {{first_name}}, please enter the training events {{nation_name}} plans to hold in {{year}} for each EE program you offer. Your targets help EE plan prayer support and book supply.',
 				'callout_body' => '',
-				'cta_label'    => 'Set {{year}} Targets in EEMTS',
-				'help_line'    => 'Need assistance setting targets? Contact your Continental Communications Coordinator or System Administrator.',
-				'placeholders' => '{{nd_name}}, {{nation_name}}, {{year}}, {{portal_url}}',
+				'cta_label'    => 'Set {{year}} targets',
+				'help_line'    => 'Need help setting targets? Contact your Continental Communications Coordinator.',
+				'placeholders' => '{{first_name}}, {{nd_name}}, {{nation_name}}, {{year}}, {{portal_url}}',
 			],
 			'restock_submitted' => [
 				'label'        => '5. New Material Restock / Local Book Request',
 				'category'     => 'Inventory & Logistics',
-				'subject'      => '[Approval Needed] {{program_name}} Stock Request ({{req_code}} • {{nation_name}})',
-				'lead'         => '{{requester_name}} requested {{quantity}} {{material_label}} ({{language}}) for {{program_name}}. Review stock levels and approve or issue guidance in EEMTS.',
-				'callout_body' => 'Please review national stock balances and confirm dispatch or local print authorization.',
-				'cta_label'    => 'Review in Governance & Stock',
+				'subject'      => 'Review a {{program_name}} book request from {{nation_name}}',
+				'lead'         => '{{requester_name}} asked for {{copies}} of the {{material_label}} in {{language}} for {{program_name}}. Check your stock, then approve the request or send guidance.',
+				'callout_body' => '',
+				'cta_label'    => 'Review request',
 				'help_line'    => '',
-				'placeholders' => '{{req_code}}, {{nation_name}}, {{program_name}}, {{requester_name}}, {{material_label}}, {{language}}, {{quantity}}, {{portal_url}}',
+				'placeholders' => '{{req_code}}, {{nation_name}}, {{program_name}}, {{requester_name}}, {{material_label}}, {{language}}, {{copies}}, {{quantity}}, {{portal_url}}',
 			],
 			'restock_guidance' => [
 				'label'        => '6. Restock / Book Request Decision & Guidance',
 				'category'     => 'Inventory & Logistics',
-				'subject'      => 'Material Request Update ({{req_code}} • {{nation_name}}): {{status_label}}',
-				'lead'         => '{{manager_name}} reviewed request {{req_code}} ({{quantity}} {{material_label}}) and issued the fulfillment update below.',
-				'callout_body' => 'Follow the fulfillment steps below and confirm physical delivery in EEMTS once cartons arrive.',
-				'cta_label'    => 'Open Restock Queue in EEMTS',
+				'subject'      => 'Book request {{req_code}}: {{status_label}}',
+				'lead'         => '{{manager_name}} reviewed request {{req_code}} for {{copies}} of the {{material_label}} and sent the update below.',
+				'callout_body' => 'Follow the steps below, then confirm delivery in EEMTS when the books arrive.',
+				'cta_label'    => 'Open book requests',
 				'help_line'    => '',
-				'placeholders' => '{{req_code}}, {{nation_name}}, {{material_label}}, {{quantity}}, {{status_label}}, {{pathway_label}}, {{manager_name}}, {{portal_url}}',
+				'placeholders' => '{{req_code}}, {{nation_name}}, {{material_label}}, {{copies}}, {{quantity}}, {{status_label}}, {{pathway_label}}, {{manager_name}}, {{portal_url}}',
 			],
 			'record_deletion' => [
 				'label'        => '7. Record Deletion Request & Resolution Notice',
 				'category'     => 'Governance & Integrity',
-				'subject'      => '[Governance Review] Deletion update for {{record_code}} ({{nation_name}})',
-				'lead'         => '{{actor_name}} marked {{record_type}} {{record_code}} ({{host_or_church}}) in {{nation_name}} as {{status_label}}.',
-				'callout_body' => 'All deletion requests and approvals are recorded in the permanent EEMTS Governance Audit Log.',
-				'cta_label'    => 'Open EEMTS Portal',
+				'subject'      => 'Deletion {{status_label}}: {{record_type}} at {{host_or_church}}',
+				'lead'         => '{{actor_name}} {{status_label}} the deletion of {{record_type}} {{record_code}} at {{host_or_church}}, {{nation_name}}.',
+				'callout_body' => 'Every deletion request and approval is kept in the EEMTS audit log.',
+				'cta_label'    => 'Open EEMTS',
 				'help_line'    => '',
 				'placeholders' => '{{record_type}}, {{record_code}}, {{host_or_church}}, {{nation_name}}, {{actor_name}}, {{status_label}}, {{portal_url}}',
 			],
 			'milestone_story' => [
 				'label'        => '8. Milestone Completed / Graduated + Field Story',
 				'category'     => 'Milestones & Stories',
-				'subject'      => 'Ministry Milestone: {{record_code}} completed in {{nation_name}}',
-				'lead'         => 'Praise God! {{host_or_church}} ({{zone_name}}, {{nation_name}}) completed {{record_code}} and uploaded a verified field story.',
+				'subject'      => '{{host_or_church}} completed {{program_name}}',
+				'lead'         => 'Praise God! {{host_or_church}} in {{zone_name}}, {{nation_name}}, has completed {{program_name}}.',
 				'callout_body' => '',
-				'cta_label'    => 'Read Story in EEMTS',
+				'cta_label'    => 'Read the story',
 				'help_line'    => '',
 				'placeholders' => '{{record_code}}, {{program_name}}, {{host_or_church}}, {{zone_name}}, {{nation_name}}, {{outcome_summary}}, {{portal_url}}',
 			],
 			'weekly_digest' => [
 				'label'        => '9. Weekly Operational Digest (Overdue & Stories)',
 				'category'     => 'Milestones & Stories',
-				'subject'      => 'Weekly Ministry Briefing: {{nation_name}} ({{overdue_count}} due graduation · {{missing_stories}} stories needed)',
-				'lead'         => 'Hello, {{nd_name}}. Here is this week\'s operational action summary for {{nation_name}}.',
+				'subject'      => '{{nation_name}} this week: {{overdue_text}}, {{stories_text}}',
+				'lead'         => 'Hi {{first_name}}, here is what needs your attention in {{nation_name}} this week.',
 				'callout_body' => '',
-				'cta_label'    => 'Open National Dashboard',
-				'help_line'    => 'Need support with reporting or story uploads? Contact your Continental Communications Coordinator or System Administrator.',
-				'placeholders' => '{{nd_name}}, {{nation_name}}, {{overdue_count}}, {{missing_stories}}, {{ongoing_count}}, {{portal_url}}',
+				'cta_label'    => 'Open dashboard',
+				'help_line'    => 'Need help with reports or stories? Contact your Continental Communications Coordinator.',
+				'placeholders' => '{{first_name}}, {{nd_name}}, {{nation_name}}, {{overdue_text}}, {{stories_text}}, {{overdue_count}}, {{missing_stories}}, {{ongoing_count}}, {{portal_url}}',
 			],
 			'system_alert' => [
 				'label'        => '10. System Health & Critical Integration Alert',
 				'category'     => 'System Reliability',
-				'subject'      => '[EEMTS System Alert] {{category}} notice on {{site_host}}',
-				'lead'         => 'An operational diagnostic alert was logged by EEMTS and requires administrator review.',
+				'subject'      => 'EEMTS alert: {{category}} on {{site_host}}',
+				'lead'         => 'EEMTS logged a problem on {{site_host}} that needs an administrator to look at it.',
 				'callout_body' => '',
-				'cta_label'    => 'Inspect System Logs',
+				'cta_label'    => 'View system logs',
 				'help_line'    => '',
 				'placeholders' => '{{category}}, {{site_host}}, {{timestamp_local}}, {{details}}, {{admin_url}}',
 			],
@@ -174,24 +193,15 @@ class EmailTemplate {
 	}
 
 	/**
-	 * Builds the official Evangelism Explosion International (EE) logo HTML
-	 * with Light Mode and Dark Mode variants.
+	 * The EE logo with Light Mode and Dark Mode variants.
 	 */
-	private static function get_ee_logo_html( bool $emblem_only = false, bool $centered = false, bool $inline_base64 = false ): string {
-		$margin_rule = $centered ? 'margin:0 auto;' : 'margin:0;';
-
-		if ( $emblem_only ) {
-			$custom_icon = trim( (string) get_option( 'eemts_brand_app_icon', '' ) );
-			$src         = '' !== $custom_icon ? $custom_icon : self::get_ee_asset_src( 'ee-brand-badge', 'ee-badge.png', $inline_base64 );
-			return '<img src="' . esc_attr( $src ) . '" width="56" height="56" alt="Evangelism Explosion" style="display:block;width:56px;height:56px;border:0;border-radius:14px;' . $margin_rule . '">';
-		}
-
+	private static function get_ee_logo_html( bool $inline_base64 = false ): string {
 		$custom_color = trim( (string) get_option( 'eemts_brand_logo_color', '' ) );
 		$custom_white = trim( (string) get_option( 'eemts_brand_logo_white', '' ) );
 		$src_light    = '' !== $custom_color ? $custom_color : self::get_ee_asset_src( 'ee-logo-light', 'ee-logo-light.png', $inline_base64 );
 		$src_dark     = '' !== $custom_white ? $custom_white : ( '' !== $custom_color ? $custom_color : self::get_ee_asset_src( 'ee-logo-dark', 'ee-logo-dark.png', $inline_base64 ) );
-		return '<img class="eemts-logo-light" src="' . esc_attr( $src_light ) . '" height="40" alt="Evangelism Explosion" style="display:block;max-height:40px;max-width:185px;width:auto;height:40px;border:0;' . $margin_rule . '">'
-			. '<img class="eemts-logo-dark" src="' . esc_attr( $src_dark ) . '" height="40" alt="Evangelism Explosion" style="display:none;max-height:0;max-width:185px;width:auto;border:0;overflow:hidden;' . $margin_rule . '">';
+		return '<img class="eemts-logo-light" src="' . esc_attr( $src_light ) . '" height="36" alt="Evangelism Explosion" style="display:block;max-height:36px;max-width:180px;width:auto;height:36px;border:0;margin:0;">'
+			. '<img class="eemts-logo-dark" src="' . esc_attr( $src_dark ) . '" height="36" alt="Evangelism Explosion" style="display:none;max-height:0;max-width:180px;width:auto;border:0;overflow:hidden;margin:0;">';
 	}
 
 	/** Callout text a template would show before any saved custom copy (see last_default_callout()). */
@@ -226,7 +236,7 @@ class EmailTemplate {
 
 	/**
 	 * Hidden inbox preview line (the "preheader"). Without it inboxes show the first visible
-	 * text, which is the header timestamp. Trailing zero-width spacers keep body text out of
+	 * text, which is the logo's alt text. Trailing zero-width spacers keep body text out of
 	 * the preview.
 	 */
 	private static function preheader_html( string $text ): string {
@@ -242,52 +252,46 @@ class EmailTemplate {
 	}
 
 	/**
-	 * Shared Light/Dark Mode CSS for all EEMTS email templates.
+	 * Shared Light/Dark Mode and phone CSS for all EEMTS email templates. Dark values are the
+	 * portal's dark theme tokens (BRAND_TOKENS.md); the button stays EEI Blue.
 	 */
 	private static function get_adaptive_dark_css(): string {
+		$dark = [
+			'.eemts-mail-body,.eemts-mail-canvas{background-color:#0b1120 !important;color:#f1f5f9 !important;}',
+			'.eemts-mail-card{background-color:#131c31 !important;border-color:#253452 !important;}',
+			'.eemts-mail-footerband{background-color:#0f172a !important;border-color:#253452 !important;}',
+			'.eemts-mail-heading,.eemts-mail-text,.eemts-mail-val,.eemts-mail-strong{color:#f1f5f9 !important;}',
+			'.eemts-mail-muted{color:#94a3b8 !important;}',
+			'.eemts-mail-callout{background-color:#0f172a !important;border-color:#253452 !important;}',
+			'.eemts-mail-divider,.eemts-mail-details{border-color:#253452 !important;}',
+			'.eemts-mail-cta,.eemts-mail-cta-cell{background-color:#003595 !important;border-color:#5896ff !important;color:#ffffff !important;}',
+			'.eemts-mail-link{color:#5896ff !important;}',
+			'.eemts-logo-light{display:none !important;max-height:0 !important;overflow:hidden !important;}',
+			'.eemts-logo-dark{display:block !important;max-height:36px !important;overflow:visible !important;}',
+		];
+		$ogsc = array_map(
+			static function ( string $rule ): string {
+				[ $sel, $body ] = explode( '{', $rule, 2 );
+				$scoped = implode( ',', array_map( static fn( $s ) => '[data-ogsc] ' . trim( $s ), explode( ',', $sel ) ) );
+				return $scoped . '{' . $body;
+			},
+			$dark
+		);
 		return '<style>'
 			. ':root{color-scheme:light dark;supported-color-schemes:light dark;}'
-			. '@media (prefers-color-scheme:dark){'
-			. '.eemts-mail-body,.eemts-mail-canvas{background-color:#0b1120 !important;color:#f1f5f9 !important;}'
-			. '.eemts-mail-card{background-color:#131c31 !important;border-color:#253452 !important;box-shadow:0 8px 28px rgba(0,0,0,0.35) !important;}'
-			. '.eemts-mail-topband{background-color:#18233c !important;border-bottom-color:#253452 !important;}'
-			. '.eemts-mail-inset,.eemts-mail-footerband{background-color:#0f172a !important;border-color:#253452 !important;}'
-			. '.eemts-mail-heading,.eemts-mail-val,.eemts-mail-strong{color:#f8fafc !important;}'
-			. '.eemts-mail-text{color:#cbd5e1 !important;}'
-			. '.eemts-mail-muted{color:#94a3b8 !important;}'
-			. '.eemts-mail-pill{background-color:#1e2f52 !important;color:#93c5fd !important;border-color:#2d4373 !important;}'
-			. '.eemts-mail-digit{background-color:#0f172a !important;border-color:#334155 !important;color:#79b8ff !important;}'
-			. '.eemts-mail-callout{background-color:#232018 !important;border-color:#443d26 !important;}'
-			. '.eemts-mail-divider{border-top-color:#253452 !important;}'
-			. '.eemts-mail-cta,.eemts-mail-cta-cell{background-color:#2563eb !important;border-color:#3b82f6 !important;color:#ffffff !important;}'
-			. '.eemts-logo-light{display:none !important;max-height:0 !important;overflow:hidden !important;}'
-			. '.eemts-logo-dark{display:block !important;max-height:40px !important;overflow:visible !important;}'
-			. '}'
-			. '[data-ogsc] .eemts-mail-body,[data-ogsc] .eemts-mail-canvas{background-color:#0b1120 !important;color:#f1f5f9 !important;}'
-			. '[data-ogsc] .eemts-mail-card{background-color:#131c31 !important;border-color:#253452 !important;}'
-			. '[data-ogsc] .eemts-mail-topband{background-color:#18233c !important;border-bottom-color:#253452 !important;}'
-			. '[data-ogsc] .eemts-mail-inset,[data-ogsc] .eemts-mail-footerband{background-color:#0f172a !important;border-color:#253452 !important;}'
-			. '[data-ogsc] .eemts-mail-heading,[data-ogsc] .eemts-mail-val,[data-ogsc] .eemts-mail-strong{color:#f8fafc !important;}'
-			. '[data-ogsc] .eemts-mail-text{color:#cbd5e1 !important;}'
-			. '[data-ogsc] .eemts-mail-muted{color:#94a3b8 !important;}'
-			. '[data-ogsc] .eemts-mail-pill{background-color:#1e2f52 !important;color:#93c5fd !important;border-color:#2d4373 !important;}'
-			. '[data-ogsc] .eemts-mail-callout{background-color:#232018 !important;border-color:#443d26 !important;}'
-			. '[data-ogsc] .eemts-mail-divider{border-top-color:#253452 !important;}'
-			. '[data-ogsc] .eemts-mail-cta,[data-ogsc] .eemts-mail-cta-cell{background-color:#2563eb !important;border-color:#3b82f6 !important;color:#ffffff !important;}'
-			. '[data-ogsc] .eemts-mail-digit{background-color:#0f172a !important;border-color:#334155 !important;color:#79b8ff !important;}'
-			. '[data-ogsc] .eemts-logo-light{display:none !important;max-height:0 !important;overflow:hidden !important;}'
-			. '[data-ogsc] .eemts-logo-dark{display:block !important;max-height:40px !important;overflow:visible !important;}'
+			. '@media (prefers-color-scheme:dark){' . implode( '', $dark ) . '}'
+			. implode( '', $ogsc )
 			. '@media only screen and (max-width:600px){'
-			. '.eemts-mail-canvas{padding:18px 10px !important;}'
-			. '.eemts-mail-topband{padding:14px 18px !important;}'
-			. '.eemts-mail-content{padding:22px 18px 20px !important;}'
-			. '.eemts-mail-digit-td{padding-left:4px !important;}'
-			. '.eemts-mail-digit{width:36px !important;height:44px !important;line-height:44px !important;font-size:20px !important;}'
+			. '.eemts-mail-canvas{padding:16px 8px !important;}'
+			. '.eemts-mail-head{padding:28px 24px 0 !important;}'
+			. '.eemts-mail-content{padding:24px 24px 28px !important;}'
+			. '.eemts-mail-footerband{padding:20px 24px !important;}'
+			. '.eemts-mail-heading{font-size:22px !important;}'
 			. '}'
 			. '@media only screen and (max-width:480px){'
 			. '.eemts-mail-row-lbl,.eemts-mail-row-val{display:block !important;width:auto !important;text-align:left !important;}'
-			. '.eemts-mail-row-lbl{padding-bottom:0 !important;}'
-			. '.eemts-mail-row-val{padding-top:2px !important;border-top:0 !important;}'
+			. '.eemts-mail-row-lbl{padding-bottom:0 !important;border-bottom:0 !important;}'
+			. '.eemts-mail-row-val{padding-top:2px !important;}'
 			. '.eemts-mail-cta-table{width:100% !important;}'
 			. '.eemts-mail-cta{display:block !important;}'
 			. '}'
@@ -368,59 +372,78 @@ class EmailTemplate {
 		];
 	}
 
+	/** First word of a name, or "there" ("Hi there,") when the name is empty. */
+	private static function first_name( string $full_name ): string {
+		$parts = preg_split( '/\s+/', trim( $full_name ), 2 );
+		$first = is_array( $parts ) ? (string) ( $parts[0] ?? '' ) : '';
+		return '' !== $first ? $first : 'there';
+	}
+
+	/** "1 story", "2 stories". */
+	private static function count_label( int $n, string $one, string $many ): string {
+		return number_format( $n ) . ' ' . ( 1 === $n ? $one : $many );
+	}
+
 	/**
-	 * Shared Master Executive Frame for operational EEMTS emails (Light + Dark Mode native, zero redundancy).
+	 * Shared layout for every EEMTS email: logo, heading, lead, optional details list, optional
+	 * note box, one button (with a copy-the-link fallback for sign-in links), a help line and a
+	 * footer that says why the reader got the email.
 	 *
-	 * @param array<int, array{label: string, value: string}> $rows
+	 * @param array{
+	 *   subject: string, heading: string, lead: string,
+	 *   rows?: array<int, array{label: string, value: string}>,
+	 *   callout_title?: string, callout_body?: string,
+	 *   cta_label?: string, cta_url?: string, link_fallback?: bool,
+	 *   help?: string, reason?: string, inline_base64?: bool,
+	 *   nation_hint?: string, recipient_email?: string
+	 * } $m
 	 * @return array{subject: string, html: string, text: string}
 	 */
-	private static function render_layout(
-		string $subject,
-		string $badge,
-		string $heading,
-		string $lead_line,
-		array $rows = [],
-		string $callout_title = '',
-		string $callout_body = '',
-		string $cta_label = '',
-		string $cta_url = '',
-		string $help_line = '',
-		bool $inline_base64 = false,
-		string $nation_hint = '',
-		string $recipient_email = ''
-	): array {
+	private static function render_layout( array $m ): array {
+		$subject       = (string) $m['subject'];
+		$heading       = (string) $m['heading'];
+		$lead          = (string) $m['lead'];
+		$rows          = array_values( array_filter( (array) ( $m['rows'] ?? [] ), static fn( $r ) => '' !== trim( (string) ( $r['value'] ?? '' ) ) ) );
+		$callout_title = (string) ( $m['callout_title'] ?? '' );
+		$callout_body  = (string) ( $m['callout_body'] ?? '' );
+		$cta_label     = (string) ( $m['cta_label'] ?? '' );
+		$cta_url       = (string) ( $m['cta_url'] ?? '' );
+		$help          = (string) ( $m['help'] ?? '' );
+		$reason        = (string) ( $m['reason'] ?? '' );
+		$nation_hint   = (string) ( $m['nation_hint'] ?? '' );
+		$recip_email   = (string) ( $m['recipient_email'] ?? '' );
+
 		$portal_title = (string) get_option( 'eemts_brand_portal_title', 'EE Ministry Tracking System' );
 		$org_name     = (string) get_option( 'eemts_brand_org_name', 'Evangelism Explosion International' );
-		$year         = self::format_local_timestamp( $nation_hint, $recipient_email, 'Y' );
-		$utc_stamp    = self::format_local_timestamp( $nation_hint, $recipient_email, 'd M Y, H:i T' );
-		$logo_html    = self::get_ee_logo_html( false, false, $inline_base64 );
+		$year         = self::format_local_timestamp( $nation_hint, $recip_email, 'Y' );
+		$logo_html    = self::get_ee_logo_html( ! empty( $m['inline_base64'] ) );
+		$font         = self::FONT;
 
 		$rows_html = '';
 		$rows_txt  = '';
 		if ( ! empty( $rows ) ) {
 			$tr_parts = [];
-			foreach ( $rows as $idx => $r ) {
-				$border_top = $idx > 0 ? 'border-top:1px solid #e4e8ec;' : '';
+			foreach ( $rows as $r ) {
+				$cell       = 'padding:12px 0;font-size:14px;line-height:1.5;vertical-align:top;border-bottom:1px solid ' . self::C_BORDER . ';';
 				$tr_parts[] = '<tr>'
-					. '<td class="eemts-mail-muted eemts-mail-divider eemts-mail-row-lbl" style="padding:8px 0;font-size:12px;font-weight:600;color:#7b858b;width:38%;vertical-align:top;' . $border_top . '">' . esc_html( $r['label'] ) . '</td>'
-					. '<td class="eemts-mail-val eemts-mail-divider eemts-mail-row-val" style="padding:8px 0;font-size:13px;font-weight:600;color:#231f20;text-align:right;vertical-align:top;' . $border_top . '">' . esc_html( $r['value'] ) . '</td>'
+					. '<td class="eemts-mail-muted eemts-mail-divider eemts-mail-row-lbl" style="' . $cell . 'padding-right:16px;width:40%;color:' . self::C_MUTED . ';">' . esc_html( $r['label'] ) . '</td>'
+					. '<td class="eemts-mail-val eemts-mail-divider eemts-mail-row-val" style="' . $cell . 'text-align:right;color:' . self::C_TEXT . ';">' . esc_html( $r['value'] ) . '</td>'
 					. '</tr>';
 				$rows_txt .= $r['label'] . ': ' . $r['value'] . "\n";
 			}
-			$rows_html = '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="eemts-mail-inset" style="margin:0 0 22px;background-color:#f3f5f7;border:1px solid #e4e8ec;border-radius:12px;">'
-				. '<tr><td style="padding:14px 20px;">'
-				. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">' . implode( '', $tr_parts ) . '</table>'
-				. '</td></tr></table>';
+			$rows_html = '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="eemts-mail-details" style="margin:0 0 24px;border-top:1px solid ' . self::C_BORDER . ';">'
+				. implode( '', $tr_parts )
+				. '</table>';
 			$rows_txt .= "\n";
 		}
 
 		$callout_html = '';
 		$callout_txt  = '';
 		if ( '' !== trim( $callout_body ) ) {
-			$callout_html = '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;">'
-				. '<tr><td align="left" class="eemts-mail-callout" style="background-color:#f8f6ee;border:1px solid #e6e1cb;border-radius:12px;padding:15px 18px;">'
-				. ( '' !== $callout_title ? '<div class="eemts-mail-muted" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#7b858b;margin-bottom:5px;">' . esc_html( $callout_title ) . '</div>' : '' )
-				. '<div class="eemts-mail-text" style="font-size:13px;line-height:1.6;color:#231f20;white-space:pre-line;">' . esc_html( $callout_body ) . '</div>'
+			$callout_html = '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 24px;">'
+				. '<tr><td align="left" class="eemts-mail-callout" style="background-color:#ffffff;border:1px solid ' . self::C_BORDER . ';border-radius:12px;padding:16px 20px;">'
+				. ( '' !== $callout_title ? '<p class="eemts-mail-strong eemts-mail-callout-title" style="margin:0 0 4px;font-size:16px;line-height:1.4;font-weight:600;color:' . self::C_TEXT . ';">' . esc_html( $callout_title ) . '</p>' : '' )
+				. '<div class="eemts-mail-text" style="font-size:14px;line-height:1.6;color:' . self::C_TEXT . ';white-space:pre-line;">' . esc_html( $callout_body ) . '</div>'
 				. '</td></tr></table>';
 			$callout_txt = ( '' !== $callout_title ? $callout_title . ":\n" : '' ) . $callout_body . "\n\n";
 		}
@@ -430,23 +453,28 @@ class EmailTemplate {
 		if ( '' !== $cta_label && '' !== $cta_url ) {
 			// Outlook drops padding on links: the table cell carries the colour and (mso-padding-alt)
 			// the padding there, while other clients pad the link so the whole button is clickable.
-			$cta_html = '<table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" class="eemts-mail-cta-wrap eemts-mail-cta-table" style="margin:0 auto 18px;">'
-				. '<tr><td align="center" bgcolor="#003595" class="eemts-mail-cta-cell" style="background-color:#003595;border-radius:10px;mso-padding-alt:12px 28px;">'
-				. '<a class="eemts-mail-cta" href="' . esc_url( $cta_url ) . '" style="display:inline-block;padding:12px 28px;mso-padding-alt:0;background-color:#003595;border:1px solid #00246b;color:#ffffff;text-decoration:none;border-radius:10px;font-family:\'Open Sans\',Arial,sans-serif;font-size:14px;font-weight:600;letter-spacing:-0.005em;">' . esc_html( $cta_label ) . '</a>'
+			$cta_html = '<table role="presentation" cellspacing="0" cellpadding="0" border="0" class="eemts-mail-cta-wrap eemts-mail-cta-table" style="margin:0 0 24px;">'
+				. '<tr><td align="center" bgcolor="' . self::C_BLUE . '" class="eemts-mail-cta-cell" style="background-color:' . self::C_BLUE . ';border-radius:12px;mso-padding-alt:14px 28px;">'
+				. '<a class="eemts-mail-cta" href="' . esc_url( $cta_url ) . '" style="display:inline-block;padding:14px 28px;mso-padding-alt:0;background-color:' . self::C_BLUE . ';border:1px solid ' . self::C_BLUE . ';color:#ffffff;text-decoration:none;text-align:center;border-radius:12px;font-family:' . $font . ';font-size:16px;line-height:1.2;font-weight:600;">' . esc_html( $cta_label ) . '</a>'
 				. '</td></tr></table>';
+			if ( ! empty( $m['link_fallback'] ) ) {
+				$cta_html .= '<p class="eemts-mail-muted eemts-mail-fallback" style="margin:0 0 24px;font-size:13px;line-height:1.6;color:' . self::C_MUTED . ';">If the button doesn\'t work, copy this link into your browser:<br>'
+					. '<a class="eemts-mail-link" href="' . esc_url( $cta_url ) . '" style="color:' . self::C_BLUE . ';text-decoration:underline;word-break:break-all;">' . esc_html( $cta_url ) . '</a></p>';
+			}
 			$cta_txt = $cta_label . ': ' . $cta_url . "\n\n";
 		}
 
 		$help_html = '';
 		$help_txt  = '';
-		if ( '' !== trim( $help_line ) ) {
-			$help_html = '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="eemts-mail-divider" style="margin:6px 0 0;border-top:1px solid #e4e8ec;">'
-				. '<tr><td align="left" style="padding-top:14px;">'
-				. '<div class="eemts-mail-strong" style="font-size:12px;font-weight:700;color:#231f20;margin-bottom:3px;">Need Help?</div>'
-				. '<div class="eemts-mail-muted eemts-mail-help" style="font-size:12px;line-height:1.55;color:#7b858b;">' . esc_html( $help_line ) . '</div>'
+		if ( '' !== trim( $help ) ) {
+			$help_html = '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0;">'
+				. '<tr><td align="left">'
+				. '<p class="eemts-mail-muted eemts-mail-help" style="margin:0;font-size:14px;line-height:1.6;color:' . self::C_MUTED . ';">' . esc_html( $help ) . '</p>'
 				. '</td></tr></table>';
-			$help_txt = "Need Help?\n" . $help_line . "\n\n";
+			$help_txt = $help . "\n\n";
 		}
+
+		$foot_p = 'margin:0;font-size:12px;line-height:1.6;color:' . self::C_MUTED . ';';
 
 		$html = '<!DOCTYPE html>'
 			. '<html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><head>'
@@ -458,47 +486,40 @@ class EmailTemplate {
 			. self::get_adaptive_dark_css()
 			. self::mso_head()
 			. '</head>'
-			. '<body class="eemts-mail-body" style="margin:0;padding:0;background-color:#f3f5f7;font-family:\'Open Sans\',Arial,sans-serif;color:#231f20;-webkit-font-smoothing:antialiased;">'
-			. self::preheader_html( $lead_line )
-			. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="eemts-mail-canvas" style="background-color:#f3f5f7;width:100%;margin:0;padding:36px 16px;">'
+			. '<body class="eemts-mail-body" style="margin:0;padding:0;background-color:' . self::C_CANVAS . ';font-family:' . $font . ';color:' . self::C_TEXT . ';-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;">'
+			. self::preheader_html( $lead )
+			. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="eemts-mail-canvas" style="background-color:' . self::C_CANVAS . ';width:100%;margin:0;padding:40px 16px;">'
 			. '<tr><td align="center">'
-			. self::mso_width_open( 540 )
-			. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="eemts-mail-card" style="max-width:540px;background-color:#ffffff;border:1px solid #e4e8ec;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(16,24,40,0.04);">'
-			// Tinted Top Header Band with EE Logo & Timestamp
-			. '<tr><td class="eemts-mail-topband" style="background-color:#ebf0f9;padding:18px 28px;border-bottom:1px solid #dce5f4;">'
-			. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>'
-			. '<td align="left" style="vertical-align:middle;">' . $logo_html . '</td>'
-			. '<td align="right" class="eemts-mail-muted" style="vertical-align:middle;font-size:11px;font-weight:600;color:#4f87a9;">' . esc_html( $utc_stamp ) . '</td>'
-			. '</tr></table>'
-			. '</td></tr>'
-			// Main Content Body
-			. '<tr><td align="left" class="eemts-mail-content" style="padding:32px 32px 26px;">'
-			. ( '' !== trim( $badge ) ? '<div class="eemts-mail-muted" style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#4f87a9;">' . esc_html( $badge ) . '</div>' : '' )
-			. '<h1 class="eemts-mail-heading" style="margin:0 0 12px;font-size:21px;line-height:1.3;font-weight:700;letter-spacing:-0.015em;color:#231f20;">' . esc_html( $heading ) . '</h1>'
-			. '<p class="eemts-mail-text" style="margin:0 0 22px;font-size:14px;line-height:1.65;font-weight:400;color:#4b5563;">' . esc_html( $lead_line ) . '</p>'
+			. self::mso_width_open( self::WIDTH )
+			. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="eemts-mail-card" style="max-width:' . self::WIDTH . 'px;background-color:#ffffff;border:1px solid ' . self::C_BORDER . ';border-radius:16px;overflow:hidden;font-family:' . $font . ';">'
+			. '<tr><td align="left" class="eemts-mail-head" style="padding:36px 40px 0;">' . $logo_html . '</td></tr>'
+			. '<tr><td align="left" class="eemts-mail-content" style="padding:28px 40px 32px;">'
+			. '<h1 class="eemts-mail-heading" style="margin:0 0 16px;font-family:' . $font . ';font-size:24px;line-height:1.3;font-weight:600;letter-spacing:-0.01em;color:' . self::C_TEXT . ';">' . esc_html( $heading ) . '</h1>'
+			. '<p class="eemts-mail-text" style="margin:0 0 24px;font-size:16px;line-height:1.6;color:' . self::C_TEXT . ';white-space:pre-line;">' . esc_html( $lead ) . '</p>'
 			. $rows_html
 			. $callout_html
 			. $cta_html
 			. $help_html
 			. '</td></tr>'
-			// Clean Footer Band
-			. '<tr><td align="center" class="eemts-mail-footerband" style="background-color:#f3f5f7;border-top:1px solid #e4e8ec;padding:18px 24px;">'
-			. '<p class="eemts-mail-strong" style="margin:0 0 3px;font-size:12px;font-weight:600;color:#231f20;">' . esc_html( $portal_title ) . '</p>'
-			. '<p class="eemts-mail-muted" style="margin:0;font-size:11px;color:#7b858b;">&copy; ' . esc_html( $year ) . ' ' . esc_html( $org_name ) . '. All rights reserved.</p>'
+			. '<tr><td align="left" class="eemts-mail-footerband" style="background-color:' . self::C_BAND . ';border-top:1px solid ' . self::C_BORDER . ';padding:24px 40px;">'
+			. ( '' !== $reason ? '<p class="eemts-mail-muted" style="' . $foot_p . 'margin-bottom:12px;">' . esc_html( $reason ) . '</p>' : '' )
+			. '<p class="eemts-mail-strong" style="margin:0;font-size:12px;line-height:1.6;font-weight:600;color:' . self::C_TEXT . ';">' . esc_html( $portal_title ) . '</p>'
+			. '<p class="eemts-mail-muted" style="' . $foot_p . '">&copy; ' . esc_html( $year ) . ' ' . esc_html( $org_name ) . '</p>'
 			. '</td></tr>'
 			. '</table>'
 			. self::mso_width_close()
 			. '</td></tr></table>'
 			. '</body></html>';
 
-		$text = $badge . "\n"
-			. $heading . "\n\n"
-			. $lead_line . "\n\n"
+		$text = $heading . "\n\n"
+			. $lead . "\n\n"
 			. $rows_txt
 			. $callout_txt
 			. $cta_txt
 			. $help_txt
-			. "--\n" . $portal_title . "\n© " . $year . ' ' . $org_name . ". All rights reserved.\n";
+			. "--\n"
+			. ( '' !== $reason ? $reason . "\n" : '' )
+			. $portal_title . "\n© " . $year . ' ' . $org_name . "\n";
 
 		return [
 			'subject' => $subject,
@@ -508,134 +529,7 @@ class EmailTemplate {
 	}
 
 	/**
-	 * 1. 6-Digit Sign-In Verification Code (OTP)
-	 * Exact 4-part layout:
-	 *   1) EE Logo
-	 *   2) "Hello, {first_name}"
-	 *   3) Message (intelligently adapted for first-time vs returning users)
-	 *   4) 6-Digit Code
-	 *   5) Footer
-	 *
-	 * @return array{subject: string, html: string, text: string}
-	 */
-	public static function build_otp_email(
-		string $recipient_name,
-		string $otp_code,
-		bool $is_first_access = false,
-		bool $is_test = false,
-		string $scope_name = 'ministry',
-		string $client_ip = '',
-		string $last_login_at = '',
-		bool $inline_base64 = false
-	): array {
-		$portal_title = (string) get_option( 'eemts_brand_portal_title', 'EE Ministry Tracking System' );
-		$org_name     = (string) get_option( 'eemts_brand_org_name', 'Evangelism Explosion International' );
-		$year         = gmdate( 'Y' );
-
-		$parts      = preg_split( '/\s+/', trim( $recipient_name ), 2 );
-		$first_name = ( $parts[0] ?? '' ) !== '' ? $parts[0] : 'Leader';
-		$clean_ip   = trim( $client_ip );
-		if ( '' === $clean_ip && ! empty( $_SERVER['REMOTE_ADDR'] ) ) {
-			$clean_ip = sanitize_text_field( wp_unslash( (string) $_SERVER['REMOTE_ADDR'] ) );
-		}
-
-		$is_first_mode    = (bool) $is_first_access;
-		$default_subject  = 'Sign-in verification code - EEMTS';
-		$default_first    = 'Enter the single-use 6-digit code below within 10 minutes to access your {{scope_name}} ministry dashboard.';
-		$default_returning = 'Welcome back. Enter the single-use 6-digit code below within 10 minutes to access your {{scope_name}} ministry dashboard.';
-
-		$saved  = get_option( self::OPTION_CUSTOM_TEMPLATES, [] );
-		$custom = ( is_array( $saved ) && isset( $saved['otp'] ) && is_array( $saved['otp'] ) ) ? $saved['otp'] : [];
-
-		$raw_subject = trim( (string) ( $custom['subject'] ?? '' ) ) !== '' ? (string) $custom['subject'] : $default_subject;
-		if ( $is_first_mode ) {
-			$raw_lead = trim( (string) ( $custom['first_lead'] ?? '' ) ) !== '' ? (string) $custom['first_lead'] : $default_first;
-		} else {
-			$raw_lead = trim( (string) ( $custom['lead'] ?? '' ) ) !== '' ? (string) $custom['lead'] : $default_returning;
-		}
-
-		$vars = [
-			'first_name' => $first_name,
-			'scope_name' => $scope_name !== '' ? $scope_name : 'ministry',
-			'otp_code'   => $otp_code,
-			'client_ip'  => $clean_ip,
-		];
-		foreach ( $vars as $k => $v ) {
-			$raw_subject = str_replace( '{{' . $k . '}}', (string) $v, $raw_subject );
-			$raw_lead    = str_replace( '{{' . $k . '}}', (string) $v, $raw_lead );
-		}
-		$resolved   = [ 'subject' => $raw_subject, 'lead' => $raw_lead ];
-		$lead_final = $raw_lead;
-
-		$subject         = $resolved['subject'];
-		$greeting_line   = "Hello, {$first_name}";
-		$icon_badge_html = self::get_ee_logo_html( true, true, $inline_base64 );
-
-		// Render 6 Individual Rounded Digit Boxes
-		$digits    = str_split( preg_replace( '/\s+/', '', $otp_code ) );
-		$digit_tds = [];
-		foreach ( $digits as $idx => $d_char ) {
-			$pad_left    = $idx > 0 ? 'padding-left:7px;' : '';
-			$td_cls      = $idx > 0 ? ' class="eemts-mail-digit-td"' : '';
-			$digit_tds[] = '<td' . $td_cls . ' style="' . $pad_left . '">'
-				. '<div class="eemts-mail-digit" style="width:42px;height:50px;line-height:50px;text-align:center;background-color:#ffffff;border:1.5px solid #d8dee4;border-radius:11px;box-shadow:0 2px 6px rgba(16,24,40,0.05);font-family:\'Open Sans\',Arial,sans-serif;font-size:23px;font-weight:700;color:#003595;">'
-				. esc_html( $d_char )
-				. '</div>'
-				. '</td>';
-		}
-		$digits_table = '<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 auto;"><tr>'
-			. implode( '', $digit_tds )
-			. '</tr></table>';
-
-		$html = '<!DOCTYPE html>'
-			. '<html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><head>'
-			. '<meta charset="UTF-8">'
-			. '<meta name="viewport" content="width=device-width,initial-scale=1.0">'
-			. '<meta name="color-scheme" content="light dark">'
-			. '<meta name="supported-color-schemes" content="light dark">'
-			. '<title>' . esc_html( $subject ) . '</title>'
-			. self::get_adaptive_dark_css()
-			. self::mso_head()
-			. '</head>'
-			. '<body class="eemts-mail-body" style="margin:0;padding:0;background-color:#f3f5f7;font-family:\'Open Sans\',Arial,sans-serif;color:#231f20;-webkit-font-smoothing:antialiased;">'
-			. self::preheader_html( $lead_final )
-			. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="eemts-mail-canvas" style="background-color:#f3f5f7;width:100%;margin:0;padding:40px 16px;">'
-			. '<tr><td align="center">'
-			. self::mso_width_open( 460 )
-			. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="eemts-mail-card" style="max-width:460px;background-color:#ffffff;border:1px solid #e4e8ec;border-radius:18px;box-shadow:0 4px 24px rgba(16,24,40,0.04);">'
-			. '<tr><td align="center" class="eemts-mail-content" style="padding:38px 28px 32px;">'
-			// 1. EE Logo
-			. '<div style="margin:0 0 20px;">' . $icon_badge_html . '</div>'
-			// 2. "Hello, name"
-			. '<h1 class="eemts-mail-heading" style="margin:0 0 12px;font-size:21px;line-height:1.3;font-weight:700;letter-spacing:-0.015em;color:#231f20;">' . esc_html( $greeting_line ) . '</h1>'
-			// 3. Next line/paragraph: the message
-			. '<p class="eemts-mail-text" style="margin:0 auto 26px;max-width:365px;font-size:13.5px;line-height:1.6;color:#5a6570;">' . esc_html( $lead_final ) . '</p>'
-			// 4. Next line: the code
-			. $digits_table
-			// 5. Next: the footer
-			. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="eemts-mail-divider" style="margin-top:28px;border-top:1px solid #e4e8ec;">'
-			. '<tr><td align="center" style="padding-top:16px;">'
-			. '<p class="eemts-mail-muted" style="margin:0;font-size:11px;color:#7b858b;">&copy; ' . esc_html( $year ) . ' ' . esc_html( $portal_title ) . ' &middot; ' . esc_html( $org_name ) . '</p>'
-			. '</td></tr></table>'
-			. '</td></tr></table>'
-			. self::mso_width_close()
-			. '</td></tr></table>'
-			. '</body></html>';
-
-		$plain_text = $greeting_line . "\n\n"
-			. $lead_final . "\n\n"
-			. $otp_code . "\n\n"
-			. "--\n© {$year} {$portal_title} · {$org_name}\n";
-
-		return [
-			'subject' => $subject,
-			'html'    => self::wrap_html_lines( $html ),
-			'text'    => $plain_text,
-		];
-	}
-
-	/**
-	 * 2. Leader Access Granted / Role & Scope Assignment
+	 * 1. Leader Access Granted / First-Time Setup Link
 	 *
 	 * @return array{subject: string, html: string, text: string}
 	 */
@@ -647,53 +541,48 @@ class EmailTemplate {
 		string $portal_url,
 		bool $inline_base64 = false
 	): array {
-		$parts      = preg_split( '/\s+/', trim( $recipient_name ), 2 );
-		$first_name = ( $parts[0] ?? '' ) !== '' ? $parts[0] : 'Leader';
-
-		$default_subject = 'Welcome to EEMTS — Your {{role_name}} access is ready';
-		$default_lead    = 'We are grateful to serve together toward every nation equipping every people group and every age group to witness to every person. Your EE Ministry Tracking System (EEMTS) account is now active.';
-		$default_callout = 'Click the button below within 72 hours to verify your email, create your personal 4-digit Login PIN, and optionally enable Fingerprint / Face ID or Authenticator App 2FA.';
-		$default_cta     = 'Complete First-Time Setup';
-		$default_help    = 'Questions about your scope, permissions, or technical access? Contact your Continental Communications Coordinator or System Administrator.';
-
+		$cat      = self::get_template_catalog()['welcome'];
 		$resolved = self::resolve_template_copy(
 			'welcome',
-			$default_subject,
-			$default_lead,
+			$cat['subject'],
+			$cat['lead'],
 			[
-				'first_name'     => $first_name,
+				'first_name'     => self::first_name( $recipient_name ),
 				'role_name'      => $role_label,
 				'scope_name'     => $nation_label,
 				'continent_name' => $continent_label,
 				'portal_url'     => $portal_url,
 			],
-			$default_callout,
-			$default_cta,
-			$default_help
+			$cat['callout_body'],
+			$cat['cta_label'],
+			$cat['help_line']
 		);
 
 		return self::render_layout(
-			$resolved['subject'],
-			'',
-			"Hello, {$first_name}",
-			$resolved['lead'],
 			[
-				[ 'label' => 'Assigned Role(s)', 'value' => $role_label ],
-				[ 'label' => 'Jurisdiction / Scope', 'value' => $nation_label ],
-				[ 'label' => 'Continent', 'value' => $continent_label ],
-			],
-			'First-Time Security Setup',
-			$resolved['callout_body'],
-			$resolved['cta_label'],
-			$portal_url,
-			$resolved['help_line'],
-			$inline_base64,
-			$nation_label
+				'subject'       => $resolved['subject'],
+				'heading'       => 'Set up your EEMTS account',
+				'lead'          => $resolved['lead'],
+				'rows'          => [
+					[ 'label' => 'Role', 'value' => $role_label ],
+					[ 'label' => 'Area', 'value' => $nation_label ],
+					[ 'label' => 'Continent', 'value' => $continent_label ],
+				],
+				'callout_title' => 'After you set your PIN',
+				'callout_body'  => $resolved['callout_body'],
+				'cta_label'     => $resolved['cta_label'],
+				'cta_url'       => $portal_url,
+				'link_fallback' => true,
+				'help'          => $resolved['help_line'],
+				'reason'        => 'You\'re receiving this because an EEMTS administrator gave you access. If you weren\'t expecting it, you can ignore this email.',
+				'inline_base64' => $inline_base64,
+				'nation_hint'   => $nation_label,
+			]
 		);
 	}
 
 	/**
-	 * 2B. 4-Digit Login PIN Reset Email
+	 * 2. 4-Digit Login PIN Reset Email
 	 *
 	 * @return array{subject: string, html: string, text: string}
 	 */
@@ -703,44 +592,37 @@ class EmailTemplate {
 		bool $by_admin = false,
 		bool $inline_base64 = false
 	): array {
-		$parts      = preg_split( '/\s+/', trim( $recipient_name ), 2 );
-		$first_name = ( $parts[0] ?? '' ) !== '' ? $parts[0] : 'Leader';
-		$default_subject = 'Reset your EEMTS 4-digit Login PIN';
-		$default_lead    = $by_admin
-			? 'Your EEMTS System Administrator has issued a secure link for you to set or reset your personal 4-digit Login PIN.'
-			: 'We received a request to reset your EEMTS 4-digit Login PIN. Click the button below within 15 minutes to choose a new 4-digit PIN.';
-		$default_callout = 'If you did not request a PIN reset, no action is needed and your current 4-digit Login PIN remains unchanged.';
-		$default_cta     = 'Reset 4-Digit Login PIN';
-		$default_help    = 'Need technical or access assistance? Contact your Continental Communications Coordinator or EEMTS System Administrator.';
-
+		$cat      = self::get_template_catalog()['pin_reset'];
+		$lead     = $by_admin
+			? 'Hi {{first_name}}, your EEMTS administrator sent you a link to set a new PIN. This link works for 15 minutes and can be used once.'
+			: $cat['lead'];
 		$resolved = self::resolve_template_copy(
 			'pin_reset',
-			$default_subject,
-			$default_lead,
+			$cat['subject'],
+			$lead,
 			[
-				'first_name' => $first_name,
+				'first_name' => self::first_name( $recipient_name ),
 				'portal_url' => $reset_url,
 			],
-			$default_callout,
-			$default_cta,
-			$default_help
+			$cat['callout_body'],
+			$cat['cta_label'],
+			$cat['help_line']
 		);
 
 		return self::render_layout(
-			$resolved['subject'],
-			'',
-			"Hello, {$first_name}",
-			$resolved['lead'],
 			[
-				[ 'label' => 'Action', 'value' => 'Set New 4-Digit Login PIN' ],
-				[ 'label' => 'Link Validity', 'value' => '15 Minutes (Single-Use)' ],
-			],
-			'Security Notice',
-			$resolved['callout_body'],
-			$resolved['cta_label'],
-			$reset_url,
-			$resolved['help_line'],
-			$inline_base64
+				'subject'       => $resolved['subject'],
+				'heading'       => 'Reset your PIN',
+				'lead'          => $resolved['lead'],
+				'callout_title' => $by_admin ? 'Not expecting this?' : 'Didn\'t ask for this?',
+				'callout_body'  => $resolved['callout_body'],
+				'cta_label'     => $resolved['cta_label'],
+				'cta_url'       => $reset_url,
+				'link_fallback' => true,
+				'help'          => $resolved['help_line'],
+				'reason'        => 'You\'re receiving this because a PIN reset was requested for your EEMTS account.',
+				'inline_base64' => $inline_base64,
+			]
 		);
 	}
 
@@ -757,10 +639,11 @@ class EmailTemplate {
 		string $portal_url,
 		bool $inline_base64 = false
 	): array {
+		$cat      = self::get_template_catalog()['nation_setup_complete'];
 		$resolved = self::resolve_template_copy(
 			'nation_setup_complete',
-			'{{nation_name}} EEMTS Portal is Live — Start recording ministry activity',
-			'National Director {{nd_name}} has completed {{nation_name}}\'s {{year}} program and inventory setup. You can now sign in to record workshops, implementations, and field stories.',
+			$cat['subject'],
+			$cat['lead'],
 			[
 				'nation_name'   => $nation_name,
 				'nd_name'       => $nd_name,
@@ -768,27 +651,29 @@ class EmailTemplate {
 				'programs_list' => $programs_list,
 				'portal_url'    => $portal_url,
 			],
-			'',
-			'Open EEMTS Portal',
-			'Questions about your scope or technical access? Contact your Continental Communications Coordinator or System Administrator.'
+			$cat['callout_body'],
+			$cat['cta_label'],
+			$cat['help_line']
 		);
 
 		return self::render_layout(
-			$resolved['subject'],
-			'',
-			"{$nation_name} Is Live for {$year}",
-			$resolved['lead'],
 			[
-				[ 'label' => 'National Director', 'value' => $nd_name ],
-				[ 'label' => 'Active Programs', 'value' => $programs_list ?: 'All Configured EE Programs' ],
-			],
-			$resolved['callout_body'] !== '' ? 'Getting Started' : '',
-			$resolved['callout_body'],
-			$resolved['cta_label'],
-			$portal_url,
-			$resolved['help_line'],
-			$inline_base64,
-			$nation_name
+				'subject'       => $resolved['subject'],
+				'heading'       => "{$nation_name} is live in EEMTS",
+				'lead'          => $resolved['lead'],
+				'rows'          => [
+					[ 'label' => 'National Director', 'value' => $nd_name ],
+					[ 'label' => 'Programs', 'value' => '' !== $programs_list ? $programs_list : 'All configured programs' ],
+				],
+				'callout_title' => 'Getting started',
+				'callout_body'  => $resolved['callout_body'],
+				'cta_label'     => $resolved['cta_label'],
+				'cta_url'       => $portal_url,
+				'help'          => $resolved['help_line'],
+				'reason'        => "You're receiving this because you're on the {$nation_name} team in EEMTS.",
+				'inline_base64' => $inline_base64,
+				'nation_hint'   => $nation_name,
+			]
 		);
 	}
 
@@ -804,37 +689,41 @@ class EmailTemplate {
 		string $portal_url,
 		bool $inline_base64 = false
 	): array {
+		$cat      = self::get_template_catalog()['strategic_plan_reminder'];
 		$resolved = self::resolve_template_copy(
 			'strategic_plan_reminder',
-			'Action Needed: Set {{nation_name}}\'s {{year}} EE training targets',
-			'Hello, {{nd_name}}. Please enter {{nation_name}}\'s planned {{year}} training events across your offered EE programs to align global prayer and material supply.',
+			$cat['subject'],
+			$cat['lead'],
 			[
+				'first_name'  => self::first_name( $nd_name ),
 				'nd_name'     => $nd_name,
 				'nation_name' => $nation_name,
 				'year'        => (string) $year,
 				'portal_url'  => $portal_url,
 			],
-			'',
-			"Set {$year} Targets in EEMTS",
-			'Need assistance setting targets? Contact your Continental Communications Coordinator or System Administrator.'
+			$cat['callout_body'],
+			$cat['cta_label'],
+			$cat['help_line']
 		);
 
 		return self::render_layout(
-			$resolved['subject'],
-			'STRATEGIC PLAN REMINDER',
-			"{$nation_name} — {$year} Training Targets",
-			$resolved['lead'],
 			[
-				[ 'label' => 'Planning Year', 'value' => (string) $year ],
-				[ 'label' => 'Action Required', 'value' => 'Set planned events per offered program' ],
-			],
-			$resolved['callout_body'] !== '' ? 'Planning Guidance' : '',
-			$resolved['callout_body'],
-			$resolved['cta_label'],
-			$portal_url,
-			$resolved['help_line'],
-			$inline_base64,
-			$nation_name
+				'subject'       => $resolved['subject'],
+				'heading'       => "Set your {$year} training targets",
+				'lead'          => $resolved['lead'],
+				'rows'          => [
+					[ 'label' => 'Nation', 'value' => $nation_name ],
+					[ 'label' => 'Planning year', 'value' => (string) $year ],
+				],
+				'callout_title' => 'Planning guidance',
+				'callout_body'  => $resolved['callout_body'],
+				'cta_label'     => $resolved['cta_label'],
+				'cta_url'       => $portal_url,
+				'help'          => $resolved['help_line'],
+				'reason'        => "You're receiving this as National Director for {$nation_name} in EEMTS.",
+				'inline_base64' => $inline_base64,
+				'nation_hint'   => $nation_name,
+			]
 		);
 	}
 
@@ -855,10 +744,12 @@ class EmailTemplate {
 		string $portal_url,
 		bool $inline_base64 = false
 	): array {
+		$cat      = self::get_template_catalog()['restock_submitted'];
+		$notes    = trim( $notes );
 		$resolved = self::resolve_template_copy(
 			'restock_submitted',
-			'[Approval Needed] {{program_name}} Stock Request ({{req_code}} • {{nation_name}})',
-			'{{requester_name}} requested {{quantity}} {{material_label}} ({{language}}) for {{program_name}}. Review stock levels and approve or issue guidance in EEMTS.',
+			$cat['subject'],
+			$cat['lead'],
 			[
 				'req_code'       => $req_code,
 				'nation_name'    => $nation_name,
@@ -867,31 +758,35 @@ class EmailTemplate {
 				'material_label' => $material_label,
 				'language'       => $language,
 				'quantity'       => number_format( $quantity ),
+				'copies'         => self::count_label( $quantity, 'copy', 'copies' ),
 				'portal_url'     => $portal_url,
 			],
-			$notes !== '' ? $notes : 'No additional notes provided.',
-			'Review in Governance & Stock',
-			''
+			$notes,
+			$cat['cta_label'],
+			$cat['help_line']
 		);
 
 		return self::render_layout(
-			$resolved['subject'],
-			'',
-			"Material Request — {$nation_name}",
-			$resolved['lead'],
 			[
-				[ 'label' => 'Request Code', 'value' => $req_code ],
-				[ 'label' => 'Program', 'value' => $program_name ],
-				[ 'label' => 'Material & Language', 'value' => "{$material_label} ({$language})" ],
-				[ 'label' => 'Quantity', 'value' => number_format( $quantity ) . ' copies' ],
-			],
-			'Coordinator Notes',
-			$resolved['callout_body'],
-			$resolved['cta_label'],
-			$portal_url,
-			$resolved['help_line'],
-			$inline_base64,
-			$nation_name
+				'subject'       => $resolved['subject'],
+				'heading'       => "Review a book request from {$nation_name}",
+				'lead'          => $resolved['lead'],
+				'rows'          => [
+					[ 'label' => 'Request', 'value' => $req_code ],
+					[ 'label' => 'Program', 'value' => $program_name ],
+					[ 'label' => 'Book', 'value' => $material_label ],
+					[ 'label' => 'Language', 'value' => $language ],
+					[ 'label' => 'Quantity', 'value' => self::count_label( $quantity, 'copy', 'copies' ) ],
+				],
+				'callout_title' => '' !== $notes ? "Note from {$requester_name}" : 'Note',
+				'callout_body'  => $resolved['callout_body'],
+				'cta_label'     => $resolved['cta_label'],
+				'cta_url'       => $portal_url,
+				'help'          => $resolved['help_line'],
+				'reason'        => "You're receiving this because you review book requests for {$nation_name} in EEMTS.",
+				'inline_base64' => $inline_base64,
+				'nation_hint'   => $nation_name,
+			]
 		);
 	}
 
@@ -914,47 +809,47 @@ class EmailTemplate {
 		string $portal_url,
 		bool $inline_base64 = false
 	): array {
+		$cat      = self::get_template_catalog()['restock_guidance'];
 		$resolved = self::resolve_template_copy(
 			'restock_guidance',
-			'Material Request Update ({{req_code}} • {{nation_name}}): {{status_label}}',
-			'{{manager_name}} reviewed request {{req_code}} ({{quantity}} {{material_label}}) and issued the fulfillment update below.',
+			$cat['subject'],
+			$cat['lead'],
 			[
 				'req_code'       => $req_code,
 				'nation_name'    => $nation_name,
 				'material_label' => $material_label,
 				'quantity'       => number_format( $quantity ),
+				'copies'         => self::count_label( $quantity, 'copy', 'copies' ),
 				'status_label'   => $status_label,
 				'pathway_label'  => $pathway_label,
 				'manager_name'   => $manager_name,
 				'portal_url'     => $portal_url,
 			],
 			$next_steps_text,
-			'Open Restock Queue in EEMTS',
-			''
+			$cat['cta_label'],
+			$cat['help_line']
 		);
 
-		$rows = [
-			[ 'label' => 'Status', 'value' => $status_label ],
-			[ 'label' => 'Fulfillment Pathway', 'value' => $pathway_label ],
-			[ 'label' => 'Timeline', 'value' => $delivery_window ?: 'See action steps below' ],
-		];
-		if ( '' !== trim( $tracking_ref ) ) {
-			$rows[] = [ 'label' => 'Reference / Waybill', 'value' => $tracking_ref ];
-		}
-
 		return self::render_layout(
-			$resolved['subject'],
-			'LOGISTICS UPDATE',
-			"Material Restock Guidance — {$nation_name}",
-			$resolved['lead'],
-			$rows,
-			"Next Steps for {$nation_name}",
-			$resolved['callout_body'],
-			$resolved['cta_label'],
-			$portal_url,
-			$resolved['help_line'],
-			$inline_base64,
-			$nation_name
+			[
+				'subject'       => $resolved['subject'],
+				'heading'       => 'Update on your book request',
+				'lead'          => $resolved['lead'],
+				'rows'          => [
+					[ 'label' => 'Status', 'value' => $status_label ],
+					[ 'label' => 'Delivery route', 'value' => $pathway_label ],
+					[ 'label' => 'Expected', 'value' => $delivery_window ],
+					[ 'label' => 'Tracking number', 'value' => $tracking_ref ],
+				],
+				'callout_title' => 'Next steps',
+				'callout_body'  => $resolved['callout_body'],
+				'cta_label'     => $resolved['cta_label'],
+				'cta_url'       => $portal_url,
+				'help'          => $resolved['help_line'],
+				'reason'        => "You're receiving this because you're following book request {$req_code} for {$nation_name}.",
+				'inline_base64' => $inline_base64,
+				'nation_hint'   => $nation_name,
+			]
 		);
 	}
 
@@ -974,47 +869,72 @@ class EmailTemplate {
 		string $portal_url,
 		bool $inline_base64 = false
 	): array {
+		$cat = self::get_template_catalog()['record_deletion'];
+
+		// Callers pass the stored status ("Pending Approval", "Approved & Deleted"): say it as a verb.
+		$status_key = strtolower( $status_label );
+		if ( false !== strpos( $status_key, 'pending' ) || false !== strpos( $status_key, 'request' ) ) {
+			$verb = 'requested';
+			$shown_status = 'Waiting for approval';
+		} elseif ( false !== strpos( $status_key, 'declin' ) || false !== strpos( $status_key, 'reject' ) ) {
+			$verb = 'declined';
+			$shown_status = 'Kept';
+		} elseif ( false !== strpos( $status_key, 'approv' ) || false !== strpos( $status_key, 'delet' ) ) {
+			$verb = 'approved';
+			$shown_status = 'Deleted';
+		} else {
+			$verb = $status_key;
+			$shown_status = $status_label;
+		}
+		$is_request = 'requested' === $verb;
+		$host       = trim( $host_or_church );
+		$type_word  = strtolower( $record_type );
+
 		$resolved = self::resolve_template_copy(
 			'record_deletion',
-			'[Governance Review] Deletion update for {{record_code}} ({{nation_name}})',
-			'{{actor_name}} marked {{record_type}} {{record_code}} ({{host_or_church}}) in {{nation_name}} as {{status_label}}.',
+			'' !== $host ? $cat['subject'] : 'Deletion {{status_label}}: {{record_type}} {{record_code}}',
+			'' !== $host ? $cat['lead'] : '{{actor_name}} {{status_label}} the deletion of {{record_type}} {{record_code}} in {{nation_name}}.',
 			[
-				'record_type'    => ucfirst( $record_type ),
+				'record_type'    => $type_word,
 				'record_code'    => $record_code,
-				'host_or_church' => $host_or_church,
+				'host_or_church' => $host,
 				'nation_name'    => $nation_name,
 				'actor_name'     => $actor_name,
-				'status_label'   => $status_label,
+				'status_label'   => $verb,
 				'portal_url'     => $portal_url,
 			],
 			$reason_or_note,
-			'Open EEMTS Portal',
-			''
+			$is_request ? 'Review request' : $cat['cta_label'],
+			$cat['help_line']
 		);
 
 		return self::render_layout(
-			$resolved['subject'],
-			'',
-			"Record Deletion {$status_label}",
-			$resolved['lead'],
 			[
-				[ 'label' => 'Record Code', 'value' => $record_code ],
-				[ 'label' => 'Host / Church', 'value' => $host_or_church ],
-				[ 'label' => 'Nation', 'value' => $nation_name ],
-				[ 'label' => 'Status', 'value' => $status_label ],
-			],
-			$resolved['callout_body'] !== '' ? 'Governance Notes' : '',
-			$resolved['callout_body'],
-			$resolved['cta_label'],
-			$portal_url,
-			$resolved['help_line'],
-			$inline_base64,
-			$nation_name
+				'subject'       => $resolved['subject'],
+				'heading'       => 'Deletion ' . $verb,
+				'lead'          => $resolved['lead'],
+				'rows'          => [
+					[ 'label' => 'Record', 'value' => $record_code ],
+					[ 'label' => 'Church or host', 'value' => $host ],
+					[ 'label' => 'Nation', 'value' => $nation_name ],
+					[ 'label' => 'Status', 'value' => $shown_status ],
+				],
+				'callout_title' => 'Note',
+				'callout_body'  => $resolved['callout_body'],
+				'cta_label'     => $resolved['cta_label'],
+				'cta_url'       => $portal_url,
+				'help'          => $resolved['help_line'],
+				'reason'        => $is_request
+					? "You're receiving this because you approve record deletions for {$nation_name} in EEMTS."
+					: "You're receiving this because you asked for this record to be deleted.",
+				'inline_base64' => $inline_base64,
+				'nation_hint'   => $nation_name,
+			]
 		);
 	}
 
 	/**
-	 * 8. Milestone Completed / Graduated + Field Story Captured
+	 * 8. Milestone Completed / Graduated (+ Field Story when one was shared)
 	 *
 	 * @return array{subject: string, html: string, text: string}
 	 */
@@ -1029,41 +949,46 @@ class EmailTemplate {
 		string $portal_url,
 		bool $inline_base64 = false
 	): array {
-		$resolved = self::resolve_template_copy(
+		$cat       = self::get_template_catalog()['milestone_story'];
+		$has_story = '' !== trim( $quote_excerpt );
+		$zone      = trim( $zone_name );
+		$resolved  = self::resolve_template_copy(
 			'milestone_story',
-			'Ministry Milestone: {{record_code}} completed in {{nation_name}}',
-			'Praise God! {{host_or_church}} ({{zone_name}}, {{nation_name}}) completed {{record_code}} and uploaded a verified field story.',
+			$cat['subject'],
+			'' !== $zone ? $cat['lead'] : 'Praise God! {{host_or_church}} in {{nation_name}} has completed {{program_name}}.',
 			[
 				'record_code'     => $record_code,
 				'program_name'    => $program_name,
 				'host_or_church'  => $host_or_church,
-				'zone_name'       => $zone_name ?: 'National Scope',
+				'zone_name'       => '' !== $zone ? $zone : $nation_name,
 				'nation_name'     => $nation_name,
 				'outcome_summary' => $outcome_summary,
 				'portal_url'      => $portal_url,
 			],
 			$quote_excerpt,
-			'Read Story in EEMTS',
-			''
+			$has_story ? $cat['cta_label'] : 'View in EEMTS',
+			$cat['help_line']
 		);
 
 		return self::render_layout(
-			$resolved['subject'],
-			'MINISTRY MILESTONE',
-			"{$program_name} Completed — {$host_or_church}",
-			$resolved['lead'],
 			[
-				[ 'label' => 'Record Code', 'value' => $record_code ],
-				[ 'label' => 'Nation', 'value' => $nation_name ],
-				[ 'label' => 'Outcome', 'value' => $outcome_summary ],
-			],
-			$resolved['callout_body'] !== '' ? 'Field Story' : '',
-			$resolved['callout_body'],
-			$resolved['cta_label'],
-			$portal_url,
-			$resolved['help_line'],
-			$inline_base64,
-			$nation_name
+				'subject'       => $resolved['subject'],
+				'heading'       => "{$host_or_church} completed {$program_name}",
+				'lead'          => $resolved['lead'],
+				'rows'          => [
+					[ 'label' => 'Record', 'value' => $record_code ],
+					[ 'label' => 'Nation', 'value' => $nation_name ],
+					[ 'label' => 'Result', 'value' => $outcome_summary ],
+				],
+				'callout_title' => 'From the field',
+				'callout_body'  => $resolved['callout_body'],
+				'cta_label'     => $resolved['cta_label'],
+				'cta_url'       => $portal_url,
+				'help'          => $resolved['help_line'],
+				'reason'        => "You're receiving this as National Director for {$nation_name} in EEMTS.",
+				'inline_base64' => $inline_base64,
+				'nation_hint'   => $nation_name,
+			]
 		);
 	}
 
@@ -1081,40 +1006,46 @@ class EmailTemplate {
 		string $portal_url,
 		bool $inline_base64 = false
 	): array {
+		$cat      = self::get_template_catalog()['weekly_digest'];
 		$resolved = self::resolve_template_copy(
 			'weekly_digest',
-			'Weekly Ministry Briefing: {{nation_name}} ({{overdue_count}} due graduation · {{missing_stories}} stories needed)',
-			'Hello, {{nd_name}}. Here is this week\'s operational action summary for {{nation_name}}.',
+			$cat['subject'],
+			$cat['lead'],
 			[
+				'first_name'      => self::first_name( $nd_name ),
 				'nd_name'         => $nd_name,
 				'nation_name'     => $nation_name,
+				'overdue_text'    => self::count_label( $overdue_count, 'class', 'classes' ) . ' to graduate',
+				'stories_text'    => self::count_label( $missing_stories, 'story', 'stories' ) . ' to add',
 				'overdue_count'   => (string) $overdue_count,
 				'missing_stories' => (string) $missing_stories,
 				'ongoing_count'   => (string) $ongoing_count,
 				'portal_url'      => $portal_url,
 			],
-			'',
-			'Open National Dashboard',
-			'Need support with reporting or story uploads? Contact your Continental Communications Coordinator or System Administrator.'
+			$cat['callout_body'],
+			$cat['cta_label'],
+			$cat['help_line']
 		);
 
 		return self::render_layout(
-			$resolved['subject'],
-			'',
-			"{$nation_name} Weekly Briefing",
-			$resolved['lead'],
 			[
-				[ 'label' => 'Classes Due Graduation', 'value' => (string) $overdue_count ],
-				[ 'label' => 'Events Missing Stories', 'value' => (string) $missing_stories ],
-				[ 'label' => 'Active Ongoing Classes', 'value' => (string) $ongoing_count ],
-			],
-			$resolved['callout_body'] !== '' ? 'Action Summary' : '',
-			$resolved['callout_body'],
-			$resolved['cta_label'],
-			$portal_url,
-			$resolved['help_line'],
-			$inline_base64,
-			$nation_name
+				'subject'       => $resolved['subject'],
+				'heading'       => "{$nation_name} this week",
+				'lead'          => $resolved['lead'],
+				'rows'          => [
+					[ 'label' => 'Classes due to graduate', 'value' => number_format( $overdue_count ) ],
+					[ 'label' => 'Events without a story', 'value' => number_format( $missing_stories ) ],
+					[ 'label' => 'Classes in progress', 'value' => number_format( $ongoing_count ) ],
+				],
+				'callout_title' => 'This week',
+				'callout_body'  => $resolved['callout_body'],
+				'cta_label'     => $resolved['cta_label'],
+				'cta_url'       => $portal_url,
+				'help'          => $resolved['help_line'],
+				'reason'        => "You're receiving this weekly summary as National Director for {$nation_name} in EEMTS.",
+				'inline_base64' => $inline_base64,
+				'nation_hint'   => $nation_name,
+			]
 		);
 	}
 
@@ -1130,47 +1061,46 @@ class EmailTemplate {
 		string $admin_url = '',
 		bool $inline_base64 = false
 	): array {
-		$site_host  = wp_parse_url( home_url(), PHP_URL_HOST ) ?: 'Portal';
-		$local_now  = self::format_local_timestamp( '', $user_email, 'd M Y, H:i:s T' );
-		$target     = $admin_url !== '' ? $admin_url : admin_url( 'admin.php?page=eemts-dashboard&tab=logs' );
+		$cat       = self::get_template_catalog()['system_alert'];
+		$site_host = wp_parse_url( home_url(), PHP_URL_HOST ) ?: 'Portal';
+		$local_now = self::format_local_timestamp( '', $user_email, 'd M Y, H:i:s T' );
+		$target    = $admin_url !== '' ? $admin_url : admin_url( 'admin.php?page=eemts-dashboard&tab=logs' );
+		$cat_label = ucfirst( strtolower( trim( $category ) ) );
 
 		$resolved = self::resolve_template_copy(
 			'system_alert',
-			'[EEMTS System Alert] {{category}} notice on {{site_host}}',
-			'An operational diagnostic alert was logged by EEMTS and requires administrator review.',
+			$cat['subject'],
+			$cat['lead'],
 			[
-				'category'        => strtoupper( $category ),
+				'category'        => $cat_label,
 				'site_host'       => $site_host,
 				'timestamp_local' => $local_now,
 				'details'         => $details,
 				'admin_url'       => $target,
 			],
 			$details,
-			'Inspect System Logs',
-			''
+			$cat['cta_label'],
+			$cat['help_line']
 		);
 
-		$rows = [
-			[ 'label' => 'Local Time', 'value' => $local_now ],
-		];
-		if ( '' !== trim( $user_email ) ) {
-			$rows[] = [ 'label' => 'Triggered By', 'value' => $user_email ];
-		}
-
 		return self::render_layout(
-			$resolved['subject'],
-			'SYSTEM DIAGNOSTIC',
-			strtoupper( $category ) . ' Alert — ' . $site_host,
-			$resolved['lead'],
-			$rows,
-			'Diagnostic Details',
-			$resolved['callout_body'],
-			$resolved['cta_label'],
-			$target,
-			$resolved['help_line'],
-			$inline_base64,
-			'',
-			$user_email
+			[
+				'subject'         => $resolved['subject'],
+				'heading'         => "{$cat_label} alert on {$site_host}",
+				'lead'            => $resolved['lead'],
+				'rows'            => [
+					[ 'label' => 'Time', 'value' => $local_now ],
+					[ 'label' => 'Triggered by', 'value' => $user_email ],
+				],
+				'callout_title'   => 'Details',
+				'callout_body'    => $resolved['callout_body'],
+				'cta_label'       => $resolved['cta_label'],
+				'cta_url'         => $target,
+				'help'            => $resolved['help_line'],
+				'reason'          => "You're receiving this because you're an administrator of {$site_host}.",
+				'inline_base64'   => $inline_base64,
+				'recipient_email' => $user_email,
+			]
 		);
 	}
 
@@ -1180,7 +1110,7 @@ class EmailTemplate {
 	 *
 	 * @return array{subject: string, html: string, text: string}
 	 */
-	public static function render_sample( string $template_key, string $recipient_name = 'Paul Okello', bool $first_time_otp = false, bool $inline_base64 = true ): array {
+	public static function render_sample( string $template_key, string $recipient_name = 'Paul Okello', bool $inline_base64 = true ): array {
 		$portal_url = class_exists( '\EEMTS\Pwa\PwaHandler' ) ? \EEMTS\Pwa\PwaHandler::get_portal_url() : home_url( '/eemts-portal/' );
 		$yr         = (int) self::format_local_timestamp( 'Uganda', '', 'Y' );
 		switch ( $template_key ) {
@@ -1193,11 +1123,11 @@ class EmailTemplate {
 			case 'restock_submitted':
 				return self::build_restock_submitted_email( 'HFK-84A2C1', 'Uganda', 'Hope for Kids', 'Sarah Namukasa', 'Activity Book (AB)', 'English (US)', 500, 'Preparing for Term 1 school outreach across Kampala.', $portal_url, $inline_base64 );
 			case 'restock_guidance':
-				return self::build_hfk_guidance_email( 'Uganda', 'HFK-84A2C1', 'Activity Book (AB)', 500, 'In Production', 'Continental Hub Shipment', '1. Shipment dispatched from Africa HFK Hub.\n2. Confirm receipt in EEMTS upon arrival to credit national stock.', '10–14 business days', 'DHL-9928410', 'Continental HFK Manager', $portal_url, $inline_base64 );
+				return self::build_hfk_guidance_email( 'Uganda', 'HFK-84A2C1', 'Activity Book (AB)', 500, 'In Production', 'Continental Hub Shipment', "1. Shipment dispatched from Africa HFK Hub.\n2. Confirm receipt in EEMTS upon arrival to credit national stock.", '10–14 business days', 'DHL-9928410', 'Continental HFK Manager', $portal_url, $inline_base64 );
 			case 'record_deletion':
-				return self::build_record_deletion_email( 'implementation', 'IMP-UGA-104', 'Grace Community Church', 'Uganda', $recipient_name, 'Approved', 'Duplicate entry consolidated into IMP-UGA-102.', $portal_url, $inline_base64 );
+				return self::build_record_deletion_email( 'implementation', 'IMP-UGA-104', 'Grace Community Church', 'Uganda', $recipient_name, 'Approved & Deleted', 'Duplicate entry consolidated into IMP-UGA-102.', $portal_url, $inline_base64 );
 			case 'milestone_story':
-				return self::build_milestone_story_email( 'IMP-UGA-102', 'Hope for Kids', 'Grace Community Church', 'Kampala', 'Uganda', '48 Children Graduated (Semester 1)', 'Three children shared the Gospel with their parents the same week they graduated!', $portal_url, $inline_base64 );
+				return self::build_milestone_story_email( 'IMP-UGA-102', 'Hope for Kids', 'Grace Community Church', 'Kampala', 'Uganda', '48 children graduated (Semester 1)', 'Three children shared the Gospel with their parents the same week they graduated!', $portal_url, $inline_base64 );
 			case 'weekly_digest':
 				return self::build_weekly_digest_email( $recipient_name, 'Uganda', 2, 1, 14, $portal_url, $inline_base64 );
 			case 'system_alert':

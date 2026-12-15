@@ -3133,7 +3133,7 @@ class RestRoutes {
 		$code  = sanitize_text_field( (string) $request->get_param( 'code' ) );
 		$table = $wpdb->prefix . ( 'workshop' === $type ? 'eemts_workshops' : 'eemts_implementations' );
 
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, nation_id, zone_id, church_id, created_by_email, custom_data_json FROM {$table} WHERE code = %s", $code ) );
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, nation_id, zone_id, church_id, %i AS place, created_by_email, custom_data_json FROM {$table} WHERE code = %s", 'workshop' === $type ? 'host' : 'church', $code ) );
 		if ( ! $row ) {
 			return new \WP_REST_Response( [ 'error' => 'Record not found.' ], 404 );
 		}
@@ -3157,7 +3157,7 @@ class RestRoutes {
 		$wpdb->delete( $table, [ 'id' => (int) $row->id ], [ '%d' ] );
 		RbacGuard::log_audit( $ctx['email'], $ctx['name'], $ctx['role'], 'DELETE_' . strtoupper( $type ), "Deleted {$type} row {$code} ({$nation_name})." );
 		if ( '' !== $req_by && is_email( $req_by ) && $req_by !== strtolower( (string) $ctx['email'] ) ) {
-			$tpl_del = EmailTemplate::build_record_deletion_email( $type, $code, $code, $nation_name, (string) $ctx['name'], 'Approved & Deleted', '', PwaHandler::get_portal_url() );
+			$tpl_del = EmailTemplate::build_record_deletion_email( $type, $code, (string) ( $row->place ?? '' ), $nation_name, (string) $ctx['name'], 'Approved & Deleted', '', PwaHandler::get_portal_url() );
 			SmtpMailer::send( $req_by, $tpl_del['subject'], $tpl_del['html'], false, 'record_deletion', $tpl_del['text'] );
 		}
 
@@ -3175,7 +3175,7 @@ class RestRoutes {
 		$code  = sanitize_text_field( (string) $request->get_param( 'code' ) );
 		$table = $wpdb->prefix . ( 'workshop' === $type ? 'eemts_workshops' : 'eemts_implementations' );
 
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, nation_id, zone_id, church_id, created_by_email, custom_data_json FROM {$table} WHERE code = %s", $code ) );
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, nation_id, zone_id, church_id, %i AS place, created_by_email, custom_data_json FROM {$table} WHERE code = %s", 'workshop' === $type ? 'host' : 'church', $code ) );
 		if ( ! $row ) {
 			return new \WP_REST_Response( [ 'error' => 'Record not found.' ], 404 );
 		}
@@ -3205,7 +3205,7 @@ class RestRoutes {
 		RbacGuard::log_audit( $ctx['email'], $ctx['name'], $ctx['role'], 'REQUEST_DELETE_' . strtoupper( $type ), "Requested deletion of {$type} {$code} ({$nation_name}) — awaiting approval." );
 		$nd_em = sanitize_email( (string) $wpdb->get_var( $wpdb->prepare( "SELECT nd_email FROM {$wpdb->prefix}eemts_nations WHERE id = %d", (int) $row->nation_id ) ) );
 		if ( is_email( $nd_em ) && strtolower( $nd_em ) !== strtolower( (string) $ctx['email'] ) ) {
-			$tpl_del = EmailTemplate::build_record_deletion_email( $type, $code, $code, $nation_name, (string) $ctx['name'], 'Pending Approval', "Deletion requested by {$ctx['name']}.", PwaHandler::get_portal_url() );
+			$tpl_del = EmailTemplate::build_record_deletion_email( $type, $code, (string) ( $row->place ?? '' ), $nation_name, (string) $ctx['name'], 'Pending Approval', '', PwaHandler::get_portal_url() );
 			SmtpMailer::send( $nd_em, $tpl_del['subject'], $tpl_del['html'], false, 'record_deletion', $tpl_del['text'] );
 		}
 

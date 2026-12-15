@@ -2222,7 +2222,7 @@ class AdminMenu {
 						$cur_cta_val      = (string) ( $cur_custom['cta_label'] ?? ( $tpl_catalog[ $sel_tpl_key ]['cta_label'] ?? '' ) );
 						$cur_help_val     = (string) ( $cur_custom['help_line'] ?? ( $tpl_catalog[ $sel_tpl_key ]['help_line'] ?? '' ) );
 						$custom_count     = count( array_intersect_key( $saved_tpls, $tpl_catalog ) );
-						$preview_arr      = EmailTemplate::render_sample( $sel_tpl_key, $current_user->display_name ?: 'Paul Okello', false, true );
+						$preview_arr      = EmailTemplate::render_sample( $sel_tpl_key, $current_user->display_name ?: 'Paul Okello', true );
 						// Callout text of the sample before custom copy, so the live preview resolves a custom callout like the real email.
 						$preview_runtime_callout = EmailTemplate::last_default_callout();
 						$preview_catalog_callout = (string) ( $tpl_catalog[ $sel_tpl_key ]['callout_body'] ?? '' );
@@ -2373,19 +2373,22 @@ class AdminMenu {
 											'{{material_label}}': 'Activity Book (AB)',
 											'{{language}}': 'English (US)',
 											'{{quantity}}': '500',
-											'{{status_label}}': 'In Production',
+											'{{copies}}': '500 copies',
+											'{{status_label}}': <?php echo wp_json_encode( 'record_deletion' === $sel_tpl_key ? 'approved' : 'In Production' ); ?>,
 											'{{pathway_label}}': 'Continental Hub Shipment',
 											'{{manager_name}}': 'Continental HFK Manager',
-											'{{record_type}}': 'Implementation',
+											'{{record_type}}': 'implementation',
 											'{{record_code}}': 'IMP-UGA-102',
 											'{{host_or_church}}': 'Grace Community Church',
-											'{{actor_name}}': 'National Director',
+											'{{actor_name}}': <?php echo wp_json_encode( (string) ( $current_user->display_name ?: 'Paul Okello' ) ); ?>,
 											'{{zone_name}}': 'Kampala',
 											'{{outcome_summary}}': '48 Children Graduated',
 											'{{overdue_count}}': '2',
 											'{{missing_stories}}': '1',
 											'{{ongoing_count}}': '14',
-											'{{category}}': 'MAIL',
+											'{{overdue_text}}': '2 classes to graduate',
+											'{{stories_text}}': '1 story to add',
+											'{{category}}': 'Mail',
 											'{{site_host}}': <?php echo wp_json_encode( wp_parse_url( home_url(), PHP_URL_HOST ) ?: 'Portal' ); ?>,
 											'{{timestamp_local}}': <?php echo wp_json_encode( EmailTemplate::format_local_timestamp( 'Uganda' ) ); ?>,
 											'{{portal_url}}': <?php echo wp_json_encode( class_exists( '\EEMTS\Pwa\PwaHandler' ) ? \EEMTS\Pwa\PwaHandler::get_portal_url() : home_url( '/eemts-portal/' ) ); ?>,
@@ -2453,9 +2456,6 @@ class AdminMenu {
 										// the text part EmailTemplate sends (detail rows included).
 										function textFromDoc(doc, subject){
 											var out = [];
-											var content = doc.querySelector('.eemts-mail-content');
-											var badge = content && content.firstElementChild && content.firstElementChild.classList.contains('eemts-mail-muted') ? txt(content.firstElementChild) : '';
-											if (badge) out.push(badge + '\n');
 											out.push(txt(doc.querySelector('.eemts-mail-heading')) + '\n\n');
 											var lead = doc.querySelector('.eemts-mail-heading + .eemts-mail-text');
 											if (lead) out.push(txt(lead) + '\n\n');
@@ -2466,14 +2466,14 @@ class AdminMenu {
 											if (rows) out.push(rows + '\n');
 											var call = doc.querySelector('.eemts-mail-callout');
 											if (call && shown(call)) {
-												var cTitle = call.querySelector('.eemts-mail-muted');
+												var cTitle = call.querySelector('.eemts-mail-callout-title');
 												var cBody = call.querySelector('.eemts-mail-text');
 												if (txt(cBody)) out.push((txt(cTitle) ? txt(cTitle) + ':\n' : '') + String(cBody.textContent || '') + '\n\n');
 											}
 											var cta = doc.querySelector('a.eemts-mail-cta');
 											if (cta && shown(cta) && txt(cta)) out.push(txt(cta) + ': ' + (cta.getAttribute('href') || '') + '\n\n');
 											var help = doc.querySelector('.eemts-mail-help');
-											if (help && shown(help) && txt(help)) out.push('Need Help?\n' + txt(help) + '\n\n');
+											if (help && shown(help) && txt(help)) out.push(txt(help) + '\n\n');
 											var foot = doc.querySelectorAll('.eemts-mail-footerband p');
 											if (foot.length) out.push('--\n' + Array.prototype.map.call(foot, txt).join('\n') + '\n');
 											return 'Subject: ' + subject + '\n\n' + out.join('');
@@ -2501,10 +2501,14 @@ class AdminMenu {
 														var tbl = doc.createElement('table');
 														tbl.setAttribute('role', 'presentation');
 														tbl.setAttribute('width', '100%');
-														tbl.style.margin = '0 0 22px';
-														tbl.innerHTML = '<tr><td align="left" class="eemts-mail-callout" style="background-color:#f8f6ee;border:1px solid #e6e1cb;border-radius:12px;padding:15px 18px;"><div class="eemts-mail-text" style="font-size:13px;line-height:1.6;color:#231f20;white-space:pre-line;"></div></td></tr>';
+														tbl.style.margin = '0 0 24px';
+														tbl.innerHTML = '<tr><td align="left" class="eemts-mail-callout" style="background-color:#ffffff;border:1px solid #e4e8ec;border-radius:12px;padding:16px 20px;"><div class="eemts-mail-text" style="font-size:14px;line-height:1.6;color:#231f20;white-space:pre-line;"></div></td></tr>';
 														tbl.querySelector('.eemts-mail-text').textContent = cVal;
-														pEl.insertAdjacentElement('afterend', tbl);
+														// Same place as EmailTemplate::render_layout(): after the details list, before the button.
+														var ctaSpot = doc.querySelector('.eemts-mail-cta-wrap');
+														var detailsSpot = doc.querySelector('.eemts-mail-details');
+														if (ctaSpot) ctaSpot.insertAdjacentElement('beforebegin', tbl);
+														else (detailsSpot || pEl).insertAdjacentElement('afterend', tbl);
 													}
 												} else if (callCell) {
 													callCell.closest('table').style.display = 'none';
@@ -2532,9 +2536,8 @@ class AdminMenu {
 															var hTbl = doc.createElement('table');
 															hTbl.setAttribute('role', 'presentation');
 															hTbl.setAttribute('width', '100%');
-															hTbl.className = 'eemts-mail-divider';
-															hTbl.style.cssText = 'margin:6px 0 0;border-top:1px solid #e4e8ec;';
-															hTbl.innerHTML = '<tr><td align="left" style="padding-top:14px;"><div class="eemts-mail-strong" style="font-size:12px;font-weight:700;color:#231f20;margin-bottom:3px;">Need Help?</div><div class="eemts-mail-muted eemts-mail-help" style="font-size:12px;line-height:1.55;color:#7b858b;"></div></td></tr>';
+															hTbl.style.cssText = 'margin:0;';
+															hTbl.innerHTML = '<tr><td align="left"><p class="eemts-mail-muted eemts-mail-help" style="margin:0;font-size:14px;line-height:1.6;color:#5f686d;"></p></td></tr>';
 															hTbl.querySelector('.eemts-mail-help').textContent = hVal;
 															mainTd.appendChild(hTbl);
 														}
@@ -4866,7 +4869,7 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		$wp_u    = wp_get_current_user();
 		$tpl_key = sanitize_key( wp_unslash( $_POST['template_key'] ?? 'welcome' ) ) ?: 'welcome';
 		$ret_tab = in_array( sanitize_key( wp_unslash( $_POST['return_tab'] ?? 'mail' ) ), [ 'mail', 'templates' ], true ) ? sanitize_key( wp_unslash( $_POST['return_tab'] ?? 'mail' ) ) : 'mail';
-		$tpl     = EmailTemplate::render_sample( $tpl_key, $wp_u && ! empty( $wp_u->display_name ) ? (string) $wp_u->display_name : 'Paul Okello', false, false );
+		$tpl     = EmailTemplate::render_sample( $tpl_key, $wp_u && ! empty( $wp_u->display_name ) ? (string) $wp_u->display_name : 'Paul Okello', false );
 		$res     = SmtpMailer::send(
 			$to,
 			$tpl['subject'] . ' [Test]',
