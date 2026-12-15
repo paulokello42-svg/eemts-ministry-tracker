@@ -24,6 +24,17 @@ const ImplementationForm = lazy(() => import('./ImplementationForm').then((m) =>
 const StockForm = lazy(() => import('./StockForm').then((m) => ({ default: m.StockForm })));
 const HfkGuidanceForm = lazy(() => import('./HfkGuidanceForm').then((m) => ({ default: m.HfkGuidanceForm })));
 
+/**
+ * Field workers often lose signal right after signing in, before the service worker has finished caching
+ * the lazy chunks. Loading the record forms' code while the portal is idle lets them open offline anyway
+ * (the lazy() imports above then resolve from the module cache, with no request).
+ */
+export function preloadRecordForms(): Promise<unknown> {
+	return Promise.allSettled([import('./WorkshopForm'), import('./ImplementationForm')]);
+}
+
+const PRELOAD_DELAY_MS = 1500;
+
 type FormRequest =
 	| { kind: 'workshop'; seq: number; data: WorkshopRequest }
 	| { kind: 'implementation'; seq: number; data: ImplementationRequest }
@@ -34,6 +45,15 @@ const READ_ONLY = 'Your role has read-only access for the selected jurisdiction.
 
 export function FormsHost() {
 	const [request, setRequest] = useState<FormRequest | null>(null);
+
+	useEffect(() => {
+		const idle = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+		const timer = window.setTimeout(() => {
+			if (idle) idle(() => void preloadRecordForms(), { timeout: 4000 });
+			else void preloadRecordForms();
+		}, PRELOAD_DELAY_MS);
+		return () => window.clearTimeout(timer);
+	}, []);
 
 	useEffect(() => {
 		let seq = 0;
