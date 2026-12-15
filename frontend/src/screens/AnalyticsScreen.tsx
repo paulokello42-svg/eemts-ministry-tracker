@@ -10,11 +10,11 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../components/Icon';
 import { NationBadge } from '../components/NationBadge';
 import { KpiSkeletonStrip, TableSkeleton } from '../components/Skeleton';
-import { tr } from '../i18n';
+import { currentLocale, requestTranslations, tr } from '../i18n';
 import { getLegacy, type DrilldownSpec } from '../legacy';
 import { LoadErrorAlert } from '../components/LoadErrorAlert';
 import { useLegacyState } from '../useLegacyState';
-import { chartTheme, churchConfig, compareConfig, isDarkTheme, statusConfig, trajectoryConfig } from './analytics/charts';
+import { CHART_TEXTS, chartTheme, churchConfig, compareConfig, isDarkTheme, statusConfig, trajectoryConfig } from './analytics/charts';
 import { loadChartJs } from './analytics/chartLoader';
 import { IdentityWallCard } from './analytics/IdentityWallCard';
 import { StrategicPlanCard } from './analytics/StrategicPlanCard';
@@ -168,7 +168,7 @@ function ChartCanvas({ config, dataKey, wrapClass, empty, emptyMsg, label }: { c
 
 	return (
 		<div className={wrapClass}>
-			<canvas ref={canvasRef} role="img" aria-label={label} />
+			<canvas ref={canvasRef} role="img" aria-label={tr(label)} />
 			{loadingChart && !empty && (
 				<div className="eemts-skel tw-absolute tw-inset-0 tw-rounded-eemts-card" aria-hidden="true" />
 			)}
@@ -241,7 +241,8 @@ export function AnalyticsScreen() {
 		return () => obs.disconnect();
 	}, []);
 	const labels = input.categoryLabels;
-	const m = computeAnalytics(input, new Date(), tr);
+	const locale = currentLocale();
+	const m = computeAnalytics(input, new Date(), tr, locale);
 
 	const [gaugeMode, setGaugeMode] = useState<GaugeMode>('activation');
 	const [sortKey, setSortKey] = useState<LeaderSortKey>('score');
@@ -260,10 +261,17 @@ export function AnalyticsScreen() {
 	const reachedLabel = tr(labels.reached_label);
 	const trainedLabel = tr(`${labels.participant_term} Trained`);
 	const statusLabels = LIFECYCLE_STATUSES.map((s) => tr(s));
-	const trajKey = JSON.stringify([m.monthly.reached, m.monthly.trained, m.monthly.peakIdx, reachedLabel, trainedLabel, isDark]);
-	const statusKey = JSON.stringify([m.statusCounts, m.totalImpl, statusLabels, isDark]);
-	const churchKey = JSON.stringify([m.monthly.churchesTrained, m.monthly.churchesLaunching, isDark]);
-	const compareKey = JSON.stringify([contributors, isDark]);
+	// Text drawn on the canvases: the DOM translator never sees it, so ask for it here (6.9.7).
+	const canvasTexts = [labels.reached_label, `${labels.participant_term} Trained`, ...LIFECYCLE_STATUSES, ...CHART_TEXTS];
+	const canvasTextKey = canvasTexts.join('|');
+	useEffect(() => {
+		requestTranslations(canvasTextKey.split('|'));
+	}, [canvasTextKey, locale]);
+	const translatedCanvasTexts = CHART_TEXTS.map((t) => tr(t));
+	const trajKey = JSON.stringify([m.monthly.labels, m.monthly.reached, m.monthly.trained, m.monthly.peakIdx, reachedLabel, trainedLabel, isDark]);
+	const statusKey = JSON.stringify([m.statusCounts, m.totalImpl, statusLabels, translatedCanvasTexts, isDark]);
+	const churchKey = JSON.stringify([m.monthly.labels, m.monthly.churchesTrained, m.monthly.churchesLaunching, translatedCanvasTexts, isDark]);
+	const compareKey = JSON.stringify([contributors, translatedCanvasTexts, isDark]);
 	const hasChurchActivity = m.monthly.churchesTrained.some((v) => v > 0) || m.monthly.churchesLaunching.some((v) => v > 0);
 
 	const loadError = useLegacyState((s) => (s.hasLoadedData ? '' : s.loadError || ''));

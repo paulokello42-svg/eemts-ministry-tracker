@@ -16,10 +16,16 @@ function isoDate(daysAhead: number): string {
 
 async function signIn(page: Page): Promise<void> {
 	await page.goto(PORTAL);
-	await page.locator('#rx-auth-email').fill(EMAIL);
+	// A signed-out visit starts on the welcome screen (Get Started / Sign In), then the email step.
+	const welcomeCta = page.locator('.eemts-welcome-cta');
+	const emailField = page.locator('#rx-auth-email');
+	await expect(welcomeCta.or(emailField)).toBeVisible();
+	if (await welcomeCta.isVisible()) await welcomeCta.click();
+	await emailField.fill(EMAIL);
 	await page.getByRole('button', { name: 'Continue', exact: true }).click();
+	// The PIN field signs in by itself once 4 digits are in; clicking "Sign In with PIN" as well
+	// would race that request.
 	await page.locator('#rx-auth-pin').fill(PIN);
-	await page.getByRole('button', { name: /Sign In with PIN/ }).click();
 	await expect(page.locator('#eemts-auth-screen')).toBeHidden();
 	await expect(page.getByRole('button', { name: /New Record/ })).toBeVisible();
 }
@@ -81,7 +87,13 @@ test('signs out and the portal asks for sign-in again', async ({ page }) => {
 	await signIn(page);
 	await page.locator('.eemts-avatar-pill').click();
 	await page.getByRole('button', { name: /Logout/ }).click();
-	await expect(page.locator('#rx-auth-email')).toBeVisible();
+	// Signing out revokes the session on the server, then reloads onto the sign-in screen.
+	const newRecord = page.getByRole('button', { name: /New Record/ });
+	await expect(page.locator('#eemts-auth-screen')).toBeVisible();
+	await expect(newRecord).toBeHidden();
+	const boot = await page.request.get('/wp-json/eemts/v1/bootstrap');
+	expect((await boot.json()).authenticated).toBe(false);
 	await page.reload();
-	await expect(page.locator('#rx-auth-email')).toBeVisible();
+	await expect(page.locator('#eemts-auth-screen')).toBeVisible();
+	await expect(newRecord).toBeHidden();
 });

@@ -7122,3 +7122,42 @@ html[data-eemts-theme="dark"] .eemts-airy-table th,
 html[data-eemts-theme="dark"] .eemts-airy-table td {
 	border-color: transparent !important;
 }
+
+/* =========================================================================
+   6.9.7 SEARCH FIELD KEYBOARD FOCUS & DISABLED CONTROLS (UI/UX audit B1, B2)
+   Earlier override sweeps (v3.6.0, v6.5.0, v6.6.0) reset focus on the search fields with
+   !important, so 4 of 6 search boxes showed no keyboard focus at all (WCAG 2.4.7). The ring is
+   the 6.9.6 neutral ring (never blue, CLAUDE.md 3B.2). A search box with an icon carries it on
+   its rounded wrapper, so the ring follows the 12px corners instead of squaring the inner field.
+   ":root .eemts-portal-body" outranks every earlier rule, including the dark-mode ones.
+   ========================================================================= */
+:root .eemts-portal-body .eemts-story-search-wrap:focus-within,
+:root .eemts-portal-body .eemts-cal-search-wrap:focus-within,
+:root .eemts-portal-body .eemts-cmd-search-box:focus-within {
+	border-color: var(--ee-border) !important;
+	box-shadow: 0 0 0 2px var(--ee-muted) !important;
+	outline: none !important;
+}
+:root .eemts-portal-body .eemts-story-search-input:focus,
+:root .eemts-portal-body .eemts-cal-search-input:focus,
+:root .eemts-portal-body .eemts-cmd-search-field:focus {
+	box-shadow: none !important;
+	outline: none !important;
+}
+:root .eemts-portal-body .eemts-pill-input:focus-visible {
+	border-color: var(--ee-border) !important;
+	box-shadow: 0 0 0 2px var(--ee-muted) !important;
+	outline: none !important;
+}
+
+/* Disabled must look disabled on every control family, not only <Button> (0.65, as .eemts-ui-btn). */
+:root .eemts-portal-body button:disabled:not(.eemts-ui-btn):not(.eemts-welcome-cta),
+:root .eemts-portal-body [role="button"][aria-disabled="true"],
+:root .eemts-portal-body .eemts-pill-input:disabled,
+:root .eemts-portal-body .eemts-story-search-wrap:has(input:disabled),
+:root .eemts-portal-body .eemts-cal-search-wrap:has(input:disabled),
+:root .eemts-portal-body .eemts-cmd-search-box:has(input:disabled) {
+	opacity: 0.65 !important;
+	cursor: not-allowed !important;
+	transform: none !important;
+}

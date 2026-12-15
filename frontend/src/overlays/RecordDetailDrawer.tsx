@@ -8,6 +8,7 @@ import { Icon } from '../components/Icon';
 import { NationBadge } from '../components/NationBadge';
 import { tr } from '../i18n';
 import { getLegacy, type DrilldownSpec, type RecordType } from '../legacy';
+import { monthNumberOf } from '../screens/analytics/model';
 import { Button, Drawer } from '../ui';
 import { useLegacyState } from '../useLegacyState';
 
@@ -675,10 +676,15 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 				</>
 			);
 		} else if (spec.kind === 'chart-month') {
-			const mIdx = Number(spec.monthIdx ?? 0);
+			const from = Number(spec.fromMonth ?? -1);
+			const span = Math.max(1, Number(spec.months ?? 1));
+			const inBar = (date: unknown): boolean => {
+				const n = monthNumberOf(date);
+				return n >= 0 && n >= from && n < from + span;
+			};
 			const mLbl = spec.monthLabel || 'Month';
-			const mWs = completedWs.filter((w) => w.startDate && new Date(String(w.startDate)).getMonth() === mIdx);
-			const mImpl = implTimed.filter((i) => (i.distDate || i.startDate) && new Date(String(i.distDate || i.startDate)).getMonth() === mIdx && i.status !== 'Halted');
+			const mWs = completedWs.filter((w) => inBar(w.startDate));
+			const mImpl = implTimed.filter((i) => inBar(i.distDate || i.startDate) && i.status !== 'Halted');
 			eyebrow = 'TIER 2 · MONTHLY MOBILIZATION';
 			title = `${mLbl} Activity (${mWs.length} WS · ${mImpl.length} Classes)`;
 			body = (

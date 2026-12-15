@@ -19,6 +19,25 @@ if ( class_exists( '\EEMTS\Database\Installer' ) ) {
 	\EEMTS\Database\Installer::activate();
 }
 
+// Kenya counts as set up by its National Director, offering every active program. Without this a
+// nation-level fieldworker is held on the "your National Director has not set up the nation yet"
+// screen (RbacGuard blockedByPendingNdSetup) and never reaches the portal.
+$program_ids = array_map( 'intval', (array) $wpdb->get_col( "SELECT id FROM {$p}eemts_programs WHERE is_active = 1" ) );
+$kenya_id    = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$p}eemts_nations WHERE name = %s AND is_active = 1", 'Kenya' ) );
+if ( ! $kenya_id || ! $program_ids ) {
+	throw new RuntimeException( 'EEMTS e2e setup: the seed data has no active Kenya nation or no active programs.' );
+}
+$wpdb->update(
+	"{$p}eemts_nations",
+	[
+		'is_setup_complete'   => 1,
+		'offered_program_ids' => wp_json_encode( $program_ids ),
+	],
+	[ 'id' => $kenya_id ],
+	[ '%d', '%s' ],
+	[ '%d' ]
+);
+
 // Portal page.
 $page_id = (int) get_option( 'eemts_e2e_portal_page', 0 );
 if ( ! $page_id || ! get_post( $page_id ) ) {
@@ -53,10 +72,9 @@ $row   = [
 	'login_count'        => 3,
 ];
 $existing = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$users} WHERE email = %s", $email ) );
-if ( $existing ) {
-	$wpdb->update( $users, $row, [ 'id' => $existing ] );
-} else {
-	$wpdb->insert( $users, $row );
+$saved = $existing ? $wpdb->update( $users, $row, [ 'id' => $existing ] ) : $wpdb->insert( $users, $row );
+if ( false === $saved ) {
+	throw new RuntimeException( 'EEMTS e2e setup: could not save the fieldworker: ' . $wpdb->last_error );
 }
 
 // The sign-in rate limits are per IP; every test run shares one.

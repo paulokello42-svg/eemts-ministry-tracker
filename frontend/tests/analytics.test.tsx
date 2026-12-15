@@ -5,12 +5,18 @@ import { LEGACY_EVENTS, type LegacyState } from '../src/legacy';
 import { AnalyticsScreen, COLLAPSE_KEYS } from '../src/screens/AnalyticsScreen';
 import { __resetChartLoaderForTests } from '../src/screens/analytics/chartLoader';
 import { chartTheme, statusConfig } from '../src/screens/analytics/charts';
+import { requestTranslations } from '../src/i18n';
 import {
+	bucketIndex,
+	bucketLabel,
 	categorizeObstacle,
 	computeAnalytics,
 	computeLeaderboard,
 	gaugeSegments,
 	leaderboardCsv,
+	monthNumberOf,
+	parseSafeMonth,
+	parseYearMonth,
 	scoreBarPct,
 	sortLeaderboard,
 	type LeaderRow,
@@ -51,6 +57,89 @@ const LABELS = {
 };
 const model = (activeProgramId: number | null = null) =>
 	computeAnalytics({ workshops: WORKSHOPS, implementations: IMPLEMENTATIONS, categoryLabels: LABELS, activeProgramId }, NOW);
+
+describe('chart periods (6.9.7)', () => {
+	const series = (workshops: Array<Record<string, unknown>>) =>
+		computeAnalytics({ workshops, implementations: [], categoryLabels: LABELS, activeProgramId: null }, NOW).monthly;
+
+	it('reads the month from the date text, never through UTC midnight', () => {
+		expect(parseYearMonth('2026-03-01')).toEqual({ year: 2026, month: 2 });
+		expect(parseYearMonth('2026-03-01 00:00:00')).toEqual({ year: 2026, month: 2 });
+		expect(parseYearMonth('2026-3')).toEqual({ year: 2026, month: 2 });
+		expect(parseYearMonth('2026-13-01')).toBeNull();
+		expect(parseYearMonth('')).toBeNull();
+		expect(parseYearMonth('not a date')).toBeNull();
+		expect(parseSafeMonth('2026-01-01')).toBe(0);
+	});
+
+	it('keeps a record dated the 1st in its own month for viewers west of UTC', () => {
+		const tz = process.env.TZ;
+		process.env.TZ = 'America/Bogota';
+		try {
+			const m = series([WS({ code: 'X', startDate: '2026-03-01', participants: 7 })]);
+			expect(m.trained[2]).toBe(7);
+			expect(m.trained[1]).toBe(0);
+		} finally {
+			if (tz === undefined) delete process.env.TZ;
+			else process.env.TZ = tz;
+		}
+	});
+
+	it('shows Jan-Dec for one year, months with their year up to 24 months, then quarters', () => {
+		const oneYear = series([WS({ code: 'A', startDate: '2025-03-10', participants: 4 })]);
+		expect(oneYear.buckets).toEqual({ mode: 'months', start: 2025 * 12, span: 1, count: 12 });
+		expect(oneYear.labels[2]).toBe('Mar');
+
+		const twoYears = series([
+			WS({ code: 'A', startDate: '2025-03-10', participants: 4 }),
+			WS({ code: 'B', startDate: '2026-03-10', participants: 6 }),
+		]);
+		expect(twoYears.buckets).toEqual({ mode: 'year-months', start: 2025 * 12 + 2, span: 1, count: 13 });
+		expect([twoYears.trained[0], twoYears.trained[12]]).toEqual([4, 6]);
+		expect([twoYears.labels[0], twoYears.labels[12]]).toEqual(['Mar 25', 'Mar 26']);
+
+		const longRun = series([
+			WS({ code: 'A', startDate: '2022-02-10', participants: 3 }),
+			WS({ code: 'B', startDate: '2026-03-10', participants: 5 }),
+		]);
+		expect(longRun.buckets).toEqual({ mode: 'quarters', start: 2022 * 12, span: 3, count: 17 });
+		expect([longRun.labels[0], longRun.labels[16]]).toEqual(['Q1 2022', 'Q1 2026']);
+		expect([longRun.trained[0], longRun.trained[16]]).toEqual([3, 5]);
+	});
+
+	it('names the peak bucket, and labels months in the active locale', () => {
+		const m = computeAnalytics({ workshops: WORKSHOPS, implementations: IMPLEMENTATIONS, categoryLabels: LABELS, activeProgramId: null }, NOW, (t) => t, 'fr-FR');
+		const mar = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 2, 15)));
+		expect(m.monthly.labels[2]).toBe(mar);
+		expect(m.peakMonth).toBe(mar);
+		expect(bucketLabel({ mode: 'months', start: 2026 * 12, span: 1, count: 12 }, 2, 'not-a-locale')).toBe('Mar');
+		expect(bucketIndex({ mode: 'year-months', start: 100, span: 1, count: 5 }, 99)).toBe(-1);
+		expect(monthNumberOf('2026-05-31')).toBe(2026 * 12 + 4);
+	});
+
+	it('asks the i18n engine for canvas text and re-renders when translations arrive', async () => {
+		const dict: Record<string, string> = {};
+		const translateDynamic = vi.fn(async (texts: string[]) => {
+			texts.forEach((t) => {
+				dict[t] = `fr:${t}`;
+			});
+		});
+		const prev = window.EEMTS_I18N;
+		window.EEMTS_I18N = { d: (t: string) => dict[t] ?? t, getLocale: () => 'fr-FR', translateDynamic };
+		const updated = vi.fn();
+		window.addEventListener(LEGACY_EVENTS.translationsUpdated, updated);
+		try {
+			requestTranslations(['Classes', 'Total Impact', 'Classes']);
+			await vi.waitFor(() => expect(updated).toHaveBeenCalledTimes(1));
+			expect(translateDynamic).toHaveBeenCalledWith(['Classes', 'Total Impact']);
+			requestTranslations(['Classes']);
+			expect(translateDynamic).toHaveBeenCalledTimes(1);
+		} finally {
+			window.removeEventListener(LEGACY_EVENTS.translationsUpdated, updated);
+			window.EEMTS_I18N = prev;
+		}
+	});
+});
 
 describe('analytics model (same rules as analytics.js)', () => {
 	it('groups halt reasons into obstacle families and capitalises anything else', () => {
@@ -290,7 +379,7 @@ describe('AnalyticsScreen', () => {
 		const { unmount } = mount();
 		expect(FakeChart.instances.map((c) => c.config.type)).toEqual(['bar', 'doughnut', 'bar', 'bar']);
 		FakeChart.instances[2]!.config.options.onClick?.(null, [{ index: 4 }]);
-		expect(fake.actions.drilldown).toHaveBeenCalledWith({ kind: 'chart-month', monthIdx: 4, monthLabel: 'May' });
+		expect(fake.actions.drilldown).toHaveBeenCalledWith({ kind: 'chart-month', monthLabel: 'May', fromMonth: 2026 * 12 + 4, months: 1 });
 
 		act(() => {
 			window.dispatchEvent(new CustomEvent(LEGACY_EVENTS.dataUpdated));

@@ -2,8 +2,9 @@
  * Chart.js configurations for the Analytics screen, ported 1:1 from renderCharts() in
  * assets/js/analytics.js. Chart.js itself is the global loaded from the CDN by portal-shell.php.
  */
+import { tr } from '../../i18n';
 import type { DrilldownSpec } from '../../legacy';
-import { LIFECYCLE_STATUSES, MONTHS, type AnalyticsModel } from './model';
+import { LIFECYCLE_STATUSES, type AnalyticsModel } from './model';
 
 export interface ChartTheme {
 	isDark: boolean;
@@ -26,6 +27,9 @@ export function chartTheme(isDark: boolean): ChartTheme {
 }
 
 export const isDarkTheme = (doc: Document = document): boolean => doc.documentElement.getAttribute('data-eemts-theme') === 'dark';
+
+/** Fixed English text drawn on the canvases (translated through tr() at draw time). */
+export const CHART_TEXTS = ['Classes', 'Churches Trained', 'Launching Classes', 'Total Impact'] as const;
 
 type Config = Record<string, unknown>;
 type ClickElems = Array<{ index: number }>;
@@ -62,9 +66,9 @@ export const centerTextPlugin = {
 	},
 };
 
-/** Hero stacked bars: reached (top) and trained per month, the peak month in full colour. */
+/** Hero stacked bars: reached (top) and trained per period bucket, the peak bucket in full colour. */
 export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, trainedLabel: string, t: ChartTheme): Config {
-	const { peakIdx } = m.monthly;
+	const { peakIdx, labels } = m.monthly;
 	const peakReached = t.isDark ? '#6bb0d9' : '#4f87a9';
 	const restReached = t.isDark ? '#253452' : '#ebf0f9';
 	const peakTrained = t.isDark ? '#5896ff' : '#003595';
@@ -72,12 +76,12 @@ export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, traine
 	return {
 		type: 'bar',
 		data: {
-			labels: [...MONTHS],
+			labels: [...labels],
 			datasets: [
 				{
 					label: reachedLabel,
 					data: m.monthly.reached,
-					backgroundColor: MONTHS.map((_, i) => (i === peakIdx ? peakReached : restReached)),
+					backgroundColor: labels.map((_, i) => (i === peakIdx ? peakReached : restReached)),
 					borderRadius: 10,
 					borderSkipped: false,
 					maxBarThickness: 38,
@@ -85,7 +89,7 @@ export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, traine
 				{
 					label: trainedLabel,
 					data: m.monthly.trained,
-					backgroundColor: MONTHS.map((_, i) => (i === peakIdx ? peakTrained : restTrained)),
+					backgroundColor: labels.map((_, i) => (i === peakIdx ? peakTrained : restTrained)),
 					borderRadius: 10,
 					borderSkipped: false,
 					maxBarThickness: 38,
@@ -147,21 +151,22 @@ export function statusConfig(m: AnalyticsModel, statusLabels: string[], t: Chart
 				legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, padding: 10, font: legendFont } },
 				tooltip: { enabled: total > 0 },
 				// Light text on the dark card (analytics.js drew dark text in both themes).
-				eemtsCenterText: { text: total.toLocaleString(), sub: 'Classes', color: t.tipTxt, subColor: t.tick },
+				eemtsCenterText: { text: total.toLocaleString(), sub: tr('Classes'), color: t.tipTxt, subColor: t.tick },
 			},
 		},
 	};
 }
 
-/** Churches trained vs. launching classes per month; a month opens its cohort. */
+/** Churches trained vs. launching classes per period bucket; a bar opens its cohort. */
 export function churchConfig(m: AnalyticsModel, t: ChartTheme, drill: Drill): Config {
+	const { buckets, labels } = m.monthly;
 	return {
 		type: 'bar',
 		data: {
-			labels: [...MONTHS],
+			labels: [...labels],
 			datasets: [
-				{ label: 'Churches Trained', data: m.monthly.churchesTrained, backgroundColor: t.isDark ? '#253452' : '#d6e2f5', borderRadius: 6 },
-				{ label: 'Launching Classes', data: m.monthly.churchesLaunching, backgroundColor: t.isDark ? '#5896ff' : '#003595', borderRadius: 6 },
+				{ label: tr('Churches Trained'), data: m.monthly.churchesTrained, backgroundColor: t.isDark ? '#253452' : '#d6e2f5', borderRadius: 6 },
+				{ label: tr('Launching Classes'), data: m.monthly.churchesLaunching, backgroundColor: t.isDark ? '#5896ff' : '#003595', borderRadius: 6 },
 			],
 		},
 		options: {
@@ -169,8 +174,9 @@ export function churchConfig(m: AnalyticsModel, t: ChartTheme, drill: Drill): Co
 			maintainAspectRatio: false,
 			onClick: (_evt: unknown, elems: ClickElems) => {
 				if (!elems || !elems.length) return;
-				const monthIdx = elems[0]!.index;
-				if (typeof monthIdx === 'number') drill({ kind: 'chart-month', monthIdx, monthLabel: MONTHS[monthIdx] ?? '' });
+				const idx = elems[0]!.index;
+				if (typeof idx !== 'number' || idx < 0 || idx >= buckets.count) return;
+				drill({ kind: 'chart-month', monthLabel: labels[idx] ?? '', fromMonth: buckets.start + idx * buckets.span, months: buckets.span });
 			},
 			plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: legendFont } } },
 			scales: {
@@ -187,11 +193,12 @@ export function compareConfig(m: AnalyticsModel, t: ChartTheme, drill: Drill): C
 	return {
 		type: 'bar',
 		data: {
-			labels: entries.length ? entries.map((e) => e[0]) : ['No Data'],
+			// No placeholder bar when empty: the screen shows its empty-state message instead.
+			labels: entries.map((e) => e[0]),
 			datasets: [
 				{
-					label: 'Total Impact',
-					data: entries.length ? entries.map((e) => e[1]) : [0],
+					label: tr('Total Impact'),
+					data: entries.map((e) => e[1]),
 					backgroundColor: t.isDark
 						? ['#5896ff', '#6bb0d9', '#88b8b1', '#94a3b8', '#e6c64c', '#d2cba4']
 						: ['#003595', '#4f87a9', '#81a7a1', '#7b858b', '#d3b337', '#d2cba4'],

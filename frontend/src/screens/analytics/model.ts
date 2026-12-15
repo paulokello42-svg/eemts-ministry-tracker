@@ -2,8 +2,9 @@
  * Analytics (Dashboard) metrics, ported 1:1 from assets/js/analytics.js (render(), renderCharts(),
  * computeAndRenderLeaderboard()). Pure functions: the screen formats and draws what they return.
  *
- * Dates follow the legacy rules exactly: months come from `new Date(str).getMonth()` and "today" for
- * overdue graduations is the UTC date, as in analytics.js.
+ * Months are read from the `YYYY-MM` text of a date (parseYearMonth), never through `new Date()`, which
+ * reads a date-only string as UTC midnight and so moved the 1st of every month into the previous month
+ * for viewers west of UTC (6.9.7). "Today" for overdue graduations is the UTC date, as in analytics.js.
  */
 import type { AnalyticsInput, CategoryLabels } from '../../legacy';
 import { num, todayIso } from '../../records/model';
@@ -37,11 +38,86 @@ export function categorizeObstacle(rawText: unknown): string {
 	return clean.charAt(0).toUpperCase() + clean.slice(1);
 }
 
-/** Month index (0-11) of a date string, or -1 (analytics.js parseSafeMonth). */
+/**
+ * Year and month (0-11) of a date. A `YYYY-MM[-DD]` value is read as written, so the viewer's timezone
+ * can never move it into another month; anything else falls back to the Date parser (local time).
+ */
+export function parseYearMonth(dateStr: unknown): { year: number; month: number } | null {
+	const s = str(dateStr).trim();
+	if (!s) return null;
+	const iso = /^(\d{4})-(\d{1,2})(?=$|[-T\s])/.exec(s);
+	if (iso) {
+		const month = Number(iso[2]) - 1;
+		return month >= 0 && month <= 11 ? { year: Number(iso[1]), month } : null;
+	}
+	const d = new Date(s);
+	return Number.isNaN(d.getTime()) ? null : { year: d.getFullYear(), month: d.getMonth() };
+}
+
+/** Month index (0-11) of a date string, or -1. */
 export function parseSafeMonth(dateStr: unknown): number {
-	if (!dateStr) return -1;
-	const d = new Date(str(dateStr));
-	return Number.isNaN(d.getTime()) ? -1 : d.getMonth();
+	const ym = parseYearMonth(dateStr);
+	return ym ? ym.month : -1;
+}
+
+/** A month as one running number (year * 12 + month), so ranges of months compare as integers. */
+export const monthNumber = (ym: { year: number; month: number }): number => ym.year * 12 + ym.month;
+
+/** Running month number of a date string, or -1. */
+export function monthNumberOf(dateStr: unknown): number {
+	const ym = parseYearMonth(dateStr);
+	return ym ? monthNumber(ym) : -1;
+}
+
+/**
+ * How the monthly charts group time (6.9.7). Records within one calendar year show Jan-Dec; a longer
+ * period shows each month with its year (up to 24 months), then quarters, so March 2024 and March 2025
+ * are never added together.
+ */
+export interface TimeBuckets {
+	mode: 'months' | 'year-months' | 'quarters';
+	/** Running month number (monthNumber) where the first bucket starts. */
+	start: number;
+	/** Months per bucket: 1, or 3 for quarters. */
+	span: number;
+	count: number;
+}
+
+export function timeBuckets(monthNumbers: number[], now: Date): TimeBuckets {
+	let min = Infinity;
+	let max = -Infinity;
+	for (const n of monthNumbers) {
+		if (n < 0) continue;
+		if (n < min) min = n;
+		if (n > max) max = n;
+	}
+	if (min === Infinity) return { mode: 'months', start: now.getFullYear() * 12, span: 1, count: 12 };
+	if (Math.floor(min / 12) === Math.floor(max / 12)) return { mode: 'months', start: Math.floor(min / 12) * 12, span: 1, count: 12 };
+	if (max - min + 1 <= 24) return { mode: 'year-months', start: min, span: 1, count: max - min + 1 };
+	const firstQuarter = Math.floor(min / 3);
+	return { mode: 'quarters', start: firstQuarter * 3, span: 3, count: Math.floor(max / 3) - firstQuarter + 1 };
+}
+
+/** Bucket index of a running month number, or -1 when it falls outside the buckets. */
+export function bucketIndex(b: TimeBuckets, n: number): number {
+	if (n < 0) return -1;
+	const i = Math.floor((n - b.start) / b.span);
+	return i >= 0 && i < b.count ? i : -1;
+}
+
+/** The axis label of a bucket in the given locale: "Mar", "Mar 25" or "Q1 2025". */
+export function bucketLabel(b: TimeBuckets, i: number, locale = 'en-US'): string {
+	const n = b.start + i * b.span;
+	const year = Math.floor(n / 12);
+	const month = n % 12;
+	if (b.mode === 'quarters') return `Q${Math.floor(month / 3) + 1} ${year}`;
+	const opts: Intl.DateTimeFormatOptions = b.mode === 'months' ? { month: 'short' } : { month: 'short', year: '2-digit' };
+	try {
+		return new Intl.DateTimeFormat(locale, { ...opts, timeZone: 'UTC' }).format(new Date(Date.UTC(year, month, 15)));
+	} catch {
+		const short = MONTHS[month]!;
+		return b.mode === 'months' ? short : `${short} ${String(year).slice(-2)}`;
+	}
 }
 
 /** Children an implementation counts as reached: graduates once graduated, the target while ongoing. */
@@ -87,12 +163,16 @@ export interface StoryTracker {
 	implSub: string;
 }
 
+/** Per-bucket series for the monthly charts; every array has one entry per bucket. */
 export interface MonthlySeries {
+	buckets: TimeBuckets;
+	/** Axis labels, one per bucket, in the active locale. */
+	labels: string[];
 	trained: number[];
 	churchesTrained: number[];
 	reached: number[];
 	churchesLaunching: number[];
-	/** Peak month for the bar highlight (current month when there is no activity). */
+	/** Peak bucket for the bar highlight (the current month when there is no activity, or -1). */
 	peakIdx: number;
 	maxMonthVal: number;
 }
@@ -213,6 +293,7 @@ export function computeAnalytics(
 	input: Pick<AnalyticsInput, 'workshops' | 'implementations' | 'categoryLabels' | 'activeProgramId'>,
 	now: Date = new Date(),
 	translate: (text: string) => string = (t) => t,
+	locale = 'en-US',
 ): AnalyticsModel {
 	const labels: CategoryLabels = input.categoryLabels;
 	const wsList = input.workshops || [];
@@ -239,28 +320,32 @@ export function computeAnalytics(
 		{ key: 'rch', icon: 'bookOpenCheck', value: reachedCount, label: `${labels.reached_label} (${storiesCount} stories)` },
 	];
 
-	// Monthly series (the trajectory headline and the charts share them).
-	const trained = Array<number>(12).fill(0);
-	const churchesTrainedM = Array<number>(12).fill(0);
-	const reached = Array<number>(12).fill(0);
-	const churchesLaunching = Array<number>(12).fill(0);
-	completedWs.forEach((w) => {
-		const m = parseSafeMonth(w.startDate);
-		if (m >= 0) {
-			trained[m]! += num(w.participants);
-			churchesTrainedM[m]! += num(w.churches);
+	// Monthly series (the trajectory headline and the charts share them), bucketed by period.
+	const wsMonths = completedWs.map((w) => monthNumberOf(w.startDate));
+	const implMonths = implList.map((i) => monthNumberOf(i.distDate || i.startDate));
+	const buckets = timeBuckets([...wsMonths, ...implMonths], now);
+	const trained = Array<number>(buckets.count).fill(0);
+	const churchesTrainedM = Array<number>(buckets.count).fill(0);
+	const reached = Array<number>(buckets.count).fill(0);
+	const churchesLaunching = Array<number>(buckets.count).fill(0);
+	completedWs.forEach((w, idx) => {
+		const b = bucketIndex(buckets, wsMonths[idx]!);
+		if (b >= 0) {
+			trained[b]! += num(w.participants);
+			churchesTrainedM[b]! += num(w.churches);
 		}
 	});
-	implList.forEach((i) => {
-		const m = parseSafeMonth(i.distDate || i.startDate);
-		if (m >= 0) {
-			reached[m]! += reachedBy(i);
-			if (i.status !== 'Halted') churchesLaunching[m]! += 1;
+	implList.forEach((i, idx) => {
+		const b = bucketIndex(buckets, implMonths[idx]!);
+		if (b >= 0) {
+			reached[b]! += reachedBy(i);
+			if (i.status !== 'Halted') churchesLaunching[b]! += 1;
 		}
 	});
+	const bucketLabels = Array.from({ length: buckets.count }, (_, i) => bucketLabel(buckets, i, locale));
 	const combined = trained.map((v, idx) => v + reached[idx]!);
-	const maxMonthVal = Math.max(...combined);
-	const peakIdx = maxMonthVal > 0 ? combined.indexOf(maxMonthVal) : now.getMonth();
+	const maxMonthVal = Math.max(0, ...combined);
+	const peakIdx = maxMonthVal > 0 ? combined.indexOf(maxMonthVal) : bucketIndex(buckets, monthNumber({ year: now.getFullYear(), month: now.getMonth() }));
 	const peakMonthIdx = maxMonthVal > 0 ? peakIdx : -1;
 
 	const gradShare = reachedCount > 0 ? Math.round((gradReached / reachedCount) * 100) : 0;
@@ -418,7 +503,7 @@ export function computeAnalytics(
 
 	return {
 		kpis,
-		peakMonth: peakMonthIdx >= 0 ? MONTHS[peakMonthIdx]! : '—',
+		peakMonth: peakMonthIdx >= 0 ? bucketLabels[peakMonthIdx]! : '—',
 		peakText: maxMonthVal > 0 ? `${maxMonthVal.toLocaleString()} peak impact` : 'No monthly peak yet',
 		wsCompRate,
 		secondaryText: reachedCount > 0 ? `${gradShare}% graduated` : `${ongoingImpl.length} ongoing`,
@@ -436,7 +521,7 @@ export function computeAnalytics(
 		ongoingReached,
 		gradReached,
 		health,
-		monthly: { trained, churchesTrained: churchesTrainedM, reached, churchesLaunching, peakIdx, maxMonthVal },
+		monthly: { buckets, labels: bucketLabels, trained, churchesTrained: churchesTrainedM, reached, churchesLaunching, peakIdx, maxMonthVal },
 		statusCounts,
 		totalImpl: implList.length,
 		contributors: { groupByProgram, entries },
