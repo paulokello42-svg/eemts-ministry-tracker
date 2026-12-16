@@ -395,7 +395,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 			return;
 		}
 		setWelcomeExiting(true);
-		const exitMs = reduced ? 150 : 450;
+		const exitMs = reduced ? 150 : 320;
 		welcomeExitTimerRef.current = window.setTimeout(() => {
 			welcomeExitTimerRef.current = null;
 			setWelcomeExiting(false);
@@ -406,13 +406,13 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 		}, exitMs);
 	}, [welcomeExiting, consumeSignoutNotice]);
 
-	const hasLocalPasskey = useMemo(() => {
+	const hasLocalPasskey = (() => {
 		try {
 			return Boolean(localStorage.getItem('eemts_passkey_cred_id'));
 		} catch {
 			return false;
 		}
-	}, [step]);
+	})();
 	const showBiometricBtn = biometricSupported && (hasLocalPasskey || serverPasskeyIds.length > 0);
 
 	// Handlers
@@ -1047,7 +1047,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 										inputMode="numeric"
 										pattern="[0-9]*"
 										placeholder="••••"
-										autoComplete="current-password"
+										autoComplete="one-time-code"
 										value={pin}
 										onChange={(e) => {
 											const clean = e.target.value.replace(/\D/g, '').slice(0, 4);

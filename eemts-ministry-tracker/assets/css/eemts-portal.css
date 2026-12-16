@@ -46,10 +46,18 @@
 	box-sizing: border-box;
 }
 
-html, body {
+html {
 	min-height: 100%;
 	margin: 0;
+	background-color: var(--ee-bg);
 	overflow-x: clip;
+	font-family: var(--ee-font-sans);
+	accent-color: var(--ee-blue);
+}
+
+body {
+	min-height: 100%;
+	margin: 0;
 	font-family: var(--ee-font-sans);
 	accent-color: var(--ee-blue);
 }
@@ -59,10 +67,20 @@ body.eemts-portal-body {
 	background-color: var(--ee-bg);
 	color: var(--ee-text);
 	min-height: 100vh;
+	min-height: 100dvh;
 	display: flex;
 	flex-direction: column;
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
+}
+
+body.admin-bar.eemts-portal-body {
+	min-height: calc(100dvh - 32px);
+}
+@media (max-width: 782px) {
+	body.admin-bar.eemts-portal-body {
+		min-height: calc(100dvh - 46px);
+	}
 }
 
 .eemts-text-blue {
@@ -80,6 +98,19 @@ body.eemts-portal-body select,
 body.eemts-portal-body textarea,
 body.eemts-portal-body button {
 	font-family: var(--ee-font-sans);
+	-webkit-tap-highlight-color: transparent;
+}
+
+body.eemts-portal-body button,
+body.eemts-portal-body a,
+body.eemts-portal-body [role="button"] {
+	-webkit-tap-highlight-color: transparent;
+	touch-action: manipulation;
+}
+
+body.eemts-portal-body button {
+	-webkit-appearance: none;
+	appearance: none;
 }
 
 /* Prominent Hero Dashboard Action Buttons (Install App + Add Workshop + Add Implementation) */
@@ -230,24 +261,24 @@ body.eemts-portal-body button {
 	font-size: var(--ee-fs-md);
 	font-weight: 600;
 	color: #ffffff;
-	background: linear-gradient(180deg, #003595 0%, #003595 100%);
+	background-color: #003595;
+	background-clip: padding-box;
 	border: 1px solid #00246b;
-	border-radius: 10px;
+	border-radius: 12px;
 	cursor: pointer;
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 1px 2px rgba(0, 53, 149, 0.22);
-	transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.1s ease;
+	transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.eemts-auth-submit:hover,
-.eemts-auth-submit:focus {
-	background: linear-gradient(180deg, #002770 0%, #002b7a 100%);
+.eemts-auth-submit:hover {
+	background-color: #002770;
 	border-color: #001f5c;
 	color: #ffffff;
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 3px 8px rgba(0, 53, 149, 0.26);
 }
 
 .eemts-auth-submit:active {
-	transform: translateY(1px);
+	transform: scale(0.975);
 }
 
 .eemts-auth-submit:disabled {
@@ -276,6 +307,7 @@ body.eemts-portal-body button {
 	width: 100%;
 	background: none;
 	border: none;
+	border-radius: 8px;
 	color: var(--ee-muted-text);
 	font-size: var(--ee-fs-sm);
 	font-weight: 600;
@@ -315,9 +347,7 @@ body.eemts-portal-body button {
 }
 
 .eemts-top-shell {
-	background: rgba(243, 245, 250, 0.92);
-	backdrop-filter: blur(10px);
-	-webkit-backdrop-filter: blur(10px);
+	background: var(--ee-surface);
 	padding: 14px 0;
 	z-index: 1030;
 }
@@ -910,27 +940,28 @@ body.eemts-portal-body button {
 }
 
 .eemts-pill-action-btn {
-	background: linear-gradient(180deg, #ffffff 0%, #f3f5f7 100%);
+	background-color: #ffffff;
+	background-clip: padding-box;
 	border: 1px solid #c7c8ca;
 	color: var(--ee-text);
 	font-size: var(--ee-fs-sm);
 	font-weight: 600;
 	padding: 10px 16px;
-	border-radius: 10px;
+	border-radius: 12px;
 	cursor: pointer;
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 1px 2px rgba(35, 31, 32, 0.06);
 	transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
 }
 
 .eemts-pill-action-btn:hover {
-	background: linear-gradient(180deg, #003595 0%, #003595 100%);
+	background-color: #003595;
 	border-color: #00246b;
 	color: #ffffff;
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 3px 8px rgba(0, 53, 149, 0.22);
 }
 
 .eemts-pill-action-btn:active {
-	transform: translateY(1px);
+	transform: scale(0.975);
 }
 
 /* Right Rail: Segmented Semi-Circle Gauge */
@@ -1136,63 +1167,67 @@ body.eemts-portal-body button {
 	outline: none;
 }
 
-/* Tactile Beveled Executive Buttons (10px radius, soft top highlight & inner rim, EEI Palette) */
+/* Tactile Beveled Executive Buttons (12px brand radius, smooth background-color transitions, EEI Palette) */
 
 .eemts-btn-primary {
-	background: linear-gradient(180deg, #003595 0%, #003595 100%);
+	background-color: #003595;
+	background-clip: padding-box;
 	border: 1px solid #00246b;
+	border-radius: 12px;
 	color: #ffffff;
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 1px 2px rgba(0, 53, 149, 0.22);
 }
 
-.eemts-btn-primary:hover,
-.eemts-btn-primary:focus {
-	background: linear-gradient(180deg, #002770 0%, #002b7a 100%);
+.eemts-btn-primary:hover {
+	background-color: #002770;
 	border-color: #001f5c;
 	color: #ffffff;
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 3px 8px rgba(0, 53, 149, 0.26);
 }
 
 .eemts-btn-green {
-	background: linear-gradient(180deg, #34635c 0%, #34635c 100%);
+	background-color: #34635c;
+	background-clip: padding-box;
 	border: 1px solid #34635c;
+	border-radius: 12px;
 	color: #ffffff;
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 1px 2px rgba(52, 99, 92, 0.22);
 }
 
-.eemts-btn-green:hover,
-.eemts-btn-green:focus {
-	background: linear-gradient(180deg, #81a7a1 0%, #34635c 100%);
+.eemts-btn-green:hover {
+	background-color: #2c544e;
 	border-color: #34635c;
 	color: #ffffff;
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 3px 8px rgba(52, 99, 92, 0.26);
 }
 
 .eemts-btn-light-blue {
-	background: linear-gradient(180deg, #4f87a9 0%, #4f87a9 100%);
+	background-color: #4f87a9;
+	background-clip: padding-box;
 	border: 1px solid #4f87a9;
+	border-radius: 12px;
 	color: #ffffff;
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1px 2px rgba(79, 135, 169, 0.24);
 }
 
-.eemts-btn-light-blue:hover,
-.eemts-btn-light-blue:focus {
-	background: linear-gradient(180deg, #4f87a9 0%, #4f87a9 100%);
-	border-color: #4f87a9;
+.eemts-btn-light-blue:hover {
+	background-color: #437696;
+	border-color: #437696;
 	color: #ffffff;
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 3px 8px rgba(79, 135, 169, 0.28);
 }
 
 .eemts-btn-outline {
-	background: linear-gradient(180deg, #ffffff 0%, #f3f5f7 100%);
+	background-color: #ffffff;
+	background-clip: padding-box;
 	border: 1px solid #c7c8ca;
+	border-radius: 12px;
 	color: var(--ee-text);
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 1px 2px rgba(35, 31, 32, 0.06);
 }
 
-.eemts-btn-outline:hover,
-.eemts-btn-outline:focus {
-	background: linear-gradient(180deg, #ffffff 0%, #ebf0f9 100%);
+.eemts-btn-outline:hover {
+	background-color: #ebf0f9;
 	border-color: var(--ee-blue);
 	color: var(--ee-blue);
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 2px 6px rgba(0, 53, 149, 0.12);
@@ -1393,44 +1428,96 @@ html[data-eemts-theme="dark"] .eemts-wstep.is-active span {
 	border-radius: 12px;
 }
 
-/* Sticky Mobile Bottom Navigation Bar */
+/* Floating Rounded-Dock Mobile Bottom Navigation Bar (EEI Brand Primary, active white underline) */
 .eemts-mobile-bottom-nav {
 	position: fixed;
-	bottom: 0;
-	left: 0;
-	right: 0;
-	background: rgba(255, 255, 255, 0.96);
-	backdrop-filter: blur(10px);
-	-webkit-backdrop-filter: blur(10px);
-	border-top: 1px solid var(--ee-border);
+	bottom: calc(10px + env(safe-area-inset-bottom));
+	left: 12px;
+	right: 12px;
+	max-width: 520px;
+	margin-inline: auto;
+	background: #003595;
+	border: 0;
+	border-radius: 20px;
 	display: flex;
 	justify-content: space-around;
-	align-items: center;
-	padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+	align-items: stretch;
+	padding: 6px 6px;
 	z-index: 1040;
-	box-shadow: 0 -4px 16px rgba(16, 24, 40, 0.06);
+	box-shadow: 0 10px 28px rgba(0, 53, 149, 0.28), 0 2px 8px rgba(16, 24, 40, 0.14);
+	overflow: hidden;
+	contain: layout style;
 }
 
 .eemts-mbn-item {
 	border: none;
 	background: transparent;
-	color: var(--ee-muted-text);
+	color: rgba(255, 255, 255, 0.8);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	gap: 2px;
+	gap: 4px;
 	font-size: var(--ee-fs-xs);
-	font-weight: 600;
-	padding: 6px 8px;
+	font-weight: 500;
+	line-height: 1.15;
+	padding: 6px 8px 10px;
 	min-width: 56px;
-	min-height: 44px;
-	border-radius: 10px;
+	min-height: 52px;
+	border-radius: 12px;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	touch-action: manipulation;
+}
+
+.eemts-mbn-item::after {
+	content: '';
+	position: absolute;
+	bottom: 3px;
+	left: 50%;
+	width: 32px;
+	max-width: 68%;
+	height: 2.5px;
+	border-radius: 2px;
+	background: #ffffff;
+	transform: translateX(-50%) scaleX(0);
+	opacity: 0;
+	pointer-events: none;
+	transition: transform 0.22s var(--ee-spring), opacity 0.18s ease;
+}
+
+.eemts-mbn-item:hover {
+	color: #ffffff;
+	background: rgba(255, 255, 255, 0.1);
 }
 
 .eemts-mbn-item.active {
-	color: var(--ee-blue);
-	background: var(--ee-blue-soft);
+	color: #ffffff;
+	background: transparent;
+	font-weight: 600;
+}
+
+.eemts-mbn-item.active::after {
+	transform: translateX(-50%) scaleX(1);
+	opacity: 1;
+}
+
+.eemts-mbn-item:focus-visible {
+	outline: none !important;
+	box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9) !important;
+}
+
+.eemts-mbn-icon {
+	width: 20px;
+	height: 20px;
+	stroke-width: 1.85;
+	flex-shrink: 0;
+}
+
+.eemts-mbn-quick-icon {
+	width: 14px;
+	height: 14px;
+	stroke-width: 2.2;
 }
 
 /* Five equal slots fit every phone from 320px; labels shorten instead of clipping the bar. */
@@ -1449,30 +1536,33 @@ html[data-eemts-theme="dark"] .eemts-wstep.is-active span {
 	white-space: nowrap;
 }
 .eemts-mbn-quick-disc {
-	width: 34px;
-	height: 34px;
+	width: 22px;
+	height: 22px;
 	border-radius: 50%;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	background: var(--ee-blue);
+	background: rgba(255, 255, 255, 0.16);
+	border: 1.5px solid rgba(255, 255, 255, 0.88);
 	color: #ffffff;
-	box-shadow: 0 2px 12px rgba(16, 24, 40, 0.12);
+	flex-shrink: 0;
 }
 .eemts-mbn-quick.active,
 .eemts-mbn-quick:hover {
-	background: transparent;
+	background: rgba(255, 255, 255, 0.1);
 }
 html[data-eemts-theme="dark"] .eemts-mbn-quick-disc {
-	color: #0f172a;
+	background: rgba(255, 255, 255, 0.16);
+	border-color: rgba(255, 255, 255, 0.88);
+	color: #ffffff;
 }
 .eemts-mbn-badge {
 	min-width: 18px;
 	height: 18px;
 	padding: 0 5px;
-	border-radius: 9px;
-	background: var(--ee-danger);
-	color: #ffffff;
+	border-radius: 8px;
+	background: #d3b337;
+	color: #231f20;
 	font-size: var(--ee-fs-xs);
 	font-weight: 600;
 	line-height: 18px;
@@ -1482,6 +1572,15 @@ html[data-eemts-theme="dark"] .eemts-mbn-quick-disc {
 	position: absolute;
 	top: 2px;
 	right: calc(50% - 22px);
+	box-shadow: 0 0 0 2px #003595;
+}
+html[data-eemts-theme="dark"] .eemts-mobile-bottom-nav .eemts-mbn-badge {
+	box-shadow: 0 0 0 2px #002770;
+}
+@media (prefers-reduced-motion: reduce) {
+	.eemts-mbn-item::after {
+		transition: none;
+	}
 }
 
 /* More and + sheets (Bootstrap offcanvas-bottom) */
@@ -1527,8 +1626,8 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 
 @media (max-width: 767.98px) {
 	.eemts-pill-nav-wrap { display: none !important; }
-	.eemts-workspace-main { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
-	.eemts-footer { margin-bottom: calc(64px + env(safe-area-inset-bottom)); }
+	.eemts-workspace-main { padding-bottom: 24px; }
+	.eemts-footer { margin-bottom: 0; padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
 	.eemts-filter-strip { display: none; width: 100%; }
 	.eemts-filter-strip.is-open { display: flex; }
 	.eemts-filter-pill { width: 100%; justify-content: space-between; min-height: 42px; }
@@ -2770,8 +2869,9 @@ html[data-eemts-theme="dark"] .eemts-studio-authentic-banner {
 /* Subtle Executive Footer & Geographic Ministry Pages (v2.7.0) — Open Sans Only, 1px Borders, EEI Palette */
 .eemts-footer {
 	border-top: 1px solid var(--ee-border);
-	margin-top: 32px;
-	padding: 14px 0 20px;
+	margin-top: auto;
+	margin-bottom: 0;
+	padding: 16px 0 20px;
 	font-family: var(--ee-font-sans);
 	font-size: var(--ee-fs-xs);
 	color: var(--ee-muted-text);
@@ -4036,6 +4136,7 @@ html[data-eemts-theme="dark"] {
 	--ee-text: #f1f5f9;
 	--ee-muted: #94a3b8;
 	--ee-muted-text: #94a3b8;
+	background-color: #0b1120;
 	color-scheme: dark;
 }
 
@@ -4045,10 +4146,14 @@ html[data-eemts-theme="dark"] body.eemts-portal-body {
 }
 
 /* Top Navbar & Mobile Bottom Nav */
-html[data-eemts-theme="dark"] .eemts-top-shell,
-html[data-eemts-theme="dark"] .eemts-mobile-bottom-nav {
+html[data-eemts-theme="dark"] .eemts-top-shell {
 	background: rgba(19, 28, 49, 0.94) !important;
 	border-color: transparent !important;
+}
+html[data-eemts-theme="dark"] .eemts-mobile-bottom-nav {
+	background: #002770 !important;
+	border-color: transparent !important;
+	box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
 }
 
 html[data-eemts-theme="dark"] .eemts-brand-mark {
@@ -4684,13 +4789,19 @@ html[data-eemts-theme="dark"] textarea:focus {
 	100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-.eemts-stagger-card {
-	animation: eemtsCardSpringIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-	animation-delay: calc(var(--stagger-idx, 0) * 35ms);
+@keyframes eemtsPaneFadeIn {
+	0%   { opacity: 0; }
+	100% { opacity: 1; }
 }
 
+.eemts-stagger-card {
+	animation: eemtsCardSpringIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+	animation-delay: calc(var(--stagger-idx, 0) * 28ms);
+}
+
+/* Compositor-only opacity fade avoids rasterizing full-height tab panes on mobile/desktop. */
 .eemts-tab-pane.active {
-	animation: eemtsCardSpringIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+	animation: eemtsPaneFadeIn 0.14s ease-out both;
 }
 
 .eemts-auth-submit:active,
@@ -4712,11 +4823,13 @@ html[data-eemts-theme="dark"] textarea:focus {
 /* =========================================================================
    BROWSER / PWA / ADMIN-BAR HEADER CLEARANCE & TABLET / MOBILE POLISH (v3.9.0)
    ========================================================================= */
-body.admin-bar .eemts-top-shell {
-	top: 32px !important;
+@media (min-width: 768px) {
+	body.admin-bar .eemts-top-shell {
+		top: 32px !important;
+	}
 }
 
-@media (max-width: 782px) {
+@media (min-width: 768px) and (max-width: 782px) {
 	body.admin-bar .eemts-top-shell {
 		top: 46px !important;
 	}
@@ -4806,15 +4919,15 @@ html[data-eemts-theme="dark"] .eemts-otp-banner {
 }
 
 html[data-eemts-theme="dark"] .eemts-pill-action-btn {
-	background: linear-gradient(180deg, #1b2844 0%, #152038 100%) !important;
+	background: #18233c !important;
 	border: 1px solid transparent !important;
 	color: #f1f5f9 !important;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24) !important;
 }
 
 html[data-eemts-theme="dark"] .eemts-pill-action-btn:hover {
-	background: linear-gradient(180deg, #1f56b8 0%, #19489c 100%) !important;
-	border-color: #4d8dff !important;
+	background: #002770 !important;
+	border-color: transparent !important;
 	color: #ffffff !important;
 }
 
@@ -4830,7 +4943,7 @@ html[data-eemts-theme="dark"] .eemts-pill-action-btn:hover {
 
 @media (max-width: 767.98px) {
 	#eemts-toast-container {
-		bottom: calc(74px + env(safe-area-inset-bottom)) !important;
+		bottom: calc(84px + env(safe-area-inset-bottom)) !important;
 		right: 14px !important;
 		left: 14px !important;
 		width: auto !important;
@@ -4846,16 +4959,14 @@ html[data-eemts-theme="dark"] .eemts-pill-action-btn:hover {
 	padding: 12px 14px;
 	margin-bottom: 10px;
 	border-radius: 16px;
-	background: rgba(255, 255, 255, 0.96);
-	backdrop-filter: blur(14px);
-	-webkit-backdrop-filter: blur(14px);
+	background: var(--ee-surface);
 	border: 1px solid var(--ee-border);
 	color: #231f20;
 	box-shadow: 0 14px 34px -8px rgba(16, 24, 40, 0.16), 0 4px 12px rgba(16, 24, 40, 0.06);
 	overflow: hidden;
 	opacity: 0;
 	transform: translateY(14px) scale(0.97);
-	transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+	transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .eemts-exec-toast.is-visible {
@@ -5347,7 +5458,10 @@ html[data-eemts-theme="dark"] .eemts-gov-star-btn.is-featured {
 /* Tactile Press & Affordance Feedback */
 .eemts-btn-primary,
 .eemts-btn-outline,
+.eemts-btn-green,
 .eemts-btn-light-blue,
+.eemts-ui-btn-danger,
+.eemts-ui-btn-danger-outline,
 .eemts-pill-action-btn,
 .eemts-podium-card,
 .eemts-mini-kpi,
@@ -5359,10 +5473,19 @@ html[data-eemts-theme="dark"] .eemts-gov-star-btn.is-featured {
 
 .eemts-btn-primary:active,
 .eemts-btn-outline:active,
+.eemts-btn-green:active,
 .eemts-btn-light-blue:active,
-.eemts-podium-card:active,
-.eemts-mbn-item:active {
+.eemts-ui-btn-danger:active,
+.eemts-ui-btn-danger-outline:active,
+.eemts-pill-action-btn:active,
+.eemts-podium-card:active {
 	transform: scale(0.975) !important;
+}
+
+.eemts-mbn-item:active {
+	transform: scale(0.95) !important;
+	background: rgba(255, 255, 255, 0.16);
+	color: #ffffff;
 }
 
 
@@ -5699,17 +5822,55 @@ html[data-eemts-theme="dark"] .eemts-gov-star-btn.is-featured {
 }
 
 @media (max-width: 767.98px) {
-	.eemts-ev-toolbar-wrap {
-		width: 100%;
-		flex-direction: column !important;
-		align-items: flex-start !important;
-		gap: 8px !important;
+	.eemts-portal-body .eemts-rx-upcoming .eemts-cal-months-bar,
+	.eemts-portal-body .eemts-rx-upcoming .eemts-cal-strip-shell,
+	.eemts-portal-body .eemts-rx-upcoming .eemts-ev-today-btn {
+		display: none !important;
 	}
-	.eemts-ev-primary-controls,
-	.eemts-ev-secondary-controls {
+	.eemts-portal-body .eemts-rx-upcoming .eemts-ev-toolbar-wrap {
 		width: 100%;
+		flex-direction: row !important;
+		flex-wrap: nowrap !important;
+		align-items: center !important;
+		justify-content: space-between !important;
+		gap: 6px !important;
+	}
+	.eemts-portal-body .eemts-rx-upcoming .eemts-ev-primary-controls,
+	.eemts-portal-body .eemts-rx-upcoming .eemts-ev-secondary-controls {
+		width: auto !important;
+		flex: 0 1 auto !important;
+		min-width: 0 !important;
 		justify-content: flex-start !important;
 		gap: 6px !important;
+	}
+	.eemts-portal-body .eemts-rx-upcoming .eemts-ev-toolbar-wrap .eemts-ui-seg-btn {
+		padding-inline: 8px !important;
+		font-size: var(--ee-fs-xs) !important;
+		gap: 4px !important;
+	}
+	.eemts-portal-body .eemts-rx-upcoming .eemts-ev-toolbar-wrap .eemts-ui-btn-group > .eemts-ui-btn {
+		padding-inline: 6px !important;
+	}
+	.eemts-portal-body .eemts-rx-upcoming .eemts-ev-calendar-btn {
+		padding-inline: 8px !important;
+		font-size: var(--ee-fs-xs) !important;
+		white-space: nowrap !important;
+	}
+}
+@media (max-width: 380px) {
+	.eemts-portal-body .eemts-rx-upcoming .eemts-ev-toolbar-wrap,
+	.eemts-portal-body .eemts-rx-upcoming .eemts-ev-primary-controls,
+	.eemts-portal-body .eemts-rx-upcoming .eemts-ev-secondary-controls {
+		gap: 4px !important;
+	}
+	.eemts-portal-body .eemts-rx-upcoming .eemts-ev-toolbar-wrap .eemts-ui-seg-btn {
+		padding-inline: 6px !important;
+	}
+	.eemts-portal-body .eemts-rx-upcoming .eemts-ev-toolbar-wrap .eemts-ui-seg-btn svg {
+		display: none !important;
+	}
+	.eemts-portal-body .eemts-rx-upcoming .eemts-ev-calendar-btn {
+		padding-inline: 6px !important;
 	}
 }
 
@@ -6382,14 +6543,13 @@ html[data-eemts-theme="dark"] .eemts-cal-agenda-row {
 /* =========================================================================
    v6.5.0 UNIVERSAL FOCUS, DARK MODE CONTRAST, TYPOGRAPHY & CUTTING-EDGE UI
    ========================================================================= */
-/* 1. Zero Solid Blue Focus Borders Anywhere in Light or Dark Mode */
+/* 1. Zero Solid Blue Focus Borders Anywhere in Light or Dark Mode (inputs & fields only; never override button borders/shadows) */
 input:focus,
 input:focus-visible,
 select:focus,
 select:focus-visible,
 textarea:focus,
 textarea:focus-visible,
-button:focus-visible,
 .eemts-input:focus,
 .eemts-pill-input:focus,
 .eemts-fp-select:focus,
@@ -6538,15 +6698,13 @@ html[data-eemts-theme="dark"] .eemts-team-cat-card:hover {
 /* =========================================================================
    v6.6.0 ZERO-FOCUS-BORDER SWEEP, DESKTOP/MOBILE FILTER ALIGNMENT & 12px CORNERS
    ========================================================================= */
-/* 1. Absolute Zero Focus Border Change / Ring / Shadow Across All Inputs & Search Fields */
+/* 1. Absolute Zero Focus Border Change / Ring / Shadow Across All Inputs & Search Fields (inputs only; buttons keep their own borders & elevation) */
 input:focus,
 input:focus-visible,
 select:focus,
 select:focus-visible,
 textarea:focus,
 textarea:focus-visible,
-button:focus,
-button:focus-visible,
 .eemts-input:focus,
 .eemts-pill-input:focus,
 .eemts-fp-select:focus,
@@ -6602,9 +6760,7 @@ button:focus-visible,
 }
 
 .eemts-filter-toggle-btn {
-	background: rgba(255, 255, 255, 0.72);
-	backdrop-filter: blur(6px);
-	-webkit-backdrop-filter: blur(6px);
+	background: var(--ee-surface);
 	color: var(--ee-text);
 	border: 1px solid var(--ee-border);
 	border-radius: 12px !important;
@@ -6614,7 +6770,7 @@ button:focus-visible,
 }
 
 html[data-eemts-theme="dark"] .eemts-filter-toggle-btn {
-	background: rgba(15, 23, 42, 0.72) !important;
+	background: #0f172a !important;
 }
 
 /* The filter row scrolls with the page on every device (6.11.1). Filters on the left, Install App + New Record on the right. */
@@ -7122,6 +7278,24 @@ html[data-eemts-theme="dark"] .eemts-airy-table td {
 	border-color: var(--ee-border) !important;
 	box-shadow: 0 0 0 2px var(--ee-muted) !important;
 	outline: none !important;
+}
+
+/* Mouse/touch focus never flashes a focus outline or border shift; keyboard :focus-visible keeps rounded corners intact. */
+.eemts-portal-body button:focus:not(:focus-visible),
+.eemts-portal-body [role="button"]:focus:not(:focus-visible),
+.eemts-portal-body a:focus:not(:focus-visible) {
+	outline: none !important;
+}
+.eemts-portal-body .eemts-mobile-bottom-nav .eemts-mbn-item:focus-visible {
+	outline: none !important;
+	box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9) !important;
+}
+.eemts-portal-body .eemts-notif-item,
+.eemts-portal-body .eemts-cal-grp-btn,
+.eemts-portal-body .eemts-gov-crumb-btn,
+.eemts-portal-body .eemts-cal-more-link,
+.eemts-portal-body .eemts-coach-explore-link {
+	border-radius: 8px;
 }
 
 /* Disabled must look disabled on every control family, not only <Button> (0.65, as .eemts-ui-btn). */

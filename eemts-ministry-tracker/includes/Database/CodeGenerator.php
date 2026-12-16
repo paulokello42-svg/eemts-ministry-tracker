@@ -88,7 +88,7 @@ class CodeGenerator {
 	 *
 	 * @return array{code?: string, seq?: int, error?: string}
 	 */
-	public static function next_code( string $entity_type, int $nation_id, string $prefix ): array {
+	public static function next_code( string $entity_type, int $nation_id, string $prefix, bool $use_transaction = true ): array {
 		global $wpdb;
 
 		$entity_type = strtolower( trim( $entity_type ) );
@@ -115,7 +115,9 @@ class CodeGenerator {
 		$iso3     = self::get_smart_iso_prefix( (string) $nation->name, (string) $nation->iso_code );
 		$code_tag = 'implementation' === $entity_type ? ( 'IMP-' . $prefix ) : $prefix;
 
-		$wpdb->query( 'START TRANSACTION' );
+		if ( $use_transaction ) {
+			$wpdb->query( 'START TRANSACTION' );
+		}
 
 		$seq_row = $wpdb->get_row(
 			$wpdb->prepare(
@@ -149,7 +151,9 @@ class CodeGenerator {
 				[ '%s', '%d', '%d' ]
 			);
 			if ( false === $inserted ) {
-				$wpdb->query( 'ROLLBACK' );
+				if ( $use_transaction ) {
+					$wpdb->query( 'ROLLBACK' );
+				}
 				SystemLogger::error( 'database', 'CodeGenerator failed to initialize sequence lock', [ 'entity_type' => $entity_type, 'nation_id' => $nation_id ] );
 				return [ 'error' => 'Failed to initialize sequence lock.' ];
 			}
@@ -163,7 +167,9 @@ class CodeGenerator {
 				[ '%d' ]
 			);
 			if ( false === $updated ) {
-				$wpdb->query( 'ROLLBACK' );
+				if ( $use_transaction ) {
+					$wpdb->query( 'ROLLBACK' );
+				}
 				SystemLogger::error( 'database', 'CodeGenerator failed to increment locked sequence', [ 'entity_type' => $entity_type, 'nation_id' => $nation_id ] );
 				return [ 'error' => 'Failed to increment locked sequence.' ];
 			}
@@ -183,7 +189,9 @@ class CodeGenerator {
 			);
 		}
 
-		$wpdb->query( 'COMMIT' );
+		if ( $use_transaction ) {
+			$wpdb->query( 'COMMIT' );
+		}
 
 		return [
 			'code' => $code,

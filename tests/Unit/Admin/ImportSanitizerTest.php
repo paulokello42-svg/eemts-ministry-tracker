@@ -55,6 +55,9 @@ final class ImportSanitizerTest extends TestCase {
 			'd.m.Y'                        => [ '31.12.2023', '2023-12-31' ],
 			'F d, Y'                       => [ 'January 09, 2025', '2025-01-09' ],
 			'Y/m/d'                        => [ '2025/06/30', '2025-06-30' ],
+			'2-digit d/m/y'                => [ '15/06/25', '2025-06-15' ],
+			'2-digit US m/d/y'             => [ '02/13/25', '2025-02-13' ],
+			'2-digit j-M-y'                => [ '5-Mar-26', '2026-03-05' ],
 		];
 	}
 
@@ -64,9 +67,11 @@ final class ImportSanitizerTest extends TestCase {
 	}
 
 	public function test_impossible_dates_are_not_rolled_over(): void {
-		// Previously "31/02/2025" silently imported as 2025-03-03.
+		// Previously "31/02/2025" silently imported as 2025-03-03, and 2-digit years became 0025-06-15.
 		$this->assertNull( self::call( 'parse_import_date_php', '31/02/2025' ) );
 		$this->assertSame( '2025-01-01', self::call( 'parse_import_date_php', '31/02/2025', '2025-01-01' ) );
+		$this->assertNull( self::call( 'parse_import_date_php', '0025-06-15' ) );
+		$this->assertNull( self::call( 'parse_import_date_php', '2908-05-01' ) );
 	}
 
 	public function test_empty_and_unparseable_dates_use_fallback(): void {

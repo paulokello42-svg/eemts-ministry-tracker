@@ -32,11 +32,12 @@ export function syncMobileNav(tabId) {
 	}
 
 export function bindMobileNavSheets() {
-		if (window.__eemtsMobileSheetsBound) return;
-		window.__eemtsMobileSheetsBound = true;
-		new MutationObserver(() => syncMobileNav()).observe(document.getElementById('tab-badge-restocks') || document.body, { attributes: true, childList: true, characterData: true, subtree: true });
-		syncMobileNav();
-	}
+	if (window.__eemtsMobileSheetsBound) return;
+	window.__eemtsMobileSheetsBound = true;
+	const badge = document.getElementById('tab-badge-restocks');
+	if (badge) new MutationObserver(() => syncMobileNav()).observe(badge, { attributes: true, childList: true, characterData: true, subtree: true });
+	syncMobileNav();
+}
 
 let activeBootFn: (() => Promise<void>) | null = null;
 
@@ -44,7 +45,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	const runtime = (() => {
 
 	const cfg = window.EEMTS_CONFIG || {};
-	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.11.1');
+	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.11.2');
 	let deferredPwaPrompt = null;
 	if (!window.__eemtsBeforeInstallBound) { window.__eemtsBeforeInstallBound = true; window.addEventListener('beforeinstallprompt', (e) => {
 		e.preventDefault();
@@ -1107,9 +1108,9 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				html: renderSteps(
 					`Install EEMTS as a standalone desktop app in <strong>${info.browserLabel}</strong>:`,
 					[
-						'Click the <strong>Install icon</strong> (monitor with a down-arrow) on the right side of the browser address bar.',
+						'Select the <strong>Install icon</strong> (monitor with a down-arrow) on the right side of the browser address bar.',
 						`Or open the <strong>${info.browserLabel} menu (&vellip;)</strong> &rarr; <strong>${info.isEdge ? 'Apps' : 'Cast, save, and share'}</strong> &rarr; <strong>Install EEMTS</strong>.`,
-						'Click <strong>Install</strong> to open EEMTS in its own desktop window and taskbar icon.',
+						'Select <strong>Install</strong> to open EEMTS in its own desktop window and taskbar icon.',
 					]
 				),
 			};
@@ -1121,9 +1122,9 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				html: renderSteps(
 					'Install EEMTS directly to your Mac Dock using <strong>Safari</strong>:',
 					[
-						'Click <strong>File</strong> in the top macOS menu bar.',
+						'Select <strong>File</strong> in the top macOS menu bar.',
 						'Select <strong>Add to Dock…</strong>.',
-						'Click <strong>Add</strong> to place the EEMTS app icon on your Dock.',
+						'Select <strong>Add</strong> to place the EEMTS app icon on your Dock.',
 					]
 				),
 			};
@@ -1133,11 +1134,11 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		return {
 			needsCopy: true,
 			html: renderSteps(
-				`<strong>${info.browserLabel}</strong> on ${info.deviceLabel} does not support 1-click web app installation. Use <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong> to install EEMTS:`,
+				`<strong>${info.browserLabel}</strong> on ${info.deviceLabel} does not support direct web app installation. Use <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong> to install EEMTS:`,
 				[
-					'Click <strong>Copy EEMTS Portal Link</strong> below.',
+					'Select <strong>Copy EEMTS Portal Link</strong> below.',
 					'Open <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong> and paste the link into the address bar.',
-					'Click the <strong>Install icon</strong> on the right side of the address bar (or click <strong>Install App</strong> on your dashboard).',
+					'Select the <strong>Install icon</strong> on the right side of the address bar (or select <strong>Install App</strong> on your dashboard).',
 				]
 			),
 		};
@@ -1292,7 +1293,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 			if (deferredPwaPrompt) {
 				try {
-					logPwaDiagnostic('INFO', `Install App clicked -> invoking native prompt on ${info.deviceLabel} (${info.browserLabel}) | HTTPS:${isHttps} | SW:${swReady}`);
+					logPwaDiagnostic('INFO', `Install App selected -> invoking native prompt on ${info.deviceLabel} (${info.browserLabel}) | HTTPS:${isHttps} | SW:${swReady}`);
 					deferredPwaPrompt.prompt();
 					const choice = await deferredPwaPrompt.userChoice;
 					logPwaDiagnostic('INFO', `Native install prompt outcome: ${choice?.outcome || 'dismissed'}`);
@@ -1304,7 +1305,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 					logPwaDiagnostic('ERROR', `Native install prompt error: ${err?.message || err}`);
 				}
 			} else {
-				logPwaDiagnostic('CAUTION', `Install App clicked -> native prompt unavailable on ${info.deviceLabel} (${info.browserLabel}) | HTTPS:${isHttps} | SW:${swReady} — showing device install guide`);
+				logPwaDiagnostic('CAUTION', `Install App selected -> native prompt unavailable on ${info.deviceLabel} (${info.browserLabel}) | HTTPS:${isHttps} | SW:${swReady} — showing device install guide`);
 			}
 
 			const guide = buildInstallInstructionsHtml(info);
@@ -2249,9 +2250,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			renderCurrentViews();
 		});
 
-		document.getElementById('tab-btn-analytics')?.addEventListener('eemts:tab-shown', () => {
-			renderCurrentViews();
-		});
+		document.getElementById('tab-btn-analytics')?.addEventListener('eemts:tab-shown', () => { if (!isReactOwnedPane('analytics')) renderCurrentViews(); });
 
 		window.EEMTS_Modals.init({
 			getPrograms: () => state.programs,

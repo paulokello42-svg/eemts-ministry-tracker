@@ -434,6 +434,13 @@ const GLYPHS = {
 			<rect width="7" height="7" x="3" y="14" rx="1" />
 		</>
 	),
+	moreHorizontal: (
+		<>
+			<circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none" />
+			<circle cx="19" cy="12" r="1.25" fill="currentColor" stroke="none" />
+			<circle cx="5" cy="12" r="1.25" fill="currentColor" stroke="none" />
+		</>
+	),
 	globe: (
 		<>
 			<circle cx="12" cy="12" r="10" />

@@ -127,6 +127,32 @@ export function timeBuckets(monthNumbers: number[], now: Date): TimeBuckets {
 	return { mode: 'quarters', start: firstQuarter * 3, span: 3, count: Math.floor(max / 3) - firstQuarter + 1 };
 }
 
+/**
+ * The months the charts accept (6.11.1): from 1960 to the end of two years ahead (the record forms and the
+ * server accept the same years). A mistyped year such as
+ * 2908 would otherwise stretch "All Time" over centuries and squeeze every real bar into one sliver.
+ */
+export function plausibleMonthRange(now: Date): { first: number; last: number } {
+	return { first: 1960 * 12, last: (now.getFullYear() + 2) * 12 + 11 };
+}
+
+/** A single record left out of a time chart because its stored date is outside plausibleMonthRange(). */
+export interface OutOfRangeRecord {
+	code: string;
+	kind: 'workshop' | 'implementation';
+	date: string;
+	field: 'start' | 'grad';
+}
+
+/** Records left out of the charts because their date is outside plausibleMonthRange(). */
+export interface OutOfRangeDates {
+	count: number;
+	/** Up to five record codes, so they can be found and fixed. */
+	codes: string[];
+	/** Detailed entries (up to five) showing the exact field and date value so users can verify or open them directly. */
+	items: OutOfRangeRecord[];
+}
+
 /** Bucket index of a running month number, or -1 when it falls outside the buckets. */
 export function bucketIndex(b: TimeBuckets, n: number): number {
 	if (n < 0) return -1;
@@ -205,6 +231,22 @@ export interface MonthlySeries {
 	peakIdx: number;
 	/** The largest single value in either people series (0 = nothing to draw). */
 	maxMonthVal: number;
+	/** Records whose date is outside plausibleMonthRange() across plotted workshops/implementations (6.11.1). */
+	outOfRange: OutOfRangeDates;
+	/** Out-of-range records that would otherwise be plotted on the Monthly Church Mobilization chart. */
+	churchOutOfRange: OutOfRangeDates;
+}
+
+/** 12-month Jan–Dec stacked series for the main Global Ministry hero chart. */
+export interface HeroMonthlySeries {
+	labels: string[];
+	reached: number[];
+	trained: number[];
+	peakIdx: number;
+	peakTotal: number;
+	maxMonthVal: number;
+	/** Out-of-range records that would otherwise be plotted on the Global Ministry chart. */
+	outOfRange: OutOfRangeDates;
 }
 
 /** One programme (or nation) in the contributors chart. Trained and reached are different units, so they stay separate (6.10.0, audit A3). */
@@ -243,6 +285,7 @@ export interface AnalyticsModel {
 	gradReached: number;
 	health: HealthPanel[];
 	monthly: MonthlySeries;
+	heroMonthly: HeroMonthlySeries;
 	statusCounts: Record<(typeof LIFECYCLE_STATUSES)[number], number>;
 	totalImpl: number;
 	contributors: Contributors;
@@ -361,37 +404,109 @@ export function computeAnalytics(
 	];
 
 	// Monthly series (the trajectory headline and the charts share them), bucketed by period.
-	const wsMonths = completedWs.map((w) => monthNumberOf(w.startDate));
-	const implMonths = implList.map((i) => monthNumberOf(i.distDate || i.startDate));
+	const range = plausibleMonthRange(now);
+	const emptyOut = (): OutOfRangeDates => ({ count: 0, codes: [], items: [] });
+	const outOfRange = emptyOut();
+	const heroOutOfRange = emptyOut();
+	const churchOutOfRange = emptyOut();
+	const recordOut = (bucket: OutOfRangeDates, item: OutOfRangeRecord): void => {
+		bucket.count += 1;
+		if (item.code && bucket.codes.length < 5) {
+			bucket.codes.push(item.code);
+			bucket.items.push(item);
+		}
+	};
+	const pickImplDate = (i: Row): { raw: string; field: 'grad' | 'start'; monthNum: number } => {
+		const distRaw = str(i.distDate).trim();
+		const distMonth = monthNumberOf(distRaw);
+		if (distMonth >= 0) return { raw: distRaw.slice(0, 10), field: 'grad', monthNum: distMonth };
+		const startRaw = str(i.startDate).trim();
+		return { raw: startRaw.slice(0, 10), field: 'start', monthNum: monthNumberOf(startRaw) };
+	};
+	const checkDate = (
+		n: number,
+		item: OutOfRangeRecord,
+		includeGeneral: boolean,
+		includeHero: boolean,
+		includeChurch: boolean,
+	): number => {
+		if (n < 0 || (n >= range.first && n <= range.last)) return n;
+		if (includeGeneral) recordOut(outOfRange, item);
+		if (includeHero) recordOut(heroOutOfRange, item);
+		if (includeChurch) recordOut(churchOutOfRange, item);
+		return -1;
+	};
+	const wsMonths = completedWs.map((w) => {
+		const raw = str(w.startDate).trim().slice(0, 10);
+		return checkDate(
+			monthNumberOf(raw),
+			{ code: str(w.code), kind: 'workshop', date: raw, field: 'start' },
+			true,
+			num(w.participants) > 0,
+			num(w.churches) > 0,
+		);
+	});
+	const implMonths = implList.map((i) => {
+		const picked = pickImplDate(i);
+		const isNotHalted = i.status !== 'Halted';
+		const contributesHero = reachedBy(i) > 0;
+		return checkDate(
+			picked.monthNum,
+			{ code: str(i.code), kind: 'implementation', date: picked.raw, field: picked.field },
+			isNotHalted,
+			contributesHero,
+			isNotHalted,
+		);
+	});
 	const buckets = timeBuckets([...wsMonths, ...implMonths], now);
 	const trained = Array<number>(buckets.count).fill(0);
 	const churchesTrainedM = Array<number>(buckets.count).fill(0);
 	const reached = Array<number>(buckets.count).fill(0);
 	const churchesLaunching = Array<number>(buckets.count).fill(0);
+	const heroTrained = Array<number>(12).fill(0);
+	const heroReached = Array<number>(12).fill(0);
 	completedWs.forEach((w, idx) => {
-		const b = bucketIndex(buckets, wsMonths[idx]!);
+		const mNum = wsMonths[idx]!;
+		const b = bucketIndex(buckets, mNum);
+		const count = num(w.participants);
 		if (b >= 0) {
-			trained[b]! += num(w.participants);
+			trained[b]! += count;
 			churchesTrainedM[b]! += num(w.churches);
 		}
+		if (mNum >= 0) heroTrained[mNum % 12]! += count;
 	});
 	implList.forEach((i, idx) => {
-		const b = bucketIndex(buckets, implMonths[idx]!);
+		const mNum = implMonths[idx]!;
+		const b = bucketIndex(buckets, mNum);
+		const reach = reachedBy(i);
 		if (b >= 0) {
-			reached[b]! += reachedBy(i);
+			reached[b]! += reach;
 			if (i.status !== 'Halted') churchesLaunching[b]! += 1;
 		}
+		if (mNum >= 0) heroReached[mNum % 12]! += reach;
 	});
 	const bucketLabels = Array.from({ length: buckets.count }, (_, i) => bucketLabel(buckets, i, locale));
 	const maxMonthVal = Math.max(0, ...trained, ...reached);
-	// Trained and reached are different units and are never added (6.10.0, audit A3): the peak is the
-	// bucket with the most people trained, with people reached breaking ties (and deciding when nobody was trained).
+	// Trained and reached are different units for time-bucketed charts; hero monthly calendar stacks them Jan-Dec.
 	let bestIdx = 0;
 	trained.forEach((v, idx) => {
 		if (v > trained[bestIdx]! || (v === trained[bestIdx]! && reached[idx]! > reached[bestIdx]!)) bestIdx = idx;
 	});
 	const peakIdx = maxMonthVal > 0 ? bestIdx : bucketIndex(buckets, monthNumber({ year: now.getFullYear(), month: now.getMonth() }));
-	const peakMonthIdx = maxMonthVal > 0 ? peakIdx : -1;
+
+	const heroBucketSpec: TimeBuckets = { mode: 'months', start: now.getFullYear() * 12, span: 1, count: 12 };
+	const heroLabels = Array.from({ length: 12 }, (_, i) => bucketLabel(heroBucketSpec, i, locale));
+	let heroBestIdx = 0;
+	let heroMaxVal = 0;
+	for (let i = 0; i < 12; i += 1) {
+		const total = heroReached[i]! + heroTrained[i]!;
+		if (total > heroMaxVal || (total === heroMaxVal && total > 0 && heroTrained[i]! > heroTrained[heroBestIdx]!)) {
+			heroMaxVal = total;
+			heroBestIdx = i;
+		}
+	}
+	const heroPeakIdx = heroMaxVal > 0 ? heroBestIdx : now.getMonth();
+	const heroPeakMonthIdx = heroMaxVal > 0 ? heroPeakIdx : -1;
 
 	const gradShare = reachedCount > 0 ? Math.round((gradReached / reachedCount) * 100) : 0;
 
@@ -552,8 +667,8 @@ export function computeAnalytics(
 
 	return {
 		kpis,
-		peakMonth: peakMonthIdx >= 0 ? bucketLabels[peakMonthIdx]! : '—',
-		peakText: maxMonthVal > 0 ? `${trained[peakIdx]!.toLocaleString()} ${translate('trained')} · ${reached[peakIdx]!.toLocaleString()} ${translate('reached')}` : translate('No monthly peak yet'),
+		peakMonth: heroPeakMonthIdx >= 0 ? heroLabels[heroPeakMonthIdx]! : '—',
+		peakText: heroMaxVal > 0 ? `${heroMaxVal.toLocaleString()} ${translate('peak impact')}` : translate('No monthly peak yet'),
 		wsCompRate,
 		secondaryText: reachedCount > 0 ? `${gradShare}% graduated` : `${ongoingImpl.length} ongoing`,
 		story: {
@@ -570,7 +685,8 @@ export function computeAnalytics(
 		ongoingReached,
 		gradReached,
 		health,
-		monthly: { buckets, labels: bucketLabels, trained, churchesTrained: churchesTrainedM, reached, churchesLaunching, peakIdx, maxMonthVal },
+		monthly: { buckets, labels: bucketLabels, trained, churchesTrained: churchesTrainedM, reached, churchesLaunching, peakIdx, maxMonthVal, outOfRange, churchOutOfRange },
+		heroMonthly: { labels: heroLabels, reached: heroReached, trained: heroTrained, peakIdx: heroPeakIdx, peakTotal: heroMaxVal, maxMonthVal: heroMaxVal, outOfRange: heroOutOfRange },
 		statusCounts,
 		totalImpl: implList.length,
 		contributors: { groupByProgram, entries },

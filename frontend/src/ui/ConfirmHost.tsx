@@ -42,14 +42,15 @@ export function ConfirmHost() {
 				});
 			},
 		};
+		const pending = queue.current;
 		return () => {
 			delete window.EEMTS_ReactConfirm;
 			if (activeRef.current) {
 				activeRef.current.resolve(false);
 				activeRef.current = null;
 			}
-			while (queue.current.length) {
-				queue.current.shift()!.resolve(false);
+			while (pending.length) {
+				pending.shift()!.resolve(false);
 			}
 		};
 	}, []);

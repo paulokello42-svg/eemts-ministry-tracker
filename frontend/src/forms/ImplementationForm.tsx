@@ -26,7 +26,7 @@ import {
 } from './implementation/model';
 import { defaultStoryPicks, storyArchetype, StoryFields } from './story/StoryFields';
 import { emptyStory, encodeStoryMedia, storyBundle, storyDirty, validateStory, type StoryDraft, type StoryErrors } from './story/model';
-import { findProgram, nationZones, type FormProgram } from './workshop/model';
+import { MIN_RECORD_DATE, findProgram, maxRecordDate, nationZones, type FormProgram } from './workshop/model';
 
 export interface ImplementationRequest {
 	row: Record<string, unknown> | null;
@@ -357,8 +357,8 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 								<LanguageOptions selected={values.language} />
 							</select>,
 						)}
-						{field('startDate', 'Start Date *', 'tw-col-span-12 md:tw-col-span-3', <input type="date" {...ctl('startDate')} />)}
-						{field('distDate', 'Graduation Date *', 'tw-col-span-12 md:tw-col-span-3', <input type="date" {...ctl('distDate')} />)}
+						{field('startDate', 'Start Date *', 'tw-col-span-12 md:tw-col-span-3', <input type="date" {...ctl('startDate')} min={MIN_RECORD_DATE} max={maxRecordDate()} />)}
+						{field('distDate', 'Graduation Date *', 'tw-col-span-12 md:tw-col-span-3', <input type="date" {...ctl('distDate')} min={MIN_RECORD_DATE} max={maxRecordDate()} />)}
 						<h3 className="tw-col-span-12 eemts-rx-form-section">Numbers</h3>
 						{numberField('targetChildren', `${labels.target} *`)}
 						{numberField('actualEnrolled', labels.enrolled)}

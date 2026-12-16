@@ -133,6 +133,28 @@ const REQUIRED: Array<[WorkshopField, string]> = [
 
 const NON_NEGATIVE: WorkshopField[] = ['churches', 'participants', 'tbUsed', 'abUsed', 'abImpl', 'traineePaidBooks'];
 
+/**
+ * A filled-in record date must be a real date with a year from 1960 to two years ahead (6.11.1), the
+ * same rule as RestRoutes::invalid_date_param(). A typo such as 2908 used to stretch the dashboard charts.
+ */
+export function dateYearError(value: string, now: Date = new Date()): string | undefined {
+	const raw = value.trim();
+	if (!raw) return undefined;
+	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+	if (!m) return 'Enter a valid date.';
+	const max = now.getFullYear() + 2;
+	const year = Number(m[1]);
+	if (year < 1960 || year > max) return `Check the year: use a year from 1960 to ${max}.`;
+	return undefined;
+}
+
+/** The latest date the record forms accept (31 December, two years ahead); for the date inputs' max. */
+export function maxRecordDate(now: Date = new Date()): string {
+	return `${now.getFullYear() + 2}-12-31`;
+}
+
+export const MIN_RECORD_DATE = '1960-01-01';
+
 export function validateWorkshop(v: WorkshopValues): WorkshopErrors {
 	const errors: WorkshopErrors = {};
 	for (const [field, msg] of REQUIRED) {
@@ -141,6 +163,10 @@ export function validateWorkshop(v: WorkshopValues): WorkshopErrors {
 	for (const field of NON_NEGATIVE) {
 		const raw = v[field].trim();
 		if (raw && !(Number(raw) >= 0 && Number.isFinite(Number(raw)))) errors[field] = 'Enter 0 or more.';
+	}
+	for (const field of ['startDate', 'endDate'] as const) {
+		const bad = errors[field] ? undefined : dateYearError(v[field]);
+		if (bad) errors[field] = bad;
 	}
 	if (!errors.startDate && !errors.endDate && v.endDate < v.startDate) errors.endDate = 'End date cannot be earlier than the start date.';
 	if (v.status === 'Cancelled' && !v.cancelReason.trim()) errors.cancelReason = 'Please provide a cancellation reason.';

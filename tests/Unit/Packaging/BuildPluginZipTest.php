@@ -50,6 +50,7 @@ final class BuildPluginZipTest extends TestCase {
 			[ 'tsconfig.json' ],
 			[ 'assets/icons/desktop.ini' ],
 			[ 'assets/icons/Thumbs.db' ],
+			[ 'CLAUDE.md' ],
 		];
 	}
 
@@ -66,7 +67,6 @@ final class BuildPluginZipTest extends TestCase {
 			[ 'assets/css/eemts-portal.min.css' ],
 			[ 'assets/icons/icon-192.png' ],
 			[ 'templates/portal-shell.php' ],
-			[ 'CLAUDE.md' ],
 			[ 'README.txt' ],
 			[ 'docs/ADMIN-GUIDE.md' ],
 			[ 'assets/react/eemts-react.min.js' ],

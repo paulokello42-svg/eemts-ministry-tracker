@@ -745,7 +745,7 @@ class RestRoutes {
 		register_rest_route( $ns, '/admin/system-logs', [
 			'methods'             => 'GET',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_get_system_logs' ], $req ); },
-			'permission_callback' => [ __CLASS__, 'require_user_manager' ],
+			'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
 		] );
 
 		register_rest_route( $ns, '/admin/audit-logs', [
@@ -1415,6 +1415,25 @@ class RestRoutes {
 			return null;
 		}
 		return new \WP_REST_Response( [ 'error' => 'Enter a valid email address.', 'field' => $param ], 400 );
+	}
+
+	/**
+	 * A record date that is filled in must be a real YYYY-MM-DD date with a year from 1960 to two years
+	 * ahead (6.11.1). A mistyped year such as 2908 used to be saved and stretched every dashboard chart.
+	 */
+	private static function invalid_date_param( \WP_REST_Request $request, string $param ): ?\WP_REST_Response {
+		$raw = trim( (string) $request->get_param( $param ) );
+		if ( '' === $raw ) {
+			return null;
+		}
+		$max = (int) gmdate( 'Y' ) + 2;
+		if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $raw, $m ) || ! checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Enter a valid date.', 'field' => $param ], 400 );
+		}
+		if ( (int) $m[1] < 1960 || (int) $m[1] > $max ) {
+			return new \WP_REST_Response( [ 'error' => "Check the year: use a year from 1960 to {$max}.", 'field' => $param ], 400 );
+		}
+		return null;
 	}
 
 	public static function handle_save_zone( \WP_REST_Request $request ): \WP_REST_Response {
@@ -2287,15 +2306,20 @@ class RestRoutes {
 				return new \WP_REST_Response( [ 'error' => 'Invalid action for local book addition.' ], 400 );
 			}
 
-			$wpdb->update(
-				$r_table,
-				[
-					'status'         => $action,
-					'tracking_info'  => $tracking,
-					'approver_email' => $ctx['email'],
-				],
-				[ 'id' => (int) $req->id ]
+			// Atomic status transition prevents concurrent double-crediting of inventory.
+			$book_updated = (int) $wpdb->query(
+				$wpdb->prepare(
+					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal plugin table name.
+					"UPDATE {$r_table} SET status = %s, tracking_info = %s, approver_email = %s WHERE id = %d AND status NOT IN ('Completed', 'Denied')",
+					$action,
+					$tracking,
+					$ctx['email'],
+					(int) $req->id
+				)
 			);
+			if ( 1 !== $book_updated ) {
+				return new \WP_REST_Response( [ 'error' => 'This request is already finalized and cannot be credited twice.' ], 409 );
+			}
 
 			if ( 'Completed' === $action ) {
 				self::credit_inventory_qty( (int) $req->nation_id, (int) $req->program_id, (string) $req->language, (string) $req->material_type, (int) $req->quantity );
@@ -2375,15 +2399,20 @@ class RestRoutes {
 			$compiled_guidance = implode( ' | ', $parts );
 		}
 
-		$wpdb->update(
-			$r_table,
-			[
-				'status'         => $action,
-				'tracking_info'  => $compiled_guidance,
-				'approver_email' => $ctx['email'],
-			],
-			[ 'id' => (int) $req->id ]
+		// Atomic status transition prevents concurrent double-crediting of inventory.
+		$hfk_updated = (int) $wpdb->query(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal plugin table name.
+				"UPDATE {$r_table} SET status = %s, tracking_info = %s, approver_email = %s WHERE id = %d AND status NOT IN ('Completed', 'Denied')",
+				$action,
+				$compiled_guidance,
+				$ctx['email'],
+				(int) $req->id
+			)
 		);
+		if ( 1 !== $hfk_updated ) {
+			return new \WP_REST_Response( [ 'error' => 'This request is already finalized and cannot be credited twice.' ], 409 );
+		}
 
 		if ( 'Completed' === $action ) {
 			self::credit_inventory_qty( (int) $req->nation_id, (int) $req->program_id, (string) $req->language, (string) $req->material_type, (int) $req->quantity );
@@ -2631,6 +2660,12 @@ class RestRoutes {
 		$status       = sanitize_text_field( (string) ( $request->get_param( 'status' ) ?: 'Scheduled' ) );
 		$start_date   = sanitize_text_field( (string) $request->get_param( 'startDate' ) ) ?: null;
 		$end_date     = sanitize_text_field( (string) $request->get_param( 'endDate' ) ) ?: null;
+		foreach ( [ 'startDate', 'endDate' ] as $date_param ) {
+			$bad_date = self::invalid_date_param( $request, $date_param );
+			if ( null !== $bad_date ) {
+				return $bad_date;
+			}
+		}
 
 		if ( $start_date && $end_date && $end_date < $start_date ) {
 			return new \WP_REST_Response( [ 'error' => 'End Date cannot be earlier than Start Date.' ], 400 );
@@ -2840,6 +2875,12 @@ class RestRoutes {
 		$continuing = sanitize_text_field( (string) $request->get_param( 'continuing' ) );
 		$start_date = sanitize_text_field( (string) $request->get_param( 'startDate' ) ) ?: null;
 		$grad_date  = sanitize_text_field( (string) $request->get_param( 'distDate' ) ) ?: null;
+		foreach ( [ 'startDate', 'distDate' ] as $date_param ) {
+			$bad_date = self::invalid_date_param( $request, $date_param );
+			if ( null !== $bad_date ) {
+				return $bad_date;
+			}
+		}
 
 		if ( $start_date && $grad_date && $grad_date < $start_date ) {
 			return new \WP_REST_Response( [ 'error' => 'Graduation Date cannot be earlier than Start Date.' ], 400 );
@@ -3019,6 +3060,10 @@ class RestRoutes {
 						'code'                  => $created_next_code,
 						'program_id'            => (int) $prog_row->id,
 						'nation_id'             => (int) $nation_row->id,
+						'zone_id'               => (int) $row_data['zone_id'],
+						'church_id'             => (int) $row_data['church_id'],
+						'source_workshop_code'  => (string) $row_data['source_workshop_code'],
+						'curriculum_level_id'   => (int) $row_data['curriculum_level_id'],
 						'church'                => $row_data['church'],
 						'location'              => $row_data['location'],
 						'coord_name'            => $row_data['coord_name'],
@@ -3144,7 +3189,7 @@ class RestRoutes {
 		}
 
 		$meta       = json_decode( (string) ( $row['custom_data_json'] ?? '{}' ), true ) ?: [];
-		$owner_mail = strtolower( trim( (string) ( $meta['created_by_email'] ?? '' ) ) );
+		$owner_mail = strtolower( trim( (string) ( $row['created_by_email'] ?? ( $meta['created_by_email'] ?? '' ) ) ) );
 		$my_mail    = strtolower( trim( (string) ( $ctx['email'] ?? '' ) ) );
 		$is_leader  = $is_admin || ! empty( $ctx['isContinentalCommsOrAdmin'] ) || in_array( $nation_name, (array) ( $ctx['ndNations'] ?? [] ), true );
 		if ( ! $is_leader && $owner_mail !== '' && $owner_mail !== $my_mail ) {
@@ -3209,7 +3254,56 @@ class RestRoutes {
 			return new \WP_REST_Response( [ 'error' => 'Governance Rule: You cannot approve your own deletion request. Your National Director or Continental Administrator must approve it.' ], 403 );
 		}
 
-		$wpdb->delete( $table, [ 'id' => (int) $row->id ], [ '%d' ] );
+		// Transactional cascade delete: remove stories, media rows/files, story comments, and multiplication nodes.
+		$t_stories     = $wpdb->prefix . 'eemts_stories';
+		$t_media       = $wpdb->prefix . 'eemts_story_media';
+		$t_mult        = $wpdb->prefix . 'eemts_multiplication_nodes';
+		$story_ids     = array_values(
+			array_filter(
+				array_map(
+					'intval',
+					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal plugin table name.
+					(array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$t_stories} WHERE record_type = %s AND record_code = %s", $type, $code ) )
+				),
+				static fn ( int $sid ): bool => $sid > 0
+			)
+		);
+		$media_paths   = [];
+		if ( ! empty( $story_ids ) ) {
+			$ph          = implode( ',', array_fill( 0, count( $story_ids ), '%d' ) );
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $ph is one %d per id.
+			$media_paths = (array) $wpdb->get_col( $wpdb->prepare( "SELECT local_path FROM {$t_media} WHERE story_id IN ({$ph}) AND local_path <> ''", ...$story_ids ) );
+		}
+
+		$wpdb->query( 'START TRANSACTION' );
+		try {
+			if ( ! empty( $story_ids ) ) {
+				StoryComments::delete_for_stories( $story_ids );
+				$ph = implode( ',', array_fill( 0, count( $story_ids ), '%d' ) );
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $ph is one %d per id.
+				$wpdb->query( $wpdb->prepare( "DELETE FROM {$t_media} WHERE story_id IN ({$ph})", ...$story_ids ) );
+				$wpdb->delete( $t_stories, [ 'record_type' => $type, 'record_code' => $code ], [ '%s', '%s' ] );
+			}
+			$wpdb->delete( $t_mult, [ 'record_type' => $type, 'record_code' => $code ], [ '%s', '%s' ] );
+			$wpdb->delete( $table, [ 'id' => (int) $row->id ], [ '%d' ] );
+			$wpdb->query( 'COMMIT' );
+		} catch ( \Throwable $del_err ) {
+			$wpdb->query( 'ROLLBACK' );
+			throw $del_err;
+		}
+
+		// Clean up local media files strictly inside the protected story media root after commit.
+		$media_root = wp_normalize_path( (string) realpath( LocalMediaStore::media_root() ) );
+		if ( '' !== $media_root ) {
+			$media_root = trailingslashit( $media_root );
+			foreach ( $media_paths as $mpath ) {
+				$real_m = wp_normalize_path( (string) realpath( (string) $mpath ) );
+				if ( '' !== $real_m && 0 === strpos( $real_m, $media_root ) && is_file( $real_m ) ) {
+					@unlink( $real_m );
+				}
+			}
+		}
+
 		RbacGuard::log_audit( $ctx['email'], $ctx['name'], $ctx['role'], 'DELETE_' . strtoupper( $type ), "Deleted {$type} row {$code} ({$nation_name})." );
 		if ( '' !== $req_by && is_email( $req_by ) && $req_by !== strtolower( (string) $ctx['email'] ) ) {
 			$tpl_del = EmailTemplate::build_record_deletion_email( $type, $code, (string) ( $row->place ?? '' ), $nation_name, (string) $ctx['name'], 'Approved & Deleted', '', PwaHandler::get_portal_url() );
@@ -6675,7 +6769,11 @@ class RestRoutes {
 	 */
 	public static function dispatch_outbound_webhook( string $event_name, array $payload ): void {
 		$hook_url = trim( (string) get_option( 'eemts_outbound_webhook_url', '' ) );
-		if ( '' === $hook_url || ! filter_var( $hook_url, FILTER_VALIDATE_URL ) ) {
+		$scheme   = strtolower( (string) parse_url( $hook_url, PHP_URL_SCHEME ) );
+		if ( '' === $hook_url || ! in_array( $scheme, [ 'http', 'https' ], true ) || ! filter_var( $hook_url, FILTER_VALIDATE_URL ) ) {
+			return;
+		}
+		if ( function_exists( 'wp_http_validate_url' ) && false === wp_http_validate_url( $hook_url ) ) {
 			return;
 		}
 		$secret = class_exists( '\EEMTS\Security\Crypto' )
@@ -6687,8 +6785,9 @@ class RestRoutes {
 			'version'   => defined( 'EEMTS_VERSION' ) ? EEMTS_VERSION : '6.5.0',
 			'data'      => $payload,
 		] );
-		$sig = '' !== $secret ? hash_hmac( 'sha256', $body, $secret ) : '';
-		wp_remote_post( $hook_url, [
+		$sig      = '' !== $secret ? hash_hmac( 'sha256', $body, $secret ) : '';
+		$post_fn  = function_exists( 'wp_safe_remote_post' ) ? 'wp_safe_remote_post' : 'wp_remote_post';
+		$post_fn( $hook_url, [
 			'headers'  => [
 				'Content-Type'      => 'application/json',
 				'X-EEMTS-Event'     => $event_name,

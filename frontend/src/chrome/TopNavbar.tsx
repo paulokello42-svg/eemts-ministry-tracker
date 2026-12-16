@@ -72,33 +72,35 @@ const WorldClockControl = memo(function WorldClockControl({ isOpen, onToggle }: 
 
 	useEffect(() => {
 		let id: number | null = null;
-		const start = () => {
-			if (id !== null) return;
-			id = window.setInterval(() => {
-				if (!document.hidden) setNow(new Date());
-			}, 1000);
-		};
+		const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 768px)') : null;
+		const shouldTick = () => !document.hidden && (isOpen || !mq || mq.matches);
 		const stop = () => {
 			if (id !== null) {
 				window.clearInterval(id);
 				id = null;
 			}
 		};
-		const onVis = () => {
-			if (document.hidden) {
-				stop();
+		const syncTimer = () => {
+			if (shouldTick()) {
+				if (id === null) {
+					setNow(new Date());
+					id = window.setInterval(() => {
+						if (shouldTick()) setNow(new Date());
+					}, 1000);
+				}
 			} else {
-				setNow(new Date());
-				start();
+				stop();
 			}
 		};
-		if (!document.hidden) start();
-		document.addEventListener('visibilitychange', onVis);
+		syncTimer();
+		document.addEventListener('visibilitychange', syncTimer);
+		mq?.addEventListener?.('change', syncTimer);
 		return () => {
 			stop();
-			document.removeEventListener('visibilitychange', onVis);
+			document.removeEventListener('visibilitychange', syncTimer);
+			mq?.removeEventListener?.('change', syncTimer);
 		};
-	}, []);
+	}, [isOpen]);
 
 	const offMin = -now.getTimezoneOffset();
 	const sign = offMin >= 0 ? '+' : '-';
@@ -235,6 +237,7 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 		}
 	}, [activeTab]);
 
+	const notifFetchedCtxRef = useRef<unknown>(null);
 	const fetchNotifs = useCallback(async () => {
 		if (!state.context) return;
 		setNotifLoading(true);
@@ -249,10 +252,14 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 	}, [state.context]);
 
 	useEffect(() => {
-		if (state.context) {
-			void fetchNotifs();
+		if (!state.context) {
+			notifFetchedCtxRef.current = null;
+			return;
 		}
-	}, [state.context, state.hasLoadedData, fetchNotifs]);
+		if (notifFetchedCtxRef.current === state.context) return;
+		notifFetchedCtxRef.current = state.context;
+		void fetchNotifs();
+	}, [state.context, fetchNotifs]);
 
 	useEffect(() => {
 		const getAll = window.EEMTS_Offline?.getAll as (() => Promise<unknown[]>) | undefined;
@@ -267,7 +274,11 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 	const fullName = String(ctx.name || 'Leader');
 	const firstName = fullName.trim().split(/\s+/)[0] || 'Leader';
 	const roleLabel = String(ctx.role || 'Role');
-	const avatarUrl = String(ctx.avatarUrl || '');
+	// 6.11.1: the photo lives on the profile (context.profile at sign-in, state.profile after a save);
+	// the sign-in context itself has no avatarUrl, so reading only that showed initials after every reload.
+	const ctxProfile = (ctx.profile ?? null) as { avatarUrl?: unknown } | null;
+	const avatarUrl = String(state.profile?.avatarUrl || ctx.avatarUrl || ctxProfile?.avatarUrl || '');
+	const [brokenAvatar, setBrokenAvatar] = useState('');
 	const initials = useMemo(() => {
 		const parts = fullName.trim().split(/\s+/);
 		return ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase() || 'EE';
@@ -284,7 +295,7 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 		[notifs, dismissedIds],
 	);
 
-	const locales = useMemo(() => readLocalesFromSelect(), [openMenu, locale]);
+	const locales = openMenu === 'lang' ? readLocalesFromSelect() : [];
 	const shortLang = locale.split('-')[0]?.toUpperCase() || 'EN';
 	const portalTitle = window.EEMTS_CONFIG?.portalTitle || 'EEMTS';
 
@@ -451,7 +462,7 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 				<button
 					type="button"
 					className={`eemts-icon-circle-btn${lowData ? ' is-active' : ''}`}
-					title={lowData ? 'Low-Data Mode Active (Click to disable)' : 'Enable Low-Data Mode (Save mobile bandwidth)'}
+					title={lowData ? 'Low-Data Mode Active (Select to turn off)' : 'Enable Low-Data Mode (Save mobile data)'}
 					aria-label="Toggle Low-Data Mode"
 					aria-pressed={lowData}
 					onClick={handleToggleLowData}
@@ -619,8 +630,8 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 				{/* User Avatar Dropdown Pill */}
 				<div className="eemts-ui-menu-anchor">
 					<button {...userMenu.triggerProps} type="button" className="eemts-avatar-pill eemts-ui-caret" aria-label={`${tr('Account menu')}: ${fullName}`}>
-						{avatarUrl ? (
-							<img src={avatarUrl} alt="Profile" className="eemts-avatar-photo" loading="lazy" decoding="async" />
+						{avatarUrl && brokenAvatar !== avatarUrl ? (
+							<img src={avatarUrl} alt="" className="eemts-avatar-photo" decoding="async" onError={() => setBrokenAvatar(avatarUrl)} />
 						) : (
 							<span className="eemts-avatar-initials">{initials}</span>
 						)}

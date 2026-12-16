@@ -59,6 +59,11 @@ describe('UpcomingEventsStrip (React Dashboard Hero Calendar Strip)', () => {
 		expect(screen.getByText('Grace Chapel')).toBeTruthy();
 		expect(screen.queryByText('Cancelled Workshop')).toBeNull();
 		expect(screen.queryByText('Halted Chapel')).toBeNull();
+		// Mobile-hidden calendar controls & single-row toolbar hooks stay wired cleanly
+		expect(document.querySelector('.eemts-rx-upcoming .eemts-cal-months-bar')).not.toBeNull();
+		expect(document.querySelector('.eemts-rx-upcoming .eemts-cal-strip-shell')).not.toBeNull();
+		expect(document.querySelector('.eemts-rx-upcoming .eemts-ev-today-btn')).not.toBeNull();
+		expect(document.querySelector('.eemts-rx-upcoming .eemts-ev-calendar-btn')).not.toBeNull();
 
 		// Switch to List mode
 		fireEvent.click(screen.getByRole('button', { name: /List/ }));

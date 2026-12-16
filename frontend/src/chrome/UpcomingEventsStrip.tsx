@@ -344,7 +344,7 @@ export function UpcomingEventsStrip() {
 
 				<div className="tw-flex tw-items-center tw-gap-2 tw-flex-wrap eemts-ev-toolbar-wrap">
 					<div className="tw-flex tw-items-center tw-gap-2 eemts-ev-primary-controls">
-						<Button size="sm" variant="light-blue" title="Jump to Today / Current Events" onClick={handleResetToday}>
+						<Button size="sm" variant="light-blue" className="eemts-ev-today-btn" title="Jump to Today / Current Events" onClick={handleResetToday}>
 							Today
 						</Button>
 						<Segmented
@@ -373,6 +373,7 @@ export function UpcomingEventsStrip() {
 						<Button
 							size="sm"
 							variant="outline"
+							className="eemts-ev-calendar-btn"
 							onClick={() => showPortalTabByPaneId('calendar')}
 						>
 							<span>{tr('Calendar')}</span>

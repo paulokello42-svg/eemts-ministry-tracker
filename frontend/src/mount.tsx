@@ -2,6 +2,7 @@ import { Component, StrictMode, Suspense, useEffect, useState, type ComponentTyp
 import { createRoot, type Root } from 'react-dom/client';
 import { SCREEN_IDS, type ScreenId } from './screens';
 import { maybeAutoRecover, RecoveryPanel } from './ui/Recovery';
+import { PaneActiveContext } from './useLegacyState';
 
 /** Class added to a tab pane that React owns; CSS hides the pane's legacy children. */
 export const OWNED_CLASS = 'eemts-react-owned';
@@ -46,28 +47,26 @@ function isDeferredTabPane(pane: HTMLElement): boolean {
 /**
  * Defers mounting inactive `.eemts-tab-pane` React screens until the user first opens that tab,
  * cutting initial boot mount/subscription work by ~65% while keeping active tabs and unit-test
- * fixture panes (which omit `.eemts-tab-pane`) mounted immediately.
+ * fixture panes (which omit `.eemts-tab-pane`) mounted immediately. Also tracks active visibility
+ * via PaneActiveContext so hidden visited tabs pause background re-renders until re-opened.
  */
 function LazyPaneGate({ pane, children }: { pane: HTMLElement; children: ReactNode }) {
 	const [opened, setOpened] = useState(() => !isDeferredTabPane(pane));
+	const [active, setActive] = useState(() => !isDeferredTabPane(pane));
 
 	useEffect(() => {
-		if (opened) return;
-		if (!isDeferredTabPane(pane)) {
-			setOpened(true);
-			return;
-		}
-		const obs = new MutationObserver(() => {
-			if (!isDeferredTabPane(pane)) {
-				setOpened(true);
-				obs.disconnect();
-			}
-		});
+		const sync = () => {
+			const isNowActive = !isDeferredTabPane(pane);
+			setActive(isNowActive);
+			if (isNowActive) setOpened(true);
+		};
+		sync();
+		const obs = new MutationObserver(sync);
 		obs.observe(pane, { attributes: true, attributeFilter: ['class', 'data-eemts-pane-open'] });
 		return () => obs.disconnect();
-	}, [pane, opened]);
+	}, [pane]);
 
-	return opened ? <>{children}</> : null;
+	return opened ? <PaneActiveContext.Provider value={active}>{children}</PaneActiveContext.Provider> : null;
 }
 
 function ScreenSuspenseFallback() {

@@ -82,19 +82,37 @@ const tooltip = (t: ChartTheme): Config => ({
 });
 
 /**
- * Hero grouped bars: people trained and people reached per period bucket, side by side. They are
- * different units, so they are never stacked into one total (6.10.0, audit A3). Each series keeps one
- * colour, so the legend always matches the bars.
+ * Hero stacked bars (Jan–Dec): reached (bottom) and trained (top) per calendar month, with the
+ * peak activity month highlighted in brand colours and all other months in soft blue tints.
  */
 export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, trainedLabel: string, t: ChartTheme): Config {
-	const { labels } = m.monthly;
+	const { labels, peakIdx, reached, trained } = m.heroMonthly;
+	const peakReached = t.palette.reached;
+	const restReached = t.palette.heroReachedRest;
+	const peakTrained = t.palette.trained;
+	const restTrained = t.palette.heroTrainedRest;
+	const legendSwatches = [restReached, restTrained];
 	return {
 		type: 'bar',
 		data: {
 			labels: [...labels],
 			datasets: [
-				{ label: trainedLabel, data: [...m.monthly.trained], backgroundColor: t.palette.trained, borderRadius: 8, borderSkipped: false, maxBarThickness: 22 },
-				{ label: reachedLabel, data: [...m.monthly.reached], backgroundColor: t.palette.reached, borderRadius: 8, borderSkipped: false, maxBarThickness: 22 },
+				{
+					label: reachedLabel,
+					data: [...reached],
+					backgroundColor: labels.map((_, i) => (i === peakIdx ? peakReached : restReached)),
+					borderRadius: 10,
+					borderSkipped: false,
+					maxBarThickness: 38,
+				},
+				{
+					label: trainedLabel,
+					data: [...trained],
+					backgroundColor: labels.map((_, i) => (i === peakIdx ? peakTrained : restTrained)),
+					borderRadius: 10,
+					borderSkipped: false,
+					maxBarThickness: 38,
+				},
 			],
 		},
 		options: {
@@ -102,12 +120,34 @@ export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, traine
 			maintainAspectRatio: false,
 			interaction: { mode: 'index', intersect: false },
 			plugins: {
-				legend: { position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8, font: legendFont } },
+				legend: {
+					position: 'top',
+					align: 'end',
+					labels: {
+						usePointStyle: true,
+						boxWidth: 8,
+						font: legendFont,
+						generateLabels(chart: {
+							data: { datasets: Array<{ label?: string }> };
+							isDatasetVisible: (index: number) => boolean;
+						}) {
+							return chart.data.datasets.map((ds, i) => ({
+								text: ds.label || '',
+								fillStyle: legendSwatches[i] ?? restReached,
+								strokeStyle: legendSwatches[i] ?? restReached,
+								lineWidth: 0,
+								hidden: !chart.isDatasetVisible(i),
+								datasetIndex: i,
+								pointStyle: 'circle',
+							}));
+						},
+					},
+				},
 				tooltip: tooltip(t),
 			},
 			scales: {
-				x: { grid: { display: false }, border: { display: false } },
-				y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: t.grid }, border: { display: false } },
+				x: { stacked: true, grid: { display: false }, border: { display: false } },
+				y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: t.grid }, border: { display: false } },
 			},
 		},
 	};

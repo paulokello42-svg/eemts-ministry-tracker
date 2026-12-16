@@ -6,7 +6,7 @@
  * Evangelism Explosion Identity Wall, the health gauge and cards, the three breakdown charts and
  * the Top 10 leaderboard. Drilldowns, nation drill and tab jumps go through the bridge.
  */
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from '../components/Icon';
 import { NationBadge } from '../components/NationBadge';
 import { KpiSkeletonStrip, TableSkeleton } from '../components/Skeleton';
@@ -28,6 +28,7 @@ import {
 	leaderboardCsv,
 	scoreBarPct,
 	trajectoryEmptyHint,
+	type OutOfRangeDates,
 	type GaugeMetric,
 	type GaugeMode,
 	type LeaderRow,
@@ -83,30 +84,33 @@ function prefersMotion(): boolean {
 	return typeof window.matchMedia === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-/** Counts up to a new value over 450 ms (analytics.js animateCounter); instant under reduced motion. */
+/** Counts up to a new value over 380 ms directly in the text node (zero per-frame React re-renders); instant under reduced motion. */
 function CountUp({ value, suffix = '', className }: { value: number; suffix?: string; className?: string }) {
 	const end = Math.max(0, Number(value) || 0);
-	const [shown, setShown] = useState(end);
+	const spanRef = useRef<HTMLSpanElement>(null);
 	const prev = useRef(end);
 	useEffect(() => {
 		const start = prev.current;
 		prev.current = end;
+		const el = spanRef.current;
+		if (!el) return undefined;
 		if (start === end || !prefersMotion()) {
-			setShown(end);
+			el.textContent = `${end.toLocaleString()}${suffix}`;
 			return undefined;
 		}
 		let frame = 0;
 		const t0 = performance.now();
 		const step = (now: number): void => {
-			const progress = Math.min(1, (now - t0) / 450);
+			const progress = Math.min(1, (now - t0) / 380);
 			const eased = 1 - Math.pow(1 - progress, 3);
-			setShown(Math.round(start + (end - start) * eased));
+			const current = Math.round(start + (end - start) * eased);
+			el.textContent = `${current.toLocaleString()}${suffix}`;
 			if (progress < 1) frame = requestAnimationFrame(step);
 		};
 		frame = requestAnimationFrame(step);
 		return () => cancelAnimationFrame(frame);
-	}, [end]);
-	return <span className={className}>{`${shown.toLocaleString()}${suffix}`}</span>;
+	}, [end, suffix]);
+	return <span ref={spanRef} className={className}>{`${end.toLocaleString()}${suffix}`}</span>;
 }
 
 function CollapseButton({ collapsed, onToggle, show, hide, label }: { collapsed: boolean; onToggle: () => void; show?: string; hide?: string; label?: string }) {
@@ -368,9 +372,60 @@ function TrajectoryEmptyNote({ hint, onOpenWorkshops }: { hint: TrajectoryEmptyH
 	);
 }
 
+/** Records left out of a time chart because their date is outside the valid year range (6.11.2). */
+function OutOfRangeNote({
+	dates,
+	lastYear,
+	canEdit,
+	onOpenRecord,
+}: {
+	dates: OutOfRangeDates;
+	lastYear: number;
+	canEdit: boolean;
+	onOpenRecord: (kind: 'workshop' | 'implementation', code: string) => void;
+}) {
+	if (dates.count === 0) return null;
+	const more = dates.count - dates.items.length;
+	return (
+		<p className="eemts-chart-range-note" role="note">
+			<Icon name="alertTriangle" className="eemts-icon-xs" />
+			<span>
+				{`${dates.count.toLocaleString()} ${tr(dates.count === 1 ? 'record is' : 'records are')} ${tr('left out of this chart because its date is before 1960 or after')} ${lastYear}`}
+				{dates.items.length > 0 && (
+					<>
+						{': '}
+						{dates.items.map((item, idx) => (
+							<span key={`${item.kind}:${item.code}:${idx}`}>
+								{idx > 0 ? ', ' : ''}
+								<button
+									type="button"
+									className="eemts-chart-range-link"
+									onClick={() => onOpenRecord(item.kind, item.code)}
+									title={`${tr('Open')} ${item.code}`}
+								>
+									<span translate="no">{item.code}</span>
+								</button>
+								{item.date ? (
+									<span className="eemts-chart-range-date">
+										{' '}
+										({tr(item.field === 'grad' ? 'Graduation date' : 'Start date')}: <span translate="no">{item.date}</span>)
+									</span>
+								) : null}
+							</span>
+						))}
+						{more > 0 ? ` ${tr('and')} ${more.toLocaleString()} ${tr('more')}` : ''}
+					</>
+				)}
+				{`. ${tr(canEdit ? 'Select a record to review and update its date.' : 'Select a record to review its dates.')}`}
+			</span>
+		</p>
+	);
+}
+
 export function AnalyticsScreen() {
 	const input = useLegacyState(() => getLegacy().getAnalyticsInput());
 	const isLoading = useLegacyState((s) => Boolean(s.isLoading && !s.hasLoadedData));
+	const ctx = useLegacyState((s) => s.context);
 	const [isDark, setIsDark] = useState(() => isDarkTheme());
 	useEffect(() => {
 		const sync = () => setIsDark(isDarkTheme());
@@ -379,9 +434,20 @@ export function AnalyticsScreen() {
 		obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-eemts-theme'] });
 		return () => obs.disconnect();
 	}, []);
-	const labels = input.categoryLabels;
+	const { workshops, implementations, categoryLabels: labels, activeProgramId } = input;
 	const locale = currentLocale();
-	const m = computeAnalytics(input, new Date(), tr, locale);
+	const peakImpactLabel = tr('peak impact');
+	const noObstaclesLabel = tr('No obstacles logged');
+	const m = useMemo(
+		() =>
+			computeAnalytics(
+				{ workshops, implementations, categoryLabels: labels, activeProgramId },
+				new Date(),
+				(s) => (s === 'peak impact' ? peakImpactLabel : s === 'No obstacles logged' ? noObstaclesLabel : tr(s)),
+				locale,
+			),
+		[workshops, implementations, labels, activeProgramId, locale, peakImpactLabel, noObstaclesLabel],
+	);
 
 	const [gaugeMode, setGaugeMode] = useState<GaugeMode>('activation');
 	const [sort, setSort] = useSort<LeaderColumn>('leaderboard', LEADER_COLUMNS, { key: 'score', dir: 'desc' }, leaderFirstDir);
@@ -412,13 +478,13 @@ export function AnalyticsScreen() {
 	const translatedCanvasTexts = CHART_TEXTS.map((t) => tr(t));
 	// dataKey: what a chart shows (updated in place); rebuildKey: the theme (the chart is created again).
 	const rebuildKey = isDark ? 'dark' : 'light';
-	const trajKey = JSON.stringify([m.monthly.labels, m.monthly.reached, m.monthly.trained, reachedLabel, trainedLabel]);
+	const trajKey = JSON.stringify([m.heroMonthly.labels, m.heroMonthly.reached, m.heroMonthly.trained, m.heroMonthly.peakIdx, reachedLabel, trainedLabel]);
 	const statusKey = JSON.stringify([m.statusCounts, m.totalImpl, statusLabels, translatedCanvasTexts]);
 	const churchKey = JSON.stringify([m.monthly.labels, m.monthly.churchesTrained, m.monthly.churchesLaunching, translatedCanvasTexts]);
 	const compareKey = JSON.stringify([contributors, translatedCanvasTexts]);
 	const trajTable: ChartTable = {
-		columns: [tr('Period'), trainedLabel, reachedLabel],
-		rows: m.monthly.labels.map((l, i) => ({ label: l, values: [m.monthly.trained[i] ?? 0, m.monthly.reached[i] ?? 0] })),
+		columns: [tr('Period'), reachedLabel, trainedLabel],
+		rows: m.heroMonthly.labels.map((l, i) => ({ label: l, values: [m.heroMonthly.reached[i] ?? 0, m.heroMonthly.trained[i] ?? 0] })),
 	};
 	const statusTable: ChartTable = {
 		columns: [tr('Status'), tr('Classes')],
@@ -434,7 +500,7 @@ export function AnalyticsScreen() {
 	};
 	const compareTitle = tr(contributors.groupByProgram ? 'Top EE Programs' : 'Top Nations');
 	const hasChurchActivity = m.monthly.churchesTrained.some((v) => v > 0) || m.monthly.churchesLaunching.some((v) => v > 0);
-	const trajEmpty = m.monthly.maxMonthVal === 0;
+	const trajEmpty = m.heroMonthly.maxMonthVal === 0;
 	const trajHint = trajEmpty ? trajectoryEmptyHint(input.workshops, input.implementations, localIsoDate(new Date())) : null;
 
 	const loadError = useLegacyState((s) => (s.hasLoadedData ? '' : s.loadError || ''));
@@ -521,6 +587,15 @@ export function AnalyticsScreen() {
 							empty={trajEmpty}
 							emptyMsg="No completed workshops or active classes in this period"
 							emptyNote={trajHint && <TrajectoryEmptyNote hint={trajHint} onOpenWorkshops={() => actions.showTab('workshops')} />}
+						/>
+						<OutOfRangeNote
+							dates={m.heroMonthly.outOfRange}
+							lastYear={new Date().getFullYear() + 2}
+							canEdit={Boolean(ctx?.isAdmin || ctx?.isFieldCoord || ctx?.canRequestBooks)}
+							onOpenRecord={(kind, code) => {
+								if (window.EEMTS_ReactOverlays?.openRecord?.(kind, code)) return;
+								actions.inspectRecord(kind, code);
+							}}
 						/>
 					</div>
 				</div>
@@ -679,6 +754,15 @@ export function AnalyticsScreen() {
 							config={() => churchConfig(m, chartTheme(isDark), drill)}
 							empty={!hasChurchActivity}
 							emptyMsg="No church mobilization logged in this period"
+						/>
+						<OutOfRangeNote
+							dates={m.monthly.churchOutOfRange}
+							lastYear={new Date().getFullYear() + 2}
+							canEdit={Boolean(ctx?.isAdmin || ctx?.isFieldCoord || ctx?.canRequestBooks)}
+							onOpenRecord={(kind, code) => {
+								if (window.EEMTS_ReactOverlays?.openRecord?.(kind, code)) return;
+								actions.inspectRecord(kind, code);
+							}}
 						/>
 					</div>
 				</div>

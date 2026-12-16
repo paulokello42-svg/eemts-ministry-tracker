@@ -294,7 +294,7 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 		expect(h1.querySelector('br')).not.toBeNull();
 		expect(h1.querySelectorAll('.eemts-welcome-line')).toHaveLength(2);
 		expect(container.querySelector('.eemts-welcome-body')?.textContent).toBe(
-			'Manage your ministry activities, track progress, and get coaching to gather, build and share EE stories.',
+			'Manage your ministry activities, track progress, receive coaching on how to gather, build, and share EE stories.',
 		);
 		expect(container.querySelector('.eemts-welcome-underline')).toBeNull();
 
@@ -386,5 +386,12 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 		const vtCard = css.slice(css.indexOf('.eemts-rx-auth.is-from-welcome .eemts-auth-card {'));
 		expect(vtCard.slice(0, vtCard.indexOf('}'))).not.toContain('animation');
 		expect(css).toContain('.eemts-rx-auth.is-from-welcome.is-css-entrance .eemts-auth-card {\n\tanimation: eemtsWelcomeCardIn');
+		// Zero idle GPU wakeups once settled, no delayed hide on bar status columns, single-screen fit, bigger single-line line-1, and non-full-width CTA.
+		expect(css).not.toContain('eemtsWelcomeFloat');
+		expect(css).not.toContain('eemtsWelcomeStatusIn');
+		expect(css).not.toContain('eemtsWelcomeAuraDrift');
+		expect(css).toMatch(/\.eemts-welcome \{[^}]*height:\s*100dvh;[^}]*max-height:\s*100dvh;/s);
+		expect(css).toMatch(/\.eemts-welcome-line-1 \{[^}]*font-size:\s*clamp\(23px,\s*7\.2vw,\s*52px\);/s);
+		expect(css).toMatch(/\.eemts-welcome-cta \{[^}]*width:\s*auto;/s);
 	});
 });

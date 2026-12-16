@@ -454,7 +454,7 @@ class SessionManager {
 		$fail_key = 'eemts_pin_fail_' . $hash;
 		$day_key  = 'eemts_pin_day_' . $hash;
 		if ( get_transient( $lock_key ) ) {
-			return [ 'error' => 'Too many incorrect PIN attempts. Please wait or click "Forgot PIN?" to reset via email.' ];
+			return [ 'error' => 'Too many incorrect PIN attempts. Please wait or select "Forgot PIN?" to reset via email.' ];
 		}
 
 		if ( ! UserManager::verify_user_pin( $clean, $clean_pin ) ) {
@@ -468,7 +468,7 @@ class SessionManager {
 				set_transient( $lock_key, 1, 86400 );
 				delete_transient( $fail_key );
 				RbacGuard::log_audit( $clean, $clean, 'Auth', 'PIN_DAILY_LOCKOUT', '4-digit PIN locked for 24 hours after ' . self::DAILY_PIN_FAIL_CAP . ' failed attempts in 24 hours.' );
-				return [ 'error' => 'Too many incorrect PIN attempts today. Sign-in is locked for 24 hours—click "Forgot PIN?" to reset via email and unlock.' ];
+				return [ 'error' => 'Too many incorrect PIN attempts today. Sign-in is locked for 24 hours—select "Forgot PIN?" to reset via email and unlock.' ];
 			}
 
 			$attempts = (int) get_transient( $fail_key ) + 1;
@@ -482,7 +482,7 @@ class SessionManager {
 				set_transient( $lock_key, 1, $lock_secs );
 				delete_transient( $fail_key );
 				RbacGuard::log_audit( $clean, $clean, 'Auth', 'PIN_LOCKOUT', "4-digit PIN locked for {$lock_minutes} minutes after " . self::MAX_ATTEMPTS . ' failed attempts (lock #' . (int) $day['locks'] . ' today).' );
-				return [ 'error' => "Too many incorrect PIN attempts. Locked for {$lock_minutes} minutes—click \"Forgot PIN?\" to reset by email and unlock now." ];
+				return [ 'error' => "Too many incorrect PIN attempts. Locked for {$lock_minutes} minutes—select \"Forgot PIN?\" to reset by email and unlock now." ];
 			}
 			set_transient( $fail_key, $attempts, 900 );
 			$left = self::MAX_ATTEMPTS - $attempts;

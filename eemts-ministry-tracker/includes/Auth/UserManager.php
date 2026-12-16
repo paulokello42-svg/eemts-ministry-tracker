@@ -534,7 +534,7 @@ class UserManager {
 		// Check verified sign-ins in audit logs (covers Nation ND/Comms & WP Admin users)
 		if ( $count === 0 ) {
 			$audit_row = $wpdb->get_row(
-				$wpdb->prepare( "SELECT COUNT(id) AS cnt, MAX(created_at) AS last_at FROM {$a_table} WHERE user_email = %s AND action_type IN ('OTP_LOGIN', 'EXTERNAL_LOGIN')", $clean )
+				$wpdb->prepare( "SELECT COUNT(id) AS cnt, MAX(logged_at) AS last_at FROM {$a_table} WHERE user_email = %s AND action_type IN ('OTP_LOGIN', 'EXTERNAL_LOGIN')", $clean )
 			);
 			$audit_cnt = $audit_row ? (int) $audit_row->cnt : 0;
 			if ( $audit_cnt > 0 ) {

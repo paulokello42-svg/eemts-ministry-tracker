@@ -773,9 +773,11 @@ export function AdminScreen() {
 			<div className="tw-col-span-12 lg:tw-col-span-6">
 				<AuditCard load={audit} onRetry={() => void loadConsole()} />
 			</div>
-			<div className="tw-col-span-12">
-				{opened ? <SystemLogsCard /> : null}
-			</div>
+			{Boolean(ctx?.isAdmin) && (
+				<div className="tw-col-span-12">
+					{opened ? <SystemLogsCard /> : null}
+				</div>
+			)}
 		</div>
 	);
 }

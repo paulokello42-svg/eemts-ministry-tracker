@@ -1032,9 +1032,9 @@ class AdminMenu {
 								</div>
 
 								<div class="eemts-adm-field" style="margin-top:18px;padding-top:18px;border-top:1px solid #e4e8ec;">
-									<label class="eemts-adm-label" for="b_gw_client_id">Google Workspace (@eeworks.org) OAuth 2.0 Client ID (Optional One-Click SSO)</label>
+									<label class="eemts-adm-label" for="b_gw_client_id">Google Workspace (@eeworks.org) OAuth 2.0 Client ID (Optional Direct Sign-In)</label>
 									<input type="text" id="b_gw_client_id" name="google_workspace_client_id" class="eemts-adm-input" value="<?php echo esc_attr( (string) get_option( 'eemts_google_workspace_client_id', '' ) ); ?>" placeholder="1234567890-abc.apps.googleusercontent.com">
-									<p class="eemts-adm-help">Enables one-click <strong>Continue with Google Workspace</strong> sign-in exclusively for verified <code>@eeworks.org</code> accounts alongside 4-digit PIN and Fingerprint login.</p>
+									<p class="eemts-adm-help">Enables direct <strong>Continue with Google Workspace</strong> sign-in exclusively for verified <code>@eeworks.org</code> accounts alongside 4-digit PIN and Fingerprint login.</p>
 								</div>
 
 								<div style="margin-top:22px;">
@@ -1574,7 +1574,7 @@ class AdminMenu {
 							<div class="eemts-adm-card-head" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
 								<div>
 									<h3 class="eemts-adm-card-title">Authorized Leaders (<span id="eemts_usr_visible_cnt"><?php echo esc_html( (string) count( (array) $users ) ); ?></span>)</h3>
-									<p class="eemts-adm-card-sub">Click Edit on any leader to update roles, multi-jurisdiction scopes, or program access.</p>
+									<p class="eemts-adm-card-sub">Select Edit on any leader to update roles, multi-jurisdiction scopes, or program access.</p>
 								</div>
 								<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
 									<input type="search" id="eemts_usr_search_inp" class="eemts-adm-input" style="min-width:210px;" placeholder="Search name, email, or nation...">
@@ -1971,7 +1971,7 @@ class AdminMenu {
 
 									<div class="eemts-adm-field">
 										<label for="imp-raw-csv" class="eemts-adm-label">Spreadsheet / CSV Rows (Header Row + Data Rows) *</label>
-										<textarea name="raw_csv_data" id="imp-raw-csv" rows="6" class="eemts-adm-textarea" style="font-family:monospace;font-size:12px;" placeholder="Paste CSV or tab-separated rows from Google Sheets (or click Download Sample CSV above)..."></textarea>
+										<textarea name="raw_csv_data" id="imp-raw-csv" rows="6" class="eemts-adm-textarea" style="font-family:monospace;font-size:12px;" placeholder="Paste CSV or tab-separated rows from Google Sheets (or select Download Sample CSV above)..."></textarea>
 									</div>
 
 									<div style="display:flex;justify-content:flex-end;">
@@ -2226,7 +2226,7 @@ class AdminMenu {
 							<div class="eemts-adm-card-head">
 								<div>
 									<h3 class="eemts-adm-card-title">Mail Outbox &amp; Delivery Log (Latest 25)</h3>
-									<p class="eemts-adm-card-sub">Track every outbound welcome setup, PIN reset, logistics, governance, and digest email with automatic backoff status and one-click retry.</p>
+									<p class="eemts-adm-card-sub">Track every outbound welcome setup, PIN reset, logistics, governance, and digest email with automatic backoff status and single-step retry.</p>
 								</div>
 							</div>
 							<div class="eemts-adm-table-wrap">
@@ -3196,7 +3196,7 @@ class AdminMenu {
 										<tr>
 											<td><strong>Full-Canvas Portal Page</strong></td>
 											<td><span class="eemts-adm-pill <?php echo $portal_url ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-err'; ?>"><?php echo $portal_url ? 'OK' : 'MISSING'; ?></span></td>
-											<td><?php echo $portal_url ? '<a href="' . esc_url( $portal_url ) . '" target="_blank">' . esc_html( $portal_url ) . '</a>' : 'Click "Create Portal Page" in the top bar.'; ?></td>
+											<td><?php echo $portal_url ? '<a href="' . esc_url( $portal_url ) . '" target="_blank">' . esc_html( $portal_url ) . '</a>' : 'Select "Create Portal Page" in the top bar.'; ?></td>
 										</tr>
 										<tr>
 											<td><strong>Database Schema Version</strong></td>
@@ -3237,7 +3237,7 @@ class AdminMenu {
 												<?php if ( empty( $dup_emails ) ) : ?>
 													Every portal user has exactly one account row.
 												<?php else : ?>
-													<?php echo esc_html( sprintf( 'These emails have more than one active account with different roles or areas, so EEMTS did not merge them: %s. In Roles & Users, give each person one account with all of their roles and areas, then click "Verify & Repair Schema / Indexes".', implode( ', ', $dup_emails ) ) ); ?>
+													<?php echo esc_html( sprintf( 'These emails have more than one active account with different roles or areas, so EEMTS did not merge them: %s. In Roles & Users, give each person one account with all of their roles and areas, then select "Verify & Repair Schema / Indexes".', implode( ', ', $dup_emails ) ) ); ?>
 												<?php endif; ?>
 											</td>
 										</tr>
@@ -5357,31 +5357,59 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		if ( '' === $val ) {
 			return '' !== $fallback ? $fallback : null;
 		}
+		$max_year   = (int) gmdate( 'Y' ) + 5;
+		$valid_date = static function ( string $iso ) use ( $max_year ): ?string {
+			if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $iso, $m ) ) {
+				return null;
+			}
+			$y = (int) $m[1];
+			if ( $y < 1960 || $y > $max_year || ! checkdate( (int) $m[2], (int) $m[3], $y ) ) {
+				return null;
+			}
+			return $iso;
+		};
 		if ( preg_match( '/^\d{5}(?:\.\d+)?$/', $val ) ) {
 			$serial = (int) floor( (float) $val );
 			if ( $serial > 20000 && $serial < 80000 ) {
 				$unix = ( $serial - 25569 ) * 86400;
-				return gmdate( 'Y-m-d', $unix );
+				$iso  = $valid_date( gmdate( 'Y-m-d', $unix ) );
+				if ( null !== $iso ) {
+					return $iso;
+				}
 			}
 		}
 		if ( preg_match( '/^\d{4}-\d{2}-\d{2}/', $val ) ) {
-			return substr( $val, 0, 10 );
+			$iso = $valid_date( substr( $val, 0, 10 ) );
+			if ( null !== $iso ) {
+				return $iso;
+			}
+			return '' !== $fallback ? $fallback : null;
 		}
-		foreach ( [ 'd-M-Y', 'j-M-Y', 'd/m/Y', 'm/d/Y', 'd-m-Y', 'm-d-Y', 'M d, Y', 'F d, Y', 'Y/m/d', 'd.m.Y' ] as $fmt ) {
+		$formats = [
+			'd-M-Y', 'j-M-Y', 'd/m/Y', 'm/d/Y', 'd-m-Y', 'm-d-Y', 'M d, Y', 'F d, Y', 'Y/m/d', 'd.m.Y',
+			'd-M-y', 'j-M-y', 'd/m/y', 'm/d/y', 'd-m-y', 'm-d-y', 'd.m.y',
+		];
+		foreach ( $formats as $fmt ) {
 			$dt = \DateTimeImmutable::createFromFormat( '!' . $fmt, $val );
 			// Reject overflowed dates (e.g. "02/13/2025" as d/m/Y rolling into 2026-01-02, or 31 Feb)
-			// so the next format gets a chance instead of silently importing the wrong date.
+			// and reject 2-digit years matched by 'Y' (which PHP parses as year 0025 AD).
 			$errs = \DateTimeImmutable::getLastErrors();
 			if ( is_array( $errs ) && ( $errs['warning_count'] > 0 || $errs['error_count'] > 0 ) ) {
 				continue;
 			}
 			if ( $dt instanceof \DateTimeImmutable ) {
-				return $dt->format( 'Y-m-d' );
+				$iso = $valid_date( $dt->format( 'Y-m-d' ) );
+				if ( null !== $iso ) {
+					return $iso;
+				}
 			}
 		}
 		$ts = strtotime( $val );
 		if ( false !== $ts ) {
-			return gmdate( 'Y-m-d', $ts );
+			$iso = $valid_date( gmdate( 'Y-m-d', $ts ) );
+			if ( null !== $iso ) {
+				return $iso;
+			}
 		}
 		return '' !== $fallback ? $fallback : null;
 	}
@@ -5901,7 +5929,7 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 					}
 					if ( '' === $code ) {
 						$p_pref = (string) $wpdb->get_var( $wpdb->prepare( "SELECT code_prefix FROM {$t_prog} WHERE id = %d", $pid ) ) ?: 'WS';
-						$cg_out = \EEMTS\Database\CodeGenerator::next_code( 'workshop', $nid, $p_pref );
+						$cg_out = \EEMTS\Database\CodeGenerator::next_code( 'workshop', $nid, $p_pref, false );
 						$code   = (string) ( $cg_out['code'] ?? ( strtoupper( $p_pref ) . '-' . $nid . '-' . time() ) );
 					}
 
@@ -5990,7 +6018,7 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 					}
 					if ( '' === $code ) {
 						$p_pref = (string) $wpdb->get_var( $wpdb->prepare( "SELECT code_prefix FROM {$t_prog} WHERE id = %d", $pid ) ) ?: 'IM';
-						$cg_out = \EEMTS\Database\CodeGenerator::next_code( 'implementation', $nid, $p_pref );
+						$cg_out = \EEMTS\Database\CodeGenerator::next_code( 'implementation', $nid, $p_pref, false );
 						$code   = (string) ( $cg_out['code'] ?? ( 'IMP-' . strtoupper( $p_pref ) . '-' . $nid . '-' . time() ) );
 					}
 

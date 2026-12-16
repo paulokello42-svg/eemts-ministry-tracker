@@ -189,6 +189,15 @@ class PrivacyCompliance {
 			$items_removed = true;
 		}
 
+		// Revoke active sessions and remove biometric passkeys for the erased email so access ends immediately.
+		if ( class_exists( '\EEMTS\Auth\SessionManager' ) ) {
+			\EEMTS\Auth\SessionManager::revoke_sessions_for_email( $clean );
+		}
+		$pk_removed = (int) $wpdb->delete( $wpdb->prefix . 'eemts_user_passkeys', [ 'user_email' => $clean ], [ '%s' ] );
+		if ( $pk_removed > 0 ) {
+			$items_removed = true;
+		}
+
 		// Deactivate & anonymize personal fields in wp_eemts_users
 		$u_row   = $wpdb->get_row( $wpdb->prepare( "SELECT id FROM {$u_table} WHERE email = %s LIMIT 1", $clean ) );
 		if ( $u_row ) {

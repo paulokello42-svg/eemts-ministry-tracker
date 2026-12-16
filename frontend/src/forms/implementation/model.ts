@@ -4,7 +4,7 @@
  * Validation messages are field-level (CLAUDE.md §8A.1) where the legacy form used toasts.
  */
 import type { CategoryLabels } from '../../legacy';
-import { findProgram, isHfkProgram, type FormProgram } from '../workshop/model';
+import { dateYearError, findProgram, isHfkProgram, type FormProgram } from '../workshop/model';
 
 export const IMPLEMENTATION_STATUSES = ['Scheduled', 'Currently Ongoing', 'Graduated', 'Halted'] as const;
 
@@ -201,6 +201,10 @@ export function validateImplementation(v: ImplementationValues, ctx: Implementat
 		if (raw && !(Number(raw) >= 0 && Number.isFinite(Number(raw)))) errors[field] = 'Enter 0 or more.';
 	}
 	if (v.coordEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.coordEmail.trim())) errors.coordEmail = 'Enter a valid email address.';
+	for (const field of ['startDate', 'distDate'] as const) {
+		const bad = errors[field] ? undefined : dateYearError(String(v[field]));
+		if (bad) errors[field] = bad;
+	}
 	if (!errors.startDate && !errors.distDate && v.distDate < v.startDate) errors.distDate = 'Graduation date cannot be earlier than the start date.';
 	const g = graduationState(v, ctx);
 	if (g.graduated && !v.continuing) errors.continuing = 'Choose whether this church continues to the next semester.';

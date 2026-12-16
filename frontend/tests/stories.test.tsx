@@ -338,8 +338,8 @@ describe('StoriesScreen (6.11 magazine index)', () => {
 			hub.emit();
 		});
 		expect(screen.queryByRole('img', { name: 'Revival in Nakuru' })).toBeNull();
-		fireEvent.click(screen.getByRole('button', { name: /Tap to load photo/ }));
+		fireEvent.click(screen.getByRole('button', { name: /Select to load photo/ }));
 		expect(screen.getByRole('img', { name: 'Revival in Nakuru' })).toBeTruthy();
-		expect(screen.getByRole('button', { name: /Tap to load video/ })).toBeTruthy();
+		expect(screen.getByRole('button', { name: /Select to load video/ })).toBeTruthy();
 	});
 });

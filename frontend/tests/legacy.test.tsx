@@ -2,7 +2,7 @@ import { act } from 'react';
 import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEGACY_EVENTS, apiFetch, apiPost, getLegacy, type LegacyBridge, type LegacyState } from '../src/legacy';
-import { __resetLegacyStoreForTests, useLegacyState } from '../src/useLegacyState';
+import { __resetLegacyStoreForTests, PaneActiveContext, useLegacyState } from '../src/useLegacyState';
 import { makeLegacy } from './fakeLegacy';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -68,5 +68,34 @@ describe('useLegacyState', () => {
 			window.dispatchEvent(new CustomEvent(LEGACY_EVENTS.contextReady, { detail: { context: {} } }));
 		});
 		expect(screen.getByText('0 workshops in Uganda')).toBeTruthy();
+	});
+
+	it('pauses legacy re-renders while a tab pane is inactive and catches up when reactivated', () => {
+		const renders = vi.fn();
+		function CountingPane() {
+			const n = useLegacyState((s) => s.workshops.length);
+			renders(n);
+			return <p>{`Count: ${n}`}</p>;
+		}
+
+		const { rerender } = render(
+			<PaneActiveContext.Provider value={false}>
+				<CountingPane />
+			</PaneActiveContext.Provider>,
+		);
+		expect(renders).toHaveBeenCalledTimes(1);
+
+		legacyState.workshops = [{ code: 'A' }, { code: 'B' }];
+		act(() => {
+			window.dispatchEvent(new CustomEvent(LEGACY_EVENTS.dataUpdated, { detail: {} }));
+		});
+		expect(renders).toHaveBeenCalledTimes(1);
+
+		rerender(
+			<PaneActiveContext.Provider value={true}>
+				<CountingPane />
+			</PaneActiveContext.Provider>,
+		);
+		expect(screen.getByText('Count: 2')).toBeTruthy();
 	});
 });

@@ -9,6 +9,9 @@ export interface ChartPalette {
 	trained: string;
 	/** Children reached by implementation classes. */
 	reached: string;
+	/** Hero stacked trajectory bars — non-peak month fills. */
+	heroReachedRest: string;
+	heroTrainedRest: string;
 	churchesTrained: string;
 	launchingClasses: string;
 	/** Lifecycle doughnut, in LIFECYCLE_STATUSES order: Scheduled, Ongoing, Graduated, Halted. */
@@ -24,6 +27,8 @@ export interface ChartPalette {
 const LIGHT: ChartPalette = {
 	trained: '#003595',
 	reached: '#4f87a9',
+	heroReachedRest: '#ebf0f9',
+	heroTrainedRest: '#b7cbed',
 	churchesTrained: '#81a7a1',
 	launchingClasses: '#34635c',
 	status: ['#d2cba4', '#4f87a9', '#81a7a1', '#c22026'],
@@ -36,6 +41,8 @@ const LIGHT: ChartPalette = {
 const DARK: ChartPalette = {
 	trained: '#5896ff',
 	reached: '#6bb0d9',
+	heroReachedRest: '#253452',
+	heroTrainedRest: '#3a5178',
 	churchesTrained: '#88b8b1',
 	launchingClasses: '#8ad8cc',
 	status: ['#d2cba4', '#6bb0d9', '#88b8b1', '#c22026'],

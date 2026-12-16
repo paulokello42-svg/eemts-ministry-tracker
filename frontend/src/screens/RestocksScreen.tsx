@@ -499,7 +499,7 @@ function UpcomingEvents({ events, mode, onMode }: { events: UpcomingEvent[]; mod
 			</div>
 			{!shown.length ? (
 				<div className="eemts-gov-empty">
-					No workshops or implementations scheduled for this selection. Click <strong>Today</strong> to view active events.
+					No workshops or implementations scheduled for this selection. Select <strong>Today</strong> to view active events.
 				</div>
 			) : isCarousel ? (
 				<div className="eemts-cal-events-scroller" ref={scroller}>

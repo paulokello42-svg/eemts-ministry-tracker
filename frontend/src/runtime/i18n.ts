@@ -33,6 +33,7 @@ export function createI18nRuntime(): I18nRuntime {
 	let dictionary: Record<string, Record<string, string>> = {};
 	const dynamicCache: Record<string, Record<string, string>> = {};
 	let showOriginal = false;
+	let hasTranslatedLegacyDom = false;
 	let serverReady = false;
 	let translateEndpointFn: I18nInitOptions['translateEndpoint'] | null = null;
 	let onLocaleChangedFn: I18nInitOptions['onLocaleChanged'] | null = null;
@@ -48,6 +49,9 @@ export function createI18nRuntime(): I18nRuntime {
 		onLocaleChangedFn = onLocaleChanged || null;
 		serverReady = Boolean(dynamicTranslateReady);
 
+		const escHtml = (v: string): string =>
+			v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
 		const renderLanguageDropdownMenus = (): void => {
 			const codes = Object.keys(locales);
 			['eemts-lang-menu-list', 'eemts-login-lang-menu-list'].forEach((listId) => {
@@ -55,10 +59,12 @@ export function createI18nRuntime(): I18nRuntime {
 				if (!host) return;
 				host.innerHTML = codes.map((code) => {
 					const isAct = code === currentLocale;
-					const lbl = locales[code]?.label || code;
-					return `<button type="button" class="eemts-notif-item tw-justify-between tw-items-center${isAct ? ' is-active-lang' : ''}" data-select-locale="${code}">
+					const lbl = escHtml(String(locales[code]?.label || code));
+					const safeCode = escHtml(code);
+					const shortCode = escHtml((code.split('-')[0] || code).toUpperCase());
+					return `<button type="button" class="eemts-notif-item tw-justify-between tw-items-center${isAct ? ' is-active-lang' : ''}" data-select-locale="${safeCode}">
 						<span class="tw-text-xs ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-font-semibold tw-text-eemts-text'}">${lbl}</span>
-						<span class="tw-text-xs ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-text-eemts-muted-text'}">${isAct ? 'Active' : (code.split('-')[0] || code).toUpperCase()}</span>
+						<span class="tw-text-xs ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-text-eemts-muted-text'}">${isAct ? 'Active' : shortCode}</span>
 					</button>`;
 				}).join('');
 				if (!host.dataset.langMenuBound) {
@@ -85,7 +91,7 @@ export function createI18nRuntime(): I18nRuntime {
 			if (select) {
 				select.innerHTML = Object.keys(locales).map((code) => {
 					const selected = code === currentLocale ? 'selected' : '';
-					return `<option value="${code}" ${selected}>${locales[code]?.label || code}</option>`;
+					return `<option value="${escHtml(code)}" ${selected}>${escHtml(String(locales[code]?.label || code))}</option>`;
 				}).join('');
 				select.addEventListener('change', (e) => {
 					setLocale((e.target as HTMLSelectElement).value);
@@ -201,6 +207,7 @@ export function createI18nRuntime(): I18nRuntime {
 
 	async function translateDomTree(rootEl: Element | null = document.body): Promise<void> {
 		if (!rootEl) return;
+		if ((currentLocale === 'en-US' || showOriginal) && !hasTranslatedLegacyDom) return;
 		const selector = [
 			'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'label', 'th',
 			'.eemts-card-title',
@@ -239,7 +246,9 @@ export function createI18nRuntime(): I18nRuntime {
 
 		const known = Object.keys(dynamicCache[currentLocale] || {}).length;
 		await translateDynamic(bag.concat(reactBag));
+		if (bag.length > 0 && currentLocale !== 'en-US' && !showOriginal) hasTranslatedLegacyDom = true;
 		applyDomTranslations(rootEl);
+		if (currentLocale === 'en-US' || showOriginal) hasTranslatedLegacyDom = false;
 		if (reactBag.length && Object.keys(dynamicCache[currentLocale] || {}).length > known) {
 			window.dispatchEvent(new CustomEvent('eemts:translations-updated'));
 		}

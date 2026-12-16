@@ -5,7 +5,7 @@ import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountForms } from '../src/forms/FormsHost';
 import { MAX_MEDIA_BYTES, countWords, emptyStory, encodeStoryMedia, storyBundle, validateStory, weaveBeats } from '../src/forms/story/model';
-import { initialWorkshopValues, materialLabels, saveConfirmations, validateWorkshop, workshopPayload, type FormProgram, type WorkshopValues } from '../src/forms/workshop/model';
+import { dateYearError, initialWorkshopValues, materialLabels, saveConfirmations, validateWorkshop, workshopPayload, type FormProgram, type WorkshopValues } from '../src/forms/workshop/model';
 import type { CategoryLabels } from '../src/legacy';
 import { expectGridChildrenSpanned } from './layoutChecks';
 import { makeLegacy, makeUi } from './fakeLegacy';
@@ -74,6 +74,17 @@ describe('workshop form rules (same as modals.js)', () => {
 		expect(validateWorkshop(valid({ churches: '-1' })).churches).toBe('Enter 0 or more.');
 		expect(validateWorkshop(valid({ status: 'Cancelled' })).cancelReason).toBe('Please provide a cancellation reason.');
 		expect(validateWorkshop(valid({ status: 'Cancelled', cancelReason: 'Rain' }))).toEqual({});
+	});
+
+	it('refuses impossible years in record dates (6.11.1)', () => {
+		const now = new Date(2026, 11, 15);
+		expect(dateYearError('', now)).toBeUndefined();
+		expect(dateYearError('2026-05-01', now)).toBeUndefined();
+		expect(dateYearError('2028-12-31', now)).toBeUndefined();
+		expect(dateYearError('2908-05-01', now)).toBe('Check the year: use a year from 1960 to 2028.');
+		expect(dateYearError('1959-12-31', now)).toBe('Check the year: use a year from 1960 to 2028.');
+		expect(dateYearError('05/01/2026', now)).toBe('Enter a valid date.');
+		expect(validateWorkshop(valid({ startDate: '2908-05-01', endDate: '2908-05-03' })).startDate).toMatch(/^Check the year/);
 	});
 
 	it('asks to confirm high attendance and empty completed counts', () => {

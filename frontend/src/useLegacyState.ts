@@ -1,5 +1,11 @@
-import { useSyncExternalStore } from 'react';
+import { createContext, useContext, useRef, useSyncExternalStore } from 'react';
 import { LEGACY_EVENTS, getLegacy, type LegacyState } from './legacy';
+
+/**
+ * Lets mounted screens inside hidden `.eemts-tab-pane` tabs pause global legacy-state re-renders
+ * until the user switches back to that tab. Defaults to `true` for chrome, modals, and unit tests.
+ */
+export const PaneActiveContext = createContext<boolean>(true);
 
 /*
  * Legacy state is a mutable object owned by state.js, so React cannot detect changes by identity.
@@ -27,6 +33,7 @@ function subscribe(listener: () => void): () => void {
 	return () => listeners.delete(listener);
 }
 
+const noopSubscribe = (): (() => void) => () => {};
 const getVersion = (): number => version;
 
 /**
@@ -35,9 +42,18 @@ const getVersion = (): number => version;
  *   const workshops = useLegacyState((s) => s.workshops);
  *
  * Selectors run on every render: keep them cheap and do not mutate what they return.
+ * Components mounted inside an inactive tab pane freeze at their last visible version and
+ * catch up automatically the moment their tab becomes active again.
  */
 export function useLegacyState<T>(selector: (state: LegacyState) => T): T {
-	useSyncExternalStore(subscribe, getVersion, getVersion);
+	const isPaneActive = useContext(PaneActiveContext);
+	const frozenVersionRef = useRef<number>(version);
+	if (isPaneActive) frozenVersionRef.current = version;
+	useSyncExternalStore(
+		isPaneActive ? subscribe : noopSubscribe,
+		isPaneActive ? getVersion : () => frozenVersionRef.current,
+		getVersion,
+	);
 	return selector(getLegacy().getState());
 }
 

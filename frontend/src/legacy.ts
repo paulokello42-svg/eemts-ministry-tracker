@@ -49,6 +49,8 @@ export interface StrategicPlanData {
 /** The subset of the legacy state object that React screens may read. Extend as screens migrate. */
 export interface LegacyState {
 	context: Record<string, unknown> | null;
+	/** The signed-in user's profile (context.profile at sign-in, replaced after a profile save). */
+	profile?: { avatarUrl?: string; fullName?: string } | null;
 	workshops: Array<Record<string, unknown>>;
 	implementations: Array<Record<string, unknown>>;
 	restocks: Array<Record<string, unknown>>;

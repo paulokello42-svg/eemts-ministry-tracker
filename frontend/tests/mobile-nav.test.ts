@@ -52,13 +52,23 @@ describe('mobile bottom bar markup', () => {
 		expect(SHELL).not.toMatch(/eemtsMobile(More|Quick)Sheet|offcanvas/);
 	});
 
-	it('lets five slots share the width and pads for the home indicator', () => {
+	it('lets five slots share the width and pads for the home indicator without post-footer whitespace', () => {
 		for (const file of ['assets/css/eemts-portal.css', 'assets/css/eemts-portal.min.css']) {
 			const css = read(file).replace(/\s+/g, ' ');
 			expect(css, file).toMatch(/\.eemts-mobile-bottom-nav \.eemts-mbn-item ?\{[^}]*flex: ?1 1 0[^}]*min-width: ?0/);
-			expect(css, file).toMatch(/\.eemts-workspace-main ?\{ ?padding-bottom: ?calc\(84px ?\+ ?env\(safe-area-inset-bottom\)\)/);
-			expect(css, file).toMatch(/\.eemts-footer ?\{ ?margin-bottom: ?calc\(64px ?\+ ?env\(safe-area-inset-bottom\)\)/);
+			expect(css, file).toMatch(/\.eemts-footer ?\{[^}]*padding-bottom: ?calc\(86px ?\+ ?env\(safe-area-inset-bottom\)\)/);
+			expect(css, file).toMatch(/\.eemts-footer ?\{[^}]*margin-bottom: ?0/);
 		}
+	});
+
+	it('uses the floating rounded brand-primary mobile dock, non-sticky mobile header, and button tap/corner guards', () => {
+		const css = read('assets/css/eemts-portal.css');
+		const reactCss = readFileSync(resolve(__dirname, '..', 'src', 'styles.css'), 'utf8');
+		expect(css).toMatch(/\.eemts-mobile-bottom-nav \{[^}]*background:\s*#003595;[^}]*border-radius:\s*20px;/s);
+		expect(css).toMatch(/\.eemts-mbn-item\.active::after \{[^}]*scaleX\(1\)/s);
+		expect(css).toContain('-webkit-tap-highlight-color: transparent;');
+		expect(css).not.toMatch(/textarea:focus-visible,\s*button:focus/);
+		expect(reactCss).toMatch(/@media \(max-width: 767\.98px\) \{\s*\.eemts-portal-body \.eemts-top-shell \{\s*position: relative;/s);
 	});
 });
 

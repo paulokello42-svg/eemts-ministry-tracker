@@ -88,6 +88,8 @@ One colour per measure, the same in every chart (6.10.0). `palette.ts` reads the
 |---|---|---|
 | People trained (`--ee-blue`) | `#003595` | `#5896ff` |
 | People reached (`--ee-light-blue`) | `#4f87a9` | `#6bb0d9` |
+| Hero trajectory stacked rest — reached (`--ee-blue-soft` / dark border) | `#ebf0f9` | `#253452` |
+| Hero trajectory stacked rest — trained | `#b7cbed` | `#3a5178` |
 | Churches trained (`--ee-muted-green`) | `#81a7a1` | `#88b8b1` |
 | Launching classes (`--ee-muted-green-deep`) | `#34635c` | `#8ad8cc` |
 

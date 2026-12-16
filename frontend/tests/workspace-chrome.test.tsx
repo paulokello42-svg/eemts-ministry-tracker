@@ -132,6 +132,19 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, MobileBott
 		expect(logoutSpy).toHaveBeenCalledTimes(1);
 	});
 
+	it('shows the profile photo from the signed-in profile, and initials if it fails to load (6.11.1)', () => {
+		window.EEMTS_I18N = { d: (s: string) => s, getLocale: () => 'en-US', setLocale: vi.fn() } as unknown as EemtsI18n;
+		window.EEMTS_Legacy = makeLegacy({
+			context: { name: 'Paul Okello', role: 'System Administrator', profile: { avatarUrl: '/wp-content/uploads/eemts-avatars/p.jpg' } },
+		}).bridge;
+		const { container } = render(<TopNavbar />);
+		const img = container.querySelector('.eemts-avatar-pill img') as HTMLImageElement;
+		expect(img.getAttribute('src')).toBe('/wp-content/uploads/eemts-avatars/p.jpg');
+		fireEvent.error(img);
+		expect(container.querySelector('.eemts-avatar-pill img')).toBeNull();
+		expect(container.querySelector('.eemts-avatar-pill .eemts-avatar-initials')?.textContent).toBe('PO');
+	});
+
 	it('GreetingFilterBar syncs backing filter controls, opens New Record menu, and supports Reset', () => {
 		const openWorkshopModal = vi.fn();
 		const resetSpy = vi.fn();

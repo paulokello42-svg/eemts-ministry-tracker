@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Installer {
 
 	private const DB_VERSION_OPTION = 'eemts_db_version';
-	private const DB_VERSION        = '6.11.1';
+	private const DB_VERSION        = '6.11.2';
 
 	public static function activate(): void {
 		self::migrate_integrity_6_9_6(); // idempotent; also lets "Verify & Repair Schema" finish a manual user merge
@@ -425,7 +425,7 @@ class Installer {
 			self::prune_retained_logs();
 			$overdue_cnt = (int) $wpdb->get_var(
 				$wpdb->prepare(
-					"SELECT COUNT(id) FROM {$p}eemts_implementations WHERE status = 'Currently Ongoing' AND grad_date IS NOT NULL AND grad_date <> '' AND grad_date < %s",
+					"SELECT COUNT(id) FROM {$p}eemts_implementations WHERE status = 'Currently Ongoing' AND grad_date IS NOT NULL AND grad_date < %s",
 					$today
 				)
 			);
@@ -476,7 +476,7 @@ class Installer {
 					if ( ! is_email( $nd_email ) ) {
 						continue;
 					}
-					$overdue = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$p}eemts_implementations WHERE nation_id = %d AND status = 'Currently Ongoing' AND grad_date <> '' AND grad_date < %s", $nid, $today ) );
+					$overdue = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$p}eemts_implementations WHERE nation_id = %d AND status = 'Currently Ongoing' AND grad_date IS NOT NULL AND grad_date < %s", $nid, $today ) );
 					$ongoing = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$p}eemts_implementations WHERE nation_id = %d AND status = 'Currently Ongoing'", $nid ) );
 					$miss_ws = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(w.id) FROM {$p}eemts_workshops w WHERE w.nation_id = %d AND w.status = 'Completed' AND NOT EXISTS (SELECT 1 FROM {$p}eemts_stories s WHERE s.record_type = 'workshop' AND s.record_code = w.code)", $nid ) );
 					$miss_im = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(i.id) FROM {$p}eemts_implementations i WHERE i.nation_id = %d AND i.status = 'Graduated' AND NOT EXISTS (SELECT 1 FROM {$p}eemts_stories s WHERE s.record_type = 'implementation' AND s.record_code = i.code)", $nid ) );

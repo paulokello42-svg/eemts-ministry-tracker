@@ -413,7 +413,7 @@ export function StoryCoachCard() {
 						<span className="eemts-ui-small tw-font-semibold eemts-coach-count-txt">
 							{activePillar === 'spotlight'
 								? `Spotlight ${currentIdx + 1} / ${COACH_GUIDES.length}`
-								: `${pillarList.length} questions in ${activePillarObj ? tr(activePillarObj.label) : activePillar} • Tap any title`}
+								: `${pillarList.length} questions in ${activePillarObj ? tr(activePillarObj.label) : activePillar} • Select any title`}
 						</span>
 						{activePillar === 'spotlight' && (
 							<div className="tw-flex tw-items-center tw-gap-2">

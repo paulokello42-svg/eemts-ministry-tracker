@@ -96,7 +96,7 @@ const WORKSHOP_ARCHETYPES: StoryArchetype[] = [
 		title: 'Gospel Clarity / Assurance Breakthrough',
 		short: 'A believer, pastor, or teacher moved from uncertainty to clear grace & confidence',
 		icon: 'sun',
-		shotTip: 'Candid photo of trainees practicing illustrations, using Flipcharts/books, or smiling in small-group discussion.',
+		shotTip: 'Natural photo of trainees practicing illustrations, using Flipcharts or books, or smiling in small-group discussion.',
 		beats: [
 			{ key: 'who', label: '1. Who experienced the breakthrough? (pastor, teacher, trainee)', placeholder: 'e.g. A longtime Sunday school teacher or youth leader attending the workshop...' },
 			{ key: 'before', label: '2. What felt unclear or difficult for them before this training?', placeholder: 'e.g. They loved Jesus but never knew how to explain the Gospel simply or felt unsure of assurance...' },
@@ -104,7 +104,7 @@ const WORKSHOP_ARCHETYPES: StoryArchetype[] = [
 			{ key: 'after', label: '4. How has this clarity changed their confidence to witness?', placeholder: 'e.g. They practiced aloud with joy and planned who they will share with back home...' },
 		],
 		dryExample: 'The teachers understood the Gospel very well and liked the training.',
-		vividExample: 'For six years, Ruth taught children every Sunday yet quietly struggled to explain salvation in simple words. During the workshop, when she practiced the five-finger Gospel outline with a partner, everything clicked. "For the first time," she said, "I can share the whole Gospel clearly without getting lost—even a nine-year-old can understand and pass it on."',
+		vividExample: 'For six years, Ruth taught children every Sunday yet quietly struggled to explain salvation in simple words. During the workshop, when she practiced the five-finger Gospel outline with a partner, everything became clear. "For the first time," she said, "I can share the whole Gospel clearly without getting lost—even a nine-year-old can understand and pass it on."',
 	},
 	{
 		key: 'leader_mobilization',
@@ -114,7 +114,7 @@ const WORKSHOP_ARCHETYPES: StoryArchetype[] = [
 		shotTip: 'Photo of pastors praying together, receiving materials, or planning their launch calendar.',
 		beats: [
 			{ key: 'who', label: '1. Which pastor or church leader was impacted & from what church?', placeholder: 'e.g. Pastor Samuel from a growing suburban church with few active witnesses...' },
-			{ key: 'before', label: '2. What ministry challenge or bottleneck did their church face before?', placeholder: 'e.g. Only the pastor was doing evangelism while congregation members stayed silent...' },
+			{ key: 'before', label: '2. What ministry challenge or barrier did their church face before?', placeholder: 'e.g. Only the pastor was doing evangelism while congregation members stayed silent...' },
 			{ key: 'moment', label: '3. What shifted their vision during the workshop?', placeholder: 'e.g. Seeing ordinary believers witness boldly during OJT and realizing multiplication works...' },
 			{ key: 'after', label: '4. What concrete commitment or launch plan are they taking back?', placeholder: 'e.g. Launching their first semester next month with 12 trainees and 2 trainers...' },
 		],
@@ -144,7 +144,7 @@ const IMPLEMENTATION_ARCHETYPES: StoryArchetype[] = [
 		title: 'Life Transformation',
 		short: 'A child, youth, or adult trusted Christ or grew deeply in faith during the semester',
 		icon: 'heart',
-		shotTip: 'Eye-level candid photo of the class learning with their books, praying, or celebrating graduation.',
+		shotTip: 'Eye-level natural photo of the class learning with their books, praying, or celebrating graduation.',
 		beats: [
 			{ key: 'who', label: '1. Who was transformed during this local church semester?', placeholder: 'e.g. A 10-year-old boy in Hope for Kids, a high school student in XEE, or an adult trainee...' },
 			{ key: 'before', label: '2. What was their life or spiritual state before joining the class?', placeholder: 'e.g. Fearful, disengaged at church, or unsure whether God truly loved them...' },
@@ -177,13 +177,13 @@ const IMPLEMENTATION_ARCHETYPES: StoryArchetype[] = [
 		isMultiplication: true,
 		shotTip: 'A group photo showing the equipper alongside the new trainers or class they equipped—celebrating generational multiplication.',
 		beats: [
-			{ key: 'gen1', label: 'Gen 1 — Who was trained at the EE Workshop?', placeholder: 'e.g. Sarah was equipped at the Regional Hope for Kids Workshop in March...' },
-			{ key: 'gen2', label: 'Gen 2 — Who did they return and train in the local church?', placeholder: 'e.g. Sarah returned to Grace Church and trained 6 youth & Sunday school teachers...' },
-			{ key: 'gen3', label: 'Gen 3 — How did those trainees share Christ AND equip others?', placeholder: 'e.g. Teacher Peter led 14-year-old Joel to Christ and trained him to share the Gospel...' },
-			{ key: 'gen4', label: 'Gen 4 (Optional) — How is the multiplication chain still rippling?', placeholder: 'e.g. Joel has already led two classmates to Christ and started teaching them the outline...' },
+			{ key: 'gen1', label: 'Generation 1 — Who was trained at the EE Workshop?', placeholder: 'e.g. Sarah was equipped at the Regional Hope for Kids Workshop in March...' },
+			{ key: 'gen2', label: 'Generation 2 — Who did they return and train in the local church?', placeholder: 'e.g. Sarah returned to Grace Church and trained 6 youth & Sunday school teachers...' },
+			{ key: 'gen3', label: 'Generation 3 — How did those trainees share Christ AND equip others?', placeholder: 'e.g. Teacher Peter led 14-year-old Joel to Christ and trained him to share the Gospel...' },
+			{ key: 'gen4', label: 'Generation 4 (Optional) — How is the multiplication continuing?', placeholder: 'e.g. Joel has already led two classmates to Christ and started teaching them the outline...' },
 		],
 		dryExample: 'Our trainee went back to church and trained more people to share the Gospel.',
-		vividExample: 'After completing the EE Workshop in March (Gen 1), Sarah returned to Grace Church and equipped six Sunday school teachers (Gen 2). One of those teachers, Peter, launched a Saturday class where he led 13-year-old Joel to Christ and trained him to witness (Gen 3). Last week, Joel led his older sister to faith and began walking her through the Activity Book so she can tell her friends at school (Gen 4).',
+		vividExample: 'After completing the EE Workshop in March (Generation 1), Sarah returned to Grace Church and equipped six Sunday school teachers (Generation 2). One of those teachers, Peter, launched a Saturday class where he led 13-year-old Joel to Christ and trained him to witness (Generation 3). Last week, Joel led his older sister to faith and began walking her through the Activity Book so she can tell her friends at school (Generation 4).',
 	},
 	{
 		key: 'impl_ojt_outreach',
@@ -198,7 +198,7 @@ const IMPLEMENTATION_ARCHETYPES: StoryArchetype[] = [
 			{ key: 'after', label: '4. What fruit or follow-up came from the outreach?', placeholder: 'e.g. Four people trusted Christ and joined the church’s new believers group...' },
 		],
 		dryExample: 'The class went for outreach in the village and shared the Gospel with many people.',
-		vividExample: 'Eight youth trainees from Hope Chapel spent Saturday afternoon doing OJT at the local bus stage alongside two mentors. Though hesitant at first, one team struck up a conversation with three young boda-boda riders. Two riders prayed to trust Christ on the spot and exchanged contacts with the youth leader to join Sunday’s discipleship group.',
+		vividExample: 'Eight youth trainees from Hope Chapel spent Saturday afternoon doing OJT at the local bus stop alongside two mentors. Though hesitant at first, one team started a conversation with three young motorcycle drivers. Two drivers prayed to trust Christ right there and exchanged contacts with the youth leader to join Sunday’s discipleship group.',
 	},
 	{
 		key: 'church_renewal',
@@ -213,7 +213,7 @@ const IMPLEMENTATION_ARCHETYPES: StoryArchetype[] = [
 			{ key: 'after', label: '4. Why is the church continuing into Semester 2 (or mentoring another church)?', placeholder: 'e.g. Six parents volunteered as new trainers and a neighboring church asked for help launching...' },
 		],
 		dryExample: 'The church finished Semester 1 well and wants to do Semester 2.',
-		vividExample: 'Before launching Hope for Kids, New Life Fellowship’s children’s ministry struggled with low attendance. Halfway through Semester 1, parents started showing up on Sundays asking what their kids were learning because their children were explaining the Gospel at the dinner table. On graduation day, six parents signed up to train for Semester 2, and a sister church two miles away asked them to help launch there.',
+		vividExample: 'Before launching Hope for Kids, New Life Fellowship’s children’s ministry struggled with low attendance. Halfway through Semester 1, parents started coming on Sundays asking what their children were learning because their children were explaining the Gospel at the family meal. On graduation day, six parents signed up to train for Semester 2, and a nearby church asked them for help launching there.',
 	},
 ];
 
@@ -278,7 +278,7 @@ export function createStoriesRuntime(): StoriesRuntime {
 
 	function renderMultiplicationChainVisual(chainArr?: unknown[]): string {
 		const esc = (s: unknown) => window.EEMTS_UI?.escapeHtml ? window.EEMTS_UI.escapeHtml(s) : String(s ?? '');
-		const labels = ['Gen 1 • Workshop Trained', 'Gen 2 • Trained in Church', 'Gen 3 • Shared & Equipped', 'Gen 4 • Ongoing Ripple'];
+		const labels = ['Generation 1 • Workshop Trained', 'Generation 2 • Trained in Church', 'Generation 3 • Shared & Equipped', 'Generation 4 • Ongoing Growth'];
 		const colors = ['#003595', '#4f87a9', '#34635c', '#d3b337'];
 		const nodes = labels.map((lbl, idx) => {
 			const val = String((chainArr && chainArr[idx]) || '').trim();

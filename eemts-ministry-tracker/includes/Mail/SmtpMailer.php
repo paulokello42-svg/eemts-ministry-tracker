@@ -596,7 +596,7 @@ class SmtpMailer {
 		if ( $total_ml > 500 ) {
 			$cut_id = (int) $wpdb->get_var( "SELECT id FROM {$ml_table} ORDER BY id DESC LIMIT 1 OFFSET 500" );
 			if ( $cut_id > 0 ) {
-				$wpdb->query( $wpdb->prepare( "DELETE FROM {$ml_table} WHERE id <= %d", $cut_id ) );
+				$wpdb->query( $wpdb->prepare( "DELETE FROM {$ml_table} WHERE id <= %d AND status NOT IN ('queued', 'retrying')", $cut_id ) );
 			}
 		}
 		return $ins_id;

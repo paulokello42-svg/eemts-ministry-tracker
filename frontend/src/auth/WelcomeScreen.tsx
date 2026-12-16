@@ -6,15 +6,16 @@
  * EEMTS primary button styling.
  * Also exports AuthLanguagePicker so WelcomeScreen and AuthGate share one locale picker.
  */
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Icon } from '../components/Icon';
+import { useMenu } from '../components/useMenu';
 import { tr } from '../i18n';
 import { LEGACY_EVENTS } from '../legacy';
 import { prefersReducedMotion, readLoginLocales } from './welcome';
 
-const BODY_COPY = 'Manage your ministry activities, track progress, and get coaching to gather, build and share EE stories.';
-/** The full welcome sequence (6.11.1): the button has risen by 3.36 s; tap anywhere to skip to the end. */
-const CTA_APPEAR_MS = 3360;
+const BODY_COPY = 'Manage your ministry activities, track progress, receive coaching on how to gather, build, and share EE stories.';
+/** Snappy full welcome sequence: the button has risen by 1.84 s; tap anywhere to skip to the end. */
+const CTA_APPEAR_MS = 1840;
 
 export function AuthLanguagePicker({
 	locale,
@@ -26,25 +27,9 @@ export function AuthLanguagePicker({
 	variant?: 'default' | 'welcome';
 }) {
 	const [open, setOpen] = useState(false);
-	const wrapRef = useRef<HTMLDivElement>(null);
-	const locales = useMemo(() => readLoginLocales(), [open, locale]);
+	const menu = useMenu({ open, onOpenChange: setOpen });
+	const locales = open ? readLoginLocales() : [];
 	const shortLang = locale.split('-')[0]?.toUpperCase() || 'EN';
-
-	useEffect(() => {
-		if (!open) return;
-		const onDown = (ev: MouseEvent) => {
-			if (wrapRef.current && !wrapRef.current.contains(ev.target as Node)) setOpen(false);
-		};
-		const onKey = (ev: KeyboardEvent) => {
-			if (ev.key === 'Escape') setOpen(false);
-		};
-		document.addEventListener('mousedown', onDown);
-		document.addEventListener('keydown', onKey);
-		return () => {
-			document.removeEventListener('mousedown', onDown);
-			document.removeEventListener('keydown', onKey);
-		};
-	}, [open]);
 
 	const triggerClass =
 		variant === 'welcome'
@@ -52,21 +37,24 @@ export function AuthLanguagePicker({
 			: 'eemts-icon-circle-btn eemts-lang-icon-btn';
 
 	return (
-		<div className="eemts-ui-menu-anchor" ref={wrapRef}>
+		<div className="eemts-ui-menu-anchor" ref={menu.anchorRef}>
 			<button
+				{...menu.triggerProps}
 				type="button"
 				className={triggerClass}
-				aria-expanded={open}
 				title="Select Language"
 				aria-label="Select Language"
-				onClick={() => setOpen((o) => !o)}
 			>
 				<Icon name="globe" className="eemts-icon-sm" />
 			</button>
 			{open && (
-				<div className="eemts-ui-menu is-end is-open eemts-dropdown-menu eemts-lang-menu eemts-login-lang-menu tw-p-0 tw-mt-2">
+				<div
+					{...menu.menuProps}
+					aria-label="Language"
+					className="eemts-ui-menu is-end is-open eemts-dropdown-menu eemts-lang-menu eemts-login-lang-menu tw-p-0 tw-mt-2"
+				>
 					<div className="tw-flex tw-justify-between tw-items-center tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border">
-						<span className="tw-font-bold eemts-ui-small tw-text-eemts-text">Language</span>
+						<span className="tw-font-semibold eemts-ui-small tw-text-eemts-text">Language</span>
 						<span className="eemts-ui-badge tw-bg-eemts-primary-soft tw-text-eemts-primary">{shortLang}</span>
 					</div>
 					<div style={{ maxHeight: 290, overflowY: 'auto' }}>
@@ -76,15 +64,17 @@ export function AuthLanguagePicker({
 								<button
 									key={l.code}
 									type="button"
+									role="menuitemradio"
+									aria-checked={isAct}
 									className={`eemts-notif-item tw-justify-between tw-items-center${isAct ? ' is-active-lang' : ''}`}
 									onClick={() => {
 										const i18n = window.EEMTS_I18N as { setLocale?: (c: string) => void } | undefined;
 										i18n?.setLocale?.(l.code);
 										onLocaleChange(l.code);
-										setOpen(false);
+										menu.close(true);
 									}}
 								>
-									<span className={`eemts-ui-small ${isAct ? 'tw-font-bold eemts-text-blue' : 'tw-font-semibold tw-text-eemts-text'}`}>
+									<span className={`eemts-ui-small ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-font-medium tw-text-eemts-text'}`}>
 										{l.label}
 									</span>
 									<span className={`tw-text-fs-xs tw-inline-flex tw-items-center tw-gap-1 ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-text-eemts-muted-text'}`}>
@@ -152,6 +142,7 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 	const [skipped, setSkipped] = useState(false);
 	const [paused, setPaused] = useState<boolean>(() => typeof document !== 'undefined' && document.visibilityState === 'hidden');
 	const [kbNav, setKbNav] = useState(false);
+	const [brokenLogo, setBrokenLogo] = useState('');
 	const [locale, setLocale] = useState<string>(() => window.EEMTS_I18N?.getLocale?.() || 'en-US');
 
 	const ctaRef = useRef<HTMLButtonElement>(null);
@@ -200,7 +191,7 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 		return () => window.removeEventListener('keydown', onKeyDown);
 	}, [skipped, reducedMotion]);
 
-	// Focus CTA when it appears (3360 ms, or immediately under reduced motion), unless user focused something else
+	// Focus CTA when it appears (1840 ms, or immediately under reduced motion), unless user focused something else
 	useEffect(() => {
 		if (exiting) return;
 		const delay = reducedMotion ? 0 : CTA_APPEAR_MS;
@@ -254,8 +245,8 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 			{/* Top bar: strictly ONE official EE logo at inline-start, language picker at inline-end */}
 			<div className="eemts-welcome-topbar">
 				<div className="eemts-welcome-logo">
-					{logoUrl ? (
-						<img src={logoUrl} alt={orgName} className="eemts-welcome-logo-img" />
+					{logoUrl && brokenLogo !== logoUrl ? (
+						<img src={logoUrl} alt={orgName} className="eemts-welcome-logo-img" decoding="async" fetchPriority="high" onError={() => setBrokenLogo(logoUrl)} />
 					) : (
 						<svg viewBox="0 0 100 100" className="eemts-welcome-logo-img" role="img" aria-label={orgName}>
 							<circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" strokeWidth="5.5" />

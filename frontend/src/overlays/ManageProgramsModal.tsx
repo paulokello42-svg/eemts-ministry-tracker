@@ -2,7 +2,7 @@
  * Nation Offered Training Programs manager modal (National Directors & Admins).
  * Replaces legacy Bootstrap #eemtsManageProgramsModal + openManageProgramsModal() in state.js.
  */
-import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { tr } from '../i18n';
 import { apiPost, getLegacy } from '../legacy';
 import { Alert, Button, Label, Modal, controlClass } from '../ui';
@@ -43,7 +43,7 @@ export function ManageProgramsModal({ open, onClose }: { open: boolean; onClose:
 		return s;
 	}, [workshops, implementations, nation]);
 
-	const buildCheckedSet = (targetNation: string, locked: Set<number>): Set<number> => {
+	const buildCheckedSet = useCallback((targetNation: string, locked: Set<number>): Set<number> => {
 		const map = (context?.nationProgramsMap as Record<string, number[]> | undefined) ?? {};
 		const currentOffered = Array.isArray(map[targetNation]) ? map[targetNation] : [];
 		const next = new Set<number>();
@@ -54,7 +54,7 @@ export function ManageProgramsModal({ open, onClose }: { open: boolean; onClose:
 			if (isChecked) next.add(pid);
 		});
 		return next;
-	};
+	}, [context, catalog]);
 
 	const [checkedIds, setCheckedIds] = useState<Set<number>>(() => buildCheckedSet(defaultNation, usedProgramIds));
 	const [saving, setSaving] = useState(false);
@@ -70,7 +70,7 @@ export function ManageProgramsModal({ open, onClose }: { open: boolean; onClose:
 	useEffect(() => {
 		if (!open) return;
 		setCheckedIds(buildCheckedSet(nation, usedProgramIds));
-	}, [open, nation, context, catalog, usedProgramIds]);
+	}, [open, nation, buildCheckedSet, usedProgramIds]);
 
 	const toggleProgram = (pid: number) => {
 		if (usedProgramIds.has(pid)) return;

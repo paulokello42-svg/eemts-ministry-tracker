@@ -148,7 +148,7 @@ export type GuidanceAction = (typeof GUIDANCE_ACTIONS)[number]['value'];
 /** HFK_GUIDANCE_TEMPLATES in modals.js. */
 export const GUIDANCE_PATHWAYS: Record<string, string> = {
 	'Continental Hub Shipment & Waybill':
-		'1. Continental Hope for Kids office has approved shipment of your requested materials.\n2. Confirm the receiving customs / national office consignee contact and delivery address.\n3. Upon arrival, verify carton quantities and click "Confirm Delivered" in EEMTS to credit your national inventory.',
+		'1. Continental Hope for Kids office has approved shipment of your requested materials.\n2. Confirm the receiving customs / national office consignee contact and delivery address.\n3. Upon arrival, verify carton quantities and select "Confirm Delivered" in EEMTS to credit your national inventory.',
 	'Local Print Authorization & Print Files':
 		'1. Local printing for this Hope for Kids batch is authorized under Continental HFK oversight.\n2. Download the approved print-ready PDF files from the Continental HFK resource folder and obtain two local printer quotes.\n3. Once printed and delivered to your national store, log the final batch quantity and confirm receipt in EEMTS.',
 	'Regional Hub Pickup / Cross-Border Transfer':

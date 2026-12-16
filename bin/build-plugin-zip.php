@@ -14,7 +14,7 @@
 declare( strict_types=1 );
 
 const EEMTS_ZIP_PLUGIN_SLUG     = 'eemts-ministry-tracker';
-const EEMTS_ZIP_EXPECTED_FILES  = 65;
+const EEMTS_ZIP_EXPECTED_FILES  = 85;
 const EEMTS_ZIP_REACT_BUNDLE    = 'assets/react/eemts-react.min.js';
 
 /**
@@ -55,7 +55,7 @@ function eemts_zip_should_exclude( string $rel_path ): bool {
 	$excluded_files = [
 		'composer.json', 'composer.lock', 'phpunit.xml', 'phpunit.xml.dist', '.phpunit.result.cache',
 		'.gitignore', '.gitattributes', '.editorconfig', '.ds_store', 'thumbs.db', 'package.json',
-		'package-lock.json', 'audit_report.md', 'patchwork.json', 'vite.config.ts', 'tsconfig.json',
+		'package-lock.json', 'audit_report.md', 'claude.md', 'patchwork.json', 'vite.config.ts', 'tsconfig.json',
 		'desktop.ini',
 	];
 	if ( in_array( $basename, $excluded_files, true ) ) {

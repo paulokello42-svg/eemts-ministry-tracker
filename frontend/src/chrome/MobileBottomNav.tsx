@@ -26,7 +26,7 @@ export function MobileBottomNav() {
 
 	const goTab = (paneId: PortalTabId) => {
 		showPortalTabByPaneId(paneId);
-		window.scrollTo({ top: 0, behavior: 'smooth' });
+		window.scrollTo({ top: 0, behavior: 'auto' });
 	};
 
 	return (
@@ -37,7 +37,7 @@ export function MobileBottomNav() {
 				aria-current={activeTab === 'analytics' ? 'page' : undefined}
 				onClick={() => goTab('analytics')}
 			>
-				<Icon name="layoutDashboard" className="eemts-icon-sm" />
+				<Icon name="layoutDashboard" className="eemts-mbn-icon" />
 				<span>{tr('Dashboard')}</span>
 			</button>
 
@@ -47,7 +47,7 @@ export function MobileBottomNav() {
 				aria-current={activeTab === 'workshops' ? 'page' : undefined}
 				onClick={() => goTab('workshops')}
 			>
-				<Icon name="presentation" className="eemts-icon-sm" />
+				<Icon name="presentation" className="eemts-mbn-icon" />
 				<span>{tr('Workshops')}</span>
 			</button>
 
@@ -60,7 +60,7 @@ export function MobileBottomNav() {
 					onClick={() => window.EEMTS_ReactOverlays?.openMobileQuick?.()}
 				>
 					<span className="eemts-mbn-quick-disc" aria-hidden="true">
-						<Icon name="plus" className="eemts-icon-sm" />
+						<Icon name="plus" className="eemts-mbn-quick-icon" />
 					</span>
 					<span>{tr('New')}</span>
 				</button>
@@ -72,7 +72,7 @@ export function MobileBottomNav() {
 				aria-current={activeTab === 'implementations' ? 'page' : undefined}
 				onClick={() => goTab('implementations')}
 			>
-				<Icon name="building" className="eemts-icon-sm" />
+				<Icon name="building" className="eemts-mbn-icon" />
 				<span>Impl.</span>
 			</button>
 
@@ -85,7 +85,7 @@ export function MobileBottomNav() {
 				aria-label={pendingRestocks > 0 ? `More: ${pendingRestocks} pending restock request(s)` : 'More'}
 				onClick={() => window.EEMTS_ReactOverlays?.openMobileMore?.()}
 			>
-				<Icon name="layoutGrid" className="eemts-icon-sm" />
+				<Icon name="moreHorizontal" className="eemts-mbn-icon" />
 				<span>{tr('More')}</span>
 				{pendingRestocks > 0 && (
 					<span className="eemts-mbn-badge eemts-tabular">{pendingRestocks}</span>

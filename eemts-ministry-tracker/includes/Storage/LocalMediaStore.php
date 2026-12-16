@@ -325,6 +325,18 @@ class LocalMediaStore {
 
 		$existing_story_id = isset( $meta['story_id'] ) ? (int) $meta['story_id'] : 0;
 		if ( $existing_story_id > 0 ) {
+			// Verify the target story actually belongs to the authorized parent record (prevents cross-record/cross-nation IDOR).
+			$existing_row = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT id, local_folder_path FROM {$stories_table} WHERE id = %d AND record_type = %s AND record_code = %s LIMIT 1",
+					$existing_story_id,
+					$record_type,
+					$record_code
+				)
+			);
+			if ( ! $existing_row ) {
+				return [ 'error' => 'Story not found for this record.' ];
+			}
 			$upd_cols = [
 				'caption_text'   => $caption,
 				'checklist_json' => $checklist,
@@ -360,12 +372,15 @@ class LocalMediaStore {
 			$wpdb->update(
 				$stories_table,
 				$upd_cols,
-				[ 'id' => $existing_story_id ]
+				[
+					'id'          => $existing_story_id,
+					'record_type' => $record_type,
+					'record_code' => $record_code,
+				]
 			);
 			$story_id = $existing_story_id;
-			$row      = $wpdb->get_row( $wpdb->prepare( "SELECT local_folder_path FROM {$stories_table} WHERE id = %d", $story_id ) );
-			if ( $row && ! empty( $row->local_folder_path ) ) {
-				$abs_dir = (string) $row->local_folder_path;
+			if ( ! empty( $existing_row->local_folder_path ) ) {
+				$abs_dir = (string) $existing_row->local_folder_path;
 			}
 		} else {
 			$wpdb->insert(

@@ -392,7 +392,7 @@ class DriveBackupWorker {
 			delete_transient( $lock_key );
 			$sa_email = self::get_service_account_email();
 			$hint     = '' !== $sa_email
-				? "Share the Google Drive folder with '{$sa_email}' (Viewer) or set link access to 'Anyone with the link', then click Sync again."
+				? "Share the Google Drive folder with '{$sa_email}' (Viewer) or set link access to 'Anyone with the link', then select Sync again."
 				: "Set the Google Drive folder sharing to 'Anyone with the link' (Viewer) or configure a Google Service Account under WP Admin → Media & Drive Backup.";
 			return [
 				'imported_media' => 0,

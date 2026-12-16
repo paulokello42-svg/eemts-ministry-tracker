@@ -110,7 +110,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 		const isWs = current.type === 'workshop';
 		const row = (isWs ? workshops : implementations).find((r) => String(r.code || '') === current.code);
 		if (!row) {
-			eyebrow = isWs ? 'TIER 3 · TRAINING WORKSHOP DETAILS' : 'TIER 3 · CHURCH IMPLEMENTATION DETAILS';
+			eyebrow = isWs ? 'TRAINING WORKSHOP DETAILS' : 'CHURCH IMPLEMENTATION DETAILS';
 			title = current.code;
 			body = <div className="eemts-ui-small tw-text-eemts-muted-text">{tr('Record is not in the current view.')}</div>;
 			footer = (
@@ -145,7 +145,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 						);
 			const churchProfileId = matchedChurch ? Number(matchedChurch.id) : 0;
 
-			eyebrow = isWs ? 'TIER 3 · TRAINING WORKSHOP DETAILS' : 'TIER 3 · CHURCH IMPLEMENTATION DETAILS';
+			eyebrow = isWs ? 'TRAINING WORKSHOP DETAILS' : 'CHURCH IMPLEMENTATION DETAILS';
 			title = `${String(row.code || '')} — ${hostName || String(row.location || '')}`;
 
 			const matSummaryText = isWs
@@ -414,7 +414,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 							<div className="eemts-ui-small tw-text-eemts-muted-text">No records in selected filter window.</div>
 						)}
 					</div>
-					<div className="eemts-section-eyebrow tw-mb-2">RECENT RECORDS (CLICK TO INSPECT TIER 3)</div>
+					<div className="eemts-section-eyebrow tw-mb-2">RECENT RECORDS (SELECT TO VIEW DETAILS)</div>
 					<div className="tw-flex tw-flex-col tw-gap-2">
 						{recentList.length ? recentList : <div className="eemts-ui-small tw-text-eemts-muted-text">No matching records.</div>}
 					</div>
@@ -626,7 +626,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 			}
 			footer = (
 				<>
-					<span className="eemts-ui-small tw-text-eemts-muted-text">Click any item for Tier 3 Inspection</span>
+					<span className="eemts-ui-small tw-text-eemts-muted-text">Select any item to view details</span>
 					<Button variant="outline" size="sm" onClick={onClose}>
 						{tr('Close')}
 					</Button>
@@ -723,7 +723,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 			);
 			footer = (
 				<>
-					<span className="eemts-ui-small tw-text-eemts-muted-text">Click any item to inspect</span>
+					<span className="eemts-ui-small tw-text-eemts-muted-text">Select any item to view details</span>
 					<Button variant="outline" size="sm" onClick={onClose}>
 						{tr('Close')}
 					</Button>
@@ -920,7 +920,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 			);
 			footer = (
 				<>
-					<span className="eemts-ui-small tw-text-eemts-muted-text">Click any event to view or add stories</span>
+					<span className="eemts-ui-small tw-text-eemts-muted-text">Select any event to view or add stories</span>
 					<Button variant="outline" size="sm" onClick={onClose}>
 						{tr('Close')}
 					</Button>

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEGACY_EVENTS, type LegacyState } from '../src/legacy';
 import { AnalyticsScreen, COLLAPSE_KEYS } from '../src/screens/AnalyticsScreen';
 import { __resetChartLoaderForTests } from '../src/screens/analytics/chartLoader';
-import { chartTheme, statusConfig } from '../src/screens/analytics/charts';
+import { chartTheme, statusConfig, trajectoryConfig } from '../src/screens/analytics/charts';
 import { requestTranslations } from '../src/i18n';
 import {
 	bucketIndex,
@@ -62,6 +62,58 @@ const model = (activeProgramId: number | null = null) =>
 describe('chart periods (6.9.7)', () => {
 	const series = (workshops: Array<Record<string, unknown>>) =>
 		computeAnalytics({ workshops, implementations: [], categoryLabels: LABELS, activeProgramId: null }, NOW).monthly;
+
+	it('leaves records with impossible years out of the charts and names them (6.11.1)', () => {
+		const m = series([
+			WS({ code: 'GOOD-1', startDate: '2026-03-10', participants: 7 }),
+			WS({ code: 'GOOD-2', startDate: '2025-11-02', participants: 3 }),
+			WS({ code: 'TYPO-2908', startDate: '2908-03-10', participants: 50 }),
+			WS({ code: 'TYPO-1026', startDate: '1026-03-10', participants: 9 }),
+		]);
+		expect(m.buckets.mode).toBe('year-months');
+		expect(m.labels.length).toBe(5);
+		expect(m.trained.reduce((a, b) => a + b, 0)).toBe(10);
+		expect(m.outOfRange).toEqual({
+			count: 2,
+			codes: ['TYPO-2908', 'TYPO-1026'],
+			items: [
+				{ code: 'TYPO-2908', kind: 'workshop', date: '2908-03-10', field: 'start' },
+				{ code: 'TYPO-1026', kind: 'workshop', date: '1026-03-10', field: 'start' },
+			],
+		});
+		// Two years ahead is still drawn (classes can be scheduled ahead).
+		expect(series([WS({ code: 'A', startDate: '2028-12-01', participants: 1 })]).outOfRange.count).toBe(0);
+		expect(series([WS({ code: 'B', startDate: '2029-01-01', participants: 1 })]).outOfRange.count).toBe(1);
+	});
+
+	it('only warns on charts that actually plot the record and falls back past zero distDate (6.11.2)', () => {
+		const res = computeAnalytics(
+			{
+				workshops: [WS({ code: 'W-OK', startDate: '2026-03-10', participants: 10, churches: 2 })],
+				implementations: [
+					// Scheduled/Halted classes do not contribute to Global Ministry reached totals.
+					IM({ code: 'IMP-SCHED', status: 'Scheduled', startDate: '2026-03-10', distDate: '2029-05-01', targetChildren: 25 }),
+					IM({ code: 'IMP-HALT', status: 'Halted', startDate: '0025-06-15', targetChildren: 25 }),
+					// MySQL zero distDate falls back cleanly to a valid startDate instead of dropping the record.
+					IM({ code: 'IMP-ZERO', status: 'Currently Ongoing', startDate: '2026-05-10', distDate: '0000-00-00', targetChildren: 15 }),
+					// Ongoing class with bad graduation date is flagged on both charts with exact field + value.
+					IM({ code: 'IMP-BAD', status: 'Currently Ongoing', startDate: '2026-04-01', distDate: '0025-06-15', targetChildren: 12 }),
+				],
+				categoryLabels: LABELS,
+				activeProgramId: null,
+			},
+			NOW,
+		);
+		// IMP-ZERO was plotted in May (index 4).
+		expect(res.heroMonthly.reached[4]).toBe(15);
+		// Global Ministry only flags IMP-BAD (not Scheduled or Halted).
+		expect(res.heroMonthly.outOfRange.codes).toEqual(['IMP-BAD']);
+		expect(res.heroMonthly.outOfRange.items).toEqual([
+			{ code: 'IMP-BAD', kind: 'implementation', date: '0025-06-15', field: 'grad' },
+		]);
+		// Monthly Church Mobilization flags IMP-SCHED and IMP-BAD, never Halted.
+		expect(res.monthly.churchOutOfRange.codes).toEqual(['IMP-SCHED', 'IMP-BAD']);
+	});
 
 	it('reads the month from the date text, never through UTC midnight', () => {
 		expect(parseYearMonth('2026-03-01')).toEqual({ year: 2026, month: 2 });
@@ -162,9 +214,26 @@ describe('analytics model (same rules as analytics.js)', () => {
 			['chr', 7, 'Local churches mobilized'],
 			['rch', 60, 'Children Reached (3 stories)'],
 		]);
-		// March: 20 + 5 trained, the most of any month; 10 graduated there (I4). Never added together (A3).
+		// March: 20 + 5 trained + 10 graduated (I4) = 35 peak impact on the stacked Jan-Dec hero chart.
 		expect(m.peakMonth).toBe('Mar');
-		expect(m.peakText).toBe('25 trained · 10 reached');
+		expect(m.peakText).toBe('35 peak impact');
+		expect(m.heroMonthly.labels).toHaveLength(12);
+		expect(m.heroMonthly.peakIdx).toBe(2);
+		expect(m.heroMonthly.peakTotal).toBe(35);
+		const traj = trajectoryConfig(m, 'Children Reached', 'Children Trained', chartTheme(false)) as {
+			data: { labels: string[]; datasets: Array<{ label: string; backgroundColor: string[]; borderRadius: number; maxBarThickness: number }> };
+			options: { scales: { x: { stacked: boolean }; y: { stacked: boolean } } };
+		};
+		expect(traj.data.labels).toHaveLength(12);
+		expect(traj.data.datasets.map((d) => d.label)).toEqual(['Children Reached', 'Children Trained']);
+		expect(traj.data.datasets[0]!.backgroundColor[2]).toBe('#4f87a9');
+		expect(traj.data.datasets[0]!.backgroundColor[0]).toBe('#ebf0f9');
+		expect(traj.data.datasets[1]!.backgroundColor[2]).toBe('#003595');
+		expect(traj.data.datasets[1]!.backgroundColor[0]).toBe('#b7cbed');
+		expect(traj.data.datasets[0]!.borderRadius).toBe(10);
+		expect(traj.data.datasets[0]!.maxBarThickness).toBe(38);
+		expect(traj.options.scales.x.stacked).toBe(true);
+		expect(traj.options.scales.y.stacked).toBe(true);
 		expect(m.wsCompRate).toBe(83);
 		expect(m.secondaryText).toBe('67% graduated');
 		expect(m.story).toEqual({

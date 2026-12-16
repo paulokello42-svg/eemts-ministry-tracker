@@ -89,7 +89,7 @@ function StoryMedia({ story, eager, ratio, allowPhoto = true }: { story: Governa
 		return (
 			<button type="button" className={`${cls} eemts-mag-deferred eemts-deferred-media-box`} onClick={() => setLoaded(true)}>
 				<Icon name={video ? 'play' : 'image'} className="eemts-icon-md eemts-text-blue tw-mb-1" />
-				<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text">{video ? 'Tap to load video' : 'Tap to load photo'}</span>
+				<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text">{video ? 'Select to load video' : 'Select to load photo'}</span>
 				<span className="tw-text-eemts-muted-text tw-text-fs-xs">Low-Data Mode active</span>
 			</button>
 		);
@@ -118,7 +118,7 @@ function Star({ story, scope, onStar, busy }: { story: GovernanceStory; scope: G
 			<button
 				type="button"
 				className={`eemts-gov-star-btn eemts-mag-star${featured ? ' is-featured' : ''}`}
-				title={featured ? 'Featured Story (Click to unpin)' : 'Pin as Featured Story'}
+				title={featured ? 'Featured Story (Select to unpin)' : 'Pin as Featured Story'}
 				aria-label={featured ? 'Unpin featured story' : 'Pin as featured story'}
 				aria-pressed={featured}
 				disabled={busy}
