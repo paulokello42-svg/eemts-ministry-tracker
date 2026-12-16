@@ -187,7 +187,7 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, MobileBott
 		const openPolicy = vi.fn().mockReturnValue(true);
 		window.EEMTS_ReactOverlays = { openMobileMore, openMobileQuick, openPolicy } as unknown as EemtsReactOverlays;
 		window.EEMTS_Legacy = makeLegacy({
-			context: { name: 'Leader', canEnterRecords: true },
+			context: { name: 'Leader', isNationalDirector: true, ndNations: ['Uganda'], canEnterRecords: true },
 			activeNation: 'Uganda',
 			activeProgramId: 1,
 			activeYear: '2026',
@@ -235,7 +235,7 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, MobileBott
 
 	it('updates live scope, pending ND restocks, Show Original, low-data, and PWA install state on mutable singleton updates', async () => {
 		const { bridge, state } = makeLegacy({
-			context: { name: 'Leader', canEnterRecords: true },
+			context: { name: 'Leader', isNationalDirector: true, ndNations: ['Uganda'], canEnterRecords: true },
 			activeContinent: 'ALL_GLOBAL',
 			activeRegion: 'ALL_CONTINENT',
 			activeNation: 'ALL_REGION',
@@ -277,6 +277,17 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, MobileBott
 			window.dispatchEvent(new Event('appinstalled'));
 		});
 		expect(screen.queryByRole('button', { name: /Install App/ })).toBeNull();
+	});
+
+	it('hides the Nation/Governance tab from non-National Directors in TopNavbar', () => {
+		window.EEMTS_I18N = { d: (s: string) => s, getLocale: () => 'en-US', setLocale: vi.fn() } as unknown as EemtsI18n;
+		window.EEMTS_Legacy = makeLegacy({
+			context: { name: 'Ruth Njoroge', role: 'International Field Worker', isNationalDirector: false, ndNations: [] },
+			activeNation: 'Kenya',
+		}).bridge;
+		render(<TopNavbar />);
+		expect(screen.queryByRole('tab', { name: /Nation/ })).toBeNull();
+		expect(screen.getByRole('tab', { name: /Dashboard/ })).toBeTruthy();
 	});
 
 	it('isolates the 1s WorldClockControl timer so TopNavbar never re-renders every second', () => {

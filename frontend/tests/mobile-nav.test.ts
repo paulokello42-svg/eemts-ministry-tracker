@@ -65,7 +65,7 @@ describe('mobile bottom bar markup', () => {
 		const css = read('assets/css/eemts-portal.css');
 		const reactCss = readFileSync(resolve(__dirname, '..', 'src', 'styles.css'), 'utf8');
 		expect(css).toMatch(/\.eemts-mobile-bottom-nav \{[^}]*background:\s*#003595;[^}]*border-radius:\s*20px;/s);
-		expect(css).toMatch(/\.eemts-mbn-item\.active::after \{[^}]*scaleX\(1\)/s);
+		expect(css).not.toMatch(/\.eemts-mbn-item(?:\.active)?::after/);
 		expect(css).toContain('-webkit-tap-highlight-color: transparent;');
 		expect(css).not.toMatch(/textarea:focus-visible,\s*button:focus/);
 		expect(reactCss).toMatch(/@media \(max-width: 767\.98px\) \{\s*\.eemts-portal-body \.eemts-top-shell \{\s*position: relative;/s);

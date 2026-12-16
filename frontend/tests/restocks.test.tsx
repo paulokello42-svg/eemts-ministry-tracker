@@ -169,7 +169,7 @@ describe('RestocksScreen', () => {
 		...over,
 	});
 
-	const SIGNED_IN = { context: { email: 'nd@example.org' } } as Partial<LegacyState>;
+	const SIGNED_IN = { context: { email: 'nd@example.org', isNationalDirector: true, ndNations: ['Kenya'] } } as Partial<LegacyState>;
 	function mount(scope: GovernanceScope | null, state: Partial<LegacyState> = SIGNED_IN, container?: HTMLElement) {
 		hub = makeGovernanceHub(scope);
 		legacy = makeLegacy(state);
@@ -258,60 +258,38 @@ describe('RestocksScreen', () => {
 		expect(screen.queryByRole('button', { name: /Offered Programs/ })).toBeNull();
 	});
 
-	it('shows upcoming events as cards or a list and opens them through the hub', () => {
-		const { container } = mount(NATION());
-		const cards = () => [...container.querySelectorAll('.eemts-cal-event-card')];
-		expect(cards().map((c) => c.querySelector('h6')?.textContent)).toEqual(['Nairobi workshop', 'Church launch', 'Pinned rally']);
-		expect(cards()[0]?.className).toContain('is-tone-workshop');
-		expect(container.textContent).toContain('3 Events');
-		fireEvent.click(cards()[1]!);
-		expect(hub.openUpcomingEvent).toHaveBeenCalledWith(3);
-
-		fireEvent.click(screen.getByRole('button', { name: 'List' }));
-		expect(cards()).toHaveLength(0);
-		expect(container.querySelectorAll('.eemts-cal-list-row')).toHaveLength(3);
-		fireEvent.keyDown(container.querySelector('.eemts-cal-list-row')!, { key: 'Enter' });
-		expect(hub.openUpcomingEvent).toHaveBeenLastCalledWith(2);
-
-		fireEvent.click(screen.getByRole('button', { name: /Calendar/ }));
-		expect(legacy.actions.showTab).toHaveBeenCalledWith('calendar');
+	it('restricts the governance workspace exclusively to National Directors', () => {
+		mount(NATION(), { context: { email: 'field@example.org', role: 'International Field Worker', isNationalDirector: false, ndNations: [] } });
+		expect(hub.ensureLoaded).not.toHaveBeenCalled();
+		expect(screen.getByRole('heading', { name: 'National Director Access Only' })).toBeTruthy();
+		expect(screen.queryByRole('heading', { name: 'Strategic Planning' })).toBeNull();
+		expect(screen.queryByRole('heading', { name: 'Material Inventory' })).toBeNull();
 	});
 
-	it('filters events by strip day, month and week, and resets with Today', () => {
-		const { container } = mount(NATION());
-		const count = () => container.querySelector('.eemts-soft-badge')?.textContent;
-		const pill = (iso: string) => container.querySelector(`.eemts-cal-day-pill[title^="${iso}"], .eemts-cal-day-pill[title$="(${iso})"]`)!;
-		expect(pill('2026-06-15').className).toContain('is-today');
-		expect(pill('2026-06-17').className).toContain('has-events');
-		fireEvent.click(pill('2026-06-17'));
-		expect(count()).toBe('2 Events');
-		expect(pill('2026-06-17').className).toContain('is-selected');
-		fireEvent.click(screen.getByRole('tab', { name: 'July' }));
-		expect(screen.getByRole('tab', { name: 'July' }).className).toContain('is-active');
-		expect(screen.getByRole('tab', { name: 'June' }).className).toContain('is-current-month');
-		// Roving tab stop: only the selected month is in the Tab order; arrows move selection and focus.
-		expect(screen.getAllByRole('tab').filter((t) => t.tabIndex === 0).map((t) => t.textContent)).toEqual(['July']);
-		fireEvent.keyDown(screen.getByRole('tab', { name: 'July' }), { key: 'ArrowLeft' });
-		expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'June' }));
-		expect(screen.getByRole('tab', { name: 'June' }).getAttribute('aria-selected')).toBe('true');
-		fireEvent.click(screen.getByRole('tab', { name: 'July' }));
-		expect(container.querySelector('.eemts-cal-day-pill')?.getAttribute('title')).toBe('2026-07-01');
-		expect(count()).toBe('1 Event');
-		fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
-		expect(container.querySelector('.eemts-cal-day-pill')?.getAttribute('title')).toBe('2026-07-08');
-		fireEvent.click(screen.getByRole('button', { name: 'Today' }));
-		expect(count()).toBe('3 Events');
-		expect(container.querySelector('.eemts-cal-day-pill')?.getAttribute('title')).toBe('2026-06-12');
-	});
+	it('omits Upcoming Events and Board & Staff Overview, and renders Strategic Planning and Material Inventory', () => {
+		const { container } = mount(
+			NATION({
+				upcoming: EVENTS,
+				teamSummary: { totalBoard: 5, totalStaff: 8, combinedTotal: 13, byNation: [{ nationName: 'Kenya', boardCount: 5, staffCount: 8 }] },
+			}),
+		);
+		expect(container.querySelector('[aria-label="Upcoming Events"]')).toBeNull();
+		expect(screen.queryByText('Schedule Overview')).toBeNull();
+		expect(screen.queryByText('Board & Staff Overview')).toBeNull();
+		expect(screen.getByRole('heading', { name: 'Strategic Planning' })).toBeTruthy();
+		expect(screen.getByRole('heading', { name: 'Material Inventory' })).toBeTruthy();
 
-	it('restarts the strip when the hub loads new data', () => {
-		const { container } = mount(NATION());
-		fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
-		expect(container.querySelector('.eemts-cal-day-pill')?.getAttribute('title')).toBe('2026-06-19');
-		emit(() => {
-			hub.current = NATION({ upcoming: [LIVE] });
-		});
-		expect(container.querySelector('.eemts-cal-day-pill')?.getAttribute('title')).toBe('2026-06-12');
+		// Global scope also omits Board & Staff Overview and Upcoming Events.
+		cleanup();
+		__resetLegacyStoreForTests();
+		mount(
+			GLOBAL({
+				upcoming: EVENTS,
+				teamSummary: { totalBoard: 5, totalStaff: 8, combinedTotal: 13, byNation: [{ nationName: 'Kenya', boardCount: 5, staffCount: 8 }] },
+			}),
+		);
+		expect(screen.queryByText('Board & Staff Overview')).toBeNull();
+		expect(screen.queryByText('Schedule Overview')).toBeNull();
 	});
 
 	it('shows program logos, toggles the program filter and keeps server colours out of styles', () => {
@@ -364,7 +342,7 @@ describe('RestocksScreen', () => {
 		expect(hub.openScope).toHaveBeenCalledWith('region', 'East Africa');
 	});
 
-	it('renders the native React National Stock balances, restocks ledger and approval actions when showStock is true', async () => {
+	it('renders the native React Material Inventory balances, restocks ledger and approval actions', async () => {
 		const openAddBooks = vi.fn();
 		const openRestock = vi.fn();
 		const openHfkGuidance = vi.fn();
@@ -373,7 +351,7 @@ describe('RestocksScreen', () => {
 			mount(
 				NATION({ showStock: true, canApproveHfk: true }),
 				{
-					context: { isAdmin: true, canRequestBooks: true, canRequestHfkRestock: true },
+					context: { isNationalDirector: true, ndNations: ['Kenya'], isAdmin: true, canRequestBooks: true, canRequestHfkRestock: true },
 					programs: [{ id: 1, name: 'Hope for Kids', code_prefix: 'HFK', data_collection_config: { brand_primary: '#003595' } }],
 					inventory: {
 						byProgram: [
@@ -403,7 +381,7 @@ describe('RestocksScreen', () => {
 					],
 				},
 			);
-			expect(screen.getByRole('heading', { name: 'National Stock' })).toBeTruthy();
+			expect(screen.getByRole('heading', { name: 'Material Inventory' })).toBeTruthy();
 			expect(screen.getByText('HFK-2026-001')).toBeTruthy();
 			fireEvent.click(screen.getByRole('button', { name: /Add Books to Stock/ }));
 			expect(openAddBooks).toHaveBeenCalledWith(0, 'Kenya');
@@ -411,7 +389,7 @@ describe('RestocksScreen', () => {
 			expect(openRestock).toHaveBeenCalledWith(0, 'Kenya');
 
 			// Clicking a healthy stock balance opens the React stock detail modal (no Bootstrap).
-			const stockSection = screen.getByRole('region', { name: 'National Stock' });
+			const stockSection = screen.getByRole('region', { name: 'Material Inventory' });
 			fireEvent.click(within(stockSection).getByRole('button', { name: 'Hope for Kids' }));
 			expect(screen.getByRole('dialog', { name: 'Hope for Kids' })).toBeTruthy();
 			fireEvent.keyDown(document, { key: 'Escape' });

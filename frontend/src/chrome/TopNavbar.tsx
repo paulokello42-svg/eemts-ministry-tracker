@@ -15,6 +15,7 @@ import { showPortalTabByPaneId } from '../overlays/chromeController';
 import { Button } from '../ui';
 import { useLegacyState } from '../useLegacyState';
 import {
+	canAccessNationHub,
 	canUserAdmin,
 	countImplementationAlerts,
 	countPendingRestocks,
@@ -285,8 +286,9 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 	}, [fullName]);
 
 	const canAdmin = canUserAdmin(state.context);
+	const showNationHub = canAccessNationHub(state.context);
 	const scope = deriveScopeInfo(state);
-	const pendingRestocks = countPendingRestocks(state);
+	const pendingRestocks = showNationHub ? countPendingRestocks(state) : 0;
 	const activeWsCount = countWorkshopAlerts(state);
 	const activeImplCount = countImplementationAlerts(state);
 
@@ -304,7 +306,7 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 		{ id: 'workshops', label: tr('Workshops'), badge: activeWsCount },
 		{ id: 'implementations', label: tr('Implementations'), badge: activeImplCount },
 		{ id: 'calendar', label: tr('Calendar') },
-		{ id: 'restocks', label: scope.governanceTabLabel, badge: pendingRestocks },
+		{ id: 'restocks', label: scope.governanceTabLabel, badge: pendingRestocks, hidden: !showNationHub },
 		{ id: 'stories', label: tr('Stories') },
 		{ id: 'admin', label: tr('Admin'), hidden: !canAdmin },
 	];
@@ -376,6 +378,7 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 			stories: 'stories',
 		};
 		const pane = tabMap[item.target];
+		if (pane === 'restocks' && !showNationHub) return;
 		if (pane) showPortalTabByPaneId(pane);
 	};
 

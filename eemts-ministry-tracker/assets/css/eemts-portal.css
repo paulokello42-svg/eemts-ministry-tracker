@@ -1428,7 +1428,7 @@ html[data-eemts-theme="dark"] .eemts-wstep.is-active span {
 	border-radius: 12px;
 }
 
-/* Floating Rounded-Dock Mobile Bottom Navigation Bar (EEI Brand Primary, active white underline) */
+/* Floating Rounded-Dock Mobile Bottom Navigation Bar (EEI Brand Primary, subtle translucent active highlight, no underline) */
 .eemts-mobile-bottom-nav {
 	position: fixed;
 	bottom: calc(10px + env(safe-area-inset-bottom));
@@ -1452,7 +1452,7 @@ html[data-eemts-theme="dark"] .eemts-wstep.is-active span {
 .eemts-mbn-item {
 	border: none;
 	background: transparent;
-	color: rgba(255, 255, 255, 0.8);
+	color: rgba(255, 255, 255, 0.72);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -1461,29 +1461,13 @@ html[data-eemts-theme="dark"] .eemts-wstep.is-active span {
 	font-size: var(--ee-fs-xs);
 	font-weight: 500;
 	line-height: 1.15;
-	padding: 6px 8px 10px;
+	padding: 7px 8px;
 	min-width: 56px;
 	min-height: 52px;
-	border-radius: 12px;
+	border-radius: 14px;
 	cursor: pointer;
 	-webkit-tap-highlight-color: transparent;
 	touch-action: manipulation;
-}
-
-.eemts-mbn-item::after {
-	content: '';
-	position: absolute;
-	bottom: 3px;
-	left: 50%;
-	width: 32px;
-	max-width: 68%;
-	height: 2.5px;
-	border-radius: 2px;
-	background: #ffffff;
-	transform: translateX(-50%) scaleX(0);
-	opacity: 0;
-	pointer-events: none;
-	transition: transform 0.22s var(--ee-spring), opacity 0.18s ease;
 }
 
 .eemts-mbn-item:hover {
@@ -1493,13 +1477,8 @@ html[data-eemts-theme="dark"] .eemts-wstep.is-active span {
 
 .eemts-mbn-item.active {
 	color: #ffffff;
-	background: transparent;
+	background: rgba(255, 255, 255, 0.16);
 	font-weight: 600;
-}
-
-.eemts-mbn-item.active::after {
-	transform: translateX(-50%) scaleX(1);
-	opacity: 1;
 }
 
 .eemts-mbn-item:focus-visible {
@@ -1576,11 +1555,6 @@ html[data-eemts-theme="dark"] .eemts-mbn-quick-disc {
 }
 html[data-eemts-theme="dark"] .eemts-mobile-bottom-nav .eemts-mbn-badge {
 	box-shadow: 0 0 0 2px #002770;
-}
-@media (prefers-reduced-motion: reduce) {
-	.eemts-mbn-item::after {
-		transition: none;
-	}
 }
 
 /* More and + sheets (Bootstrap offcanvas-bottom) */

@@ -89,10 +89,11 @@ describe.skipIf(!existsSync(bundlePath))('built bundle (assets/react/eemts-react
 			expect(ana.querySelector('[data-eemts-react-root] section[aria-label="Evangelism Explosion Identity Wall"]')).not.toBeNull();
 			const sto = document.getElementById('pane-stories')!;
 			await waitFor(() => expect(sto.querySelector('[data-eemts-react-root] article')?.textContent ?? '').toContain('Revival'));
-			// The governance hub: Kenya's hero and its native React National Stock section.
+			// The governance hub: Kenya's hero, Strategic Planning, and Material Inventory sections.
 			const gov = document.getElementById('pane-restocks')!;
 			await waitFor(() => expect(gov.querySelector('[data-eemts-react-root] h2')?.textContent ?? '').toBe('Kenya'));
-			expect(gov.querySelector('[data-eemts-react-root] section[aria-label="National Stock"]')).not.toBeNull();
+			expect(gov.querySelector('[data-eemts-react-root] section[aria-label="Strategic Planning"]')).not.toBeNull();
+			expect(gov.querySelector('[data-eemts-react-root] section[aria-label="Material Inventory"]')).not.toBeNull();
 			expect(gov.classList.contains('eemts-react-owned')).toBe(true);
 		} finally {
 			delete window.EEMTS_Legacy;

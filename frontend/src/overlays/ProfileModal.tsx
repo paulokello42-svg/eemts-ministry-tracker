@@ -7,7 +7,7 @@ import { useCallback, useEffect, useId, useMemo, useState, type ChangeEvent, typ
 import { Icon } from '../components/Icon';
 import { tr } from '../i18n';
 import { apiFetch, apiPost, getLegacy } from '../legacy';
-import { Alert, Button, FieldError, Label, Modal, controlClass } from '../ui';
+import { Alert, Button, FieldError, Label, Modal, Segmented, controlClass } from '../ui';
 import { useLegacyState } from '../useLegacyState';
 
 interface UserProfile {
@@ -484,6 +484,7 @@ export function ProfileModal({
 		}
 	};
 
+	const fullDisplayName = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ') || String(context?.name || 'EE Leader');
 	const fallbackInitials =
 		(firstName[0] || '') + (lastName[0] || '') ||
 		document.getElementById('eemts-avatar-initials')?.textContent?.trim() ||
@@ -525,51 +526,60 @@ export function ProfileModal({
 				</div>
 			}
 		>
-			{/* Tab Navigation Bar */}
-			<div
-				className="tw-flex tw-gap-2 tw-pb-4 tw-mb-4 tw-border-0 tw-border-b tw-border-solid tw-border-eemts-border"
-				role="tablist"
-				aria-label={tr('My Profile Sections')}
-			>
-				<Button
-					variant={tab === 'profile' ? 'primary' : 'outline'}
-					size="sm"
-					role="tab"
-					aria-selected={tab === 'profile'}
-					onClick={() => setTab('profile')}
-				>
-					<Icon name="user" className="eemts-icon-xs" /> {tr('Profile')}
-				</Button>
-				<Button
-					variant={tab === 'settings' ? 'primary' : 'outline'}
-					size="sm"
-					role="tab"
-					aria-selected={tab === 'settings'}
-					onClick={() => setTab('settings')}
-				>
-					<Icon name="settings" className="eemts-icon-xs" /> {tr('Settings')}
-				</Button>
+			{/* Unified Segmented Tab Bar */}
+			<div className="eemts-profile-tabs-bar">
+				<Segmented
+					mode="tabs"
+					label={tr('My Profile Sections')}
+					value={tab}
+					onChange={setTab}
+					options={[
+						{
+							value: 'profile',
+							label: (
+								<>
+									<Icon name="user" className="eemts-icon-xs" /> <span>{tr('Profile')}</span>
+								</>
+							),
+						},
+						{
+							value: 'settings',
+							label: (
+								<>
+									<Icon name="settings" className="eemts-icon-xs" /> <span>{tr('Settings')}</span>
+								</>
+							),
+						},
+					]}
+				/>
 			</div>
 
 			{loading && !firstName && !email ? (
 				<div className="tw-p-2" aria-busy="true">
+					<div className="eemts-skel tw-mb-4" style={{ height: 96, width: '100%', borderRadius: 16 }} />
 					<div className="eemts-skel eemts-skel-lg tw-mb-3" style={{ width: '40%' }} />
 					<div className="eemts-skel tw-mb-2" style={{ height: 42, width: '100%' }} />
 					<div className="eemts-skel" style={{ height: 42, width: '100%' }} />
 				</div>
 			) : tab === 'profile' ? (
-				<div className="eemts-card tw-p-4 md:tw-p-6 tw-mb-0">
-					<form id="eemts-rx-profile-form" onSubmit={(e) => void handleSaveProfile(e)} noValidate>
-						<div className="tw-text-center tw-mb-4">
-							<div className="eemts-profile-avatar-wrap tw-mx-auto tw-mb-2">
+				<form id="eemts-rx-profile-form" className="tw-flex tw-flex-col tw-gap-4" onSubmit={(e) => void handleSaveProfile(e)} noValidate>
+					{/* Executive Identity Hero */}
+					<div className="eemts-profile-hero">
+						<div className="eemts-profile-avatar-shell">
+							<div className="eemts-profile-avatar-wrap eemts-profile-avatar-lg">
 								{avatarPreview ? (
 									<img src={avatarPreview} alt="Profile Photo" />
 								) : (
 									<span>{fallbackInitials.toUpperCase()}</span>
 								)}
 							</div>
-							<label className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-cursor-pointer" htmlFor={ids.avatar}>
-								<Icon name="camera" className="eemts-icon-xs tw-me-1" /> {tr('Upload Profile Photo')}
+							<label
+								className="eemts-profile-avatar-cam"
+								htmlFor={ids.avatar}
+								title={tr('Upload Profile Photo')}
+								aria-label={tr('Upload Profile Photo')}
+							>
+								<Icon name="camera" className="eemts-icon-xs" />
 							</label>
 							<input
 								type="file"
@@ -578,11 +588,42 @@ export function ProfileModal({
 								accept="image/jpeg,image/png,image/webp,image/gif"
 								onChange={(e) => void handleAvatarChange(e)}
 							/>
-							<div className="eemts-ui-small tw-text-eemts-muted-text tw-mt-1">{tr('Auto-compressed for fast upload')}</div>
+						</div>
+						<div className="eemts-profile-hero-info">
+							<div className="eemts-profile-hero-name">{fullDisplayName}</div>
+							<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-mt-1">
+								{role && <span className="eemts-badge-blue">{role}</span>}
+								{nation && <span className="eemts-soft-badge">{nation}</span>}
+							</div>
+							{email && (
+								<div className="eemts-profile-hero-email tw-mt-2">
+									<Icon name="userCircle" className="eemts-icon-xs tw-shrink-0" />
+									<span className="tw-truncate">{email}</span>
+								</div>
+							)}
+						</div>
+						<div className="eemts-profile-hero-action">
+							<label className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-cursor-pointer" htmlFor={ids.avatar}>
+								<Icon name="camera" className="eemts-icon-xs tw-me-1" /> {tr('Change Photo')}
+							</label>
+							<div className="eemts-profile-hero-hint">{tr('Auto-compressed for fast upload')}</div>
+						</div>
+					</div>
+
+					{/* Personal & Contact Form */}
+					<div className="eemts-profile-card">
+						<div className="eemts-profile-card-head">
+							<span className="eemts-profile-card-icon">
+								<Icon name="user" className="eemts-icon-sm" />
+							</span>
+							<div>
+								<div className="eemts-profile-card-title">{tr('Personal & Contact Details')}</div>
+								<div className="eemts-profile-card-sub">{tr('Keep your ministry profile and phone contact up to date.')}</div>
+							</div>
 						</div>
 
 						<div className="tw-grid tw-grid-cols-12 tw-gap-4">
-							<div className="tw-col-span-6">
+							<div className="tw-col-span-12 sm:tw-col-span-6">
 								<Label htmlFor={ids.first}>{tr('First Name *')}</Label>
 								<input
 									id={ids.first}
@@ -600,7 +641,7 @@ export function ProfileModal({
 								/>
 								<FieldError id={ids.firstErr}>{firstErr}</FieldError>
 							</div>
-							<div className="tw-col-span-6">
+							<div className="tw-col-span-12 sm:tw-col-span-6">
 								<Label htmlFor={ids.last}>{tr('Last Name *')}</Label>
 								<input
 									id={ids.last}
@@ -635,15 +676,7 @@ export function ProfileModal({
 									))}
 								</select>
 							</div>
-							<div className="tw-col-span-6">
-								<Label htmlFor={ids.role}>{tr('Leadership Role')}</Label>
-								<input id={ids.role} type="text" className={controlClass('input')} value={role} readOnly />
-							</div>
-							<div className="tw-col-span-6">
-								<Label htmlFor={ids.email}>{tr('Email Address')}</Label>
-								<input id={ids.email} type="email" className={controlClass('input')} value={email} readOnly />
-							</div>
-							<div className="tw-col-span-5">
+							<div className="tw-col-span-12 sm:tw-col-span-5">
 								<Label htmlFor={ids.dial}>{tr('Country Code')}</Label>
 								<select
 									id={ids.dial}
@@ -664,7 +697,7 @@ export function ProfileModal({
 									)}
 								</select>
 							</div>
-							<div className="tw-col-span-7">
+							<div className="tw-col-span-12 sm:tw-col-span-7">
 								<Label htmlFor={ids.phone}>{tr('Phone Number')}</Label>
 								<input
 									id={ids.phone}
@@ -679,18 +712,39 @@ export function ProfileModal({
 								/>
 							</div>
 						</div>
-					</form>
-				</div>
+					</div>
+
+					{/* Account Assignment (Admin-Managed Read-Only) */}
+					<div className="eemts-profile-readonly-strip">
+						<div className="eemts-profile-readonly-item">
+							<span className="eemts-profile-readonly-lbl">{tr('Leadership Role')}</span>
+							<span className="eemts-profile-readonly-val">{role || '—'}</span>
+						</div>
+						<div className="eemts-profile-readonly-item">
+							<span className="eemts-profile-readonly-lbl">{tr('Account Email')}</span>
+							<span className="eemts-profile-readonly-val tw-truncate">{email || '—'}</span>
+						</div>
+						<div className="eemts-profile-readonly-note">
+							<Icon name="shieldCheck" className="eemts-icon-xs tw-shrink-0" />
+							<span>{tr('Managed by your administrator')}</span>
+						</div>
+					</div>
+				</form>
 			) : (
 				<div className="tw-flex tw-flex-col tw-gap-4">
 					{/* 1. Change 4-Digit Login PIN */}
-					<div className="eemts-card tw-p-4">
-						<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-mb-1">{tr('4-Digit Login PIN')}</div>
-						<div className="tw-text-eemts-muted-text eemts-ui-small tw-mb-3">
-							{tr('Update your personal 4-digit PIN used on every sign-in.')}
+					<div className="eemts-profile-card">
+						<div className="eemts-profile-card-head">
+							<span className="eemts-profile-card-icon">
+								<Icon name="shieldCheck" className="eemts-icon-sm" />
+							</span>
+							<div>
+								<div className="eemts-profile-card-title">{tr('4-Digit Login PIN')}</div>
+								<div className="eemts-profile-card-sub">{tr('Update your personal 4-digit PIN used on every sign-in.')}</div>
+							</div>
 						</div>
-						<div className="tw-grid tw-grid-cols-12 tw-gap-2 tw-items-end">
-							<div className="tw-col-span-4">
+						<div className="tw-grid tw-grid-cols-12 tw-gap-3 tw-items-end">
+							<div className="tw-col-span-6 sm:tw-col-span-4">
 								<Label htmlFor={ids.curPin}>{tr('Current PIN')}</Label>
 								<input
 									id={ids.curPin}
@@ -704,7 +758,7 @@ export function ProfileModal({
 									disabled={savingPin}
 								/>
 							</div>
-							<div className="tw-col-span-4">
+							<div className="tw-col-span-6 sm:tw-col-span-4">
 								<Label htmlFor={ids.newPin}>{tr('New 4-Digit PIN')}</Label>
 								<input
 									id={ids.newPin}
@@ -718,7 +772,7 @@ export function ProfileModal({
 									disabled={savingPin}
 								/>
 							</div>
-							<div className="tw-col-span-4">
+							<div className="tw-col-span-12 sm:tw-col-span-4">
 								<Button variant="primary" size="sm" className="tw-w-full" disabled={savingPin} onClick={() => void handleUpdatePin()}>
 									{savingPin ? tr('Updating...') : tr('Update PIN')}
 								</Button>
@@ -727,12 +781,20 @@ export function ProfileModal({
 					</div>
 
 					{/* 2. Fingerprint & Face ID Passkeys */}
-					<div className="eemts-card tw-p-4">
-						<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-2">
-							<div>
-								<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{tr('Fingerprint & Face ID (Biometric Passkeys)')}</div>
-								<div className="tw-text-eemts-muted-text eemts-ui-small">
-									{tr('Enable touch/face sign-in on supported phones, tablets, and laptops.')}
+					<div className="eemts-profile-card">
+						<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-start tw-gap-3 tw-mb-3">
+							<div className="eemts-profile-card-head tw-mb-0">
+								<span className="eemts-profile-card-icon">
+									<Icon name="fingerprint" className="eemts-icon-sm" />
+								</span>
+								<div>
+									<div className="eemts-profile-card-title tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
+										<span>{tr('Fingerprint & Face ID (Biometric Passkeys)')}</span>
+										{passkeys.length > 0 && <span className="eemts-badge-green-soft eemts-tabular">{passkeys.length} Enrolled</span>}
+									</div>
+									<div className="eemts-profile-card-sub">
+										{tr('Enable touch/face sign-in on supported phones, tablets, and laptops.')}
+									</div>
 								</div>
 							</div>
 							<Button variant="outline" size="sm" onClick={() => void handleAddPasskey()}>
@@ -742,47 +804,52 @@ export function ProfileModal({
 						{passkeys.length > 0 ? (
 							<div className="tw-flex tw-flex-col tw-gap-2">
 								{passkeys.map((pk) => (
-									<div
-										key={pk.id}
-										className="tw-flex tw-justify-between tw-items-center tw-p-2 tw-rounded-eemts-pill tw-bg-eemts-surface tw-border tw-border-solid tw-border-eemts-border eemts-ui-small"
-									>
-										<span>
-											<strong>{pk.deviceLabel}</strong>
-											{pk.createdAt ? ` · Added ${String(pk.createdAt).slice(0, 10)}` : ''}
-										</span>
-										<Button variant="danger" size="sm" onClick={() => void handleRevokePasskey(pk.id)}>
+									<div key={pk.id} className="eemts-profile-device-row">
+										<div className="tw-flex tw-items-center tw-gap-2 tw-min-w-0">
+											<Icon name="smartphone" className="eemts-icon-xs tw-text-eemts-muted-text tw-shrink-0" />
+											<span className="eemts-ui-small tw-truncate">
+												<strong>{pk.deviceLabel}</strong>
+												{pk.createdAt ? (
+													<span className="tw-text-eemts-muted-text">{` · Added ${String(pk.createdAt).slice(0, 10)}`}</span>
+												) : null}
+											</span>
+										</div>
+										<Button variant="danger-outline" size="sm" onClick={() => void handleRevokePasskey(pk.id)}>
 											{tr('Revoke')}
 										</Button>
 									</div>
 								))}
 							</div>
 						) : (
-							<div className="eemts-ui-small tw-text-eemts-muted-text">
-								{tr('No biometric devices enrolled on this account yet.')}
-							</div>
+							<div className="eemts-profile-empty-note">{tr('No biometric devices enrolled on this account yet.')}</div>
 						)}
 					</div>
 
 					{/* 3. Two-Factor Authenticator App (2FA) */}
-					<div className="eemts-card tw-p-4">
-						<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-2">
-							<div>
-								<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-flex tw-items-center tw-gap-2">
-									<span>{tr('Two-Factor Authenticator App (2FA)')}</span>
-									<span className="eemts-soft-badge">{totpEnabled ? 'Active' : 'Off'}</span>
-									{mfaRequired && <span className="eemts-soft-badge">{tr('Required for your role')}</span>}
-								</div>
-								<div className="tw-text-eemts-muted-text eemts-ui-small">
-									Compatible with <strong>Google Authenticator</strong>, <strong>Microsoft Authenticator</strong>, and{' '}
-									<strong>1Password</strong>.
+					<div className="eemts-profile-card">
+						<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-start tw-gap-3">
+							<div className="eemts-profile-card-head tw-mb-0">
+								<span className={`eemts-profile-card-icon${totpEnabled ? ' is-green' : ''}`}>
+									<Icon name="shieldCheck" className="eemts-icon-sm" />
+								</span>
+								<div>
+									<div className="eemts-profile-card-title tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
+										<span>{tr('Two-Factor Authenticator App (2FA)')}</span>
+										<span className={totpEnabled ? 'eemts-badge-green-soft' : 'eemts-soft-badge'}>{totpEnabled ? 'Active' : 'Off'}</span>
+										{mfaRequired && <span className="eemts-badge-blue">{tr('Required for your role')}</span>}
+									</div>
+									<div className="eemts-profile-card-sub">
+										Compatible with <strong>Google Authenticator</strong>, <strong>Microsoft Authenticator</strong>, and{' '}
+										<strong>1Password</strong>.
+									</div>
 								</div>
 							</div>
-							<div className="tw-flex tw-gap-2">
+							<div className="tw-flex tw-gap-2 tw-flex-wrap">
 								<Button variant="outline" size="sm" disabled={totpBusy} onClick={() => void handleStartTotp()}>
 									{tr('Configure 2FA')}
 								</Button>
 								{totpEnabled && !mfaRequired && (
-									<Button variant="danger" size="sm" disabled={totpBusy} onClick={() => setDisableOpen((v) => !v)}>
+									<Button variant="danger-outline" size="sm" disabled={totpBusy} onClick={() => setDisableOpen((v) => !v)}>
 										{tr('Disable 2FA')}
 									</Button>
 								)}
@@ -790,7 +857,7 @@ export function ProfileModal({
 						</div>
 
 						{totpSetup && (
-							<div className="tw-p-4 tw-rounded-eemts-pill tw-bg-eemts-bg tw-border tw-border-solid tw-border-eemts-border tw-mt-3">
+							<div className="eemts-profile-subpanel tw-mt-4">
 								<div className="tw-grid tw-grid-cols-12 tw-gap-4 tw-items-center">
 									{qrSvg && (
 										<div className="tw-col-span-12 sm:tw-col-span-4 tw-text-center">
@@ -841,7 +908,7 @@ export function ProfileModal({
 						)}
 
 						{backupCodes.length > 0 && (
-							<Alert tone="warning" className="tw-mt-3 tw-mb-0">
+							<Alert tone="warning" className="tw-mt-4 tw-mb-0">
 								<div className="tw-font-semibold eemts-ui-small tw-mb-1">Save Your Single-Use Backup Recovery Codes</div>
 								<div className="eemts-ui-small tw-mb-2">
 									Store these 8 codes safely. Each code can sign you in once if you lose access to your authenticator app.
@@ -859,7 +926,7 @@ export function ProfileModal({
 						)}
 
 						{disableOpen && (
-							<div className="tw-p-4 tw-rounded-eemts-pill tw-bg-eemts-bg tw-border tw-border-solid tw-border-eemts-border tw-mt-3">
+							<div className="eemts-profile-subpanel tw-mt-4">
 								<Label htmlFor={ids.disablePin}>Enter your current 4-digit Login PIN to disable 2FA:</Label>
 								<div className="tw-flex tw-gap-2">
 									<input
@@ -882,9 +949,17 @@ export function ProfileModal({
 					</div>
 
 					{/* 4. Workspace & Display Preferences */}
-					<div className="eemts-card tw-p-4">
-						<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-mb-2">{tr('Workspace & Display')}</div>
-						<div className="tw-grid tw-grid-cols-12 tw-gap-4">
+					<div className="eemts-profile-card">
+						<div className="eemts-profile-card-head">
+							<span className="eemts-profile-card-icon">
+								<Icon name="sun" className="eemts-icon-sm" />
+							</span>
+							<div>
+								<div className="eemts-profile-card-title">{tr('Workspace & Display')}</div>
+								<div className="eemts-profile-card-sub">{tr('Choose your default ministry view and preferred theme.')}</div>
+							</div>
+						</div>
+						<div className="tw-grid tw-grid-cols-12 tw-gap-4 tw-items-end">
 							<div className="tw-col-span-12 md:tw-col-span-6">
 								<Label htmlFor={ids.landing}>{tr('Default Landing Scope')}</Label>
 								<select
@@ -901,53 +976,46 @@ export function ProfileModal({
 								<div id={ids.themeLbl} className="eemts-ui-label">
 									{tr('Appearance Theme')}
 								</div>
-								<div className="tw-flex tw-gap-2" role="group" aria-labelledby={ids.themeLbl}>
-									<Button
-										variant={themePref === 'light' ? 'primary' : 'outline'}
-										size="sm"
-										className="tw-grow"
-										onClick={() => handleThemeSwitch('light')}
-									>
-										{tr('Light Mode')}
-									</Button>
-									<Button
-										variant={themePref === 'dark' ? 'primary' : 'outline'}
-										size="sm"
-										className="tw-grow"
-										onClick={() => handleThemeSwitch('dark')}
-									>
-										{tr('Dark Mode')}
-									</Button>
-									<Button
-										variant={themePref === 'system' ? 'primary' : 'outline'}
-										size="sm"
-										className="tw-grow"
-										onClick={() => handleThemeSwitch('system')}
-									>
-										{tr('System')}
-									</Button>
-								</div>
+								<Segmented
+									label={tr('Appearance Theme')}
+									value={themePref}
+									onChange={handleThemeSwitch}
+									className="tw-w-full eemts-profile-theme-seg"
+									options={[
+										{ value: 'light', label: tr('Light Mode') },
+										{ value: 'dark', label: tr('Dark Mode') },
+										{ value: 'system', label: tr('System') },
+									]}
+								/>
 							</div>
 						</div>
 					</div>
 
 					{/* 5. Email Alerts & Offline Sync */}
-					<div className="eemts-card tw-p-4">
-						<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-mb-2">{tr('Email Notifications & Offline Sync')}</div>
-						<div className="tw-flex tw-flex-col tw-gap-2 tw-mb-3">
-							<label className="tw-flex tw-items-center tw-gap-2 eemts-ui-small tw-text-eemts-text tw-cursor-pointer">
+					<div className="eemts-profile-card">
+						<div className="eemts-profile-card-head">
+							<span className="eemts-profile-card-icon">
+								<Icon name="bell" className="eemts-icon-sm" />
+							</span>
+							<div>
+								<div className="eemts-profile-card-title">{tr('Email Notifications & Offline Sync')}</div>
+								<div className="eemts-profile-card-sub">{tr('Manage automated email briefings and queued offline records.')}</div>
+							</div>
+						</div>
+						<div className="tw-flex tw-flex-col tw-gap-2 tw-mb-4">
+							<label className="eemts-profile-toggle-row">
 								<input
 									type="checkbox"
-									className="eemts-ui-choice"
+									className="eemts-ui-check"
 									checked={notifyMilestones}
 									onChange={(e) => setNotifyMilestones(e.target.checked)}
 								/>
 								<span>Receive instant Story &amp; Milestone completion alerts</span>
 							</label>
-							<label className="tw-flex tw-items-center tw-gap-2 eemts-ui-small tw-text-eemts-text tw-cursor-pointer">
+							<label className="eemts-profile-toggle-row">
 								<input
 									type="checkbox"
-									className="eemts-ui-choice"
+									className="eemts-ui-check"
 									checked={notifyDigest}
 									onChange={(e) => setNotifyDigest(e.target.checked)}
 								/>
@@ -955,11 +1023,11 @@ export function ProfileModal({
 							</label>
 						</div>
 						<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-pt-3 tw-border-0 tw-border-t tw-border-solid tw-border-eemts-border">
-							<Button variant="outline" size="sm" disabled={savingPrefs} onClick={() => void handleSavePreferences()}>
+							<Button variant="primary" size="sm" disabled={savingPrefs} onClick={() => void handleSavePreferences()}>
 								{savingPrefs ? tr('Saving...') : tr('Save Preferences')}
 							</Button>
 							<Button variant="outline" size="sm" disabled={syncingQueue} onClick={() => void handleSyncOffline()}>
-								{syncingQueue ? tr('Syncing...') : tr('Sync Offline Queue Now')}
+								<Icon name="refresh" className="eemts-icon-xs" /> {syncingQueue ? tr('Syncing...') : tr('Sync Offline Queue Now')}
 							</Button>
 						</div>
 					</div>

@@ -2,7 +2,7 @@
  * Mobile bottom-bar sheets rendered with React ui/Drawer (side="bottom").
  * The phone More and + (create) bottom sheets.
  */
-import { canUserAdmin, countPendingRestocks, deriveScopeInfo } from '../chrome/chromeHelpers';
+import { canAccessNationHub, canUserAdmin, countPendingRestocks, deriveScopeInfo } from '../chrome/chromeHelpers';
 import { Icon, type IconName } from '../components/Icon';
 import { tr } from '../i18n';
 import { Drawer } from '../ui';
@@ -30,7 +30,8 @@ export function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () 
 		restockBadgeEl && restockBadgeEl.style.display !== 'none'
 			? parseInt(restockBadgeEl.textContent || '0', 10) || 0
 			: 0;
-	const restockCount = state.context ? countPendingRestocks(state) : legacyRestockCount;
+	const showNationHub = state.context ? canAccessNationHub(state.context) : isSelectorVisible('#tab-btn-restocks');
+	const restockCount = state.context ? (showNationHub ? countPendingRestocks(state) : 0) : legacyRestockCount;
 	const showAdmin = state.context
 		? canUserAdmin(state.context)
 		: isSelectorVisible('#nav-item-admin') && isSelectorVisible('#tab-btn-admin');
@@ -43,7 +44,7 @@ export function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () 
 			icon: 'compass',
 			label: tr(govLabel),
 			badge: restockCount > 0 ? restockCount : undefined,
-			visible: state.context ? true : isSelectorVisible('#tab-btn-restocks'),
+			visible: showNationHub,
 		},
 		{ tabId: 'tab-btn-stories', paneId: 'stories', icon: 'bookOpen', label: tr('Stories'), visible: state.context ? true : isSelectorVisible('#tab-btn-stories') },
 		{ tabId: 'tab-btn-admin', paneId: 'admin', icon: 'shieldCheck', label: tr('Admin'), visible: showAdmin },

@@ -11,7 +11,7 @@ import { tr } from '../i18n';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
 import { showPortalTabByPaneId } from '../overlays/chromeController';
 import { useLegacyState } from '../useLegacyState';
-import { countPendingRestocks, useActivePortalTab, type PortalTabId } from './chromeHelpers';
+import { canAccessNationHub, countPendingRestocks, useActivePortalTab, type PortalTabId } from './chromeHelpers';
 
 const MORE_TABS = new Set<PortalTabId>(['calendar', 'restocks', 'stories', 'admin']);
 
@@ -21,7 +21,7 @@ export function MobileBottomNav() {
 
 	const ctx = (state.context ?? {}) as Record<string, unknown>;
 	const canQuick = Boolean(ctx.canEnterRecords || ctx.canRequestBooks || ctx.canRequestHfkRestock || ctx.isAdmin);
-	const pendingRestocks = countPendingRestocks(state);
+	const pendingRestocks = canAccessNationHub(state.context) ? countPendingRestocks(state) : 0;
 	const moreActive = MORE_TABS.has(activeTab);
 
 	const goTab = (paneId: PortalTabId) => {

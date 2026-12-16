@@ -12,7 +12,7 @@ import { Button, Modal, Segmented } from '../ui';
 type PolicyTab = 'terms' | 'privacy' | 'safeguarding';
 
 /** Change this date whenever the policy text changes. */
-export const POLICY_UPDATED = '2026-12-15';
+export const POLICY_UPDATED = '2026-12-17';
 
 const TABS: ReadonlyArray<{ value: PolicyTab; label: string }> = [
 	{ value: 'terms', label: 'Terms of Use' },
@@ -87,7 +87,7 @@ export function PolicyModal({ open, onClose }: { open: boolean; onClose: () => v
 							<InShort>
 								<li>EEMTS is for EE staff and partners only. Nobody can sign up on their own.</li>
 								<li>Keep your PIN and codes to yourself. Every sign-in and change is recorded.</li>
-								<li>Reports, contacts and stories belong to EE. Use them only for the ministry.</li>
+								<li>All ministry data belongs exclusively to Evangelism Explosion (EE) ministries — never to any AI system, Antigravity, Anthropic, or any third-party AI provider. Any infringement is a grave violation.</li>
 							</InShort>
 							<Section title="1. Strictly Internal Affiliated Use Only">
 								<p>
@@ -108,10 +108,14 @@ export function PolicyModal({ open, onClose }: { open: boolean; onClose: () => v
 									your profile.
 								</p>
 							</Section>
-							<Section title="3. Responsible Stewardship of Ministry Data">
+							<Section title="3. Exclusive EE Data Ownership & AI Protection">
 								<p>
-									Exported CSV reports, contact details, and stories remain the confidential property of Evangelism Explosion International. Use them
-									only to advance the Gospel, steward ministry resources, and support local churches.
+									All ministry records, exported CSV reports, contact details, metrics, media, and stories in EEMTS belong{' '}
+									<strong>exclusively to Evangelism Explosion (EE) ministries</strong>. This data does{' '}
+									<strong>not belong to AI, Antigravity, Anthropic, or any other AI system or provider</strong>, and may never be claimed, harvested,
+									repurposed, or used for AI model training outside explicit written EEI authorization. Any infringement constitutes a{' '}
+									<strong>grave violation</strong> of EEI ministry trust, governance, and data protection standards. Use EEMTS records strictly to
+									advance the Gospel, steward ministry resources, and support local churches.
 								</p>
 							</Section>
 						</>
@@ -120,36 +124,45 @@ export function PolicyModal({ open, onClose }: { open: boolean; onClose: () => v
 					{tab === 'privacy' && (
 						<>
 							<InShort>
+								<li>All EEMTS data belongs exclusively to EE ministries — never to AI, Antigravity, Anthropic, or any other AI. Any infringement is a grave violation.</li>
 								<li>EE collects only what it needs to run training and report on it.</li>
 								<li>No advertising or tracking cookies. Your sign-in cookie ends after 30 minutes of inactivity.</li>
 								<li>Story comments are seen only by that story&rsquo;s national team and are never published.</li>
 								<li>To see, correct or delete your data, write to communications@eeworks.org.</li>
 							</InShort>
-							<Section title="1. Data Controller & Information Collected">
+							<Section title="1. Exclusive EE Ownership & Prohibition of AI Claims">
 								<p>
-									Evangelism Explosion International (Arden, NC) is the Data Controller for EEMTS. We collect only what is needed to verify leaders and
-									steward global training impact: your profile (name, email, nation, role, and an optional phone and photo), workshop and church
-									implementation reports, field stories, and security and performance logs.
+									Evangelism Explosion International (Arden, NC) is the sole Data Controller and exclusive owner of all ministry data stored in EEMTS.
+									All records, stories, personnel details, and reports belong <strong>to EE ministries only</strong> — they do{' '}
+									<strong>not belong to AI, Antigravity, Anthropic, or any other AI service or model</strong>. Any unauthorized claim, retention,
+									extraction, or training use of EE ministry data is strictly prohibited and treated as a <strong>grave violation</strong>.
 								</p>
 							</Section>
-							<Section title="2. Story Comments">
+							<Section title="2. Information Collected">
+								<p>
+									We collect only what is needed to verify leaders and steward global training impact: your profile (name, email, nation, role, and an
+									optional phone and photo), workshop and church implementation reports, field stories, and security and performance logs.
+								</p>
+							</Section>
+							<Section title="3. Story Comments">
 								<p>
 									Comments on a story can be read only by that story&rsquo;s national team and the people who manage it. They are working notes: they
 									are never published with the story, shared with other nations, or sent by email. You can edit or delete your own comments.
 								</p>
 							</Section>
-							<Section title="3. Strictly Necessary Cookies & Offline Storage">
+							<Section title="4. Strictly Necessary Cookies & Offline Storage">
 								<p>
 									EEMTS uses <strong>no advertising or third-party tracking cookies</strong>. It uses only what it needs to work: a sign-in cookie that
 									only the server can read (<code>eemts_auth_token</code>) and that ends after 30 minutes of inactivity, <code>localStorage</code> for
 									your language and offline dashboard, and IndexedDB to keep field reports safe until a connection returns.
 								</p>
 							</Section>
-							<Section title="4. Other Services & Your Data Rights">
+							<Section title="5. Configured Integrations & Your Data Rights">
 								<p>
-									Where your administrator has turned them on, EEMTS sends data only to deliver its features: an email service (welcome, PIN reset, and
-									ministry alerts), Google Gemini / Translation (translating text), and Google Drive (a backup copy of stories). To see, correct, or
-									delete your personal profile, contact <strong>communications@eeworks.org</strong> or your System Administrator.
+									Where your administrator has explicitly enabled them, EEMTS transmits only the minimum payload required to deliver a requested feature
+									(such as transactional email alerts, optional translation, or an EE-owned Google Drive backup copy of stories). No external provider
+									acquires ownership or training rights over EE ministry data. To see, correct, or delete your personal profile, contact{' '}
+									<strong>communications@eeworks.org</strong> or your System Administrator.
 								</p>
 							</Section>
 						</>

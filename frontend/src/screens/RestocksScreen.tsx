@@ -1,20 +1,15 @@
 /**
- * Nation / Region / Continent / Global tab (#pane-restocks), migrated from renderGovernanceView() in
- * assets/js/governance-hub.js: breadcrumbs, hero and KPIs, Upcoming Events, Offered Training Programs,
- * the Continents / Regions / Nations directory and the annual targets.
- *
- * The governance hub keeps the scope, history and program filter, and loads `/governance`; this
- * screen reads them through its bridge and asks it to drill, go back, filter by program or open its
- * modals. The National Stock card (driven by state.js and shown by the hub for nation scopes) is a
- * legacy island.
+ * National Director Governance Hub (#pane-restocks): hero & KPIs, Strategic Planning (annual
+ * targets), Material Inventory (national book stock & restocks), Offered Training Programs,
+ * scope directory, and National Team management. Restricted exclusively to National Directors.
  */
-import { Fragment, useDeferredValue, useEffect, useId, useRef, useState, type ReactNode, type TouchEvent } from 'react';
+import { Fragment, useDeferredValue, useEffect, useId, useState, type ReactNode } from 'react';
+import { canAccessNationHub } from '../chrome/chromeHelpers';
 import { FlagImg } from '../components/FlagImg';
 import { Icon } from '../components/Icon';
-import { rovingTabProps } from '../components/rovingTabs';
-import { getGovernanceHub, type GovernanceScope, type TeamMemberRecord, type TrainingProgram, type UpcomingEvent } from '../governance';
-import { getLegacy } from '../legacy';
+import { getGovernanceHub, type GovernanceScope, type TeamMemberRecord, type TrainingProgram } from '../governance';
 import { tr } from '../i18n';
+import { showPortalTabByPaneId } from '../overlays/chromeController';
 import { SearchField, Segmented } from '../ui';
 import { useLegacyState } from '../useLegacyState';
 import { usePaneOpened } from '../usePaneOpened';
@@ -25,28 +20,16 @@ import {
 	defaultDirectoryTab,
 	directoryHeading,
 	directoryList,
-	eventDates,
-	eventMetric,
 	filterContinents,
 	filterNations,
 	filterRegions,
-	filterUpcoming,
 	heroKpis,
-	initialEventView,
 	metaPills,
-	monthTabs,
-	pickDay,
-	pickMonth,
 	safeColor,
 	scopeEyebrow,
-	shiftWeek,
-	stripDays,
 	targetBar,
 	targetsSummary,
-	todayEventView,
-	toneClass,
 	type DirectoryTab,
-	type EventView,
 } from './restocks/model';
 
 const fmt = (v: unknown): string => Number(v || 0).toLocaleString();
@@ -257,264 +240,6 @@ function Hero({ scope }: { scope: GovernanceScope }) {
 				))}
 			</div>
 		</>
-	);
-}
-
-function EventCard({ ev, onOpen }: { ev: UpcomingEvent; onOpen: () => void }) {
-	const dates = eventDates(ev);
-	return (
-		<article
-			className={`eemts-cal-event-card ${toneClass(ev)}`}
-			role="button"
-			tabIndex={0}
-			aria-label={`${String(ev.title || 'Event')} (${dates.start})`}
-			onClick={onOpen}
-			onKeyDown={(e) => {
-				if (e.key === 'Enter' || e.key === ' ') {
-					e.preventDefault();
-					onOpen();
-				}
-			}}
-		>
-			<div>
-				<div className="tw-flex tw-justify-between tw-items-center tw-gap-2 tw-mb-4">
-					<span className="eemts-cal-white-date-pill eemts-tabular">
-						<Icon name="calendar" />
-						<span>
-							{dates.start}
-							{dates.rangeEnd}
-						</span>
-					</span>
-				</div>
-				<h6 className="eemts-cal-event-title tw-mb-2" title={String(ev.title || '')} translate="no">
-					{ev.title}
-				</h6>
-				<div className="eemts-cal-event-sub tw-mb-4">
-					{ev.location ? (
-						<>
-							<span>{ev.location}</span> ·{' '}
-						</>
-					) : null}
-					<span>{eventMetric(ev)}</span>
-				</div>
-			</div>
-			<div className="tw-flex tw-justify-between tw-items-center tw-gap-2 tw-pt-2 tw-border-0 tw-border-t tw-border-solid tw-border-eemts-border">
-				<span className="eemts-cal-prog-pill tw-truncate">
-					<span className="tw-truncate">{ev.programName}</span>
-				</span>
-				{ev.nationName ? (
-					<span className="eemts-nation-badge">
-						<FlagImg nation={String(ev.nationName)} iso2={ev.iso2} className="eemts-real-flag-xs" decorative />
-						<span>{ev.nationName}</span>
-					</span>
-				) : null}
-			</div>
-		</article>
-	);
-}
-
-function EventRow({ ev, onOpen }: { ev: UpcomingEvent; onOpen: () => void }) {
-	const dates = eventDates(ev);
-	return (
-		<div
-			className={`eemts-cal-list-row ${toneClass(ev)}`}
-			role="button"
-			tabIndex={0}
-			aria-label={`${String(ev.title || 'Event')} (${dates.start})`}
-			onClick={onOpen}
-			onKeyDown={(e) => {
-				if (e.key === 'Enter' || e.key === ' ') {
-					e.preventDefault();
-					onOpen();
-				}
-			}}
-		>
-			<div className="eemts-cal-list-date eemts-tabular">
-				<div className="tw-font-semibold eemts-text-blue">{dates.start}</div>
-				<div className="tw-text-eemts-muted-text tw-text-fs-xs">
-					to
-				</div>
-				<div className="tw-font-semibold tw-text-eemts-text">{dates.listEnd}</div>
-			</div>
-			<div className="eemts-cal-list-meta">
-				<div className="tw-flex tw-items-center tw-gap-1 tw-text-eemts-muted-text eemts-ui-small tw-mb-1">
-					<Icon name="users" className="eemts-icon-xs tw-shrink-0" />
-					<span className="tw-truncate">{eventMetric(ev)}</span>
-				</div>
-				<div className="tw-flex tw-items-center tw-gap-1 tw-text-eemts-muted-text eemts-ui-small tw-truncate">
-					<Icon name="mapPin" className="eemts-icon-xs tw-shrink-0" />
-					<span className="tw-truncate">
-						{String(ev.location || ev.nationName || 'National Venue')} · {dates.duration}
-					</span>
-				</div>
-			</div>
-			<div className="eemts-cal-list-main">
-				<div className="tw-flex tw-items-center tw-gap-2 tw-mb-1">
-					<span className="eemts-cal-list-title tw-truncate" title={String(ev.title || '')}>
-						{ev.title}
-					</span>
-				</div>
-				<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
-					{ev.nationName ? (
-						<>
-							<FlagImg nation={String(ev.nationName)} iso2={ev.iso2} className="eemts-real-flag-xs" decorative />
-							<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text">{ev.nationName}</span>
-						</>
-					) : null}
-					<span className="eemts-cal-prog-pill">
-						<span>{ev.programName}</span>
-					</span>
-				</div>
-			</div>
-			<div className="eemts-cal-list-action">
-				<span className="eemts-cal-more-btn" aria-hidden="true">
-					<Icon name="arrowUpRight" className="eemts-icon-sm" />
-				</span>
-			</div>
-		</div>
-	);
-}
-
-function UpcomingEvents({ events, mode, onMode }: { events: UpcomingEvent[]; mode: 'carousel' | 'list'; onMode: (m: 'carousel' | 'list') => void }) {
-	const [view, setView] = useState<EventView>(() => initialEventView(events, new Date()));
-	// Like initializeEventStrip(): every fresh load of the scope starts the strip again.
-	const lastEvents = useRef(events);
-	useEffect(() => {
-		if (lastEvents.current === events) return;
-		lastEvents.current = events;
-		setView(initialEventView(events, new Date()));
-	}, [events]);
-
-	const scroller = useRef<HTMLDivElement>(null);
-	const touch = useRef<{ x: number; y: number } | null>(null);
-	const today = new Date();
-	const filtered = filterUpcoming(events, view, today);
-	const shown = filtered.slice(0, 28);
-	const isCarousel = mode !== 'list';
-	const open = (ev: UpcomingEvent) => getGovernanceHub()?.openUpcomingEvent(events.indexOf(ev));
-	const scrollBy = (dir: 1 | -1) => {
-		const sc = scroller.current;
-		if (sc && typeof sc.scrollBy === 'function') sc.scrollBy({ left: dir * Math.max(280, sc.clientWidth * 0.75), behavior: 'smooth' });
-	};
-	const onTouchStart = (e: TouchEvent) => {
-		const t = e.touches[0];
-		touch.current = t ? { x: t.clientX, y: t.clientY } : null;
-	};
-	const onTouchEnd = (e: TouchEvent) => {
-		const start = touch.current;
-		const t = e.changedTouches[0];
-		touch.current = null;
-		if (!start || !t) return;
-		const dx = t.clientX - start.x;
-		const dy = t.clientY - start.y;
-		if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) setView((v) => shiftWeek(v, dx < 0 ? 1 : -1));
-	};
-
-	const months = monthTabs(view, today);
-	return (
-		<section className="eemts-card tw-p-6 tw-mb-6" aria-label="Upcoming Events">
-			<div className="eemts-cal-months-bar tw-mb-4" role="tablist" aria-label="Select Month">
-				{months.map((m, idx) => (
-					<button
-						key={m.ym}
-						type="button"
-						{...rovingTabProps(idx, months.findIndex((x) => x.active), months.length, (i) => setView((v) => pickMonth(v, months[i]!.ym)))}
-						aria-selected={m.active}
-						className={`eemts-cal-month-tab${m.active ? ' is-active' : ''}${m.current ? ' is-current-month' : ''}`}
-						onClick={() => setView((v) => pickMonth(v, m.ym))}
-					>
-						{m.label}
-					</button>
-				))}
-			</div>
-			<div className="eemts-cal-strip-shell tw-mb-6">
-				<div className="eemts-cal-strip-row">
-					<button type="button" className="eemts-cal-nav-arrow" aria-label="Previous week" onClick={() => setView((v) => shiftWeek(v, -1))}>
-						<Icon name="chevronLeft" className="eemts-icon-sm" />
-					</button>
-					<div className="eemts-cal-days-grid" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-						{stripDays(view, events, today).map((d) => (
-							<button
-								key={d.iso}
-								type="button"
-								aria-pressed={d.isSelected}
-								title={d.isToday ? `Today (${d.iso})` : d.iso}
-								className={`eemts-cal-day-pill${d.isSelected ? ' is-selected' : ''}${d.isToday ? ' is-today' : ''}${d.isWeekend ? ' is-weekend' : ''}${d.hasEvents ? ' has-events' : ''}`}
-								onClick={() => setView((v) => pickDay(v, d.iso))}
-							>
-								<span className="eemts-cal-day-wd">{d.weekday}</span>
-								<span className="eemts-cal-day-num eemts-tabular">{d.day}</span>
-								<span className="eemts-cal-day-dot" aria-hidden="true" />
-							</button>
-						))}
-					</div>
-					<button type="button" className="eemts-cal-nav-arrow" aria-label="Next week" onClick={() => setView((v) => shiftWeek(v, 1))}>
-						<Icon name="chevronRight" className="eemts-icon-sm" />
-					</button>
-				</div>
-			</div>
-			<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-4">
-				<div className="tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
-					<span className="eemts-cal-header-icon">
-						<Icon name="calendar" className="eemts-icon-sm" />
-					</span>
-					<h5 className="eemts-card-title tw-mb-0">{tr('Schedule Overview')}</h5>
-					<span className="eemts-soft-badge">
-						{fmt(filtered.length)} Event{filtered.length === 1 ? '' : 's'}
-					</span>
-				</div>
-				<div className="tw-flex tw-items-center tw-gap-2 tw-flex-wrap eemts-ev-toolbar-wrap">
-					<div className="tw-flex tw-items-center tw-gap-2 eemts-ev-primary-controls">
-						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-light-blue tw-font-semibold" title="Jump to Today / Current Events" onClick={() => setView(todayEventView(new Date()))}>
-							Today
-						</button>
-						<Segmented
-							size="sm"
-							label={tr('Events Layout Mode')}
-							value={isCarousel ? 'carousel' : 'list'}
-							onChange={onMode}
-							options={[
-								{ value: 'list', label: <><Icon name="list" /> <span>{tr('List')}</span></> },
-								{ value: 'carousel', label: <><Icon name="columns" /> <span>{tr('Carousel')}</span></> },
-							]}
-						/>
-					</div>
-					<div className="tw-flex tw-items-center tw-gap-2 eemts-ev-secondary-controls">
-						{isCarousel ? (
-							<div className="eemts-ui-btn-group tw-shrink-0" role="group" aria-label="Scroll Events">
-								<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-px-2" title="Scroll Backward" aria-label="Scroll Backward" onClick={() => scrollBy(-1)}>
-									<Icon name="arrowLeft" />
-								</button>
-								<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-px-2" title="Scroll Forward" aria-label="Scroll Forward" onClick={() => scrollBy(1)}>
-									<Icon name="arrowRight" />
-								</button>
-							</div>
-						) : null}
-						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-inline-flex tw-items-center tw-gap-1" onClick={() => getLegacy().actions.showTab('calendar')}>
-							<span>Calendar</span>
-							<Icon name="arrowUpRight" />
-						</button>
-					</div>
-				</div>
-			</div>
-			{!shown.length ? (
-				<div className="eemts-gov-empty">
-					No workshops or implementations scheduled for this selection. Select <strong>Today</strong> to view active events.
-				</div>
-			) : isCarousel ? (
-				<div className="eemts-cal-events-scroller" ref={scroller}>
-					{shown.map((ev, i) => (
-						<EventCard key={`${String(ev.code || '')}:${i}`} ev={ev} onOpen={() => open(ev)} />
-					))}
-				</div>
-			) : (
-				<div className="tw-flex tw-flex-col tw-gap-2">
-					{shown.slice(0, 8).map((ev, i) => (
-						<EventRow key={`${String(ev.code || '')}:${i}`} ev={ev} onOpen={() => open(ev)} />
-					))}
-				</div>
-			)}
-		</section>
 	);
 }
 
@@ -738,15 +463,15 @@ function Directory({ scope, tab, onTab }: { scope: GovernanceScope; tab: Directo
 	);
 }
 
-function AnnualTargets({ scope }: { scope: GovernanceScope }) {
-	if (scope.scopeType !== 'nation') return null;
+function StrategicPlanning({ scope }: { scope: GovernanceScope }) {
 	const targets = scope.targets ?? [];
 	const sum = targetsSummary(targets);
 	return (
-		<section className="eemts-card tw-p-4 md:tw-p-6 tw-mb-6">
-			<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-4">
+		<section className="eemts-card tw-p-4 md:tw-p-6 tw-mb-6" aria-label="Strategic Planning">
+			<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-start tw-gap-3 tw-mb-4">
 				<div>
-					<h5 className="eemts-card-title tw-mb-0">{tr('Annual Training Targets & Progress')}</h5>
+					<h5 className="eemts-card-title tw-mb-1">{tr('Strategic Planning')}</h5>
+					<div className="eemts-card-sub">{tr('Annual training event targets and progress across offered programs.')}</div>
 				</div>
 				<div className="tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
 					<span className="eemts-period-chip eemts-tabular">
@@ -760,7 +485,7 @@ function AnnualTargets({ scope }: { scope: GovernanceScope }) {
 					) : null}
 				</div>
 			</div>
-			<div className="eemts-runway-track tw-mb-6" style={{ height: 12 }} role="progressbar" aria-label="Annual training targets progress" aria-valuenow={sum.pct} aria-valuemin={0} aria-valuemax={100}>
+			<div className="eemts-runway-track tw-mb-6" style={{ height: 12 }} role="progressbar" aria-label="Strategic planning progress" aria-valuenow={sum.pct} aria-valuemin={0} aria-valuemax={100}>
 				<div className="eemts-runway-fill" style={{ width: `${sum.pct}%` }} />
 			</div>
 			{targets.length ? (
@@ -786,7 +511,9 @@ function AnnualTargets({ scope }: { scope: GovernanceScope }) {
 					})}
 				</div>
 			) : (
-				<div className="eemts-gov-empty">No annual training event targets set yet.</div>
+				<div className="eemts-gov-empty">
+					No annual strategic targets set yet.{scope.canEdit ? ' Select Set / Update Plan to define annual goals.' : ''}
+				</div>
 			)}
 		</section>
 	);
@@ -796,81 +523,7 @@ function TeamSection({ scope }: { scope: GovernanceScope }) {
 	const [teamTab, setTeamTab] = useState<'board' | 'staff'>('board');
 	const [statusFilter, setStatusFilter] = useState<'Current' | 'Left' | 'All'>('Current');
 
-	if (scope.scopeType !== 'nation') {
-		if (!scope.teamSummary) return null;
-		const ts = scope.teamSummary;
-		const byNation = ts.byNation ?? [];
-		return (
-			<section className="eemts-card tw-p-6 tw-mb-6">
-				<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-4">
-					<h5 className="eemts-card-title tw-mb-0">{tr('Board & Staff Overview')}</h5>
-					<span className="eemts-soft-badge">View Only</span>
-				</div>
-				<div className="tw-grid tw-grid-cols-12 tw-gap-4 tw-mb-4">
-					<div className="tw-col-span-6 md:tw-col-span-4">
-						<div className="eemts-mini-kpi">
-							<div className="eemts-mini-kpi-val eemts-tabular">{fmt(ts.totalBoard)}</div>
-							<div className="eemts-mini-kpi-lbl">Total Board Members</div>
-						</div>
-					</div>
-					<div className="tw-col-span-6 md:tw-col-span-4">
-						<div className="eemts-mini-kpi">
-							<div className="eemts-mini-kpi-val eemts-tabular">{fmt(ts.totalStaff)}</div>
-							<div className="eemts-mini-kpi-lbl">Total Staff Members</div>
-						</div>
-					</div>
-					<div className="tw-col-span-12 md:tw-col-span-4">
-						<div className="eemts-mini-kpi">
-							<div className="eemts-mini-kpi-val eemts-tabular">{fmt(ts.combinedTotal)}</div>
-							<div className="eemts-mini-kpi-lbl">Combined Active Team</div>
-						</div>
-					</div>
-				</div>
-				{byNation.length ? (
-					<div className="tw-grid tw-grid-cols-12 tw-gap-4">
-						{byNation.map((nr) => {
-							const tot = Number(nr.boardCount || 0) + Number(nr.staffCount || 0);
-							return (
-								<div key={nr.nationName} className="tw-col-span-12 md:tw-col-span-6 xl:tw-col-span-4">
-									<article
-										className="eemts-gov-dir-card tw-h-full"
-										role="button"
-										tabIndex={0}
-										aria-label={`Open ${nr.nationName} team overview`}
-										onClick={() => void getGovernanceHub()?.openScope('nation', nr.nationName)}
-										onKeyDown={(e) => {
-											if (e.key === 'Enter' || e.key === ' ') {
-												e.preventDefault();
-												void getGovernanceHub()?.openScope('nation', nr.nationName);
-											}
-										}}
-									>
-										<div className="tw-flex tw-items-center tw-justify-between tw-gap-2 tw-mb-2">
-											<div className="tw-flex tw-items-center tw-gap-2">
-												<FlagImg nation={nr.nationName} iso2={nr.iso2} className="eemts-real-flag-sm" decorative />
-												<strong className="eemts-card-title tw-mb-0">{nr.nationName}</strong>
-											</div>
-											<span className="eemts-soft-badge eemts-tabular">{fmt(tot)} Total</span>
-										</div>
-										<div className="eemts-gov-dir-metrics">
-											<span>
-												<strong>{fmt(nr.boardCount)}</strong> Board
-											</span>
-											<span>
-												<strong>{fmt(nr.staffCount)}</strong> Staff
-											</span>
-										</div>
-									</article>
-								</div>
-							);
-						})}
-					</div>
-				) : (
-					<div className="eemts-gov-empty">No nation team records available in this scope yet.</div>
-				)}
-			</section>
-		);
-	}
+	if (scope.scopeType !== 'nation') return null;
 
 	if (!scope.team) return null;
 	const custom = scope.team.custom ?? [];
@@ -1082,18 +735,37 @@ function Skeleton() {
 export function RestocksScreen() {
 	const scope = useLegacyState(() => getGovernanceHub()?.getCurrent() ?? null);
 	const load = useLegacyState(() => getGovernanceHub()?.getLoadState() ?? { loading: false, error: '' });
-	const [mode, setMode] = useState<'carousel' | 'list'>('carousel');
 	/** The directory tab picked for one scope; a new scope opens on its default, like loadScope(). */
 	const [dirPick, setDirPick] = useState<{ scopeId: string; tab: DirectoryTab } | null>(null);
 
-	// The hub loads its first scope when its tab is first opened by a signed-in user.
+	// The hub loads its first scope when its tab is first opened by an authorized National Director.
 	const signedIn = useLegacyState((s) => Boolean(s.context));
+	const isNationalDirector = useLegacyState((s) => canAccessNationHub(s.context));
 	const opened = usePaneOpened('restocks');
 	useEffect(() => {
-		if (!signedIn || !opened) return;
+		if (!signedIn || !isNationalDirector || !opened) return;
 		const hub = getGovernanceHub();
 		if (hub && !hub.getCurrent() && !hub.getLoadState().loading) void hub.ensureLoaded();
-	}, [signedIn, opened]);
+	}, [signedIn, isNationalDirector, opened]);
+
+	if (signedIn && !isNationalDirector) {
+		return (
+			<div className="eemts-rx-governance">
+				<section className="eemts-card tw-p-6 tw-text-center" aria-label="National Director Access Only">
+					<div className="eemts-mini-kpi-icon tw-mx-auto tw-mb-3">
+						<Icon name="shieldCheck" className="eemts-icon-md" />
+					</div>
+					<h4 className="eemts-card-title tw-mb-2">{tr('National Director Access Only')}</h4>
+					<p className="eemts-card-sub tw-mb-4" style={{ maxWidth: 440, marginInline: 'auto' }}>
+						{tr('Strategic planning, material inventory, and national ministry governance are restricted exclusively to National Directors.')}
+					</p>
+					<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary tw-font-semibold" onClick={() => showPortalTabByPaneId('analytics')}>
+						{tr('Return to Dashboard')}
+					</button>
+				</section>
+			</div>
+		);
+	}
 
 	const scopeId = scope ? `${scope.scopeType}:${scope.scopeKey}` : '';
 	const dirTab = dirPick && dirPick.scopeId === scopeId ? dirPick.tab : defaultDirectoryTab(scope?.scopeType ?? 'global');
@@ -1115,12 +787,11 @@ export function RestocksScreen() {
 		body = (
 			<div className="eemts-scope-entering" key={scopeId}>
 				<Hero scope={scope} />
-				<UpcomingEvents events={scope.upcoming ?? EMPTY_EVENTS} mode={mode} onMode={setMode} />
+				<StrategicPlanning scope={scope} />
+				<StockSection scope={scope} />
 				<TrainingPrograms scope={scope} />
 				<Directory scope={scope} tab={dirTab} onTab={(tab) => setDirPick({ scopeId, tab })} />
 				<TeamSection scope={scope} />
-				<AnnualTargets scope={scope} />
-				<StockSection scope={scope} />
 			</div>
 		);
 	}
@@ -1132,5 +803,3 @@ export function RestocksScreen() {
 		</div>
 	);
 }
-
-const EMPTY_EVENTS: UpcomingEvent[] = [];

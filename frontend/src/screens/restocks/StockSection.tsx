@@ -116,7 +116,7 @@ export function StockSection({ scope }: { scope: GovernanceScope }) {
 	const [detailBalance, setDetailBalance] = useState<StockBalanceView | null>(null);
 	const [approvalsOpen, setApprovalsOpen] = useState(false);
 
-	if (!scope.showStock) return null;
+	if (!scope.showStock && scope.scopeType !== 'nation') return null;
 
 	const isAdmin = Boolean(ctx.isAdmin);
 	const canBooks = Boolean(ctx.canRequestBooks || isAdmin);
@@ -172,11 +172,16 @@ export function StockSection({ scope }: { scope: GovernanceScope }) {
 		setDetailBalance(b);
 	};
 
+	const totalBooksOnHand = balances.reduce((acc, b) => acc + Math.max(0, b.currPrimary) + (b.isSingleBook ? 0 : Math.max(0, b.currSecondary)), 0);
+	const lowStockCount = balances.filter((b) => b.isLow).length;
+	const pendingReqCount = restocks.filter((r) => str(r.status).startsWith('Pending')).length;
+
 	return (
-		<section className="eemts-card tw-p-6 tw-mt-6" aria-label="National Stock">
-			<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-start tw-gap-2 tw-mb-4">
+		<section className="eemts-card tw-p-6 tw-mb-6" aria-label="Material Inventory">
+			<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-start tw-gap-3 tw-mb-4">
 				<div>
-					<h5 className="eemts-card-title tw-mb-1">{tr('National Stock')}</h5>
+					<h5 className="eemts-card-title tw-mb-1">{tr('Material Inventory')}</h5>
+					<div className="eemts-card-sub">{tr('National stock balances, 60-day runway, and material restock requests')}</div>
 				</div>
 				<div className="tw-flex tw-gap-2 tw-flex-wrap">
 					{scope.canApproveHfk ? (
@@ -201,6 +206,33 @@ export function StockSection({ scope }: { scope: GovernanceScope }) {
 							Request HFK Restock
 						</Button>
 					) : null}
+				</div>
+			</div>
+
+			<div className="tw-grid tw-grid-cols-12 tw-gap-3 tw-mb-6">
+				<div className="tw-col-span-6 md:tw-col-span-3">
+					<div className="eemts-mini-kpi">
+						<div className="eemts-mini-kpi-val eemts-tabular">{fmt(balances.length)}</div>
+						<div className="eemts-mini-kpi-lbl">{tr('Programs Tracked')}</div>
+					</div>
+				</div>
+				<div className="tw-col-span-6 md:tw-col-span-3">
+					<div className="eemts-mini-kpi">
+						<div className="eemts-mini-kpi-val eemts-tabular">{fmt(totalBooksOnHand)}</div>
+						<div className="eemts-mini-kpi-lbl">{tr('Materials On Hand')}</div>
+					</div>
+				</div>
+				<div className="tw-col-span-6 md:tw-col-span-3">
+					<div className="eemts-mini-kpi">
+						<div className={`eemts-mini-kpi-val eemts-tabular${lowStockCount > 0 ? ' eemts-rx-danger-text' : ''}`}>{fmt(lowStockCount)}</div>
+						<div className="eemts-mini-kpi-lbl">{tr('Low Stock Alerts')}</div>
+					</div>
+				</div>
+				<div className="tw-col-span-6 md:tw-col-span-3">
+					<div className="eemts-mini-kpi">
+						<div className="eemts-mini-kpi-val eemts-tabular">{fmt(pendingReqCount)}</div>
+						<div className="eemts-mini-kpi-lbl">{tr('Pending Restocks')}</div>
+					</div>
 				</div>
 			</div>
 

@@ -386,12 +386,15 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 		const vtCard = css.slice(css.indexOf('.eemts-rx-auth.is-from-welcome .eemts-auth-card {'));
 		expect(vtCard.slice(0, vtCard.indexOf('}'))).not.toContain('animation');
 		expect(css).toContain('.eemts-rx-auth.is-from-welcome.is-css-entrance .eemts-auth-card {\n\tanimation: eemtsWelcomeCardIn');
-		// Zero idle GPU wakeups once settled, no delayed hide on bar status columns, single-screen fit, bigger single-line line-1, and non-full-width CTA.
+		// Zero idle GPU wakeups once settled, no delayed hide on bar status columns, single-screen fit, calm pacing, balanced +3-4px single-line line-1, serene lower editorial anchoring, and non-full-width CTA.
 		expect(css).not.toContain('eemtsWelcomeFloat');
 		expect(css).not.toContain('eemtsWelcomeStatusIn');
 		expect(css).not.toContain('eemtsWelcomeAuraDrift');
 		expect(css).toMatch(/\.eemts-welcome \{[^}]*height:\s*100dvh;[^}]*max-height:\s*100dvh;/s);
-		expect(css).toMatch(/\.eemts-welcome-line-1 \{[^}]*font-size:\s*clamp\(23px,\s*7\.2vw,\s*52px\);/s);
+		expect(css).toMatch(/\.eemts-welcome-deck \{[^}]*animation:\s*eemtsWelcomeDeckDropRise 1800ms/s);
+		expect(css).toMatch(/\.eemts-welcome-editorial \{[^}]*margin-block-start:\s*auto;/s);
+		expect(css).toMatch(/\.eemts-welcome-line-1 \{[^}]*font-size:\s*clamp\(21px,\s*5\.2vw,\s*35px\);/s);
+		expect(css).toMatch(/\.eemts-welcome-line-2 \{[^}]*font-size:\s*clamp\(18px,\s*4\.5vw,\s*31px\);/s);
 		expect(css).toMatch(/\.eemts-welcome-cta \{[^}]*width:\s*auto;/s);
 	});
 });

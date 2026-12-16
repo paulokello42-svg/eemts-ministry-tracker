@@ -463,6 +463,9 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		});
 		let dialog = await screen.findByRole('dialog');
 		expect(within(dialog).getByText(/Strictly Internal Affiliated Use Only/)).toBeTruthy();
+		expect(within(dialog).getByText(/Exclusive EE Data Ownership & AI Protection/)).toBeTruthy();
+		fireEvent.click(within(dialog).getByRole('tab', { name: 'Privacy' }));
+		expect(within(dialog).getByText(/Exclusive EE Ownership & Prohibition of AI Claims/)).toBeTruthy();
 		fireEvent.click(within(dialog).getByRole('tab', { name: 'Child Safeguarding' }));
 		expect(within(dialog).getByText(/Child & Youth Protection/)).toBeTruthy();
 		fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]!);

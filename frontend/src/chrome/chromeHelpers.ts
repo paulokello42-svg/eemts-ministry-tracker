@@ -138,6 +138,19 @@ export function canUserAdmin(ctx: Record<string, unknown> | null): boolean {
 	return Boolean(ctx.isAdmin || ctx.canManageUsers || caps.can_manage_users);
 }
 
+/**
+ * The Nation / Governance workspace (#pane-restocks) is restricted strictly to National Directors.
+ */
+export function canAccessNationHub(ctx: Record<string, unknown> | null): boolean {
+	if (!ctx) return false;
+	if (ctx.isNationalDirector === true) return true;
+	if (Array.isArray(ctx.ndNations) && ctx.ndNations.length > 0) return true;
+	const role = String(ctx.role || '').toLowerCase();
+	if (role.includes('national director')) return true;
+	const roles = Array.isArray(ctx.roles) ? ctx.roles : [];
+	return roles.some((r) => String(r || '').toLowerCase().includes('national director'));
+}
+
 export function readFooterAuthorFallback(): string {
 	const meta = document.querySelector('#eemts-portal-footer .eemts-footer-meta');
 	const text = meta?.textContent || '';
