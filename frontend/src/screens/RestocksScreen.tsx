@@ -14,6 +14,7 @@ import { SearchField, Segmented } from '../ui';
 import { useLegacyState } from '../useLegacyState';
 import { usePaneOpened } from '../usePaneOpened';
 import { StockSection } from './restocks/StockSection';
+import { SaturationMapCard } from './analytics/SaturationMapCard';
 import { FONT_STACK } from '../ui/font';
 import {
 	continentPath,
@@ -789,6 +790,7 @@ export function RestocksScreen() {
 				<Hero scope={scope} />
 				<StrategicPlanning scope={scope} />
 				<StockSection scope={scope} />
+				{scope.scopeType === 'nation' ? <SaturationMapCard forcedNation={scope.displayName} compact /> : null}
 				<TrainingPrograms scope={scope} />
 				<Directory scope={scope} tab={dirTab} onTab={(tab) => setDirPick({ scopeId, tab })} />
 				<TeamSection scope={scope} />

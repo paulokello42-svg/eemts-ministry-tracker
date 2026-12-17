@@ -4940,34 +4940,110 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-profile-toggle-row {
 }
 
 .eemts-portal-body .eemts-gis-canvas-wrap {
-	background: var(--ee-surface);
+	position: relative;
+	background: radial-gradient(circle at 38% 30%, var(--ee-blue-soft) 0%, var(--ee-bg) 72%);
 	border: 1px solid var(--ee-border);
-	border-radius: 12px;
+	border-radius: 14px;
 	overflow: hidden;
 	width: 100%;
+}
+.eemts-portal-body .eemts-gis-canvas-wrap.is-expanded .eemts-gis-svg {
+	max-height: 540px;
 }
 .eemts-portal-body .eemts-gis-svg {
 	display: block;
 	width: 100%;
 	height: auto;
-	max-height: 360px;
+	max-height: 390px;
+	user-select: none;
+	-webkit-user-select: none;
+}
+.eemts-portal-body .eemts-gis-landmass {
+	transition: fill 220ms cubic-bezier(0.2, 0, 0, 1), opacity 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+.eemts-portal-body .eemts-gis-layer {
+	transition: opacity 220ms cubic-bezier(0.2, 0, 0, 1);
 }
 .eemts-portal-body .eemts-gis-node {
 	cursor: pointer;
 	outline: none;
 	-webkit-tap-highlight-color: transparent;
 }
-.eemts-portal-body .eemts-gis-node circle {
-	transition: r 150ms cubic-bezier(0.2, 0, 0, 1), stroke-width 150ms cubic-bezier(0.2, 0, 0, 1);
+.eemts-portal-body .eemts-gis-node circle,
+.eemts-portal-body .eemts-gis-node rect {
+	transition: transform 180ms cubic-bezier(0.2, 0, 0, 1), stroke-width 150ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms cubic-bezier(0.2, 0, 0, 1);
 }
-.eemts-portal-body .eemts-gis-node:focus-visible circle {
+.eemts-portal-body .eemts-gis-node:focus-visible circle,
+.eemts-portal-body .eemts-gis-node:focus-visible rect {
 	stroke: var(--ee-blue);
-	stroke-width: 3px;
+	stroke-width: 2.5px;
 }
-@media (prefers-reduced-motion: reduce) {
-	.eemts-portal-body .eemts-gis-node circle {
-		transition: none;
+.eemts-portal-body .eemts-gis-pulse {
+	transform-box: fill-box;
+	transform-origin: center;
+	animation: eemts-gis-pulse 2.6s ease-out infinite;
+}
+@keyframes eemts-gis-pulse {
+	0% {
+		transform: scale(1);
+		opacity: 0.55;
 	}
+	70% {
+		transform: scale(1.75);
+		opacity: 0;
+	}
+	100% {
+		transform: scale(1.75);
+		opacity: 0;
+	}
+}
+.eemts-portal-body .eemts-gis-hud {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 8px 12px;
+	background: var(--ee-surface);
+	border-bottom: 1px solid var(--ee-border);
+}
+.eemts-portal-body .eemts-gis-hud-bottom {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 8px 12px;
+	background: var(--ee-surface);
+	border-top: 1px solid var(--ee-border);
+	font-size: var(--ee-fs-xs);
+}
+.eemts-portal-body .eemts-gis-chip {
+	appearance: none;
+	-webkit-appearance: none;
+	-webkit-tap-highlight-color: transparent;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 4px 10px;
+	border-radius: 10px;
+	border: 1px solid var(--ee-border);
+	background: var(--ee-surface);
+	color: var(--ee-muted-text);
+	font-size: var(--ee-fs-xs);
+	font-weight: 600;
+	line-height: 1.3;
+	cursor: pointer;
+	transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1), border-color 150ms cubic-bezier(0.2, 0, 0, 1), color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+.eemts-portal-body .eemts-gis-chip.is-active {
+	background: var(--ee-blue-soft);
+	border-color: var(--ee-blue);
+	color: var(--ee-blue);
+}
+.eemts-portal-body .eemts-gis-chip:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 2px var(--ee-muted);
 }
 .eemts-portal-body .eemts-gis-swatch {
 	display: inline-block;
@@ -4976,6 +5052,42 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-profile-toggle-row {
 	border-radius: 3px;
 	border: 1px solid var(--ee-border);
 	flex-shrink: 0;
+}
+.eemts-portal-body .eemts-gis-zone-row {
+	appearance: none;
+	-webkit-appearance: none;
+	-webkit-tap-highlight-color: transparent;
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 6px 8px;
+	border-radius: 10px;
+	border: 1px solid var(--ee-border);
+	background: var(--ee-bg);
+	color: var(--ee-text);
+	font-size: var(--ee-fs-xs);
+	text-align: start;
+	cursor: pointer;
+	transition: border-color 150ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+.eemts-portal-body .eemts-gis-zone-row.is-selected {
+	border-color: var(--ee-blue);
+	background: var(--ee-blue-soft);
+}
+@media (prefers-reduced-motion: reduce) {
+	.eemts-portal-body .eemts-gis-landmass,
+	.eemts-portal-body .eemts-gis-layer,
+	.eemts-portal-body .eemts-gis-node circle,
+	.eemts-portal-body .eemts-gis-node rect,
+	.eemts-portal-body .eemts-gis-chip,
+	.eemts-portal-body .eemts-gis-zone-row {
+		transition: none;
+	}
+	.eemts-portal-body .eemts-gis-pulse {
+		animation: none;
+	}
 }
 
 @tailwind utilities;

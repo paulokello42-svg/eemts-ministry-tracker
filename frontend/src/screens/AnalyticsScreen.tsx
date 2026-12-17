@@ -41,6 +41,7 @@ import {
 /** localStorage keys shared with bindCollapsibleSection() in state.js ('1' = collapsed). */
 export const COLLAPSE_KEYS = {
 	hero: 'eemts_dash_collapse_hero',
+	map: 'eemts_dash_collapse_map',
 	health: 'eemts_dash_collapse_health',
 	charts: 'eemts_dash_collapse_charts',
 	leaderboard: 'eemts_dash_collapse_lb',
@@ -467,6 +468,7 @@ export function AnalyticsScreen() {
 	const [sort, setSort] = useSort<LeaderColumn>('leaderboard', LEADER_COLUMNS, { key: 'score', dir: 'desc' }, leaderFirstDir);
 	const [showFormula, setShowFormula] = useState(false);
 	const [heroCollapsed, toggleHero] = useCollapsed(COLLAPSE_KEYS.hero);
+	const [mapCollapsed, toggleMap] = useCollapsed(COLLAPSE_KEYS.map);
 	const [healthCollapsed, toggleHealth] = useCollapsed(COLLAPSE_KEYS.health);
 	const [chartsCollapsed, toggleCharts] = useCollapsed(COLLAPSE_KEYS.charts);
 	const [lbCollapsed, toggleLb] = useCollapsed(COLLAPSE_KEYS.leaderboard);
@@ -686,11 +688,8 @@ export function AnalyticsScreen() {
 			{/* Annual Strategic Plan */}
 			<StrategicPlanCard />
 
-			{/* Gamified Interactive GIS Saturation Map */}
-			<SaturationMapCard />
-
-			{/* Data Quality & Completeness Scorecard */}
-			<DataQualityScorecardCard />
+			{/* Gamified Interactive GIS Saturation Map (Option A Placement) */}
+			<SaturationMapCard collapsed={mapCollapsed} onToggleCollapse={toggleMap} />
 
 			{/* Identity Wall | health gauge */}
 			<div className="tw-grid tw-grid-cols-12 tw-gap-6 tw-mb-6 xl:tw-mb-12 tw-items-stretch">
@@ -972,6 +971,11 @@ export function AnalyticsScreen() {
 						</table>
 					</div>
 				</div>
+			</div>
+
+			{/* Data Quality & Completeness Scorecard */}
+			<div className="tw-mt-6">
+				<DataQualityScorecardCard />
 			</div>
 		</div>
 	);
