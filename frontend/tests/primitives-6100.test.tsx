@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { useMenu } from '../src/components/useMenu';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bindViewportClamp, clampFloatingElement, useMenu } from '../src/components/useMenu';
 import { chartPalette } from '../src/screens/analytics/palette';
 import { DateField, SearchField, Segmented, SelectField, SortableTh, sortRows, useSort } from '../src/ui';
 
@@ -174,6 +174,113 @@ describe('useMenu (6.10.0, M1)', () => {
 			Element.prototype.getBoundingClientRect = origGetRect;
 			if (origVw) Object.defineProperty(document.documentElement, 'clientWidth', origVw);
 			else delete (document.documentElement as { clientWidth?: number }).clientWidth;
+		}
+	});
+
+	it('bindViewportClamp re-clamps dynamically when child nodes mutate while open (R1.2)', async () => {
+		const origVw = Object.getOwnPropertyDescriptor(document.documentElement, 'clientWidth');
+		const origVh = Object.getOwnPropertyDescriptor(document.documentElement, 'clientHeight');
+		const origGetRect = Element.prototype.getBoundingClientRect;
+		Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 375 });
+		Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 500 });
+
+		const wrapper = document.createElement('div');
+		const menu = document.createElement('div');
+		wrapper.appendChild(menu);
+		document.body.appendChild(wrapper);
+
+		let expanded = false;
+		Element.prototype.getBoundingClientRect = function () {
+			if (this === menu) {
+				return expanded
+					? ({ left: 20, right: 260, top: 80, bottom: 560, width: 240, height: 480, x: 20, y: 80, toJSON: () => ({}) } as DOMRect)
+					: ({ left: 20, right: 260, top: 80, bottom: 200, width: 240, height: 120, x: 20, y: 80, toJSON: () => ({}) } as DOMRect);
+			}
+			return { left: 20, right: 100, top: 30, bottom: 70, width: 80, height: 40, x: 20, y: 30, toJSON: () => ({}) } as DOMRect;
+		};
+
+		const unbind = bindViewportClamp(menu, 12);
+		try {
+			expect(menu.style.maxHeight).toBe('');
+
+			expanded = true;
+			await act(async () => {
+				const opt = document.createElement('button');
+				opt.textContent = 'Arabic';
+				menu.appendChild(opt);
+				await Promise.resolve();
+			});
+
+			expect(menu.style.maxHeight).not.toBe('');
+			expect(menu.style.overflowY).toBe('auto');
+		} finally {
+			unbind();
+			wrapper.remove();
+			Element.prototype.getBoundingClientRect = origGetRect;
+			if (origVw) Object.defineProperty(document.documentElement, 'clientWidth', origVw);
+			else delete (document.documentElement as { clientWidth?: number }).clientWidth;
+			if (origVh) Object.defineProperty(document.documentElement, 'clientHeight', origVh);
+			else delete (document.documentElement as { clientHeight?: number }).clientHeight;
+		}
+	});
+
+	it('clampFloatingElement handles position: fixed without setting bottom: 100%, while position: absolute still flips upward (R1.3)', () => {
+		const origVw = Object.getOwnPropertyDescriptor(document.documentElement, 'clientWidth');
+		const origVh = Object.getOwnPropertyDescriptor(document.documentElement, 'clientHeight');
+		const origGetRect = Element.prototype.getBoundingClientRect;
+		Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 390 });
+		Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 600 });
+
+		const anchor = document.createElement('div');
+		const fixedMenu = document.createElement('div');
+		const absMenu = document.createElement('div');
+		anchor.appendChild(fixedMenu);
+		anchor.appendChild(absMenu);
+		document.body.appendChild(anchor);
+
+		Element.prototype.getBoundingClientRect = function () {
+			if (this === fixedMenu) {
+				return { left: 14, right: 376, top: 450, bottom: 720, width: 362, height: 270, x: 14, y: 450, toJSON: () => ({}) } as DOMRect;
+			}
+			if (this === absMenu) {
+				return { left: 14, right: 254, top: 480, bottom: 740, width: 240, height: 260, x: 14, y: 480, toJSON: () => ({}) } as DOMRect;
+			}
+			return { left: 300, right: 376, top: 420, bottom: 468, width: 76, height: 48, x: 300, y: 420, toJSON: () => ({}) } as DOMRect;
+		};
+
+		const origGetComputedStyle = window.getComputedStyle;
+		const styleSpy = vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element) => {
+			const base = origGetComputedStyle(el);
+			if (el === fixedMenu) {
+				return new Proxy(base, {
+					get(target, prop) {
+						if (prop === 'position') return 'fixed';
+						const v = Reflect.get(target, prop);
+						return typeof v === 'function' ? v.bind(target) : v;
+					},
+				});
+			}
+			return base;
+		});
+
+		try {
+			clampFloatingElement(fixedMenu, 12);
+			expect(fixedMenu.style.bottom).not.toBe('100%');
+			expect(fixedMenu.style.maxHeight).not.toBe('');
+			expect(fixedMenu.style.overflowY).toBe('auto');
+
+			clampFloatingElement(absMenu, 12);
+			expect(absMenu.style.bottom).toBe('100%');
+			expect(absMenu.style.top).toBe('auto');
+			expect(absMenu.style.overflowY).toBe('auto');
+		} finally {
+			styleSpy.mockRestore();
+			anchor.remove();
+			Element.prototype.getBoundingClientRect = origGetRect;
+			if (origVw) Object.defineProperty(document.documentElement, 'clientWidth', origVw);
+			else delete (document.documentElement as { clientWidth?: number }).clientWidth;
+			if (origVh) Object.defineProperty(document.documentElement, 'clientHeight', origVh);
+			else delete (document.documentElement as { clientHeight?: number }).clientHeight;
 		}
 	});
 });

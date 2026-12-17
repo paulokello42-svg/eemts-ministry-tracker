@@ -123,6 +123,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 		return () => obs.disconnect();
 	}, []);
 	const activeAuthLogoUrl = isDarkTheme && customDarkLogoUrl ? customDarkLogoUrl : customLogoUrl;
+	const [brokenLogo, setBrokenLogo] = useState('');
 	const initialParams = useMemo(() => new URLSearchParams(window.location.search), []);
 	const urlFirstSetupTok = initialParams.get('eemts_first_setup') || '';
 	const urlResetTok = initialParams.get('eemts_pin_reset') || '';
@@ -270,6 +271,14 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 		consumeSignoutNotice();
 	}, [step, consumeSignoutNotice]);
 
+	const cancelWelcomeExit = useCallback(() => {
+		if (welcomeExitTimerRef.current !== null) {
+			window.clearTimeout(welcomeExitTimerRef.current);
+			welcomeExitTimerRef.current = null;
+		}
+		setWelcomeExiting(false);
+	}, []);
+
 	// Clean up any pending welcome exit timer on unmount
 	useEffect(() => {
 		return () => {
@@ -302,39 +311,37 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 				setGreetingFirstName(String(fsRes.firstName || ''));
 				setPinSetupBanner('Email verified! Create your 4-digit Login PIN below (plus optional Fingerprint/Face ID or 2FA).');
 				window.history.replaceState({}, document.title, window.location.pathname);
+				setEnteredFromWelcome('');
 				setStep('setup-pin');
 				window.setTimeout(() => newPinRef.current?.focus(), 40);
 			})
 			.catch((err) => {
 				window.history.replaceState({}, document.title, window.location.pathname);
 				reportError(err instanceof Error ? err.message : 'First-Time Setup link expired. Enter your email below to receive a fresh link.');
+				setEnteredFromWelcome('');
 				setStep('email');
 			});
 	}, [urlFirstSetupTok, urlParamEmail, reportError]);
 
 	// Listen to state.js auth lifecycle events (bootstrap ready, ND wizard, IFW pending, boot error)
 	useEffect(() => {
-		const cancelWelcomeExit = () => {
-			if (welcomeExitTimerRef.current !== null) {
-				window.clearTimeout(welcomeExitTimerRef.current);
-				welcomeExitTimerRef.current = null;
-			}
-			setWelcomeExiting(false);
-		};
 		const onAuthState = (ev: Event) => {
 			const detail = (ev as CustomEvent<{ mode?: string; context?: Record<string, unknown>; message?: string }>).detail || {};
 			if (detail.mode === 'nd-wizard' && detail.context) {
 				cancelWelcomeExit();
+				setEnteredFromWelcome('');
 				showAuthViewport();
 				setGateContext(detail.context);
 				setStep('nd-wizard');
 			} else if (detail.mode === 'ifw-pending' && detail.context) {
 				cancelWelcomeExit();
+				setEnteredFromWelcome('');
 				showAuthViewport();
 				setGateContext(detail.context);
 				setStep('ifw-pending');
 			} else if (detail.mode === 'error') {
 				cancelWelcomeExit();
+				setEnteredFromWelcome('');
 				setStep('email');
 				if (detail.message) reportError(detail.message);
 			} else if (detail.mode === 'ready') {
@@ -342,18 +349,23 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 			}
 		};
 		const onTrans = () => setLocale(window.EEMTS_I18N?.getLocale?.() || 'en-US');
+		const onContextReady = () => {
+			cancelWelcomeExit();
+			setEnteredFromWelcome('');
+			setRefTick((t) => t + 1);
+		};
 		const onRef = () => setRefTick((t) => t + 1);
 		window.addEventListener(LEGACY_EVENTS.authState, onAuthState);
 		window.addEventListener(LEGACY_EVENTS.translationsUpdated, onTrans);
-		window.addEventListener(LEGACY_EVENTS.contextReady, onRef);
+		window.addEventListener(LEGACY_EVENTS.contextReady, onContextReady);
 		window.addEventListener(LEGACY_EVENTS.dataUpdated, onRef);
 		return () => {
 			window.removeEventListener(LEGACY_EVENTS.authState, onAuthState);
 			window.removeEventListener(LEGACY_EVENTS.translationsUpdated, onTrans);
-			window.removeEventListener(LEGACY_EVENTS.contextReady, onRef);
+			window.removeEventListener(LEGACY_EVENTS.contextReady, onContextReady);
 			window.removeEventListener(LEGACY_EVENTS.dataUpdated, onRef);
 		};
-	}, [hasRememberedPin, reportError]);
+	}, [cancelWelcomeExit, hasRememberedPin, reportError]);
 
 	// 6s boot watchdog parity with portal-shell.php: never stay stuck on loading skeleton
 	useEffect(() => {
@@ -388,8 +400,8 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 		const target = welcomeTargetRef.current;
 		const focusTarget = () => {
 			window.setTimeout(() => {
-				if (target === 'pin') pinInputRef.current?.focus();
-				else if (target === 'email') emailInputRef.current?.focus();
+				if (target === 'pin') pinInputRef.current?.focus({ preventScroll: true });
+				else if (target === 'email') emailInputRef.current?.focus({ preventScroll: true });
 			}, 0);
 		};
 		const reduced = prefersReducedMotion();
@@ -412,7 +424,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 			return;
 		}
 		setWelcomeExiting(true);
-		const exitMs = reduced ? 150 : 320;
+		const exitMs = reduced ? 150 : 400;
 		welcomeExitTimerRef.current = window.setTimeout(() => {
 			welcomeExitTimerRef.current = null;
 			setWelcomeExiting(false);
@@ -446,6 +458,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 			const res = await apiPost<Record<string, unknown>>('/auth/login/initiate', { email: clean });
 			setGreetingMode(res.isFirstAccess ? 'first' : 'returning');
 			setGreetingFirstName(String(res.firstName || ''));
+			setEnteredFromWelcome('');
 			if (res.authStep === 'pin') {
 				setPin('');
 				setStep('pin');
@@ -478,6 +491,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 	};
 
 	const startTotpChallenge = useCallback((res: Record<string, unknown>) => {
+		setEnteredFromWelcome('');
 		setTotpToken(String(res.totpToken || ''));
 		setTotpCode('');
 		setStep('totp');
@@ -494,6 +508,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 			setOnboard2faCode('');
 			setOnboard2faBackups([]);
 			setPendingCtx(ctxObj);
+			setEnteredFromWelcome('');
 			setStep('setup-2fa');
 			showAuthViewport();
 			return true;
@@ -517,6 +532,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 			showAuthViewport();
 			if (!(await startOnboard2fa(ctxObj))) {
 				reportError('Your role requires two-step verification, but set-up could not start. Please sign in again.');
+				setEnteredFromWelcome('');
 				setStep('pin');
 			}
 			return true;
@@ -640,6 +656,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 				email: cleanEmail,
 			});
 			if (res.requiresTotp) {
+				setEnteredFromWelcome('');
 				setTotpToken(String(res.totpToken || ''));
 				if (res.discrepancyNote) reportError(String(res.discrepancyNote));
 				setTotpCode('');
@@ -672,6 +689,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 				if (res.email) setEmail(String(res.email));
 				setGreetingMode(res.requiresPinSetup ? 'first' : 'returning');
 				setGreetingFirstName(String(res.firstName || ''));
+				setEnteredFromWelcome('');
 				if (res.requiresPinSetup) {
 					setPinSetupToken(String(res.pinSetupToken || ''));
 					setStep('setup-pin');
@@ -1045,18 +1063,23 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 				<div className={`eemts-auth-card${step === 'nd-wizard' ? ' is-wizard-wide' : ''}`}>
 					<div className="eemts-auth-glow">
 						<div className="eemts-auth-brand">
-							{activeAuthLogoUrl ? (
-								<img src={activeAuthLogoUrl} alt={orgName} className="eemts-auth-custom-logo" />
+							{activeAuthLogoUrl && brokenLogo !== activeAuthLogoUrl ? (
+								<img
+									src={activeAuthLogoUrl}
+									alt={orgName}
+									className="eemts-auth-custom-logo"
+									onError={() => setBrokenLogo(activeAuthLogoUrl)}
+								/>
 							) : (
 								<div className="eemts-auth-logo-lockup">
 									<svg viewBox="0 0 100 100" width="42" height="42" className="eemts-ee-svg-globe" role="img" aria-label="EEI World Fish">
-										<circle cx="50" cy="50" r="44" fill="none" stroke="#003595" strokeWidth="5.5" />
-										<ellipse cx="50" cy="50" rx="22" ry="44" fill="none" stroke="#003595" strokeWidth="4" />
-										<line x1="6" y1="50" x2="94" y2="50" stroke="#003595" strokeWidth="4" />
-										<path d="M14 28 Q50 38 86 28" fill="none" stroke="#003595" strokeWidth="4" />
-										<path d="M14 72 Q50 62 86 72" fill="none" stroke="#003595" strokeWidth="4" />
-										<path d="M22 68 C35 45, 58 30, 82 26 C72 48, 52 63, 22 68 Z" fill="#ffffff" stroke="#003595" strokeWidth="5.5" />
-										<path d="M16 62 L27 66 L20 77" fill="none" stroke="#003595" strokeWidth="4.5" strokeLinecap="round" />
+										<circle cx="50" cy="50" r="44" fill="none" stroke="var(--ee-blue, #003595)" strokeWidth="5.5" />
+										<ellipse cx="50" cy="50" rx="22" ry="44" fill="none" stroke="var(--ee-blue, #003595)" strokeWidth="4" />
+										<line x1="6" y1="50" x2="94" y2="50" stroke="var(--ee-blue, #003595)" strokeWidth="4" />
+										<path d="M14 28 Q50 38 86 28" fill="none" stroke="var(--ee-blue, #003595)" strokeWidth="4" />
+										<path d="M14 72 Q50 62 86 72" fill="none" stroke="var(--ee-blue, #003595)" strokeWidth="4" />
+										<path d="M22 68 C35 45, 58 30, 82 26 C72 48, 52 63, 22 68 Z" fill="var(--ee-surface, #ffffff)" stroke="var(--ee-blue, #003595)" strokeWidth="5.5" />
+										<path d="M16 62 L27 66 L20 77" fill="none" stroke="var(--ee-blue, #003595)" strokeWidth="4.5" strokeLinecap="round" />
 									</svg>
 									<span className="eemts-auth-brand-text">EEMTS</span>
 								</div>
@@ -1158,6 +1181,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 									className="eemts-auth-backlink tw-mt-2"
 									onClick={() => {
 										clearAlerts();
+										setEnteredFromWelcome('');
 										setGreetingMode('initial');
 										setStep('email');
 										window.setTimeout(() => emailInputRef.current?.focus(), 40);
@@ -1231,6 +1255,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 										className="eemts-auth-backlink tw-text-start tw-w-auto"
 										onClick={() => {
 											clearAlerts();
+											setEnteredFromWelcome('');
 											setGreetingMode('initial');
 											setStep('email');
 											window.setTimeout(() => emailInputRef.current?.focus(), 40);
@@ -1536,6 +1561,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 									className="eemts-auth-backlink tw-mt-3"
 									onClick={() => {
 										clearAlerts();
+										setEnteredFromWelcome('');
 										setTotpToken('');
 										setStep('email');
 										window.setTimeout(() => emailInputRef.current?.focus(), 40);

@@ -3,7 +3,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEGACY_EVENTS } from '../src/legacy';
-import { initI18nRuntime } from '../src/runtime/i18n';
+import { createI18nRuntime, DEFAULT_LOCALES, initI18nRuntime } from '../src/runtime/i18n';
+import { TIER1_ENTRIES } from '../src/i18n/tier1-chrome';
 import {
 	getStaticDictionary,
 	SUPPORTED_LOCALE_CODES,
@@ -231,5 +232,71 @@ describe('R1.6 & R2-4: 3-tier static dictionaries and zero duplicate /translate 
 		expect(runtime.d('Dashboard')).toBe('لوحة القيادة');
 		expect(events).toHaveLength(3);
 		expect(events[2]?.locale).toBe('ar');
+	});
+});
+
+describe('Welcome Screen i18n pre-seeding and Tier 1 welcome keys (R1.1 & R1.2)', () => {
+	const BODY_COPY =
+		'Manage your ministry activities, track progress, and receive coaching on how to gather, build, and share EE stories.';
+
+	it('TIER1_ENTRIES includes BODY_COPY and Select Language across all 9 canonical locales', () => {
+		for (const key of [BODY_COPY, 'Select Language']) {
+			const entry = TIER1_ENTRIES[key];
+			expect(entry, `Missing TIER1_ENTRIES key: ${key}`).toBeDefined();
+			for (const loc of SUPPORTED_LOCALE_CODES) {
+				const val = entry![loc];
+				expect(val, `Missing ${loc} translation for ${key}`).toBeTruthy();
+				expect(val.trim().length).toBeGreaterThan(0);
+				if (loc !== 'en-GB' && loc !== 'en-US') {
+					expect(val, `Non-English ${loc} must not fall back to English for ${key}`).not.toBe(key);
+				}
+			}
+		}
+	});
+
+	it('createI18nRuntime() pre-seeds all 9 DEFAULT_LOCALES and static dictionaries synchronously before init()', () => {
+		expect(Object.keys(DEFAULT_LOCALES)).toEqual([...SUPPORTED_LOCALE_CODES]);
+		expect(DEFAULT_LOCALES['ar']?.dir).toBe('rtl');
+
+		localStorage.setItem('eemts_locale', 'fr');
+		const rt = createI18nRuntime();
+
+		expect(rt.getLocale()).toBe('fr');
+		expect(rt.d(BODY_COPY)).toBe(TIER1_ENTRIES[BODY_COPY]!['fr']);
+		expect(rt.d('Select Language')).toBe(TIER1_ENTRIES['Select Language']!['fr']);
+
+		// Pre-seeded DEFAULT_LOCALES lets applyLocale() resolve RTL dir even before /bootstrap init() runs.
+		rt.applyLocale('ar');
+		expect(document.documentElement.getAttribute('dir')).toBe('rtl');
+		expect(document.documentElement.getAttribute('lang')).toBe('ar');
+	});
+
+	it('createI18nRuntime() normalizes ar-SA to ar immediately before init()', () => {
+		localStorage.setItem('eemts_locale', 'ar-SA');
+		const rt = createI18nRuntime();
+
+		expect(rt.getLocale()).toBe('ar');
+		expect(rt.d(BODY_COPY)).toBe(TIER1_ENTRIES[BODY_COPY]!['ar']);
+		expect(rt.d('Select Language')).toBe(TIER1_ENTRIES['Select Language']!['ar']);
+		rt.applyLocale(rt.getLocale());
+		expect(document.documentElement.getAttribute('dir')).toBe('rtl');
+	});
+
+	it('retains all 9 DEFAULT_LOCALES if init() is called with undefined or empty locales', () => {
+		document.body.innerHTML = '<select id="eemts-login-locale-select"></select>';
+		localStorage.setItem('eemts_locale', 'ar');
+
+		const rt = createI18nRuntime();
+		rt.init(undefined, []);
+		const selectEl = document.getElementById('eemts-login-locale-select') as HTMLSelectElement;
+		expect(Array.from(selectEl.options).map((o) => o.value)).toEqual([...SUPPORTED_LOCALE_CODES]);
+		expect(document.documentElement.getAttribute('dir')).toBe('rtl');
+		expect(rt.d(BODY_COPY)).toBe(TIER1_ENTRIES[BODY_COPY]!['ar']);
+
+		const rtEmpty = createI18nRuntime();
+		rtEmpty.init({}, []);
+		expect(Array.from(selectEl.options).map((o) => o.value)).toEqual([...SUPPORTED_LOCALE_CODES]);
+		rtEmpty.setLocale('ar');
+		expect(document.documentElement.getAttribute('dir')).toBe('rtl');
 	});
 });

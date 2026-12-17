@@ -31,10 +31,25 @@ export interface I18nRuntime {
 	isShowingOriginal: () => boolean;
 }
 
+export const DEFAULT_LOCALES: Record<string, LocaleMeta> = {
+	'en-GB': { label: 'English (UK)', dir: 'ltr', api_code: 'en' },
+	'en-US': { label: 'English (US)', dir: 'ltr', api_code: 'en' },
+	'fr-AF': { label: 'African French', dir: 'ltr', api_code: 'fr' },
+	'sw': { label: 'Swahili', dir: 'ltr', api_code: 'sw' },
+	'fr': { label: 'French', dir: 'ltr', api_code: 'fr' },
+	'es': { label: 'Spanish', dir: 'ltr', api_code: 'es' },
+	'pt': { label: 'Portuguese', dir: 'ltr', api_code: 'pt' },
+	'zh': { label: 'Mandarin', dir: 'ltr', api_code: 'zh-CN' },
+	'ar': { label: 'Arabic', dir: 'rtl', api_code: 'ar' },
+};
+
 export function createI18nRuntime(): I18nRuntime {
-	let currentLocale = localStorage.getItem('eemts_locale') || 'en-US';
-	let locales: Record<string, LocaleMeta> = {};
-	let dictionary: Record<string, Record<string, string>> = {};
+	const storedLocale = localStorage.getItem('eemts_locale') || 'en-US';
+	let currentLocale = storedLocale === 'ar-SA' ? 'ar' : storedLocale;
+	let locales: Record<string, LocaleMeta> = { ...DEFAULT_LOCALES };
+	let dictionary: Record<string, Record<string, string>> = Object.fromEntries(
+		SUPPORTED_LOCALE_CODES.map((loc) => [loc, { ...getStaticDictionary(loc) }]),
+	);
 	const dynamicCache: Record<string, Record<string, string>> = {};
 	let showOriginal = false;
 	let hasTranslatedLegacyDom = false;
@@ -47,7 +62,7 @@ export function createI18nRuntime(): I18nRuntime {
 		dict?: Record<string, Record<string, string>> | unknown[],
 		{ translateEndpoint, onLocaleChanged, dynamicTranslateReady }: I18nInitOptions = {}
 	): void {
-		locales = metaLocales || {};
+		locales = metaLocales && Object.keys(metaLocales).length > 0 ? { ...metaLocales } : { ...DEFAULT_LOCALES };
 		const callerDict: Record<string, Record<string, string>> =
 			dict && typeof dict === 'object' && !Array.isArray(dict) ? dict : {};
 		const merged: Record<string, Record<string, string>> = {};

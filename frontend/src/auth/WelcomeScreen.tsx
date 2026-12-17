@@ -9,13 +9,37 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Icon } from '../components/Icon';
 import { useMenu } from '../components/useMenu';
-import { tr, useLocaleVersion } from '../i18n';
+import { requestTranslations, tr, useLocaleVersion } from '../i18n';
 import { LEGACY_EVENTS } from '../legacy';
 import { prefersReducedMotion, readLoginLocales } from './welcome';
 
+const HEADLINE_1 = 'Evangelism Explosion';
+const HEADLINE_2 = 'Ministry Tracking System';
 const BODY_COPY = 'Manage your ministry activities, track progress, and receive coaching on how to gather, build, and share EE stories.';
+const WELCOME_STRINGS = [
+	HEADLINE_1,
+	HEADLINE_2,
+	BODY_COPY,
+	'Get Started',
+	'Sign In',
+	'Select Language',
+	'Language',
+	'Active',
+];
 /** Calm, unhurried welcome sequence: the button has settled by 2.86 s; tap anywhere to skip to the end. */
 const CTA_APPEAR_MS = 2860;
+const MODIFIER_ONLY_KEYS = new Set([
+	'Shift',
+	'Control',
+	'Alt',
+	'Meta',
+	'CapsLock',
+	'NumLock',
+	'ScrollLock',
+	'Fn',
+	'Symbol',
+	'Escape',
+]);
 
 export function AuthLanguagePicker({
 	locale,
@@ -32,9 +56,13 @@ export function AuthLanguagePicker({
 	const locales = open ? readLoginLocales() : [];
 	const shortLang = locale.split('-')[0]?.toUpperCase() || 'EN';
 
+	useEffect(() => {
+		requestTranslations(['Select Language', 'Language', 'Active']);
+	}, [locale]);
+
 	const triggerClass =
 		variant === 'welcome'
-			? 'eemts-icon-circle-btn eemts-lang-icon-btn eemts-welcome-lang-btn'
+			? 'eemts-lang-icon-btn eemts-welcome-lang-btn'
 			: 'eemts-icon-circle-btn eemts-lang-icon-btn';
 
 	return (
@@ -47,6 +75,7 @@ export function AuthLanguagePicker({
 				aria-label={tr('Select Language')}
 			>
 				<Icon name="globe" className="eemts-icon-sm" />
+				{variant === 'welcome' && <span className="eemts-welcome-lang-code">{shortLang}</span>}
 			</button>
 			{open && (
 				<div
@@ -58,22 +87,21 @@ export function AuthLanguagePicker({
 						<span className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{tr('Language')}</span>
 						<span className="eemts-ui-badge tw-bg-eemts-primary-soft tw-text-eemts-primary">{shortLang}</span>
 					</div>
-					<div style={{ maxHeight: 290, overflowY: 'auto' }}>
+					<div style={{ maxHeight: 290, overflowY: 'auto', minHeight: 0, flex: '1 1 auto' }}>
 						{locales.map((l) => {
 							const isAct = l.code === locale;
 							return (
 								<button
 									key={l.code}
 									type="button"
-									role="menuitemradio"
+									{...menu.itemProps('menuitemradio')}
 									aria-checked={isAct}
 									className={`eemts-notif-item tw-justify-between tw-items-center${isAct ? ' is-active-lang' : ''}`}
-									onClick={() => {
+									onClick={menu.select(() => {
 										const i18n = window.EEMTS_I18N as { setLocale?: (c: string) => void } | undefined;
 										i18n?.setLocale?.(l.code);
 										onLocaleChange(l.code);
-										menu.close(true);
-									}}
+									})}
 								>
 									<span className={`eemts-ui-small ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-font-medium tw-text-eemts-text'}`}>
 										{l.label}
@@ -142,13 +170,14 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 	useLocaleVersion();
 	const [reducedMotion, setReducedMotion] = useState<boolean>(() => prefersReducedMotion());
 	const [skipped, setSkipped] = useState(false);
+	const [ctaRevealed, setCtaRevealed] = useState(false);
 	const [paused, setPaused] = useState<boolean>(() => typeof document !== 'undefined' && document.visibilityState === 'hidden');
-	const [kbNav, setKbNav] = useState(false);
 	const [brokenLogo, setBrokenLogo] = useState('');
 	const [locale, setLocale] = useState<string>(() => window.EEMTS_I18N?.getLocale?.() || 'en-US');
 
 	const ctaRef = useRef<HTMLButtonElement>(null);
 	const langRef = useRef<HTMLDivElement>(null);
+	const pointerDownRef = useRef<{ id: number; x: number; y: number } | null>(null);
 
 	// Track prefers-reduced-motion changes
 	useEffect(() => {
@@ -177,15 +206,19 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 		return () => window.removeEventListener(LEGACY_EVENTS.translationsUpdated, onTrans);
 	}, []);
 
-	// Track keyboard navigation (so initial programmatic focus never draws an unwanted border box)
-	// and skip entrance animations on any keypress
+	// Request missing translations for welcome copy & chrome when locale changes
+	useEffect(() => {
+		requestTranslations(WELCOME_STRINGS);
+	}, [locale]);
+
+	// Skip entrance animations on non-modifier/non-chord keypresses
 	useEffect(() => {
 		const onKeyDown = (ev: KeyboardEvent) => {
-			if (ev.key === 'Tab' || ev.key.startsWith('Arrow')) setKbNav(true);
+			if (MODIFIER_ONLY_KEYS.has(ev.key) || ev.ctrlKey || ev.metaKey || ev.altKey) return;
 			if (!skipped && !reducedMotion) {
-				if (langRef.current && ev.target instanceof Node && langRef.current.contains(ev.target)) return;
+				if (ev.key !== 'Tab' && langRef.current && ev.target instanceof Node && langRef.current.contains(ev.target)) return;
 				// Enter/Space on the button exits directly; snapping the entrance first would flash for a frame.
-				if (ev.target === ctaRef.current) return;
+				if (ctaRef.current && ev.target instanceof Node && ctaRef.current.contains(ev.target)) return;
 				setSkipped(true);
 			}
 		};
@@ -193,26 +226,57 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 		return () => window.removeEventListener('keydown', onKeyDown);
 	}, [skipped, reducedMotion]);
 
-	// Focus CTA when it appears (1840 ms, or immediately under reduced motion), unless user focused something else
+	// Focus CTA when it appears (2860 ms / CTA_APPEAR_MS, or immediately under reduced motion), unless skipped, hidden, or user focused something else
 	useEffect(() => {
-		if (exiting) return;
+		if (exiting || skipped) return;
 		const delay = reducedMotion ? 0 : CTA_APPEAR_MS;
 		const id = window.setTimeout(() => {
+			setCtaRevealed(true);
+			if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
 			const active = document.activeElement;
 			if (!active || active === document.body || active === document.documentElement) {
 				ctaRef.current?.focus({ preventScroll: true });
 			}
 		}, delay);
 		return () => window.clearTimeout(id);
-	}, [reducedMotion, exiting]);
+	}, [reducedMotion, exiting, skipped]);
+
+	const isInteractiveTarget = (target: EventTarget | null): boolean => {
+		if (!(target instanceof Node)) return false;
+		if (langRef.current && langRef.current.contains(target)) return true;
+		// A press on the button exits straight from the current frame (no one-frame snap to the end state).
+		if (ctaRef.current && ctaRef.current.contains(target)) return true;
+		return false;
+	};
 
 	const handlePointerDown = (ev: PointerEvent<HTMLElement>) => {
-		if (kbNav) setKbNav(false);
 		if (skipped || reducedMotion) return;
-		if (langRef.current && ev.target instanceof Node && langRef.current.contains(ev.target)) return;
-		// A press on the button exits straight from the current frame (no one-frame snap to the end state).
-		if (ctaRef.current && ev.target instanceof Node && ctaRef.current.contains(ev.target)) return;
+		if (isInteractiveTarget(ev.target)) {
+			pointerDownRef.current = null;
+			return;
+		}
+		if (ev.pointerType === 'touch') {
+			pointerDownRef.current = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+			return;
+		}
+		if (ev.button != null && ev.button !== 0 && ev.button !== -1) return;
 		setSkipped(true);
+	};
+
+	const handlePointerUp = (ev: PointerEvent<HTMLElement>) => {
+		const down = pointerDownRef.current;
+		pointerDownRef.current = null;
+		if (skipped || reducedMotion) return;
+		if (ev.pointerType !== 'touch') return;
+		if (!down || down.id !== ev.pointerId) return;
+		if (isInteractiveTarget(ev.target)) return;
+		if (Math.hypot(ev.clientX - down.x, ev.clientY - down.y) < 10) {
+			setSkipped(true);
+		}
+	};
+
+	const handlePointerCancel = () => {
+		pointerDownRef.current = null;
 	};
 
 	const handleCtaClick = () => {
@@ -220,24 +284,30 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 	};
 
 	const orgName = window.EEMTS_CONFIG?.orgName || 'Evangelism Explosion International';
-	const headline1 = tr('Evangelism Explosion');
-	const headline2 = tr('Ministry Tracking System');
+	const headline1 = tr(HEADLINE_1);
+	const headline2 = tr(HEADLINE_2);
 	const body = tr(BODY_COPY);
 	const ctaLabel = returning ? tr('Sign In') : tr('Get Started');
+	const isCtaTabbable = ctaRevealed || skipped || reducedMotion;
 
 	const classes = [
 		'eemts-welcome',
 		skipped ? 'is-skipped' : '',
 		reducedMotion ? 'is-reduced-motion' : '',
 		paused ? 'is-paused' : '',
-		kbNav ? 'is-kb-nav' : '',
 		exiting ? 'is-exiting' : '',
 	]
 		.filter(Boolean)
 		.join(' ');
 
 	return (
-		<section className={classes} aria-labelledby="eemts-welcome-heading" onPointerDown={handlePointerDown}>
+		<section
+			className={classes}
+			aria-labelledby="eemts-welcome-heading"
+			onPointerDown={handlePointerDown}
+			onPointerUp={handlePointerUp}
+			onPointerCancel={handlePointerCancel}
+		>
 			{/* Video 2 soft central pastel glow */}
 			<div className="eemts-welcome-bg" aria-hidden="true">
 				<span className="eemts-welcome-aura eemts-welcome-aura-1" />
@@ -330,6 +400,7 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 							type="button"
 							className="eemts-btn-primary eemts-welcome-cta"
 							disabled={exiting}
+							tabIndex={isCtaTabbable ? undefined : -1}
 							onClick={handleCtaClick}
 						>
 							<span className="eemts-welcome-cta-label">{ctaLabel}</span>

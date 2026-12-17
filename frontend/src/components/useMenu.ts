@@ -31,6 +31,7 @@ export function clampFloatingElement(el: HTMLElement, margin = 12): void {
 	el.style.bottom = '';
 	el.style.marginTop = '';
 	el.style.marginBottom = '';
+	el.style.overflowY = '';
 
 	const rect = el.getBoundingClientRect?.();
 	if (!rect || (rect.width === 0 && rect.height === 0)) return;
@@ -52,14 +53,24 @@ export function clampFloatingElement(el: HTMLElement, margin = 12): void {
 
 	if (vh > margin * 2) {
 		const overflowBottom = rect.bottom > vh - margin;
+		const isFixed = typeof window.getComputedStyle === 'function' && window.getComputedStyle(el).position === 'fixed';
 		const anchorRect = el.parentElement?.getBoundingClientRect?.();
-		const spaceBelow = anchorRect ? vh - anchorRect.bottom - margin : vh - rect.top - margin;
+		const spaceBelow = isFixed
+			? vh - rect.top - margin
+			: anchorRect
+				? vh - anchorRect.bottom - margin
+				: vh - rect.top - margin;
 		const spaceAbove = anchorRect ? anchorRect.top - margin : rect.top - margin;
-		if (overflowBottom && spaceAbove > spaceBelow && spaceAbove > 120) {
-			el.style.top = 'auto';
-			el.style.bottom = '100%';
-			el.style.marginTop = '0';
-			el.style.marginBottom = '4px';
+		const canFlipAbove = isFixed ? Boolean(anchorRect) : true;
+		if (overflowBottom && canFlipAbove && spaceAbove > spaceBelow && spaceAbove > 120) {
+			if (isFixed && anchorRect) {
+				el.style.top = `${Math.max(margin, Math.floor(anchorRect.top - Math.min(rect.height, spaceAbove) - 4))}px`;
+			} else {
+				el.style.top = 'auto';
+				el.style.bottom = '100%';
+				el.style.marginTop = '0';
+				el.style.marginBottom = '4px';
+			}
 			el.style.maxHeight = `${Math.max(160, Math.floor(spaceAbove))}px`;
 			el.style.overflowY = 'auto';
 		} else if (overflowBottom) {
@@ -74,9 +85,15 @@ export function bindViewportClamp(el: HTMLElement, margin = 12): () => void {
 	sync();
 	window.addEventListener('resize', sync);
 	window.addEventListener('scroll', sync, true);
+	let observer: MutationObserver | null = null;
+	if (typeof MutationObserver !== 'undefined') {
+		observer = new MutationObserver(() => sync());
+		observer.observe(el, { childList: true, subtree: true, characterData: true });
+	}
 	return () => {
 		window.removeEventListener('resize', sync);
 		window.removeEventListener('scroll', sync, true);
+		observer?.disconnect();
 	};
 }
 

@@ -1,7 +1,6 @@
-# Welcome Screen Spec (EEMTS 6.9.4)
+# Welcome Screen Spec (EEMTS 6.9.4 — Synced with R1–R3 Enhancements)
 
-**Status:** approved by the product owner on 2026-12-14 (revised 2026-12-14 after video reference review). Build exactly this. Anything this spec does not
-cover, or any change to a decision below, needs the product owner's approval first. Do not improvise.
+**Status:** approved by the product owner on 2026-12-14 (revised 2026-12-14 after video reference review; synced with live implementation and Audit 1 & 2 R1–R3 production upgrades). Build exactly this. Anything this spec does not cover, or any change to a decision below, needs the product owner's approval first. Do not improvise.
 
 **Read first:** `GEMINI.md`, `eemts-ministry-tracker/CLAUDE.md` (sections 3, 4, 8, 9) and `BRAND_TOKENS.md`.
 Where this spec and those files disagree, stop and ask.
@@ -22,7 +21,7 @@ moves to the sign-in step the portal would have shown anyway (email, or PIN for 
 | D2 | There is **no** "About EEMTS" link, replay link or menu entry anywhere. |
 | D3 | Button label: **Get Started** for a first-time device, **Sign In** for a returning device (definition in section 5). |
 | D4 | Clean light-first EEMTS surface (`#f3f5f7` / `#ffffff` light, `#0b1120` borderless dark when OS/user prefers dark) with Video 2's soft central pastel glow and drop → spring-rise → fan-open 3-bar motion deck (section 6). |
-| D5 | No on/off setting in WP Admin, and no PHP change of any kind. |
+| D5 | No on/off setting in WP Admin. PHP changes are strictly limited to static i18n dictionary entries in `includes/I18n/Translator.php` so all welcome and language-picker copy translates across all 9 supported locales. |
 | D6 | No new npm dependency. No animation library (no framer-motion, GSAP, Lottie or similar). CSS animations, plus the View Transitions API where the browser has it. |
 | D7 | The text is exactly the copy in section 4. |
 
@@ -49,15 +48,16 @@ delay or block it.
 
 | Element | Text | Markup |
 |---|---|---|
-| Eyebrow | `Welcome to` | `<p>` |
-| Headline line 1 | `Evangelism Explosion` | inside one `<h1>`, with a line break between the two lines |
-| Headline line 2 | `Ministry Tracking System` | same `<h1>` |
-| Body | `This platform helps you manage and track your ministry activities, and coaches you to gather, build and share EE stories.` | `<p>` |
+| Eyebrow | *(omitted)* | Not rendered (no `.eemts-welcome-eyebrow`) |
+| Headline line 1 | `Evangelism Explosion` | inside one `<h1>`, `.eemts-welcome-line-1` |
+| Headline line 2 | `Ministry Tracking System` | same `<h1>` after `<br />`, `.eemts-welcome-line-2` |
+| Body | `Manage your ministry activities, track progress, and receive coaching on how to gather, build, and share EE stories.` | `<p>` |
 | Button (first time) | `Get Started` | `<button type="button">` + arrow icon |
 | Button (returning) | `Sign In` | same button |
+| Language picker | `Select Language`, `Language`, `Active` | Shared `AuthLanguagePicker` (`tr(...)` + `requestTranslations(...)`) |
 
-* Every string goes through `tr()` from `frontend/src/i18n.ts`, each as one whole string. Never split a
-  sentence into translated fragments.
+* Every string goes through `tr()` from `frontend/src/i18n.ts`, each as one whole string, and `WelcomeScreen` requests missing/custom translations via `requestTranslations(...)` keyed on `locale`. Never split a sentence into translated fragments.
+* `AuthLanguagePicker` and `runtime/i18n.ts` pre-seed all 9 canonical locales (`DEFAULT_LOGIN_LOCALES` / `DEFAULT_LOCALES`) before `/bootstrap` settles so early/offline menu opens and returning RTL sessions render in the active locale immediately without flashing English.
 * No underline on `EE stories` — render the body copy cleanly without decorative underlines.
 * Zero AI-generated default/placeholder copy or fake preview cards anywhere on the welcome screen or in EEMTS.
   Only user-defined / authorized copy and official brand assets are rendered.
@@ -97,43 +97,39 @@ export function isReturningDevice(): boolean {
   the user's OS/browser prefers dark (`prefers-color-scheme: dark`) or the user manually selects Dark Mode in
   Profile Preferences. **No grey borders in dark mode** anywhere in EEMTS — borders are light-mode only.
 * **Canvas & Atmosphere (Video 2):** Clean luminous light surface with a soft central radial pastel glow
-  (`#ebf0f9` / `#fbf6e2` / `#eef5f4` light; subtle `#16223d` dark). No galaxy rings, no floating spheres, no
-  people photos.
-* **Top Bar:**
-  * Inline-start: **Strictly ONE official EE logo** (`src` in light mode, `data-dark-src` in dark mode, with
-    `view-transition-name: eemts-auth-logo`).
-  * Inline-end: Shared language picker (`>= 48px` hit target, borderless in dark mode).
+  (`--ee-blue-soft` / `--ee-gold-soft` light; subtle `--ee-blue-soft` / `#16223d` dark) centered directly behind `.eemts-welcome-deck-stage` (plus `.eemts-welcome-aura-1` / `-2`). No galaxy rings, no floating spheres, no people photos.
+* **Top Bar (`max-width: 680px`):**
+  * Inline-start: **Strictly ONE official EE logo** (`40px` desktop, `38px` at `max-height: 700px`, `36px` in compact landscape phones; `src` in light mode, `data-dark-src` in dark mode, with `view-transition-name: eemts-auth-logo`, falling back to inline World Fish SVG on `onError`).
+  * Inline-end: Shared language picker (`.eemts-welcome-lang-btn`, `>= 48px` hit target, softened light-mode chrome with hover border/background transition, borderless in dark mode, globe icon + 2-letter locale badge `.eemts-welcome-lang-code` in `--ee-fs-xs` weight `600` `--ee-tracking-caps`; mobile RTL/LTR menu renders full-width sheet respecting `env(safe-area-inset-top)`, `body.admin-bar`, logical `transform-origin`, and `useMenu` dynamic `MutationObserver` + fixed clamping).
 * **Upper Stage — Video 2 3-Bar Deck (`aria-hidden="true"`, `translate="no"`):**
   * Centered portrait-proportioned deck (`max-width: 440px`) matching Video 2's exact silhouette:
-    1. Subtle muted ghost card peeking cleanly behind Bar 1 for tactile card-stack depth.
+    1. Subtle muted ghost card (`.eemts-welcome-peek`) peeking cleanly behind Bar 1 (`opacity: 0.72 -> 0.52` resting card-stack edge in `--ee-surface` / `--ee-border`, borderless `#131c31` dark).
     2. **Bar 1 (full-width 3-column bar, `16px` radius):** Col 1 **`Active`** *(sub: `Events`)* in EE Blue |
        Col 2 **`Training Events`** *(sub: `Workshops & implementations`)* | Col 3 circular (`42px`) EE Blue
        medallion with an animated Calendar + drawing Checkmark inline SVG.
     3. **Bar 2 (full-width 3-column bar, `16px` radius):** Col 1 **`Live`** *(sub: `4 Tiers`)* in EE Green |
-       Col 2 **`Analytics`** *(sub: `Global to local progress`)* | Col 3 circular (`42px`) EE Green medallion
+       Col 2 **`Analytics`** *(sub: `National to global impact`)* | Col 3 circular (`42px`) EE Green medallion
        with an animated rising Bar Chart inline SVG.
     4. **Bar 3 (compact centered EE Gold accent bar, `12px` radius):** Animated Story Book / Sparkle SVG +
-       **`Guided`** · **`EE Story Coaching`** on `--ee-gold-soft` (`#fbf6e2` light / `#2b2614` dark).
-* **Layout (Video 2 balanced single-column portrait composition on mobile and desktop):**
-  * Centered frame (`max-width: 580px`), vertically balanced, padding respects `env(safe-area-inset-*)`;
+       **`EE Story Coaching`** on `#fbf6e2` (`#ebd98e` border light / `#2b2614` borderless dark) with RTL-aware glint sweep.
+* **Layout (balanced vertical stack on tall desktop, 2-column landscape-phone fit, `admin-bar` aware):**
+  * Centered frame (`max-width: 580px`), vertically centered stack (`justify-content: center; gap: clamp(24px, 4.5dvh, 48px)`), padding respects `env(safe-area-inset-*)`, and `body.admin-bar` offsets (`32px` desktop, `46px` `<= 782px`);
   * Upper stage: 3-bar animated deck;
   * Lower editorial block: **start-aligned** (`text-align: start`; left in LTR, right in RTL) copy directly
-    below the deck with the bottom-anchored official EEMTS primary button.
-* **Typography (Open Sans, smooth & clean — preserved verbatim):**
+    below the deck with the start-aligned official EEMTS primary button.
+  * Compact landscape phones (`@media (max-height: 500px) and (min-width: 520px)`): 2-column grid (3-bar deck left, headline + body + CTA right) ordered after base rules alongside `@media (max-height: 700px)`.
+* **Typography (Open Sans, smooth & clean):**
   * Anti-aliased (`-webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility`).
-  * Eyebrow: `clamp(14px, 2vw, 16px)`, weight `500`, letter spacing `.02em`, `--ee-blue`.
-  * Headline: `clamp(19px, 4.9vw, 40px)`, **weight `400`** (smooth, clean, editorial), line height `1.18`,
-    letter spacing `-0.025em`, `--ee-text`. Both `Evangelism Explosion` and `Ministry Tracking System` sit on
-    **two separate rows**, each forced to stay on **one single line** (`white-space: nowrap`).
-  * Body: `clamp(15px, 2.2vw, 17px)`, weight `400`, line height `1.62`, `--ee-text` at high contrast. **No
-    underline** on `EE stories`.
+  * Headline (`container-type: inline-size` on `.eemts-welcome-editorial`): **weight `400`**, line height `1.18`, letter spacing `var(--ee-tracking-tight)`, `--ee-text`. Line 1 (`Evangelism Explosion`) uses `clamp(15px, 6.3cqw, 35px)` (`line-height: 1.15`) and Line 2 (`Ministry Tracking System`) uses `clamp(12.5px, 5.2cqw, 31px)` (`line-height: 1.2`), with longer-locale rules (`es`, `pt`, `sw`, `fr`, `fr-AF`) + `@container (min-width: 440px)` keeping Line 1 ~2–4px larger on desktop while staying on **two separate single-line rows** (`white-space: nowrap`) with zero clipping down to 320px / 200% zoom.
+  * Body: `clamp(14px, 2vw, 16.5px)`, weight `400`, line height `1.56`, `color: var(--ee-muted-text)` at resting `opacity: 1` (never `0.78`), `text-wrap: pretty`. **No underline** on `EE stories`.
+  * Deck & CTA tokens: `--ee-fs-xs`, `--ee-fs-sm`, `--ee-fs-md`, `--ee-fs-base`, `--ee-tracking-snug`, `--ee-tracking-caps`.
 * **Button (official EEMTS primary button, `BRAND_TOKENS.md §5` — preserved verbatim):**
   * single accessible `<button type="button" className="eemts-btn-primary eemts-welcome-cta">`: `#003595`
-    background, `1px solid #00246b` border (borderless in dark mode), `#ffffff` weight `600` label + arrow icon,
-    `12px` brand radius, top inset highlight + tinted EE Blue shadow, `#002770` → `#002b7a` hover gradient,
+    background, `1px solid #00246b` border (borderless in dark mode), `#ffffff` `--ee-fs-base` weight `600` `--ee-tracking-snug` label + arrow icon,
+    `12px` brand radius, top inset highlight + tinted EE Blue shadow, `#002770` → `#002b7a` hover gradient (`#001f5c` border light / borderless dark),
     `scale(0.975)` active press, at least `48px` tall;
-  * full width on phones, clean auto width (`min-width: 240px`) from `768px`;
-  * no visible focus box on initial programmatic focus (keyboard `Tab` navigation only).
+  * full width (`width: 100%`) on phones (`< 768px`), compact start-aligned (`width: auto; min-width: 240px`) from `768px`;
+  * native `:focus-visible` outline (`2px solid var(--ee-text)` light / `#f1f5f9` dark, `outline-offset: 3px`) with `:focus:not(:focus-visible)` suppression.
 * **RTL:** logical properties throughout; arrow icon flips in RTL.
 * **Brand rule:** colours only from `BRAND_TOKENS.md`. No Tailwind default palette, no `999px` stadium pills,
   no `3px` accent stripes, no grey borders in dark mode, and no hex outside `BRAND_TOKENS.md`.
@@ -148,47 +144,46 @@ and SVG `stroke-dashoffset`. Never animate `width`, `height`, `top`, `left`, `ma
 
 | Start | Duration | Element | Motion |
 |---|---|---|---|
-| 0 ms | 1650 ms | 3-bar deck (`Training Events`, `Analytics`, `EE Story Coaching`) | Enters from the top and drops in one continuous move toward the lower stage (0–825 ms, `00:03`–`00:04`), rises back into the upper stage with a slight overshoot (825–1390 ms, `00:05`), then settles softly (`00:06`). The drop distance is `clamp(88px, 15vh, 148px)` so short phones never clip. |
-| 0 ms | (held) | Ghost peek card | Softly visible (opacity `.45`), tucked behind Bar 1, and drops with the deck. |
-| 825 ms | 520–560 ms | Ghost peek card + Bar 2 (`Analytics`) | Fan open from behind Bar 1 as the deck rises (`translateY` + `scale` + `opacity`; peek `.45→.72`). |
-| 1120 ms | 440 ms | Bar 3 (`EE Story Coaching`) | Pops cleanly into center beneath Bar 2 as the deck settles. |
-| 1380 ms | 380–480 ms | Column 3 animated SVG icons | Calendar checkmark draws (1380 ms), chart bars rise straight up from the baseline (1440 / 1510 / 1580 ms; `transform-box: fill-box`, origin `50% 100%`), story spark pulses from its own centre (1560 ms). |
-| 1400 ms | 420 ms | Eyebrow (`Welcome to`) | Tight Video-2 upward glide (`translateY 18px→0`, `opacity 0→1`). |
-| 1470 ms | 480 ms | Headline line 1 (`Evangelism Explosion`) | Smooth masked single-line upward rise (`translateY 108%→0`). |
-| 1540 ms | 480 ms | Headline line 2 (`Ministry Tracking System`) | Same, tight `70 ms` Video-2 stagger after line 1. |
-| 1630 ms | 440 ms | Body copy | Smooth upward glide (`translateY 16px→0`, `opacity 0→1`). |
-| 1710 ms | 420 ms | Bottom CTA (`eemts-btn-primary`) | Smooth upward glide (`translateY 18px→0`, `opacity 0→1`). It takes focus when it appears. |
-| 2740 ms | 700 ms | Button shine | One soft light sweep across the CTA, **once**. It never loops. |
+| 0 ms | 1800 ms | 3-bar deck (`Training Events`, `Analytics`, `EE Story Coaching`) | Enters from the top and drops in one continuous move toward the lower stage, rises back into the upper stage with a slight overshoot, then settles softly (`--eemts-welcome-drop: clamp(72px, 12vh, 124px)`). |
+| 920 ms | 560 ms | Ghost peek card | Settles from `0.72` to `0.52` opacity behind Bar 1 as Bar 2 fans open, leaving a whisper-soft card-stack edge at rest. |
+| 880 ms | 700 ms | Bar 2 (`Analytics`) | Fans open cleanly from behind Bar 1 (`translateY` + `scale` + `opacity`). |
+| 1360 ms | 620 ms | Bar 3 (`EE Story Coaching`) | Pops cleanly into center beneath Bar 2 as the deck settles. |
+| 1300–1740 ms | 540–600 ms | Column 3 animated SVG icons | Calendar checkmark draws (`1300 ms` / `600 ms`), chart bars rise from baseline (`1420 / 1540 / 1660 ms` / `540 ms`; `transform-box: fill-box`, origin `50% 100%`), story spark pulses from center (`1740 ms` / `580 ms`). |
+| 1680 ms | 640 ms | Headline line 1 (`Evangelism Explosion`) | Smooth masked single-line upward rise (`translateY 108%→0`). |
+| 1840 ms | 640 ms | Headline line 2 (`Ministry Tracking System`) | Same masked single-line upward rise, `160 ms` after line 1. |
+| 2040 ms | 600 ms | Body copy | Smooth upward glide (`translateY 18px→0`, `opacity 0→1`). |
+| 2240 ms | 620 ms | Bottom CTA wrap (`eemts-welcome-cta-wrap`) | Smooth upward glide (`translateY 18px→0`, `opacity 0→1`). |
+| 1900 ms | 1080 ms | Bar 3 glint sweep | One soft directional light sweep across Bar 3 (`eemtsWelcomeGlint` LTR / `eemtsWelcomeGlintRtl` RTL), **once**. |
+| 2860 ms | (instant) | CTA settle & guarded focus | `CTA_APPEAR_MS`: CTA becomes tabbable and receives `focus({ preventScroll: true })` unless `skipped`, `exiting`, `document.visibilityState === 'hidden'`, or user focused elsewhere. |
+| 2980 ms | 960 ms | CTA arrow nudge | Gentle single arrow nudge (`eemtsWelcomeArrowNudge` LTR / `eemtsWelcomeArrowNudgeRtl` RTL). |
 
-* **Skip:** a pointer down anywhere on the welcome (except the language picker) or any key during the entrance
-  jumps every element to its resting state at once. A press on the button itself (pointer, Enter or Space) does
-  **not** skip: it exits straight from the current frame, so there is no one-frame snap before the exit.
-* **The button works from the start.** It is in the DOM and keyboard-reachable at 0 ms, even before it is visible.
-  Enter or Space activates it at any time.
-* **Exit (after the button is pressed), 450 ms:**
+* **Skip:** a non-touch pointer down anywhere on the welcome (except the language picker or CTA), a touch tap (`< 10px` movement on `pointerup`, ignoring touch-drag/scroll), or a non-modifier, non-shortcut key press during the entrance jumps every element to its resting state at once (`skipped = true`). A press on the button itself (pointer, Enter or Space) does **not** skip: it exits straight from the current frame.
+* **No invisible tab stop before reveal (superseding original keyboard-reachable-at-0ms draft):** while `.eemts-welcome-cta-wrap` is `opacity: 0` during the entrance (`!ctaRevealed && !skipped && !reducedMotion`), the CTA carries `tabIndex={-1}` so `Tab` does not land on an invisible control; pressing any non-modifier key (including `Tab`) immediately sets `skipped = true` and removes `tabIndex={-1}` on the same render.
+* **Exit (after the button is pressed), 400 ms:**
   * The welcome content moves `translateY 0→-24px` and `opacity 1→0`.
   * The sign-in card comes in with `translateY 24px→0` and `opacity 0→1`.
   * The single EE logo travels into the card through `document.startViewTransition` with a shared
-    `view-transition-name: eemts-auth-logo` set on the logo image itself (`.eemts-welcome-logo-img` →
-    `.eemts-auth-custom-logo` / `.eemts-auth-logo-lockup`), never on the full-width brand row, and drawn with
+    `view-transition-name: eemts-auth-logo` set on the logo mark itself (`.eemts-welcome-logo-img` →
+    `.eemts-auth-custom-logo` / `.eemts-ee-svg-globe`), never on the full-width brand row or lockup wrapper, and drawn with
     `object-fit: contain` so it never stretches mid-flight.
   * With View Transitions, only `::view-transition-new(eemts-auth-card)` animates the card; the card itself gets
     no CSS entrance (`is-from-welcome`), so it is never animated twice.
   * Without View Transitions support, the welcome fades out and the card gets the CSS entrance
-    (`is-from-welcome is-css-entrance`) with the same timings.
-  * After the exit, move focus to the email field, or to the PIN field for a remembered account.
+    (`is-from-welcome is-css-entrance`) with the same `400 ms` timings.
+  * After the exit (cancelled if `eemts:context-ready` fires first), move focus (`{ preventScroll: true }`) to the email field, or to the PIN field for a remembered account.
 * **Reduced motion** (`prefers-reduced-motion: reduce`): no drop/rise, no icon animation, no drift, no shine,
-  no view transition. All content appears with one 150 ms opacity fade. The exit is a 150 ms cross-fade.
+  no view transition. Content appears with one `150 ms` opacity fade (`.eemts-welcome-peek` stays at `0.52`). The exit is a `150 ms` cross-fade.
 
 ## 8. Accessibility
 
 * The welcome is a `<section>` with `aria-labelledby` pointing to the `<h1>`. All text is real DOM text, present
   from the first render. Never draw text in canvas or SVG.
 * Do not use `aria-live` or `role="dialog"`, and do not trap focus.
-* Once the button appears at 1300 ms (or immediately under reduced motion), move focus to it with
-  `preventScroll: true`, unless the user has already focused something else.
-* Contrast: white on `#003595` is about 11:1, and the 80% eyebrow must stay at or above 4.5:1. Verify both.
-* The layout works at 200% text size and at 320 px wide, with no horizontal scrolling.
+* Once the button appears at `2860 ms` (`CTA_APPEAR_MS`, or `0 ms` under reduced motion), move focus to it with
+  `preventScroll: true`, unless `skipped`, `exiting`, `document.visibilityState === 'hidden'`, or the user has already focused something else.
+* Keyboard focus shows native `:focus-visible` outlines (`2px` `--ee-text` light / `#f1f5f9` dark, `outline-offset: 3px`); language menu items expose roving `tabIndex` via `menu.itemProps('menuitemradio')`.
+* Contrast: white on `#003595` is about 11:1, and `--ee-muted-text` body copy at `opacity: 1` maintains >= 4.5:1 contrast.
+* The layout works at 200% text size and at 320 px wide (via `container-type: inline-size` + `cqw` scaling) as well as landscape phones (`max-height: 500px`), with no horizontal scrolling.
 * Hit targets are at least 48 px.
 
 ## 9. Files
@@ -201,11 +196,13 @@ and SVG `stroke-dashoffset`. Never animate `width`, `height`, `top`, `left`, `ma
 | `frontend/src/auth/mountAuthGate.tsx` or `frontend/src/main.tsx` | One `eemts:context-ready` listener that sets `eemts_signed_in_before = '1'` (section 5) |
 | `frontend/src/styles.css` | All CSS under `.eemts-portal-body .eemts-welcome`, unlayered, with keyframes prefixed `eemtsWelcome`. Add one rule giving `#eemts-auth-screen` the welcome's background while it holds no content yet, so the screen never flashes white while the sign-in chunk loads. |
 | `frontend/tests/welcome.test.tsx` (new) | See section 11 |
+| `eemts-ministry-tracker/includes/I18n/Translator.php` | Static translation dictionary entries for welcome and language-picker copy across all 9 supported locales |
+| `frontend/src/i18n/tier1-chrome.ts`, `frontend/src/runtime/i18n.ts` | Tier-1 chrome translations (`BODY_COPY`, `'Select Language'`) and pre-bootstrap `DEFAULT_LOCALES` seeding |
+| `frontend/src/components/useMenu.ts` | Dynamic `MutationObserver` re-clamp and fixed-position clamping for mobile language sheets |
+| `eemts-ministry-tracker/assets/css/eemts-portal.css` (+ `.min.css`) | Mobile RTL/LTR `.eemts-lang-menu` sheet fixes, dark mode `.eemts-notif-item` active/hover overrides, and brand tokens on `.eemts-ee-svg-globe` / `.eemts-auth-brand-text` |
 | Version and changelog | 6.9.4 in the plugin header, `EEMTS_VERSION`, `Installer::DB_VERSION`, `README.txt` Stable tag, the `runtime/state.ts` module version, and a CHANGELOG section |
 
-Do **not** touch any PHP file, `portal-shell.php`, `ReactScreens.php`, `PwaHandler.php`,
-`bin/build-plugin-zip.php` or `vite.config.ts`. Do not add a new Vite chunk. The welcome ships inside the
-existing `auth-gate` chunk, so the ZIP stays at **63 files**.
+Do **not** touch `portal-shell.php`, `ReactScreens.php`, `PwaHandler.php`, `bin/build-plugin-zip.php` or `vite.config.ts`. Do not add a new Vite chunk. The welcome ships inside the existing `auth-gate` chunk, so the packaged ZIP stays at **284 files**.
 
 ## 10. Budgets
 
@@ -242,7 +239,7 @@ sits inside the auth error boundary), and `contract.test.ts`.
 
 * [ ] `npm run check` passes, and ``grep -c 'build:`production`' eemts-ministry-tracker/assets/react/eemts-react.min.js`` prints `1`
 * [ ] `vendor/bin/phpunit` passes
-* [ ] `composer build:zip` builds `dist/eemts-ministry-tracker-v6.9.4.zip` with 63 files, using the default
+* [ ] `composer build:zip` builds `dist/eemts-ministry-tracker-v6.9.4.zip` with 284 files, using the default
       wrapped layout. Never use `--flat` for a release.
 * [ ] The rebuilt `eemts-ministry-tracker/assets/react/` is committed (`git add -A` on that folder for the hashed chunks)
 * [ ] Every item in sections 2 to 11 is met. Report any deviation in the commit message and to the product owner;

@@ -58,9 +58,21 @@ export function readCustomAuthLogos(doc: Document): { light: string; dark: strin
 	};
 }
 
+export const DEFAULT_LOGIN_LOCALES: Array<{ code: string; label: string }> = [
+	{ code: 'en-GB', label: 'English (UK)' },
+	{ code: 'en-US', label: 'English (US)' },
+	{ code: 'fr-AF', label: 'African French' },
+	{ code: 'sw', label: 'Swahili' },
+	{ code: 'fr', label: 'French' },
+	{ code: 'es', label: 'Spanish' },
+	{ code: 'pt', label: 'Portuguese' },
+	{ code: 'zh', label: 'Mandarin' },
+	{ code: 'ar', label: 'Arabic' },
+];
+
 export function readLoginLocales(): Array<{ code: string; label: string }> {
 	const sel = (document.getElementById('eemts-login-locale-select') ||
 		document.getElementById('eemts-locale-select')) as HTMLSelectElement | null;
-	if (!sel || !sel.options.length) return [{ code: 'en-US', label: 'English (US)' }];
+	if (!sel || !sel.options.length) return DEFAULT_LOGIN_LOCALES.map((l) => ({ ...l }));
 	return Array.from(sel.options).map((o) => ({ code: o.value, label: o.textContent || o.value }));
 }
