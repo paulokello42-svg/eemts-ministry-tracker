@@ -1,6 +1,6 @@
 {
   "name": "eemts-frontend",
-  "version": "6.14.0",
+  "version": "6.14.1",
   "private": true,
   "description": "Development-only React build for the EEMTS portal (screen-by-screen migration). Not shipped: only the built bundle in eemts-ministry-tracker/assets/react/ is packaged.",
   "type": "module",

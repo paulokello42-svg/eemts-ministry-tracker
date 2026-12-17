@@ -971,6 +971,12 @@ class RestRoutes {
 				'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
 			],
 		] );
+
+		register_rest_route( $ns, '/admin/translation/status', [
+			'methods'             => 'GET',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ TelemetrySupportController::class, 'handle_translation_status' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
+		] );
 	}
 
 	/**
@@ -1140,6 +1146,9 @@ class RestRoutes {
 				$payload['translations']          = Translator::get_dictionary();
 				$payload['customFields']          = CustomFieldRegistry::list_fields( null, true );
 				$payload['dynamicTranslateReady'] = Translator::is_server_translator_configured();
+				if ( ! empty( $ctx['isAdmin'] ) ) {
+					$payload['translateEngine'] = Translator::get_public_engine_status();
+				}
 				$raw_pins = get_option( 'eemts_pinned_record_codes', [] );
 				$payload['pinnedRecordCodes'] = is_array( $raw_pins ) ? array_values( array_unique( array_filter( array_map( 'strval', $raw_pins ) ) ) ) : [];
 				TelemetrySupportController::record_bootstrap_telemetry( $ctx );

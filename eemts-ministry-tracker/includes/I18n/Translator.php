@@ -10,26 +10,44 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Translator {
 
-	public const OPTION_PROVIDER      = 'eemts_translate_provider';       // gemini | google_v2 | ollama
-	public const OPTION_API_KEY       = 'eemts_translate_api_key';        // Gemini or Google Cloud key
-	public const OPTION_GEMINI_MODEL  = 'eemts_translate_gemini_model';   // e.g. gemini-3.5-flash-lite
-	public const OPTION_OLLAMA_URL    = 'eemts_translate_ollama_url';     // e.g. http://localhost:11434/v1/chat/completions
-	public const OPTION_OLLAMA_MODEL  = 'eemts_translate_ollama_model';   // e.g. qwen3:14b
-	public const OPTION_GLOSSARY      = 'eemts_translate_ee_glossary';
-	public const OPTION_SYSTEM_PROMPT = 'eemts_translate_system_prompt';
+	public const OPTION_PROVIDER           = 'eemts_translate_provider';           // gemini | azure | google_v2 | ollama
+	public const OPTION_SECONDARY_PROVIDER = 'eemts_translate_secondary_provider'; // auto | azure | gemini | google_v2 | ollama | none
+	public const OPTION_FAILOVER_ENABLED   = 'eemts_translate_failover_enabled';   // '1' | '0'
+	public const OPTION_API_KEY            = 'eemts_translate_api_key';            // Gemini, Google v2, or Ollama Bearer key
+	public const OPTION_GEMINI_MODEL       = 'eemts_translate_gemini_model';       // e.g. gemini-3.5-flash-lite
+	public const OPTION_AZURE_KEY          = 'eemts_translate_azure_key';          // Azure AI Translator subscription key
+	public const OPTION_AZURE_REGION       = 'eemts_translate_azure_region';       // e.g. eastus, westeurope, or '' for global
+	public const OPTION_AZURE_ENDPOINT     = 'eemts_translate_azure_endpoint';     // HTTPS Cognitive Services / Translator endpoint
+	public const OPTION_OLLAMA_URL         = 'eemts_translate_ollama_url';         // e.g. http://localhost:11434/v1/chat/completions
+	public const OPTION_OLLAMA_MODEL       = 'eemts_translate_ollama_model';       // e.g. qwen3:14b
+	public const OPTION_GLOSSARY           = 'eemts_translate_ee_glossary';
+	public const OPTION_SYSTEM_PROMPT      = 'eemts_translate_system_prompt';
+	public const TRANSIENT_LAST_STATUS     = 'eemts_translate_last_status';
 
-	public const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+	public const DEFAULT_GEMINI_MODEL   = 'gemini-3.5-flash-lite';
+	public const DEFAULT_AZURE_ENDPOINT = 'https://api.cognitive.microsofttranslator.com';
+
+	/** @var list<string> */
+	public const DEPRECATED_GEMINI_MODELS = [
+		'gemini-1.5-flash',
+		'gemini-1.5-pro',
+		'gemini-2.0-flash',
+		'gemini-2.0-flash-lite',
+		'gemini-2.5-flash',
+		'gemini-2.5-flash-lite',
+		'gemini-2.5-pro',
+	];
 
 	public const SUPPORTED_LOCALES = [
-		'en-GB' => [ 'label' => 'English (UK)',   'flag' => 'EN-GB', 'dir' => 'ltr', 'api_code' => 'en',    'llm_name' => 'British English (en-GB)' ],
-		'en-US' => [ 'label' => 'English (US)',   'flag' => 'EN-US', 'dir' => 'ltr', 'api_code' => 'en',    'llm_name' => 'American English (en-US)' ],
-		'fr-AF' => [ 'label' => 'African French', 'flag' => 'FR-AF', 'dir' => 'ltr', 'api_code' => 'fr',    'llm_name' => 'African French (natural Francophone Africa ministry phrasing)' ],
-		'sw'    => [ 'label' => 'Swahili',        'flag' => 'SW',    'dir' => 'ltr', 'api_code' => 'sw',    'llm_name' => 'East African Kiswahili' ],
-		'fr'    => [ 'label' => 'French',         'flag' => 'FR',    'dir' => 'ltr', 'api_code' => 'fr',    'llm_name' => 'Standard French (fr-FR)' ],
-		'es'    => [ 'label' => 'Spanish',        'flag' => 'ES',    'dir' => 'ltr', 'api_code' => 'es',    'llm_name' => 'Spanish (Latin America & International)' ],
-		'pt'    => [ 'label' => 'Portuguese',     'flag' => 'PT',    'dir' => 'ltr', 'api_code' => 'pt',    'llm_name' => 'Portuguese' ],
-		'zh'    => [ 'label' => 'Mandarin',       'flag' => 'ZH',    'dir' => 'ltr', 'api_code' => 'zh-CN', 'llm_name' => 'Simplified Mandarin Chinese' ],
-		'ar'    => [ 'label' => 'Arabic',         'flag' => 'AR',    'dir' => 'rtl', 'api_code' => 'ar',    'llm_name' => 'Modern Standard Arabic' ],
+		'en-GB' => [ 'label' => 'English (UK)',   'flag' => 'EN-GB', 'dir' => 'ltr', 'api_code' => 'en',    'azure_code' => 'en',      'llm_name' => 'British English (en-GB)' ],
+		'en-US' => [ 'label' => 'English (US)',   'flag' => 'EN-US', 'dir' => 'ltr', 'api_code' => 'en',    'azure_code' => 'en',      'llm_name' => 'American English (en-US)' ],
+		'fr-AF' => [ 'label' => 'African French', 'flag' => 'FR-AF', 'dir' => 'ltr', 'api_code' => 'fr',    'azure_code' => 'fr',      'llm_name' => 'African French (natural Francophone Africa ministry phrasing)' ],
+		'sw'    => [ 'label' => 'Swahili',        'flag' => 'SW',    'dir' => 'ltr', 'api_code' => 'sw',    'azure_code' => 'sw',      'llm_name' => 'East African Kiswahili' ],
+		'fr'    => [ 'label' => 'French',         'flag' => 'FR',    'dir' => 'ltr', 'api_code' => 'fr',    'azure_code' => 'fr',      'llm_name' => 'Standard French (fr-FR)' ],
+		'es'    => [ 'label' => 'Spanish',        'flag' => 'ES',    'dir' => 'ltr', 'api_code' => 'es',    'azure_code' => 'es',      'llm_name' => 'Spanish (Latin America & International)' ],
+		'pt'    => [ 'label' => 'Portuguese',     'flag' => 'PT',    'dir' => 'ltr', 'api_code' => 'pt',    'azure_code' => 'pt',      'llm_name' => 'Portuguese' ],
+		'zh'    => [ 'label' => 'Mandarin',       'flag' => 'ZH',    'dir' => 'ltr', 'api_code' => 'zh-CN', 'azure_code' => 'zh-Hans', 'llm_name' => 'Simplified Mandarin Chinese' ],
+		'ar'    => [ 'label' => 'Arabic',         'flag' => 'AR',    'dir' => 'rtl', 'api_code' => 'ar',    'azure_code' => 'ar',      'llm_name' => 'Modern Standard Arabic' ],
 	];
 
 	/**
@@ -1009,12 +1027,614 @@ class Translator {
 		return $allowed;
 	}
 
-	public static function is_server_translator_configured(): bool {
-		$provider = (string) get_option( self::OPTION_PROVIDER, 'gemini' );
-		if ( 'ollama' === $provider ) {
+	/**
+	 * Normalizes a Gemini model identifier, stripping any leading 'models/' prefix
+	 * and replacing empty or deprecated models with DEFAULT_GEMINI_MODEL.
+	 */
+	public static function normalize_gemini_model( string $model ): string {
+		$clean = trim( $model );
+		if ( stripos( $clean, 'models/' ) === 0 ) {
+			$clean = trim( substr( $clean, 7 ) );
+		}
+		if ( '' === $clean || in_array( strtolower( $clean ), self::DEPRECATED_GEMINI_MODELS, true ) ) {
+			return self::DEFAULT_GEMINI_MODEL;
+		}
+		return $clean;
+	}
+
+	/**
+	 * Migrates any saved deprecated or prefixed Gemini model option to its normalized form.
+	 * Returns true if the stored option was updated.
+	 */
+	public static function migrate_deprecated_gemini_model(): bool {
+		$stored = get_option( self::OPTION_GEMINI_MODEL, null );
+		if ( ! is_string( $stored ) ) {
+			return false;
+		}
+		$normalized = self::normalize_gemini_model( $stored );
+		if ( $normalized !== $stored ) {
+			update_option( self::OPTION_GEMINI_MODEL, $normalized, false );
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Resolves the active Gemini model, normalizing and updating a deprecated stored option if present.
+	 */
+	public static function resolve_gemini_model(): string {
+		$stored = get_option( self::OPTION_GEMINI_MODEL, null );
+		if ( is_string( $stored ) ) {
+			$normalized = self::normalize_gemini_model( $stored );
+			if ( $normalized !== $stored ) {
+				update_option( self::OPTION_GEMINI_MODEL, $normalized, false );
+			}
+			return $normalized;
+		}
+		return self::DEFAULT_GEMINI_MODEL;
+	}
+
+	/**
+	 * Maps an EEMTS locale code to the Azure AI Translator v3.0 target language code.
+	 */
+	public static function azure_locale_code( string $loc ): string {
+		$norm = self::normalize_locale( $loc );
+		return self::SUPPORTED_LOCALES[ $norm ]['azure_code'] ?? 'en';
+	}
+
+	/**
+	 * Validates an Azure AI Translator endpoint URL (HTTPS-only, SSRF-safe).
+	 * Blank input falls back to DEFAULT_AZURE_ENDPOINT; invalid URLs return ''.
+	 */
+	public static function validate_azure_endpoint( string $raw ): string {
+		$clean = trim( $raw );
+		if ( '' === $clean ) {
+			return self::DEFAULT_AZURE_ENDPOINT;
+		}
+		if ( preg_match( '/[\x00-\x1F\x7F]/', $clean ) ) {
+			return '';
+		}
+
+		$parts = function_exists( 'wp_parse_url' ) ? wp_parse_url( $clean ) : parse_url( $clean );
+		if ( ! is_array( $parts ) ) {
+			return '';
+		}
+		$scheme = strtolower( (string) ( $parts['scheme'] ?? '' ) );
+		if ( 'https' !== $scheme ) {
+			return '';
+		}
+		if ( isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+			return '';
+		}
+		$host = strtolower( rtrim( (string) ( $parts['host'] ?? '' ), '.' ) );
+		if ( '' === $host ) {
+			return '';
+		}
+
+		$ip_candidate = trim( $host, '[]' );
+		if (
+			'localhost' === $ip_candidate
+			|| str_ends_with( $ip_candidate, '.localhost' )
+			|| str_ends_with( $ip_candidate, '.local' )
+			|| str_ends_with( $ip_candidate, '.localdomain' )
+			|| str_ends_with( $ip_candidate, '.internal' )
+		) {
+			return '';
+		}
+
+		if ( filter_var( $ip_candidate, FILTER_VALIDATE_IP ) !== false ) {
+			if ( filter_var( $ip_candidate, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) !== false ) {
+				if ( filter_var( $ip_candidate, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) === false ) {
+					return '';
+				}
+				// Also block CGNAT 100.64.0.0/10 and explicit loopback/link-local/unspecified prefixes.
+				$octets = array_map( 'intval', explode( '.', $ip_candidate ) );
+				if (
+					count( $octets ) !== 4
+					|| 0 === $octets[0]
+					|| 127 === $octets[0]
+					|| 10 === $octets[0]
+					|| ( 169 === $octets[0] && 254 === $octets[1] )
+					|| ( 172 === $octets[0] && $octets[1] >= 16 && $octets[1] <= 31 )
+					|| ( 192 === $octets[0] && 168 === $octets[1] )
+					|| ( 100 === $octets[0] && $octets[1] >= 64 && $octets[1] <= 127 )
+				) {
+					return '';
+				}
+			} elseif ( filter_var( $ip_candidate, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 ) !== false ) {
+				if ( filter_var( $ip_candidate, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) === false ) {
+					return '';
+				}
+				$packed = @inet_pton( $ip_candidate );
+				if ( false === $packed || 16 !== strlen( $packed ) ) {
+					return '';
+				}
+				$b0 = ord( $packed[0] );
+				$b1 = ord( $packed[1] );
+				// Reject :: / ::1, ULA fc00::/7, link-local fe80::/10, and IPv4-mapped ::ffff:0:0/96 with non-public IPv4.
+				$is_unspec_or_loopback = ( str_repeat( "\x00", 15 ) . "\x00" === $packed ) || ( str_repeat( "\x00", 15 ) . "\x01" === $packed );
+				$is_ula                = ( $b0 & 0xFE ) === 0xFC;
+				$is_link_local         = ( $b0 === 0xFE ) && ( ( $b1 & 0xC0 ) === 0x80 );
+				$is_v4_mapped          = ( substr( $packed, 0, 12 ) === str_repeat( "\x00", 10 ) . "\xff\xff" );
+				if ( $is_unspec_or_loopback || $is_ula || $is_link_local ) {
+					return '';
+				}
+				if ( $is_v4_mapped ) {
+					$v4 = inet_ntop( substr( $packed, 12, 4 ) );
+					if ( false === $v4 || filter_var( $v4, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) === false ) {
+						return '';
+					}
+				}
+			}
+		}
+
+		if ( function_exists( 'wp_http_validate_url' ) && ! wp_http_validate_url( $clean ) ) {
+			return '';
+		}
+
+		return $clean;
+	}
+
+	/**
+	 * Returns the validated Azure AI Translator endpoint URL (constant override takes precedence).
+	 */
+	public static function get_azure_endpoint(): string {
+		$raw = defined( 'EEMTS_TRANSLATE_AZURE_ENDPOINT' )
+			? (string) constant( 'EEMTS_TRANSLATE_AZURE_ENDPOINT' )
+			: (string) get_option( self::OPTION_AZURE_ENDPOINT, '' );
+		$valid = self::validate_azure_endpoint( $raw );
+		return '' !== $valid ? $valid : self::DEFAULT_AZURE_ENDPOINT;
+	}
+
+	/**
+	 * Returns the trimmed Azure AI Translator region slug (constant override takes precedence).
+	 */
+	public static function get_azure_region(): string {
+		$raw = defined( 'EEMTS_TRANSLATE_AZURE_REGION' )
+			? (string) constant( 'EEMTS_TRANSLATE_AZURE_REGION' )
+			: (string) get_option( self::OPTION_AZURE_REGION, '' );
+		return trim( $raw );
+	}
+
+	/**
+	 * Normalizes an Azure endpoint base and builds the v3.0 HTML translate request URL.
+	 */
+	public static function build_azure_translate_url( string $endpoint, string $azure_to ): string {
+		$parts = function_exists( 'wp_parse_url' ) ? wp_parse_url( trim( $endpoint ) ) : parse_url( trim( $endpoint ) );
+		if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
+			$parts = parse_url( self::DEFAULT_AZURE_ENDPOINT );
+		}
+		$scheme = strtolower( (string) ( $parts['scheme'] ?? 'https' ) );
+		$host   = (string) ( $parts['host'] ?? 'api.cognitive.microsofttranslator.com' );
+		$port   = isset( $parts['port'] ) ? ':' . (int) $parts['port'] : '';
+		$path   = rtrim( (string) ( $parts['path'] ?? '' ), '/' );
+
+		if ( strlen( $path ) >= 10 && strcasecmp( substr( $path, -10 ), '/translate' ) === 0 ) {
+			$path = rtrim( substr( $path, 0, -10 ), '/' );
+		}
+		if ( preg_match( '/\.cognitiveservices\.azure\.com$/i', $host ) && stripos( $path, '/translator/text/v3.0' ) === false ) {
+			$path .= '/translator/text/v3.0';
+		}
+
+		return $scheme . '://' . $host . $port . $path . '/translate?api-version=3.0&from=en&to=' . rawurlencode( $azure_to ) . '&textType=html';
+	}
+
+	private static function normalize_provider( string $provider ): string {
+		$clean = strtolower( trim( $provider ) );
+		return in_array( $clean, [ 'gemini', 'azure', 'google_v2', 'ollama' ], true ) ? $clean : 'gemini';
+	}
+
+	/**
+	 * Returns true when the given translation provider has its required credentials/URL configured.
+	 */
+	public static function is_provider_configured( string $provider ): bool {
+		$norm = strtolower( trim( $provider ) );
+		if ( 'gemini' === $norm || 'google_v2' === $norm ) {
+			return Crypto::get_secret_option( self::OPTION_API_KEY, 'EEMTS_TRANSLATE_API_KEY' ) !== '';
+		}
+		if ( 'azure' === $norm ) {
+			return Crypto::get_secret_option( self::OPTION_AZURE_KEY, 'EEMTS_TRANSLATE_AZURE_KEY' ) !== '';
+		}
+		if ( 'ollama' === $norm ) {
 			return trim( (string) get_option( self::OPTION_OLLAMA_URL, '' ) ) !== '';
 		}
-		return Crypto::get_secret_option( self::OPTION_API_KEY, 'EEMTS_TRANSLATE_API_KEY' ) !== '';
+		return false;
+	}
+
+	/**
+	 * Whether automatic secondary-provider failover is enabled (defaults to true).
+	 */
+	public static function is_failover_enabled(): bool {
+		return '1' === (string) get_option( self::OPTION_FAILOVER_ENABLED, '1' );
+	}
+
+	/**
+	 * Resolves the candidate secondary failover provider for the given primary provider, or ''.
+	 */
+	public static function resolve_secondary_provider( string $primary ): string {
+		if ( ! self::is_failover_enabled() ) {
+			return '';
+		}
+		$sec = strtolower( trim( (string) get_option( self::OPTION_SECONDARY_PROVIDER, 'auto' ) ) );
+		if ( '' === $sec ) {
+			$sec = 'auto';
+		}
+		if ( 'none' === $sec ) {
+			return '';
+		}
+		if ( 'auto' === $sec ) {
+			if ( 'gemini' === $primary ) {
+				return 'azure';
+			}
+			if ( 'azure' === $primary ) {
+				return 'gemini';
+			}
+			if ( 'google_v2' === $primary || 'ollama' === $primary ) {
+				if ( self::is_provider_configured( 'gemini' ) ) {
+					return 'gemini';
+				}
+				return self::is_provider_configured( 'azure' ) ? 'azure' : '';
+			}
+			return '';
+		}
+		if ( in_array( $sec, [ 'gemini', 'azure', 'google_v2', 'ollama' ], true ) && $sec !== $primary ) {
+			return $sec;
+		}
+		return '';
+	}
+
+	/**
+	 * Ordered list of configured providers in the active failover chain.
+	 *
+	 * @return list<string>
+	 */
+	public static function get_provider_chain(): array {
+		$primary   = self::normalize_provider( (string) get_option( self::OPTION_PROVIDER, 'gemini' ) );
+		$secondary = self::resolve_secondary_provider( $primary );
+		$chain     = [];
+		if ( self::is_provider_configured( $primary ) ) {
+			$chain[] = $primary;
+		}
+		if ( '' !== $secondary && ! in_array( $secondary, $chain, true ) && self::is_provider_configured( $secondary ) ) {
+			$chain[] = $secondary;
+		}
+		return $chain;
+	}
+
+	/**
+	 * Must never call get_transient() or set_transient() (see TranslatorPrivacyTest).
+	 */
+	public static function is_server_translator_configured(): bool {
+		return ! empty( self::get_provider_chain() );
+	}
+
+	/**
+	 * Non-secret engine configuration and diagnostics snapshot for WP Admin / portal admin REST.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function get_public_engine_status(): array {
+		$primary        = self::normalize_provider( (string) get_option( self::OPTION_PROVIDER, 'gemini' ) );
+		$secondary      = self::resolve_secondary_provider( $primary );
+		$failover       = self::is_failover_enabled();
+		$chain          = self::get_provider_chain();
+		$gemini_model   = self::normalize_gemini_model( (string) get_option( self::OPTION_GEMINI_MODEL, self::DEFAULT_GEMINI_MODEL ) );
+		$azure_endpoint = self::get_azure_endpoint();
+		$azure_region   = self::get_azure_region();
+		$usage          = self::translation_usage_today();
+		$last_status    = function_exists( 'get_transient' ) ? get_transient( self::TRANSIENT_LAST_STATUS ) : false;
+		if ( ! is_array( $last_status ) ) {
+			$last_status = null;
+		}
+
+		return [
+			'configured'      => ! empty( $chain ),
+			'primary'         => $primary,
+			'secondary'       => $secondary,
+			'failoverEnabled' => $failover,
+			'providerChain'   => $chain,
+			'providers'       => [
+				'gemini' => [
+					'configured' => self::is_provider_configured( 'gemini' ),
+					'model'      => $gemini_model,
+					'api'        => 'interactions+generateContent',
+				],
+				'azure' => [
+					'configured' => self::is_provider_configured( 'azure' ),
+					'endpoint'   => $azure_endpoint,
+					'region'     => $azure_region,
+				],
+				'google_v2' => [
+					'configured' => self::is_provider_configured( 'google_v2' ),
+				],
+				'ollama' => [
+					'configured' => self::is_provider_configured( 'ollama' ),
+					'model'      => trim( (string) get_option( self::OPTION_OLLAMA_MODEL, 'qwen3:14b' ) ) ?: 'qwen3:14b',
+				],
+			],
+			'glossaryCount'   => count( self::get_official_glossary_entries() ),
+			'usageToday'      => $usage,
+			'lastStatus'      => $last_status,
+		];
+	}
+
+	/**
+	 * Verbatim EEI proper names, program titles, acronyms, and founding years protected across all engines.
+	 *
+	 * @return list<string>
+	 */
+	private static function get_protected_eei_terms(): array {
+		static $sorted = null;
+		if ( null !== $sorted ) {
+			return $sorted;
+		}
+		$terms = [
+			'Evangelism Explosion International',
+			'Evangelism Explosion',
+			'Dr. D. James Kennedy',
+			'Dr. Kennedy',
+			'Coral Ridge Presbyterian Church',
+			'DR Congo-East',
+			'DR Congo-West',
+			'EE DRC-East',
+			'EE DRC-West',
+			'DRC-East',
+			'DRC-West',
+			'Everyday Evangelism Leadership Clinic',
+			'Share Your Faith Workshop',
+			'Witnessing as a Way of Life',
+			'EE for Generations',
+			'EE Prison Ministry',
+			'EE Flagship Church',
+			'EE Changemakers',
+			'Hope for Kids',
+			'Discover Club',
+			'Everyday Evangelism',
+			'Share Life Today',
+			'Equip America',
+			'Congress of Nations',
+			'Light the Nations',
+			'EE Come and See',
+			'Come and See',
+			'Local Area Team',
+			'Classic EE',
+			'EE Refresh',
+			'Faith Talks',
+			'Youth EE',
+			'Ethnic EE',
+			'EE Flipchart',
+			'Flipchart EE',
+			'Prison EE',
+			'Just EE',
+			'EE Nation',
+			'EEMTS',
+			'XEE®',
+			'XEE',
+			'EE4G',
+			'EEI',
+			'CRPC',
+			'HFK',
+			'SYF',
+			'OJT',
+			'IFW',
+			'SVP',
+			'AVP',
+			'CVP',
+			'CEO',
+			'CFO',
+			'CCO',
+			'CIO',
+			'CDO',
+			'CPO',
+			'LTN',
+			'SLT',
+			'EA',
+			'FT',
+			'DC',
+			'ND',
+			'VP',
+			'TB',
+			'AB',
+			'EE',
+			'1962',
+			'1972',
+		];
+		usort(
+			$terms,
+			static function ( string $a, string $b ): int {
+				$cmp = strlen( $b ) <=> strlen( $a );
+				return 0 !== $cmp ? $cmp : strcmp( $a, $b );
+			}
+		);
+		$sorted = $terms;
+		return $sorted;
+	}
+
+	/**
+	 * Protects HTML tags, format placeholders, event codes, URLs, and verbatim EEI glossary terms
+	 * with collision-free deterministic markers prior to calling a translation engine.
+	 *
+	 * @return array{prepared: string, tokens: array<string, string>, prefix: string, html_tags: list<string>, placeholders: list<string>}
+	 */
+	public static function protect_text_tokens( string $text, string $mode = 'azure' ): array {
+		$prefix  = 'EEMTSX';
+		$attempt = 0;
+		while ( strpos( $text, $prefix ) !== false ) {
+			$attempt++;
+			$prefix = 'EEMTSX' . $attempt . 'Q';
+		}
+
+		$tag_regex    = '/(<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[^<>]*?)?\/?>)/u';
+		$parts        = preg_split( $tag_regex, $text, -1, PREG_SPLIT_DELIM_CAPTURE );
+		if ( false === $parts ) {
+			$parts = [ $text ];
+		}
+
+		$placeholder_regex = '/(?:\{\{[^{}]+\}\}|\{[a-zA-Z0-9_.-]+\}|%(?:\d+\$)?[+\-#0]*(?:\d+)?(?:\.\d+)?[bcdeEfFgGopsuxX]|(?:^|(?<=\s)):[a-zA-Z_][a-zA-Z0-9_]*\b)/u';
+		$code_url_regex    = '/(?:https?:\/\/[^\s<>"\']+|(?:sharelife\.today|lightthenations\.world)\b|\b[A-Z]{2,6}-[A-Z]{2,6}-\d+\b)/u';
+		$term_alts         = implode( '|', array_map( static fn ( string $t ): string => preg_quote( $t, '/' ), self::get_protected_eei_terms() ) );
+		$glossary_regex    = '/(?<![A-Za-z0-9_])(?:' . $term_alts . ')(?![A-Za-z0-9_])/u';
+
+		$tokens       = [];
+		$html_tags    = [];
+		$placeholders = [];
+		$counter      = 0;
+		$prepared     = '';
+		$is_azure     = ( 'azure' === $mode );
+
+		foreach ( $parts as $idx => $segment ) {
+			if ( 1 === ( $idx % 2 ) ) {
+				$html_tags[] = $segment;
+				$prepared   .= $segment;
+				continue;
+			}
+			if ( '' === $segment ) {
+				continue;
+			}
+
+			$spans = [];
+			$claim = static function ( string $regex, bool $is_ph ) use ( $segment, &$spans ): void {
+				if ( ! preg_match_all( $regex, $segment, $matches, PREG_OFFSET_CAPTURE ) ) {
+					return;
+				}
+				foreach ( $matches[0] as $m ) {
+					$val   = (string) $m[0];
+					$start = (int) $m[1];
+					$end   = $start + strlen( $val );
+					if ( '' === $val ) {
+						continue;
+					}
+					$overlaps = false;
+					foreach ( $spans as $existing ) {
+						if ( $start < $existing['end'] && $end > $existing['start'] ) {
+							$overlaps = true;
+							break;
+						}
+					}
+					if ( ! $overlaps ) {
+						$spans[] = [
+							'start'          => $start,
+							'end'            => $end,
+							'value'          => $val,
+							'is_placeholder' => $is_ph,
+						];
+					}
+				}
+			};
+
+			// Strict priority: 1) format placeholders, 2) EE event codes & URLs, 3) verbatim EEI terms/acronyms/years.
+			$claim( $placeholder_regex, true );
+			$claim( $code_url_regex, false );
+			$claim( $glossary_regex, false );
+
+			usort( $spans, static fn ( array $a, array $b ): int => $a['start'] <=> $b['start'] );
+
+			$cursor = 0;
+			foreach ( $spans as $sp ) {
+				if ( $sp['start'] > $cursor ) {
+					$plain     = substr( $segment, $cursor, $sp['start'] - $cursor );
+					$prepared .= $is_azure ? htmlspecialchars( $plain, ENT_NOQUOTES, 'UTF-8' ) : $plain;
+				}
+				$marker            = $prefix . $counter . 'X';
+				$counter++;
+				$tokens[ $marker ] = $sp['value'];
+				if ( $sp['is_placeholder'] ) {
+					$placeholders[] = $sp['value'];
+				}
+				$prepared .= $is_azure
+					? '<span class="notranslate" translate="no">' . $marker . '</span>'
+					: $marker;
+				$cursor    = $sp['end'];
+			}
+			if ( $cursor < strlen( $segment ) ) {
+				$tail      = substr( $segment, $cursor );
+				$prepared .= $is_azure ? htmlspecialchars( $tail, ENT_NOQUOTES, 'UTF-8' ) : $tail;
+			}
+		}
+
+		return [
+			'prepared'     => $prepared,
+			'tokens'       => $tokens,
+			'prefix'       => $prefix,
+			'html_tags'    => $html_tags,
+			'placeholders' => $placeholders,
+		];
+	}
+
+	/**
+	 * Restores protected markers (and strips Azure notranslate spans + decodes non-tag HTML entities before token replacement).
+	 *
+	 * @param array{prepared?: string, tokens?: array<string, string>, prefix?: string, html_tags?: list<string>, placeholders?: list<string>} $protected
+	 */
+	public static function restore_protected_text( string $translated, array $protected, string $mode = 'azure' ): string {
+		$prefix = (string) ( $protected['prefix'] ?? 'EEMTSX' );
+		$tokens = is_array( $protected['tokens'] ?? null ) ? $protected['tokens'] : [];
+		$out    = $translated;
+
+		if ( 'azure' === $mode ) {
+			if ( '' !== $prefix ) {
+				$span_pattern = '/<span\b[^>]*\bnotranslate\b[^>]*>\s*(' . preg_quote( $prefix, '/' ) . '\d+X)\s*<\/span>/iu';
+				$stripped     = preg_replace( $span_pattern, '$1', $out );
+				if ( is_string( $stripped ) ) {
+					$out = $stripped;
+				}
+			}
+
+			$tag_regex = '/(<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[^<>]*?)?\/?>)/u';
+			$parts     = preg_split( $tag_regex, $out, -1, PREG_SPLIT_DELIM_CAPTURE );
+			if ( is_array( $parts ) ) {
+				$rebuilt = '';
+				foreach ( $parts as $idx => $segment ) {
+					if ( 1 === ( $idx % 2 ) ) {
+						$rebuilt .= $segment;
+					} else {
+						$rebuilt .= html_entity_decode( $segment, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+					}
+				}
+				$out = $rebuilt;
+			}
+		}
+
+		if ( ! empty( $tokens ) ) {
+			$out = strtr( $out, $tokens );
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Verifies after restoration that no unreplaced token markers remain, all protected values
+	 * appear at least as many times as masked, and all HTML tags/attributes survived intact.
+	 *
+	 * @param array{prepared?: string, tokens?: array<string, string>, prefix?: string, html_tags?: list<string>, placeholders?: list<string>} $protected
+	 */
+	public static function verify_restored_translation( string $src, string $restored, array $protected ): bool {
+		if ( '' !== trim( $src ) && '' === trim( $restored ) ) {
+			return false;
+		}
+
+		$prefix = (string) ( $protected['prefix'] ?? 'EEMTSX' );
+		if ( '' !== $prefix && preg_match( '/' . preg_quote( $prefix, '/' ) . '\d+X/', $restored ) ) {
+			return false;
+		}
+
+		$tokens = is_array( $protected['tokens'] ?? null ) ? $protected['tokens'] : [];
+		if ( ! empty( $tokens ) ) {
+			$expected_counts = array_count_values( array_map( 'strval', $tokens ) );
+			foreach ( $expected_counts as $orig_val => $expected_cnt ) {
+				if ( '' !== $orig_val && substr_count( $restored, $orig_val ) < $expected_cnt ) {
+					return false;
+				}
+			}
+		}
+
+		$expected_tags = array_values( is_array( $protected['html_tags'] ?? null ) ? $protected['html_tags'] : [] );
+		$actual_tags   = [];
+		if ( preg_match_all( '/<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[^<>]*?)?\/?>/u', $restored, $m ) ) {
+			$actual_tags = $m[0];
+		}
+
+		return $actual_tags === $expected_tags;
 	}
 
 	/** Longest string sent for machine translation: interface text is short, people's stories are not. */
@@ -1055,8 +1675,8 @@ class Translator {
 	}
 
 	/**
-	 * Intelligent, non-destructive batch translator with MySQL caching.
-	 * Supports Gemini Free Tier LLM (with editable EE Glossary & System Prompt),
+	 * Intelligent, non-destructive batch translator with MySQL caching and automatic provider failover.
+	 * Supports Google AI Studio (Gemini Interactions + generateContent fallback), Azure AI Translator v3.0,
 	 * Google Cloud Translation v2, and custom Ollama / OpenAI-compatible endpoints.
 	 *
 	 * @param array<int, string> $texts
@@ -1071,7 +1691,7 @@ class Translator {
 
 		foreach ( $texts as $raw ) {
 			$clean = trim( (string) $raw );
-			if ( $clean === '' || is_numeric( $clean ) || strlen( $clean ) < 2 ) {
+			if ( '' === $clean || is_numeric( $clean ) || strlen( $clean ) < 2 ) {
 				continue;
 			}
 			if ( ! self::is_safe_for_machine_translation( $clean ) ) {
@@ -1092,7 +1712,7 @@ class Translator {
 			$cached = $wpdb->get_var(
 				$wpdb->prepare( "SELECT translated_text FROM {$table} WHERE source_hash = %s AND target_locale = %s", $h, $loc )
 			);
-			if ( is_string( $cached ) && $cached !== '' ) {
+			if ( is_string( $cached ) && '' !== $cached ) {
 				$results[ $src ] = $cached;
 			} else {
 				$missing[ $h ] = $src;
@@ -1111,9 +1731,7 @@ class Translator {
 			return $results;
 		}
 
-		// 6.9.6 (P2-2): daily machine-translation budget. Past it, serve the
-		// dictionary or the source text instead of calling the paid provider,
-		// and alert the site admins (SystemLogger::error emails admin_email).
+		// 6.9.6 (P2-2): daily machine-translation budget charged once per missing batch (never double-charged on failover).
 		$allowed = self::consume_translation_budget( count( $missing ) );
 		if ( $allowed < count( $missing ) ) {
 			$dict = self::get_dictionary()[ $loc ] ?? [];
@@ -1126,31 +1744,92 @@ class Translator {
 				return $results;
 			}
 		}
-		$provider = (string) get_option( self::OPTION_PROVIDER, 'gemini' );
-		$chunks   = array_chunk( $missing, 50, true );
+
+		$primary   = self::normalize_provider( (string) get_option( self::OPTION_PROVIDER, 'gemini' ) );
+		$secondary = self::resolve_secondary_provider( $primary );
+		$chunks    = array_chunk( $missing, 50, true );
 
 		foreach ( $chunks as $chunk ) {
-			$t0             = microtime( true );
-			$translated_map = [];
-			if ( 'google_v2' === $provider ) {
-				$translated_map = self::call_google_v2( $chunk, $loc );
-			} elseif ( 'ollama' === $provider ) {
-				$translated_map = self::call_ollama_compatible( $chunk, $loc );
-			} else {
-				$translated_map = self::call_gemini_llm( $chunk, $loc );
+			$t0            = microtime( true );
+			$res1          = self::invoke_provider( $primary, $chunk, $loc );
+			$merged        = $res1['translations'];
+			$used_provider = $primary;
+			$did_failover  = false;
+			$last_err      = $res1['error'];
+
+			$remaining = [];
+			foreach ( $chunk as $h => $src ) {
+				if ( ! isset( $merged[ $src ] ) || ! is_string( $merged[ $src ] ) || '' === trim( $merged[ $src ] ) ) {
+					$remaining[ $h ] = $src;
+				}
 			}
-			$t_ms = (int) round( ( microtime( true ) - $t0 ) * 1000 );
-			if ( empty( $translated_map ) ) {
-				SystemLogger::error( 'translation', "Translation provider '{$provider}' returned empty result for {$loc}", [ 'provider' => $provider, 'locale' => $loc, 'batch_size' => count( $chunk ) ], $t_ms );
+
+			if ( ! empty( $remaining ) && '' !== $secondary && self::is_provider_configured( $secondary ) ) {
+				$did_failover = true;
+				$err_note     = '' !== $last_err ? $last_err : 'incomplete or empty translation response';
+				SystemLogger::caution(
+					'translation',
+					"Primary provider '{$primary}' failed ({$err_note}); failing over to '{$secondary}' for {$loc}.",
+					[
+						'primary'   => $primary,
+						'secondary' => $secondary,
+						'locale'    => $loc,
+						'remaining' => count( $remaining ),
+					]
+				);
+				$res2 = self::invoke_provider( $secondary, $remaining, $loc );
+				if ( ! empty( $res2['translations'] ) ) {
+					$merged        = array_merge( $merged, $res2['translations'] );
+					$used_provider = $secondary;
+				}
+				if ( count( $merged ) < count( $chunk ) && '' !== $res2['error'] ) {
+					$last_err = $res2['error'];
+				}
+			}
+
+			$t_ms   = (int) round( ( microtime( true ) - $t0 ) * 1000 );
+			$all_ok = ( count( $merged ) === count( $chunk ) );
+
+			if ( empty( $merged ) ) {
+				SystemLogger::error(
+					'translation',
+					"Translation failed for {$loc} (primary: {$primary}" . ( $did_failover ? ", failover: {$secondary}" : '' ) . "): {$last_err}",
+					[ 'primary' => $primary, 'used_provider' => $used_provider, 'failover' => $did_failover, 'locale' => $loc, 'batch_size' => count( $chunk ) ],
+					$t_ms
+				);
+			} elseif ( $did_failover ) {
+				SystemLogger::info(
+					'translation',
+					'Translated ' . count( $merged ) . '/' . count( $chunk ) . " string(s) via failover {$secondary} ({$loc}) in {$t_ms}ms",
+					[ 'primary' => $primary, 'used_provider' => $used_provider, 'failover' => true, 'locale' => $loc ],
+					$t_ms
+				);
 			} elseif ( $t_ms >= 9000 ) {
-				SystemLogger::caution( 'translation', "Slow translation batch ({$provider} -> {$loc}): {$t_ms}ms", [ 'provider' => $provider, 'locale' => $loc, 'batch_size' => count( $chunk ) ], $t_ms );
+				SystemLogger::caution( 'translation', "Slow translation batch ({$used_provider} -> {$loc}): {$t_ms}ms", [ 'provider' => $used_provider, 'locale' => $loc, 'batch_size' => count( $chunk ) ], $t_ms );
 			} else {
-				SystemLogger::perf( 'translation', "Translated " . count( $chunk ) . " string(s) via {$provider} ({$loc}) in {$t_ms}ms", [ 'provider' => $provider, 'locale' => $loc ], $t_ms );
+				SystemLogger::perf( 'translation', 'Translated ' . count( $chunk ) . " string(s) via {$used_provider} ({$loc}) in {$t_ms}ms", [ 'provider' => $used_provider, 'locale' => $loc ], $t_ms );
+			}
+
+			if ( function_exists( 'set_transient' ) ) {
+				set_transient(
+					self::TRANSIENT_LAST_STATUS,
+					[
+						'ts'            => gmdate( 'c' ),
+						'primary'       => $primary,
+						'used_provider' => $used_provider,
+						'failover'      => $did_failover,
+						'locale'        => $loc,
+						'ok'            => $all_ok,
+						'latency_ms'    => $t_ms,
+						'error'         => $all_ok ? '' : $last_err,
+					],
+					DAY_IN_SECONDS
+				);
 			}
 
 			foreach ( $chunk as $h => $src ) {
-				$out_str         = isset( $translated_map[ $src ] ) && is_string( $translated_map[ $src ] ) && trim( $translated_map[ $src ] ) !== ''
-					? trim( $translated_map[ $src ] )
+				$out_str         = isset( $merged[ $src ] ) && is_string( $merged[ $src ] ) && '' !== trim( $merged[ $src ] )
+					? trim( $merged[ $src ] )
 					: $src;
 				$results[ $src ] = $out_str;
 
@@ -1173,45 +1852,77 @@ class Translator {
 	}
 
 	/**
+	 * Dispatches a translation chunk to the specified provider.
+	 *
+	 * @param array<int|string, string> $chunk
+	 * @return array{ok: bool, translations: array<string, string>, error: string, http_code: int}
+	 */
+	private static function invoke_provider( string $provider, array $chunk, string $loc ): array {
+		if ( 'azure' === $provider ) {
+			return self::call_azure_translator( $chunk, $loc );
+		}
+		if ( 'google_v2' === $provider ) {
+			return self::call_google_v2( $chunk, $loc );
+		}
+		if ( 'ollama' === $provider ) {
+			return self::call_ollama_compatible( $chunk, $loc );
+		}
+		return self::call_gemini_llm( $chunk, $loc );
+	}
+
+	/**
 	 * Uses compact numeric keys ("0", "1", ...) instead of duplicating full English strings
 	 * as JSON keys—cutting output tokens in half (~2x faster) and preventing quote/apostrophe
-	 * key-mismatch failures.
+	 * key-mismatch failures. Also returns $key_map mapping numeric index -> original $chunk key
+	 * so distinct source strings with identical masked templates never collide.
 	 *
-	 * @return array{0: string, 1: string, 2: array<int|string, string>}
+	 * @param array<int|string, string> $chunk
+	 * @return array{0: string, 1: string, 2: array<int|string, string>, 3: array<int|string, string>}
 	 */
-	private static function build_llm_prompt( array $chunk, string $loc ): array {
+	private static function build_llm_prompt( array $chunk, string $loc, string $token_prefix = 'EEMTSX' ): array {
 		$target_name = self::SUPPORTED_LOCALES[ $loc ]['llm_name'] ?? $loc;
 		$sys_prompt  = trim( (string) get_option( self::OPTION_SYSTEM_PROMPT, '' ) ) ?: self::get_default_system_prompt();
 		$glossary    = trim( (string) get_option( self::OPTION_GLOSSARY, '' ) ) ?: self::get_default_glossary();
 
 		$indexed_input = [];
+		$key_map       = [];
 		$idx           = 0;
-		foreach ( $chunk as $src ) {
-			$indexed_input[ (string) $idx ] = (string) $src;
+		foreach ( $chunk as $chunk_key => $src ) {
+			$str_idx                   = (string) $idx;
+			$indexed_input[ $str_idx ] = (string) $src;
+			$key_map[ $str_idx ]       = (string) $chunk_key;
 			$idx++;
 		}
 
-		$full_system = $sys_prompt . "\n\nEE PROTECTED GLOSSARY:\n" . $glossary;
+		$preservation_rules = "\n\nSTRICT PRESERVATION RULES:\n"
+			. "- Preserve all HTML tags and attributes (e.g. <strong>, <a href=\"...\">) verbatim without translating tag names or attribute values.\n"
+			. "- Preserve all format placeholders ({count}, {{name}}, %s, %1\$d, :count), event codes (e.g. HFK-UGA-1), URLs, and {$token_prefix}0X/{$token_prefix}1X protected token markers verbatim with exact spelling and spacing.\n"
+			. '- Keep all official EEI proper names, program titles, and acronyms from the 96-term glossary (including Evangelism Explosion International, Evangelism Explosion, Hope for Kids, Discover Club, XEE®, EE4G, EEI, EE, TB, CRPC, DR Congo-East, DR Congo-West) verbatim.';
+
+		$full_system = $sys_prompt . $preservation_rules . "\n\nEE PROTECTED GLOSSARY:\n" . $glossary;
 		$user_msg    = "Target Language: {$target_name}\n\n"
 			. "Translate every string value in this JSON object into {$target_name}. "
 			. "Return ONLY a valid JSON object with the exact same numeric string keys (\"0\", \"1\", ...):\n"
-			. wp_json_encode( $indexed_input, JSON_UNESCAPED_UNICODE );
+			. wp_json_encode( $indexed_input, JSON_UNESCAPED_UNICODE | JSON_FORCE_OBJECT );
 
-		return [ $full_system, $user_msg, $indexed_input ];
+		return [ $full_system, $user_msg, $indexed_input, $key_map ];
 	}
 
 	/**
-	 * Maps decoded LLM JSON back to [ original_source => translated_text ].
+	 * Maps decoded LLM JSON back to [ chunk_key => translated_text ] (or [ original_source => translated_text ] when $key_map is empty).
 	 * Supports numeric-indexed objects, arrays, or original-keyed objects.
+	 *
+	 * @param array<int|string, string> $indexed_input
+	 * @param array<int|string, string> $key_map
+	 * @return array<string, string>
 	 */
-	private static function parse_llm_json( string $raw_text, array $indexed_input = [] ): array {
+	private static function parse_llm_json( string $raw_text, array $indexed_input = [], array $key_map = [] ): array {
 		$clean = trim( $raw_text );
 		$clean = preg_replace( '/^```(?:json)?\s*/i', '', $clean );
-		$clean = preg_replace( '/\s*```$/', '', $clean );
+		$clean = preg_replace( '/\s*```$/', '', (string) $clean );
 
 		$decoded = json_decode( (string) $clean, true );
 		if ( ! is_array( $decoded ) ) {
-			// Attempt to extract first JSON object if wrapped in prose
 			if ( preg_match( '/\{.*\}/s', (string) $clean, $m ) ) {
 				$decoded = json_decode( $m[0], true );
 			}
@@ -1221,133 +1932,275 @@ class Translator {
 		}
 
 		if ( empty( $indexed_input ) ) {
-			return $decoded;
+			$out = [];
+			foreach ( $decoded as $k => $v ) {
+				if ( is_string( $v ) ) {
+					$out[ (string) $k ] = $v;
+				}
+			}
+			return $out;
 		}
 
 		$mapped = [];
 		foreach ( $indexed_input as $key => $orig ) {
-			if ( isset( $decoded[ $key ] ) && is_string( $decoded[ $key ] ) && trim( $decoded[ $key ] ) !== '' ) {
-				$mapped[ $orig ] = trim( $decoded[ $key ] );
-			} elseif ( isset( $decoded[ (int) $key ] ) && is_string( $decoded[ (int) $key ] ) && trim( $decoded[ (int) $key ] ) !== '' ) {
-				$mapped[ $orig ] = trim( $decoded[ (int) $key ] );
-			} elseif ( isset( $decoded[ $orig ] ) && is_string( $decoded[ $orig ] ) && trim( $decoded[ $orig ] ) !== '' ) {
-				$mapped[ $orig ] = trim( $decoded[ $orig ] );
+			$str_key    = (string) $key;
+			$target_key = isset( $key_map[ $key ] )
+				? (string) $key_map[ $key ]
+				: ( isset( $key_map[ $str_key ] ) ? (string) $key_map[ $str_key ] : (string) $orig );
+
+			if ( isset( $decoded[ $str_key ] ) && is_string( $decoded[ $str_key ] ) && '' !== trim( $decoded[ $str_key ] ) ) {
+				$mapped[ $target_key ] = trim( $decoded[ $str_key ] );
+			} elseif ( isset( $decoded[ (int) $key ] ) && is_string( $decoded[ (int) $key ] ) && '' !== trim( $decoded[ (int) $key ] ) ) {
+				$mapped[ $target_key ] = trim( $decoded[ (int) $key ] );
+			} elseif ( isset( $decoded[ $orig ] ) && is_string( $decoded[ $orig ] ) && '' !== trim( $decoded[ $orig ] ) ) {
+				$mapped[ $target_key ] = trim( $decoded[ $orig ] );
 			}
 		}
 		return $mapped;
 	}
 
+	/**
+	 * Extracts text from a Google AI Studio Interactions API response body.
+	 *
+	 * @param array<string, mixed> $i_body
+	 */
+	private static function extract_interactions_text( array $i_body ): string {
+		// 1. steps array (scan reverse: prefer model_output, then any step with text/content parts).
+		if ( ! empty( $i_body['steps'] ) && is_array( $i_body['steps'] ) ) {
+			for ( $pass = 0; $pass < 2; $pass++ ) {
+				for ( $idx = count( $i_body['steps'] ) - 1; $idx >= 0; $idx-- ) {
+					$step = $i_body['steps'][ $idx ];
+					if ( ! is_array( $step ) ) {
+						continue;
+					}
+					$step_type = strtolower( (string) ( $step['type'] ?? '' ) );
+					if ( 0 === $pass && 'model_output' !== $step_type ) {
+						continue;
+					}
+					if ( isset( $step['text'] ) && is_string( $step['text'] ) && '' !== trim( $step['text'] ) ) {
+						return $step['text'];
+					}
+					if ( ! empty( $step['content'] ) && is_array( $step['content'] ) ) {
+						$parts_txt = '';
+						foreach ( $step['content'] as $part ) {
+							if ( ! is_array( $part ) ) {
+								continue;
+							}
+							$part_type = strtolower( (string) ( $part['type'] ?? '' ) );
+							if ( ( '' === $part_type || 'text' === $part_type ) && isset( $part['text'] ) && is_string( $part['text'] ) ) {
+								$parts_txt .= $part['text'];
+							}
+						}
+						if ( '' !== trim( $parts_txt ) ) {
+							return $parts_txt;
+						}
+					}
+				}
+			}
+		}
+
+		// 2. outputs array (scan reverse for out['text'] or out['content'][0]['text']).
+		if ( ! empty( $i_body['outputs'] ) && is_array( $i_body['outputs'] ) ) {
+			for ( $idx = count( $i_body['outputs'] ) - 1; $idx >= 0; $idx-- ) {
+				$out_item = $i_body['outputs'][ $idx ];
+				if ( ! is_array( $out_item ) ) {
+					continue;
+				}
+				if ( ! empty( $out_item['text'] ) && is_string( $out_item['text'] ) ) {
+					return $out_item['text'];
+				}
+				if ( ! empty( $out_item['content'][0]['text'] ) && is_string( $out_item['content'][0]['text'] ) ) {
+					return $out_item['content'][0]['text'];
+				}
+			}
+		}
+
+		// 3. candidates fallback.
+		if ( ! empty( $i_body['candidates'][0]['content']['parts'][0]['text'] ) && is_string( $i_body['candidates'][0]['content']['parts'][0]['text'] ) ) {
+			return $i_body['candidates'][0]['content']['parts'][0]['text'];
+		}
+
+		return '';
+	}
+
+	/**
+	 * Calls Google AI Studio (Interactions API primary, generateContent fallback).
+	 *
+	 * @param array<int|string, string> $chunk
+	 * @return array{ok: bool, translations: array<string, string>, error: string, http_code: int}
+	 */
 	private static function call_gemini_llm( array $chunk, string $loc ): array {
 		$api_key = Crypto::get_secret_option( self::OPTION_API_KEY, 'EEMTS_TRANSLATE_API_KEY' );
-		$saved   = trim( (string) get_option( self::OPTION_GEMINI_MODEL, self::DEFAULT_GEMINI_MODEL ) );
-
-		$deprecated_models = [
-			'gemini-1.5-flash',
-			'gemini-1.5-pro',
-			'gemini-2.0-flash',
-			'gemini-2.0-flash-lite',
-			'gemini-2.5-flash',
-			'gemini-2.5-flash-lite',
-			'gemini-2.5-pro',
-		];
-		if ( $saved === '' || in_array( strtolower( $saved ), $deprecated_models, true ) ) {
-			$saved = self::DEFAULT_GEMINI_MODEL;
-			update_option( self::OPTION_GEMINI_MODEL, self::DEFAULT_GEMINI_MODEL );
-		}
-		if ( $api_key === '' ) {
-			SystemLogger::caution( 'translation', 'Gemini API key is empty. Configure it under WP Admin -> LLM Translation.' );
-			return [];
+		if ( '' === $api_key ) {
+			SystemLogger::caution( 'translation', 'Gemini API key is empty. Configure it under WP Admin -> Translation.' );
+			return [
+				'ok'           => false,
+				'translations' => [],
+				'error'        => 'Gemini API key is not configured.',
+				'http_code'    => 0,
+			];
 		}
 
-		[ $sys, $usr, $indexed_input ] = self::build_llm_prompt( $chunk, $loc );
+		$raw_stored           = get_option( self::OPTION_GEMINI_MODEL, null );
+		$saved_was_deprecated = false;
+		if ( is_string( $raw_stored ) ) {
+			$clean_raw = trim( $raw_stored );
+			if ( stripos( $clean_raw, 'models/' ) === 0 ) {
+				$clean_raw = trim( substr( $clean_raw, 7 ) );
+			}
+			if ( '' === $clean_raw || in_array( strtolower( $clean_raw ), self::DEPRECATED_GEMINI_MODELS, true ) ) {
+				$saved_was_deprecated = true;
+			}
+		}
+		$saved = self::resolve_gemini_model();
 
-		$models_to_try = array_values( array_unique( [ $saved, self::DEFAULT_GEMINI_MODEL ] ) );
-		$last_err      = '';
+		$protected_map  = [];
+		$prepared_chunk = [];
+		$token_prefix   = 'EEMTSX';
+		foreach ( $chunk as $h => $src ) {
+			$src_str              = (string) $src;
+			$prot                 = self::protect_text_tokens( $src_str, 'gemini' );
+			$protected_map[ $h ]  = $prot;
+			$prepared_chunk[ $h ] = $prot['prepared'];
+			if ( strlen( $prot['prefix'] ) > strlen( $token_prefix ) ) {
+				$token_prefix = $prot['prefix'];
+			}
+		}
+
+		[ $sys, $usr, $indexed_input, $key_map ] = self::build_llm_prompt( $prepared_chunk, $loc, $token_prefix );
+
+		$restore_and_verify = static function ( array $parsed ) use ( $chunk, $protected_map ): array {
+			$out = [];
+			foreach ( $chunk as $h => $src ) {
+				$src_str = (string) $src;
+				$h_key   = (string) $h;
+				if ( ! isset( $parsed[ $h_key ] ) || ! is_string( $parsed[ $h_key ] ) || '' === trim( $parsed[ $h_key ] ) ) {
+					continue;
+				}
+				$restored = trim( self::restore_protected_text( $parsed[ $h_key ], $protected_map[ $h ], 'gemini' ) );
+				if ( self::verify_restored_translation( $src_str, $restored, $protected_map[ $h ] ) ) {
+					$out[ $src_str ] = $restored;
+				}
+			}
+			return $out;
+		};
+
+		$models_to_try   = array_values( array_unique( [ $saved, self::DEFAULT_GEMINI_MODEL ] ) );
+		$last_err        = '';
+		$last_code       = 0;
+		$prior_model_404 = false;
 
 		foreach ( $models_to_try as $model ) {
-			// 1. Primary: Google AI Studio Interactions API (v1beta/interactions)
-			$inter_endpoint = 'https://generativelanguage.googleapis.com/v1beta/interactions?key=' . rawurlencode( $api_key );
-			$inter_resp     = wp_remote_post( $inter_endpoint, [
-				'headers' => [
-					'Content-Type'   => 'application/json',
-					'x-goog-api-key' => $api_key,
-				],
-				'body'    => wp_json_encode( [
-					'model'              => $model,
-					'system_instruction' => $sys,
-					'input'              => $usr,
-					'generation_config'  => [
-						'temperature'        => 0.1,
-						'response_mime_type' => 'application/json',
+			// 1. Primary: Google AI Studio Interactions API (v1beta/interactions).
+			$inter_endpoint = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+			$inter_resp     = wp_remote_post(
+				$inter_endpoint,
+				[
+					'headers'            => [
+						'Content-Type'   => 'application/json',
+						'x-goog-api-key' => $api_key,
 					],
-				] ),
-				'timeout' => 15,
-			] );
+					'body'               => wp_json_encode(
+						[
+							'model'              => $model,
+							'system_instruction' => $sys,
+							'input'              => $usr,
+							'generation_config'  => [
+								'temperature' => 0.1,
+							],
+							'response_format'    => [
+								'type'      => 'text',
+								'mime_type' => 'application/json',
+							],
+						]
+					),
+					'timeout'            => 15,
+					'redirection'        => 0,
+					'reject_unsafe_urls' => true,
+				]
+			);
 
-			if ( ! is_wp_error( $inter_resp ) ) {
+			if ( is_wp_error( $inter_resp ) ) {
+				$last_err = $inter_resp->get_error_message();
+			} else {
 				$i_code = (int) wp_remote_retrieve_response_code( $inter_resp );
 				$i_raw  = (string) wp_remote_retrieve_body( $inter_resp );
 				$i_body = json_decode( $i_raw, true );
-				if ( $i_code >= 200 && $i_code < 300 && is_array( $i_body ) ) {
-					$i_text = '';
-					if ( ! empty( $i_body['outputs'] ) && is_array( $i_body['outputs'] ) ) {
-						for ( $idx = count( $i_body['outputs'] ) - 1; $idx >= 0; $idx-- ) {
-							$out_item = $i_body['outputs'][ $idx ];
-							if ( ! empty( $out_item['text'] ) ) {
-								$i_text = (string) $out_item['text'];
-								break;
-							}
-						}
-					}
-					if ( $i_text === '' && ! empty( $i_body['candidates'][0]['content']['parts'][0]['text'] ) ) {
-						$i_text = (string) $i_body['candidates'][0]['content']['parts'][0]['text'];
-					}
-					$parsed = self::parse_llm_json( $i_text, $indexed_input );
-					if ( ! empty( $parsed ) ) {
-						if ( $model !== $saved ) {
-							update_option( self::OPTION_GEMINI_MODEL, $model );
-						}
-						return $parsed;
-					}
-				} elseif ( $i_code === 401 ) {
-					$api_err  = (string) ( $i_body['error']['message'] ?? substr( $i_raw, 0, 240 ) );
-					$last_err = "HTTP {$i_code} ({$model}): {$api_err}";
+				if ( 401 === $i_code ) {
+					$api_err   = is_array( $i_body ) && is_array( $i_body['error'] ?? null ) ? (string) ( $i_body['error']['message'] ?? '' ) : substr( $i_raw, 0, 240 );
+					$last_err  = "HTTP {$i_code} ({$model}): {$api_err}";
+					$last_code = $i_code;
 					break;
+				}
+				if ( $i_code >= 200 && $i_code < 300 && is_array( $i_body ) ) {
+					$i_status  = strtolower( (string) ( $i_body['status'] ?? '' ) );
+					$i_err_msg = is_array( $i_body['error'] ?? null ) ? (string) ( $i_body['error']['message'] ?? '' ) : '';
+					if ( in_array( $i_status, [ 'failed', 'cancelled', 'incomplete' ], true ) || '' !== trim( $i_err_msg ) ) {
+						$last_err = '' !== trim( $i_err_msg ) ? $i_err_msg : 'Interactions status: ' . $i_status;
+					} else {
+						$i_text   = self::extract_interactions_text( $i_body );
+						$parsed   = self::parse_llm_json( $i_text, $indexed_input, $key_map );
+						$restored = $restore_and_verify( $parsed );
+						if ( ! empty( $restored ) ) {
+							if ( $model !== $saved && ( $saved_was_deprecated || $prior_model_404 ) ) {
+								update_option( self::OPTION_GEMINI_MODEL, $model, false );
+							}
+							$complete = ( count( $restored ) === count( $chunk ) );
+							return [
+								'ok'           => $complete,
+								'translations' => $restored,
+								'error'        => $complete ? '' : 'Partial translation coverage from ' . $model,
+								'http_code'    => $i_code,
+							];
+						}
+						$last_err = 'Empty, unparseable, or verification-failed JSON returned by ' . $model . ' (interactions)';
+					}
+				} else {
+					$api_err   = is_array( $i_body ) && is_array( $i_body['error'] ?? null ) ? (string) ( $i_body['error']['message'] ?? '' ) : substr( $i_raw, 0, 240 );
+					$last_err  = "HTTP {$i_code} ({$model}): {$api_err}";
+					$last_code = $i_code;
 				}
 			}
 
-			// 2. Fallback: Standard generateContent endpoint with gemini-3.5-flash-lite
+			// 2. Fallback: Standard generateContent endpoint.
 			$endpoint = sprintf(
-				'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s',
-				rawurlencode( $model ),
-				rawurlencode( $api_key )
+				'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent',
+				rawurlencode( $model )
 			);
 
-			$resp = wp_remote_post( $endpoint, [
-				'headers' => [
-					'Content-Type'   => 'application/json',
-					'x-goog-api-key' => $api_key,
-				],
-				'body'    => wp_json_encode( [
-					'systemInstruction' => [
-						'parts' => [ [ 'text' => $sys ] ],
+			$resp = wp_remote_post(
+				$endpoint,
+				[
+					'headers'            => [
+						'Content-Type'   => 'application/json',
+						'x-goog-api-key' => $api_key,
 					],
-					'contents'          => [
+					'body'               => wp_json_encode(
 						[
-							'role'  => 'user',
-							'parts' => [ [ 'text' => $usr ] ],
-						],
-					],
-					'generationConfig'  => [
-						'temperature'      => 0.1,
-						'responseMimeType' => 'application/json',
-					],
-				] ),
-				'timeout' => 15,
-			] );
+							'systemInstruction' => [
+								'parts' => [ [ 'text' => $sys ] ],
+							],
+							'contents'          => [
+								[
+									'role'  => 'user',
+									'parts' => [ [ 'text' => $usr ] ],
+								],
+							],
+							'generationConfig'  => [
+								'temperature'      => 0.1,
+								'responseMimeType' => 'application/json',
+							],
+						]
+					),
+					'timeout'            => 15,
+					'redirection'        => 0,
+					'reject_unsafe_urls' => true,
+				]
+			);
 
 			if ( is_wp_error( $resp ) ) {
-				$last_err = $resp->get_error_message();
+				$last_err  = $resp->get_error_message();
+				$last_code = 0;
 				continue;
 			}
 
@@ -1355,137 +2208,506 @@ class Translator {
 			$raw  = (string) wp_remote_retrieve_body( $resp );
 			$body = json_decode( $raw, true );
 
-			if ( $code >= 200 && $code < 300 ) {
-				$text   = (string) ( $body['candidates'][0]['content']['parts'][0]['text'] ?? '' );
-				$parsed = self::parse_llm_json( $text, $indexed_input );
-				if ( ! empty( $parsed ) ) {
-					if ( $model !== $saved ) {
-						update_option( self::OPTION_GEMINI_MODEL, $model );
+			if ( $code >= 200 && $code < 300 && is_array( $body ) ) {
+				$text     = (string) ( $body['candidates'][0]['content']['parts'][0]['text'] ?? '' );
+				$parsed   = self::parse_llm_json( $text, $indexed_input, $key_map );
+				$restored = $restore_and_verify( $parsed );
+				if ( ! empty( $restored ) ) {
+					if ( $model !== $saved && ( $saved_was_deprecated || $prior_model_404 ) ) {
+						update_option( self::OPTION_GEMINI_MODEL, $model, false );
 					}
-					return $parsed;
+					$complete = ( count( $restored ) === count( $chunk ) );
+					return [
+						'ok'           => $complete,
+						'translations' => $restored,
+						'error'        => $complete ? '' : 'Partial translation coverage from ' . $model,
+						'http_code'    => $code,
+					];
 				}
-				$last_err = 'Empty or unparseable JSON returned by ' . $model;
+				$last_err  = 'Empty, unparseable, or verification-failed JSON returned by ' . $model;
+				$last_code = $code;
 				continue;
 			}
 
-			$api_err  = (string) ( $body['error']['message'] ?? substr( $raw, 0, 240 ) );
-			$last_err = "HTTP {$code} ({$model}): {$api_err}";
-			if ( $code === 401 ) {
+			$api_err   = is_array( $body ) && is_array( $body['error'] ?? null ) ? (string) ( $body['error']['message'] ?? '' ) : substr( $raw, 0, 240 );
+			$last_err  = "HTTP {$code} ({$model}): {$api_err}";
+			$last_code = $code;
+			if ( 401 === $code || 403 === $code ) {
 				break;
+			}
+			if ( 404 === $code ) {
+				$prior_model_404 = true;
 			}
 		}
 
 		SystemLogger::error( 'translation', 'Gemini translation failed: ' . $last_err, [ 'locale' => $loc, 'batch_size' => count( $chunk ) ] );
-		return [];
+		return [
+			'ok'           => false,
+			'translations' => [],
+			'error'        => $last_err,
+			'http_code'    => $last_code,
+		];
 	}
 
+	/**
+	 * Calls Azure AI Translator v3.0 with HTML protection/restoration and 40k-char / 100-item sub-chunking.
+	 *
+	 * @param array<int|string, string> $chunk
+	 * @return array{ok: bool, translations: array<string, string>, error: string, http_code: int}
+	 */
+	private static function call_azure_translator( array $chunk, string $loc ): array {
+		$azure_key = Crypto::get_secret_option( self::OPTION_AZURE_KEY, 'EEMTS_TRANSLATE_AZURE_KEY' );
+		if ( '' === $azure_key ) {
+			SystemLogger::caution( 'translation', 'Azure Translator API key is empty. Configure it under WP Admin -> Translation.' );
+			return [
+				'ok'           => false,
+				'translations' => [],
+				'error'        => 'Azure Translator API key is not configured.',
+				'http_code'    => 0,
+			];
+		}
+
+		$endpoint = self::get_azure_endpoint();
+		$region   = self::get_azure_region();
+		$azure_to = self::azure_locale_code( $loc );
+		$url      = self::build_azure_translate_url( $endpoint, $azure_to );
+
+		$items = [];
+		foreach ( $chunk as $src ) {
+			$src_str = (string) $src;
+			$prot    = self::protect_text_tokens( $src_str, 'azure' );
+			$prep    = $prot['prepared'];
+			$items[] = [
+				'src'       => $src_str,
+				'protected' => $prot,
+				'len'       => function_exists( 'mb_strlen' ) ? mb_strlen( $prep, 'UTF-8' ) : strlen( $prep ),
+			];
+		}
+
+		$sub_chunks = [];
+		$cur_batch  = [];
+		$cur_chars  = 0;
+		foreach ( $items as $item ) {
+			if ( ! empty( $cur_batch ) && ( count( $cur_batch ) >= 100 || ( $cur_chars + $item['len'] ) > 40000 ) ) {
+				$sub_chunks[] = $cur_batch;
+				$cur_batch    = [];
+				$cur_chars    = 0;
+			}
+			$cur_batch[] = $item;
+			$cur_chars  += $item['len'];
+		}
+		if ( ! empty( $cur_batch ) ) {
+			$sub_chunks[] = $cur_batch;
+		}
+
+		$headers = [
+			'Content-Type'              => 'application/json; charset=UTF-8',
+			'Ocp-Apim-Subscription-Key' => $azure_key,
+		];
+		if ( '' !== $region ) {
+			$headers['Ocp-Apim-Subscription-Region'] = $region;
+		}
+
+		$partial   = [];
+		$last_code = 200;
+
+		foreach ( $sub_chunks as $sub ) {
+			$payload = array_map(
+				static fn ( array $it ): array => [ 'Text' => $it['protected']['prepared'] ],
+				$sub
+			);
+
+			$resp = wp_remote_post(
+				$url,
+				[
+					'headers'            => $headers,
+					'body'               => wp_json_encode( $payload ),
+					'timeout'            => 20,
+					'redirection'        => 0,
+					'reject_unsafe_urls' => true,
+				]
+			);
+
+			if ( is_wp_error( $resp ) ) {
+				$err = $resp->get_error_message();
+				SystemLogger::error( 'translation', 'Azure Translator failed: ' . $err, [ 'locale' => $loc, 'batch_size' => count( $sub ) ] );
+				return [
+					'ok'           => false,
+					'translations' => $partial,
+					'error'        => $err,
+					'http_code'    => 0,
+				];
+			}
+
+			$code      = (int) wp_remote_retrieve_response_code( $resp );
+			$raw       = (string) wp_remote_retrieve_body( $resp );
+			$body      = json_decode( $raw, true );
+			$last_code = $code;
+
+			if ( $code < 200 || $code >= 300 ) {
+				$api_err = is_array( $body ) && is_array( $body['error'] ?? null ) ? (string) ( $body['error']['message'] ?? '' ) : substr( $raw, 0, 240 );
+				$err     = "HTTP {$code}: {$api_err}";
+				SystemLogger::error( 'translation', 'Azure Translator failed: ' . $err, [ 'locale' => $loc, 'http_code' => $code ] );
+				return [
+					'ok'           => false,
+					'translations' => $partial,
+					'error'        => $err,
+					'http_code'    => $code,
+				];
+			}
+
+			if ( ! is_array( $body ) || count( $body ) !== count( $sub ) ) {
+				$err = 'Azure Translator returned malformed JSON or mismatched item count.';
+				SystemLogger::error( 'translation', $err, [ 'locale' => $loc, 'http_code' => $code ] );
+				return [
+					'ok'           => false,
+					'translations' => $partial,
+					'error'        => $err,
+					'http_code'    => $code,
+				];
+			}
+
+			$sub_err = '';
+			foreach ( $sub as $idx => $item ) {
+				$raw_tr = $body[ $idx ]['translations'][0]['text'] ?? null;
+				if ( ! is_string( $raw_tr ) || '' === trim( $raw_tr ) ) {
+					$sub_err = 'Missing translated text for one or more Azure response items.';
+					continue;
+				}
+				$restored = trim( self::restore_protected_text( $raw_tr, $item['protected'], 'azure' ) );
+				if ( ! self::verify_restored_translation( $item['src'], $restored, $item['protected'] ) ) {
+					$sub_err = 'Restored Azure translation failed placeholder/HTML/EEI terminology verification.';
+					continue;
+				}
+				$partial[ $item['src'] ] = $restored;
+			}
+
+			if ( '' !== $sub_err ) {
+				return [
+					'ok'           => false,
+					'translations' => $partial,
+					'error'        => $sub_err,
+					'http_code'    => $code,
+				];
+			}
+		}
+
+		$complete = ( count( $partial ) === count( $chunk ) );
+		return [
+			'ok'           => $complete,
+			'translations' => $partial,
+			'error'        => $complete ? '' : 'Partial Azure translation coverage.',
+			'http_code'    => $last_code,
+		];
+	}
+
+	/**
+	 * Calls an Ollama or OpenAI-compatible chat completions endpoint.
+	 *
+	 * @param array<int|string, string> $chunk
+	 * @return array{ok: bool, translations: array<string, string>, error: string, http_code: int}
+	 */
 	private static function call_ollama_compatible( array $chunk, string $loc ): array {
 		$url   = trim( (string) get_option( self::OPTION_OLLAMA_URL, '' ) );
 		$model = trim( (string) get_option( self::OPTION_OLLAMA_MODEL, 'qwen3:14b' ) ) ?: 'qwen3:14b';
 		$key   = Crypto::get_secret_option( self::OPTION_API_KEY, 'EEMTS_TRANSLATE_API_KEY' );
-		if ( $url === '' ) {
-			return [];
+		if ( '' === $url ) {
+			return [
+				'ok'           => false,
+				'translations' => [],
+				'error'        => 'Ollama endpoint URL is not configured.',
+				'http_code'    => 0,
+			];
 		}
 
-		[ $sys, $usr, $indexed_input ] = self::build_llm_prompt( $chunk, $loc );
-		$headers = [ 'Content-Type' => 'application/json' ];
-		if ( $key !== '' ) {
+		$protected_map  = [];
+		$prepared_chunk = [];
+		$token_prefix   = 'EEMTSX';
+		foreach ( $chunk as $h => $src ) {
+			$src_str              = (string) $src;
+			$prot                 = self::protect_text_tokens( $src_str, 'gemini' );
+			$protected_map[ $h ]  = $prot;
+			$prepared_chunk[ $h ] = $prot['prepared'];
+			if ( strlen( $prot['prefix'] ) > strlen( $token_prefix ) ) {
+				$token_prefix = $prot['prefix'];
+			}
+		}
+
+		[ $sys, $usr, $indexed_input, $key_map ] = self::build_llm_prompt( $prepared_chunk, $loc, $token_prefix );
+		$headers                                 = [ 'Content-Type' => 'application/json' ];
+		if ( '' !== $key ) {
 			$headers['Authorization'] = 'Bearer ' . $key;
 		}
 
-		$resp = wp_remote_post( $url, [
-			'headers' => $headers,
-			'body'    => wp_json_encode( [
-				'model'       => $model,
-				'temperature' => 0.1,
-				'messages'    => [
-					[ 'role' => 'system', 'content' => $sys ],
-					[ 'role' => 'user',   'content' => $usr ],
-				],
-			] ),
-			'timeout' => 45,
-		] );
-
-		if ( is_wp_error( $resp ) ) {
-			return [];
-		}
-
-		$body = json_decode( wp_remote_retrieve_body( $resp ), true );
-		$text = (string) ( $body['choices'][0]['message']['content'] ?? '' );
-		return self::parse_llm_json( $text, $indexed_input );
-	}
-
-	private static function call_google_v2( array $chunk, string $loc ): array {
-		$api_key  = Crypto::get_secret_option( self::OPTION_API_KEY, 'EEMTS_TRANSLATE_API_KEY' );
-		$api_code = self::SUPPORTED_LOCALES[ $loc ]['api_code'] ?? 'en';
-		if ( $api_key === '' ) {
-			return [];
-		}
-
-		$values = array_values( $chunk );
-		$resp   = wp_remote_post(
-			'https://translation.googleapis.com/language/translate/v2?key=' . rawurlencode( $api_key ),
+		$resp = wp_remote_post(
+			$url,
 			[
-				'headers' => [ 'Content-Type' => 'application/json' ],
-				'body'    => wp_json_encode( [
-					'q'      => $values,
-					'target' => $api_code,
-					'format' => 'text',
-				] ),
-				'timeout' => 25,
+				'headers'            => $headers,
+				'body'               => wp_json_encode(
+					[
+						'model'       => $model,
+						'temperature' => 0.1,
+						'messages'    => [
+							[ 'role' => 'system', 'content' => $sys ],
+							[ 'role' => 'user',   'content' => $usr ],
+						],
+					]
+				),
+				'timeout'            => 45,
+				'redirection'        => 0,
+				'reject_unsafe_urls' => true,
 			]
 		);
 
 		if ( is_wp_error( $resp ) ) {
-			return [];
-		}
-
-		$body  = json_decode( wp_remote_retrieve_body( $resp ), true );
-		$items = $body['data']['translations'] ?? [];
-		$out   = [];
-		$idx   = 0;
-		foreach ( $chunk as $src ) {
-			if ( isset( $items[ $idx ]['translatedText'] ) ) {
-				$out[ $src ] = html_entity_decode( (string) $items[ $idx ]['translatedText'], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-			}
-			$idx++;
-		}
-		return $out;
-	}
-	/**
-	 * Live test helper for WP Admin -> LLM Translation.
-	 *
-	 * @return array{ok: bool, provider: string, sample: string, error: string}
-	 */
-	public static function test_connection( string $target_locale = 'fr' ): array {
-		$provider = (string) get_option( self::OPTION_PROVIDER, 'gemini' );
-		$sample   = 'Equipping believers to multiply in and through local churches worldwide.';
-		$t0       = microtime( true );
-
-		if ( 'google_v2' === $provider ) {
-			$res = self::call_google_v2( [ $sample ], $target_locale );
-		} elseif ( 'ollama' === $provider ) {
-			$res = self::call_ollama_compatible( [ $sample ], $target_locale );
-		} else {
-			$res = self::call_gemini_llm( [ $sample ], $target_locale );
-		}
-
-		$ms = (int) round( ( microtime( true ) - $t0 ) * 1000 );
-		if ( ! empty( $res[ $sample ] ) ) {
-			SystemLogger::info( 'translation', "Translation Self-Test PASSED ({$provider} -> {$target_locale} in {$ms}ms).", [ 'sample' => $res[ $sample ] ], $ms );
 			return [
-				'ok'       => true,
-				'provider' => $provider,
-				'sample'   => (string) $res[ $sample ],
-				'error'    => '',
+				'ok'           => false,
+				'translations' => [],
+				'error'        => $resp->get_error_message(),
+				'http_code'    => 0,
 			];
 		}
 
+		$code = (int) wp_remote_retrieve_response_code( $resp );
+		$raw  = (string) wp_remote_retrieve_body( $resp );
+		$body = json_decode( $raw, true );
+		if ( $code < 200 || $code >= 300 || ! is_array( $body ) ) {
+			return [
+				'ok'           => false,
+				'translations' => [],
+				'error'        => "HTTP {$code} from Ollama endpoint.",
+				'http_code'    => $code,
+			];
+		}
+
+		$text   = (string) ( $body['choices'][0]['message']['content'] ?? '' );
+		$parsed = self::parse_llm_json( $text, $indexed_input, $key_map );
+		$out    = [];
+		foreach ( $chunk as $h => $src ) {
+			$src_str = (string) $src;
+			$h_key   = (string) $h;
+			if ( ! isset( $parsed[ $h_key ] ) || ! is_string( $parsed[ $h_key ] ) || '' === trim( $parsed[ $h_key ] ) ) {
+				continue;
+			}
+			$restored = trim( self::restore_protected_text( $parsed[ $h_key ], $protected_map[ $h ], 'gemini' ) );
+			if ( self::verify_restored_translation( $src_str, $restored, $protected_map[ $h ] ) ) {
+				$out[ $src_str ] = $restored;
+			}
+		}
+
+		$complete = ( ! empty( $out ) && count( $out ) === count( $chunk ) );
 		return [
-			'ok'       => false,
-			'provider' => $provider,
-			'sample'   => '',
-			'error'    => 'Provider returned no translation. Check System Logs (category: translation) for the exact API response.',
+			'ok'           => $complete,
+			'translations' => $out,
+			'error'        => empty( $out ) ? 'Ollama returned empty or unverified translations.' : ( $complete ? '' : 'Partial Ollama translation coverage.' ),
+			'http_code'    => $code,
+		];
+	}
+
+	/**
+	 * Calls Google Cloud Translation v2.
+	 *
+	 * @param array<int|string, string> $chunk
+	 * @return array{ok: bool, translations: array<string, string>, error: string, http_code: int}
+	 */
+	private static function call_google_v2( array $chunk, string $loc ): array {
+		$api_key  = Crypto::get_secret_option( self::OPTION_API_KEY, 'EEMTS_TRANSLATE_API_KEY' );
+		$api_code = self::SUPPORTED_LOCALES[ $loc ]['api_code'] ?? 'en';
+		if ( '' === $api_key ) {
+			return [
+				'ok'           => false,
+				'translations' => [],
+				'error'        => 'Google Translation API key is not configured.',
+				'http_code'    => 0,
+			];
+		}
+
+		$items  = [];
+		$values = [];
+		foreach ( $chunk as $src ) {
+			$src_str  = (string) $src;
+			$prot     = self::protect_text_tokens( $src_str, 'azure' );
+			$items[]  = [ 'src' => $src_str, 'protected' => $prot ];
+			$values[] = $prot['prepared'];
+		}
+
+		$resp = wp_remote_post(
+			'https://translation.googleapis.com/language/translate/v2?key=' . rawurlencode( $api_key ),
+			[
+				'headers'            => [ 'Content-Type' => 'application/json' ],
+				'body'               => wp_json_encode(
+					[
+						'q'      => $values,
+						'target' => $api_code,
+						'format' => 'html',
+					]
+				),
+				'timeout'            => 25,
+				'redirection'        => 0,
+				'reject_unsafe_urls' => true,
+			]
+		);
+
+		if ( is_wp_error( $resp ) ) {
+			return [
+				'ok'           => false,
+				'translations' => [],
+				'error'        => $resp->get_error_message(),
+				'http_code'    => 0,
+			];
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $resp );
+		$raw  = (string) wp_remote_retrieve_body( $resp );
+		$body = json_decode( $raw, true );
+		if ( $code < 200 || $code >= 300 || ! is_array( $body ) ) {
+			$api_err = is_array( $body ) && is_array( $body['error'] ?? null ) ? (string) ( $body['error']['message'] ?? '' ) : substr( $raw, 0, 240 );
+			return [
+				'ok'           => false,
+				'translations' => [],
+				'error'        => "HTTP {$code}: {$api_err}",
+				'http_code'    => $code,
+			];
+		}
+
+		$resp_items = $body['data']['translations'] ?? [];
+		$out        = [];
+		if ( is_array( $resp_items ) ) {
+			foreach ( $items as $idx => $item ) {
+				if ( isset( $resp_items[ $idx ]['translatedText'] ) && is_string( $resp_items[ $idx ]['translatedText'] ) ) {
+					$restored = trim( self::restore_protected_text( $resp_items[ $idx ]['translatedText'], $item['protected'], 'azure' ) );
+					if ( self::verify_restored_translation( $item['src'], $restored, $item['protected'] ) ) {
+						$out[ $item['src'] ] = $restored;
+					}
+				}
+			}
+		}
+
+		$complete = ( ! empty( $out ) && count( $out ) === count( $chunk ) );
+		return [
+			'ok'           => $complete,
+			'translations' => $out,
+			'error'        => empty( $out ) ? 'Google v2 returned empty or unverified translations.' : ( $complete ? '' : 'Partial Google v2 translation coverage.' ),
+			'http_code'    => $code,
+		];
+	}
+
+	/**
+	 * Live test helper for WP Admin -> Translation & EE Glossary.
+	 * Modes: 'auto' (primary with failover), 'gemini', 'azure', or 'failover' (non-destructive simulated primary failure).
+	 *
+	 * @return array{ok: bool, provider: string, primary: string, failover: bool, sample: string, error: string, latency_ms: int}
+	 */
+	public static function test_connection( string $target_locale = 'fr', string $mode = 'auto' ): array {
+		$loc  = self::normalize_locale( $target_locale );
+		$mode = strtolower( trim( $mode ) );
+		if ( ! in_array( $mode, [ 'auto', 'gemini', 'azure', 'failover' ], true ) ) {
+			$mode = 'auto';
+		}
+
+		$sample        = 'Hope for Kids <strong>{count}</strong> workshop at Evangelism Explosion International';
+		$primary       = self::normalize_provider( (string) get_option( self::OPTION_PROVIDER, 'gemini' ) );
+		$secondary     = self::resolve_secondary_provider( $primary );
+		$t0            = microtime( true );
+		$used_provider = $primary;
+		$did_failover  = false;
+		$res           = [
+			'ok'           => false,
+			'translations' => [],
+			'error'        => '',
+			'http_code'    => 0,
+		];
+
+		if ( 'gemini' === $mode ) {
+			$used_provider = 'gemini';
+			$res           = self::invoke_provider( 'gemini', [ $sample ], $loc );
+		} elseif ( 'azure' === $mode ) {
+			$used_provider = 'azure';
+			$res           = self::invoke_provider( 'azure', [ $sample ], $loc );
+		} elseif ( 'failover' === $mode ) {
+			if ( '' === $secondary || ! self::is_provider_configured( $secondary ) ) {
+				$ms  = (int) round( ( microtime( true ) - $t0 ) * 1000 );
+				$err = 'No configured secondary failover provider is available for primary "' . $primary . '".';
+				if ( function_exists( 'set_transient' ) ) {
+					set_transient(
+						self::TRANSIENT_LAST_STATUS,
+						[
+							'ts'            => gmdate( 'c' ),
+							'primary'       => $primary,
+							'used_provider' => '',
+							'failover'      => true,
+							'locale'        => $loc,
+							'ok'            => false,
+							'latency_ms'    => $ms,
+							'error'         => $err,
+						],
+						DAY_IN_SECONDS
+					);
+				}
+				return [
+					'ok'         => false,
+					'provider'   => $primary,
+					'primary'    => $primary,
+					'failover'   => false,
+					'sample'     => '',
+					'error'      => $err,
+					'latency_ms' => $ms,
+				];
+			}
+			$did_failover  = true;
+			$used_provider = $secondary;
+			SystemLogger::caution( 'translation', "Simulated primary failure on '{$primary}'; exercising secondary '{$secondary}' ({$loc})." );
+			$res = self::invoke_provider( $secondary, [ $sample ], $loc );
+		} else {
+			$res = self::invoke_provider( $primary, [ $sample ], $loc );
+			if ( empty( $res['translations'][ $sample ] ) && '' !== $secondary && self::is_provider_configured( $secondary ) ) {
+				$did_failover  = true;
+				$used_provider = $secondary;
+				$p_err         = '' !== $res['error'] ? $res['error'] : 'unknown error';
+				SystemLogger::caution( 'translation', "Primary provider '{$primary}' failed during test ({$p_err}); failing over to '{$secondary}'." );
+				$res = self::invoke_provider( $secondary, [ $sample ], $loc );
+			}
+		}
+
+		$ms                = (int) round( ( microtime( true ) - $t0 ) * 1000 );
+		$translated_sample = (string) ( $res['translations'][ $sample ] ?? '' );
+		$ok                = '' !== trim( $translated_sample );
+		$err               = $ok ? '' : ( '' !== $res['error'] ? $res['error'] : 'Provider returned no translation. Check System Logs (category: translation) for the exact API response.' );
+
+		if ( function_exists( 'set_transient' ) ) {
+			set_transient(
+				self::TRANSIENT_LAST_STATUS,
+				[
+					'ts'            => gmdate( 'c' ),
+					'primary'       => $primary,
+					'used_provider' => $used_provider,
+					'failover'      => $did_failover,
+					'locale'        => $loc,
+					'ok'            => $ok,
+					'latency_ms'    => $ms,
+					'error'         => $err,
+				],
+				DAY_IN_SECONDS
+			);
+		}
+
+		if ( $ok ) {
+			SystemLogger::info(
+				'translation',
+				"Translation Self-Test PASSED ({$used_provider} -> {$loc} in {$ms}ms).",
+				[ 'sample' => $translated_sample, 'mode' => $mode, 'failover' => $did_failover ],
+				$ms
+			);
+		}
+
+		return [
+			'ok'         => $ok,
+			'provider'   => $used_provider,
+			'primary'    => $primary,
+			'failover'   => $did_failover,
+			'sample'     => $translated_sample,
+			'error'      => $err,
+			'latency_ms' => $ms,
 		];
 	}
 }

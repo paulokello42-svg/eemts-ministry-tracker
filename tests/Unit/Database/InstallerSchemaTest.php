@@ -107,9 +107,9 @@ final class InstallerSchemaTest extends TestCase {
 			$adminSrc .= "\n" . (string) file_get_contents( $tabFile );
 		}
 
-		// 1. DB_VERSION === '6.14.0'
+		// 1. DB_VERSION === '6.14.1'
 		$ref = new \ReflectionClass( \EEMTS\Database\Installer::class );
-		$this->assertSame( '6.14.0', $ref->getConstant( 'DB_VERSION' ) );
+		$this->assertSame( '6.14.1', $ref->getConstant( 'DB_VERSION' ) );
 
 		// 2. eemts_background_jobs table structure & indexes
 		$this->assertMatchesRegularExpression(
@@ -199,7 +199,7 @@ final class InstallerSchemaTest extends TestCase {
 			]
 		);
 
-		$this->options['eemts_db_version']        = '6.14.0';
+		$this->options['eemts_db_version']        = '6.14.1';
 		$this->options['eemts_brand_portal_title'] = 'EEMTS ' . "\xC3\x83\xC2\xA2\xC3\xA2\xE2\x80\x9A\xC2\xAC\xC3\xA2\xE2\x82\xAC\xC2\x9D" . ' Portal';
 		$this->options['eemts_brand_org_name']     = 'Evangelism Explosion ' . "\xC3\x82\xC2\xB7" . ' Global';
 
@@ -211,6 +211,7 @@ final class InstallerSchemaTest extends TestCase {
 		$this->assertSame( '1', $this->options['eemts_rollup_table_verified_6130'] ?? null );
 		$this->assertSame( '1', $this->options['eemts_mojibake_repaired_6130'] ?? null );
 		$this->assertSame( '1', $this->options['eemts_min_words_60_migrated_6140'] ?? null );
+		$this->assertSame( '1', $this->options['eemts_gemini_model_migrated_6141'] ?? null );
 		$this->assertSame( 'EEMTS — Portal', $this->options['eemts_brand_portal_title'] );
 		$this->assertSame( 'Evangelism Explosion · Global', $this->options['eemts_brand_org_name'] );
 
@@ -241,7 +242,7 @@ final class InstallerSchemaTest extends TestCase {
 			]
 		);
 
-		$this->options['eemts_db_version']                  = '6.14.0';
+		$this->options['eemts_db_version']                  = '6.14.1';
 		$this->options['eemts_rollup_table_verified_6130']  = '1';
 		$this->options['eemts_mojibake_repaired_6130']      = '1';
 
@@ -265,6 +266,7 @@ final class InstallerSchemaTest extends TestCase {
 		Installer::maybe_upgrade();
 
 		$this->assertSame( '1', $this->options['eemts_min_words_60_migrated_6140'] ?? null );
+		$this->assertSame( '1', $this->options['eemts_gemini_model_migrated_6141'] ?? null );
 		$updates = array_values( array_filter( $this->wpdb->calls, static fn ( array $c ): bool => 'update' === $c['method'] ) );
 		$this->assertCount( 1, $updates );
 		$this->assertSame( [ 'id' => 1 ], $updates[0]['args'][1] );
@@ -273,7 +275,7 @@ final class InstallerSchemaTest extends TestCase {
 		$this->assertTrue( $decoded['require_media'] );
 		$this->assertSame( [ 'WHO?' ], $decoded['checklist'] );
 
-		// Subsequent call on already-migrated 6.14.0 site executes 0 queries.
+		// Subsequent call on already-migrated 6.14.1 site executes 0 queries.
 		$this->wpdb->calls = [];
 		Installer::maybe_upgrade();
 		$this->assertCount( 0, $this->wpdb->calls );

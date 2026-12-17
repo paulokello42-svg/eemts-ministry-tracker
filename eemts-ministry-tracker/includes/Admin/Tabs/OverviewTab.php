@@ -126,8 +126,8 @@ class OverviewTab {
 				</a>
 				<a class="eemts-adm-qtile" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=translation' ) ); ?>">
 					<div>
-						<h4 class="eemts-adm-qtile-title">LLM Translation &amp; Glossary</h4>
-						<p class="eemts-adm-qtile-sub">Configure Gemini Free Tier / Ollama and protect EE ministry terms.</p>
+						<h4 class="eemts-adm-qtile-title">Translation &amp; EE Glossary</h4>
+						<p class="eemts-adm-qtile-sub">Configure Google AI Studio &amp; Azure AI Translator with automatic failover and the 96-term EEI glossary.</p>
 					</div>
 					<span class="eemts-adm-arrow-circle"><?php AdminMenu::the_icon( 'arrow-up-right', 'eemts-adm-icon-xs' ); ?></span>
 				</a>

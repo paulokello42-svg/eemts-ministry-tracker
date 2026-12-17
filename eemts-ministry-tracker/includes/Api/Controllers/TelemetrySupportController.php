@@ -27,6 +27,13 @@ class TelemetrySupportController {
 		return new \WP_REST_Response( [ 'translations' => $map ], 200 );
 	}
 
+	/**
+	 * Returns non-secret translation engine configuration and failover diagnostics for portal admins.
+	 */
+	public static function handle_translation_status( \WP_REST_Request $request ): \WP_REST_Response {
+		return new \WP_REST_Response( Translator::get_public_engine_status(), 200 );
+	}
+
 	public static function handle_health_check( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
 		$t0     = microtime( true );

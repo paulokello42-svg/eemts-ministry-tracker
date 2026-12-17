@@ -70,7 +70,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	const byImgId = (id: string): HTMLImageElement | null => document.getElementById(id) as HTMLImageElement | null;
 	const byButtonId = (id: string): HTMLButtonElement | null => document.getElementById(id) as HTMLButtonElement | null;
 	const cfg: Store.PortalConfigRef = window.EEMTS_CONFIG || {};
-	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.14.0');
+	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.14.1');
 	let deferredPwaPrompt: Store.BeforeInstallPromptEventLike | null = null;
 	if (!window.__eemtsBeforeInstallBound) {
 		window.__eemtsBeforeInstallBound = true;

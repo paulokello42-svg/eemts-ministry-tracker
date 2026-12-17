@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Installer {
 
 	private const DB_VERSION_OPTION = 'eemts_db_version';
-	private const DB_VERSION        = '6.14.0';
+	private const DB_VERSION        = '6.14.1';
 
 	public static function activate(): void {
 		self::migrate_integrity_6_9_6(); // idempotent; also lets "Verify & Repair Schema" finish a manual user merge
@@ -67,6 +67,8 @@ class Installer {
 				if ( '' === trim( $cur_g ) || substr_count( $cur_g, "\n" ) < 25 ) {
 					update_option( \EEMTS\I18n\Translator::OPTION_GLOSSARY, \EEMTS\I18n\Translator::get_default_glossary(), false );
 				}
+				\EEMTS\I18n\Translator::migrate_deprecated_gemini_model();
+				update_option( 'eemts_gemini_model_migrated_6141', '1', true );
 			}
 			update_option( self::DB_VERSION_OPTION, self::DB_VERSION );
 		} elseif ( function_exists( 'is_admin' ) && is_admin() && ! get_option( 'eemts_workshops_table_verified_692' ) ) {
@@ -109,6 +111,14 @@ class Installer {
 		// 6.14.0 one-time idempotent minimum story word count migration (30 -> 60).
 		if ( ! get_option( 'eemts_min_words_60_migrated_6140' ) ) {
 			self::migrate_min_words_60_6_14_0();
+		}
+
+		// 6.14.1 one-time idempotent deprecated Gemini model migration (gemini-2.5-flash -> gemini-3.5-flash-lite).
+		if ( ! get_option( 'eemts_gemini_model_migrated_6141' ) ) {
+			if ( class_exists( '\EEMTS\I18n\Translator' ) ) {
+				\EEMTS\I18n\Translator::migrate_deprecated_gemini_model();
+			}
+			update_option( 'eemts_gemini_model_migrated_6141', '1', true );
 		}
 	}
 

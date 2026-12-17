@@ -565,7 +565,15 @@ class AdminMenu {
 							Tabs\TemplatesTab::render( $current_user );
 							break;
 						case 'translation':
-							Tabs\TranslationTab::render( self::secret_placeholder( Crypto::get_secret_option( Translator::OPTION_API_KEY, 'EEMTS_TRANSLATE_API_KEY' ), 'AIza... (encrypted at rest)' ) );
+							$gemini_key_placeholder = self::secret_placeholder(
+								Crypto::get_secret_option( Translator::OPTION_API_KEY, 'EEMTS_TRANSLATE_API_KEY' ),
+								'AIza... (encrypted at rest)'
+							);
+							$azure_key_placeholder  = self::secret_placeholder(
+								Crypto::get_secret_option( Translator::OPTION_AZURE_KEY, 'EEMTS_TRANSLATE_AZURE_KEY' ),
+								'Enter Azure Translator key (encrypted at rest)'
+							);
+							Tabs\TranslationTab::render( $gemini_key_placeholder, $azure_key_placeholder );
 							break;
 						case 'backup':
 							Tabs\BackupTab::render( self::service_json_placeholder( Crypto::get_secret_option( DriveBackupWorker::OPTION_SERVICE_JSON, 'EEMTS_DRIVE_SERVICE_JSON' ) ) );
@@ -989,12 +997,49 @@ class AdminMenu {
 			wp_die( 'Unauthorized' );
 		}
 		$provider = sanitize_key( wp_unslash( $_POST['translate_provider'] ?? 'gemini' ) );
-		if ( ! in_array( $provider, [ 'gemini', 'google_v2', 'ollama' ], true ) ) {
+		if ( ! in_array( $provider, [ 'gemini', 'azure', 'google_v2', 'ollama' ], true ) ) {
 			$provider = 'gemini';
 		}
+		$secondary = sanitize_key( wp_unslash( $_POST['translate_secondary_provider'] ?? 'auto' ) );
+		if ( ! in_array( $secondary, [ 'auto', 'azure', 'gemini', 'google_v2', 'ollama', 'none' ], true ) ) {
+			$secondary = 'auto';
+		}
+		$failover_enabled   = ! empty( $_POST['translate_failover_enabled'] ) ? '1' : '0';
+		$gemini_model       = Translator::normalize_gemini_model( sanitize_text_field( wp_unslash( $_POST['gemini_model'] ?? Translator::DEFAULT_GEMINI_MODEL ) ) );
+		$azure_region       = trim( sanitize_text_field( wp_unslash( $_POST['azure_translator_region'] ?? '' ) ) );
+		$raw_azure_endpoint = trim( sanitize_text_field( wp_unslash( $_POST['azure_translator_endpoint'] ?? '' ) ) );
+		if ( '' === $raw_azure_endpoint ) {
+			$azure_endpoint = Translator::DEFAULT_AZURE_ENDPOINT;
+		} else {
+			$azure_endpoint = Translator::validate_azure_endpoint( $raw_azure_endpoint );
+			if ( '' === $azure_endpoint ) {
+				wp_safe_redirect(
+					add_query_arg(
+						[
+							'page' => 'eemts-dashboard',
+							'tab'  => 'translation',
+							'err'  => 'Invalid Azure AI Translator endpoint URL. Use a public HTTPS endpoint (or leave blank for the default global endpoint).',
+						],
+						admin_url( 'admin.php' )
+					)
+				);
+				exit;
+			}
+		}
+
 		update_option( Translator::OPTION_PROVIDER, $provider );
+		update_option( Translator::OPTION_SECONDARY_PROVIDER, $secondary );
+		update_option( Translator::OPTION_FAILOVER_ENABLED, $failover_enabled );
 		self::save_secret_field( Translator::OPTION_API_KEY, 'translate_api_key', true );
-		update_option( Translator::OPTION_GEMINI_MODEL, sanitize_text_field( wp_unslash( $_POST['gemini_model'] ?? Translator::DEFAULT_GEMINI_MODEL ) ) );
+		update_option( Translator::OPTION_GEMINI_MODEL, $gemini_model );
+		self::save_secret_field( Translator::OPTION_AZURE_KEY, 'azure_translator_key', true );
+		update_option( Translator::OPTION_AZURE_REGION, $azure_region );
+		update_option( Translator::OPTION_AZURE_ENDPOINT, $azure_endpoint );
+		if ( isset( $_POST['daily_budget'] ) ) {
+			$raw_budget   = trim( sanitize_text_field( wp_unslash( (string) $_POST['daily_budget'] ) ) );
+			$daily_budget = '' === $raw_budget ? Translator::DEFAULT_DAILY_BUDGET : max( 0, (int) $raw_budget );
+			update_option( Translator::OPTION_DAILY_BUDGET, $daily_budget );
+		}
 		update_option( Translator::OPTION_OLLAMA_URL, esc_url_raw( wp_unslash( $_POST['ollama_url'] ?? '' ) ) );
 		update_option( Translator::OPTION_OLLAMA_MODEL, sanitize_text_field( wp_unslash( $_POST['ollama_model'] ?? 'qwen3:14b' ) ) );
 		update_option( Translator::OPTION_GLOSSARY, sanitize_textarea_field( wp_unslash( $_POST['ee_glossary'] ?? Translator::get_default_glossary() ) ) );
@@ -1315,12 +1360,28 @@ class AdminMenu {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( 'Unauthorized' );
 		}
-		$res = Translator::test_connection( 'fr' );
-		if ( $res['ok'] ) {
-			$msg = sprintf( 'Success via %s (FR): "%s"', $res['provider'], $res['sample'] );
+		$locale = Translator::normalize_locale( sanitize_text_field( wp_unslash( (string) ( $_POST['test_locale'] ?? 'fr' ) ) ) );
+		$mode   = sanitize_key( wp_unslash( (string) ( $_POST['test_mode'] ?? 'auto' ) ) );
+		if ( ! in_array( $mode, [ 'auto', 'gemini', 'azure', 'failover' ], true ) ) {
+			$mode = 'auto';
+		}
+		$res = Translator::test_connection( $locale, $mode );
+		if ( ! empty( $res['ok'] ) ) {
+			$via = (string) ( $res['provider'] ?? 'unknown' );
+			if ( ! empty( $res['failover'] ) ) {
+				$via .= ' (failover from ' . (string) ( $res['primary'] ?? 'primary' ) . ')';
+			}
+			$msg = sprintf(
+				'Success via %s (%s, %dms): "%s"',
+				$via,
+				strtoupper( $locale ),
+				(int) ( $res['latency_ms'] ?? 0 ),
+				(string) ( $res['sample'] ?? '' )
+			);
 			wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=translation&trans_test=ok&trans_msg=' . rawurlencode( $msg ) ) );
 		} else {
-			wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=translation&trans_test=fail&trans_msg=' . rawurlencode( $res['error'] ) ) );
+			$err_msg = (string) ( $res['error'] ?? 'Translation test failed.' );
+			wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=translation&trans_test=fail&trans_msg=' . rawurlencode( $err_msg ) ) );
 		}
 		exit;
 	}
