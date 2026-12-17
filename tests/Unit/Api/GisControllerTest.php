@@ -16,42 +16,10 @@ final class GisControllerTest extends TestCase {
 		$this->stubOptions();
 	}
 
-	public function test_classify_saturation_assigns_expected_tiers_badges_and_progress(): void {
-		$unreached = GisController::classify_saturation( 0, 0, 0 );
-		$this->assertSame( 0, $unreached['tier'] );
-		$this->assertSame( 'Unreached', $unreached['label'] );
-
-		$seeded = GisController::classify_saturation( 1, 1, 10 ); // 50 + 15 + 5 = 70
-		$this->assertSame( 1, $seeded['tier'] );
-		$this->assertSame( 'Seeded', $seeded['label'] );
-
-		$growing = GisController::classify_saturation( 4, 4, 40 ); // 200 + 60 + 20 = 280
-		$this->assertSame( 2, $growing['tier'] );
-		$this->assertSame( 'Growing', $growing['label'] );
-
-		$thriving = GisController::classify_saturation( 12, 10, 200 ); // 600 + 150 + 100 = 850
-		$this->assertSame( 3, $thriving['tier'] );
-		$this->assertSame( 'Thriving', $thriving['label'] );
-		$this->assertGreaterThan( 0, $thriving['progressPct'] );
-
-		// Church-promoted Tier 3 (10 churches = 500 XP < 800 XP floor): progressPct must NEVER be negative.
-		$church_promoted = GisController::classify_saturation( 10, 0, 0 );
-		$this->assertSame( 3, $church_promoted['tier'] );
-		$this->assertGreaterThanOrEqual( 1, $church_promoted['progressPct'] );
-		$this->assertLessThan( 100, $church_promoted['progressPct'] );
-
-		$multiplying = GisController::classify_saturation( 30, 50, 600 ); // 1500 + 750 + 300 = 2550
-		$this->assertSame( 4, $multiplying['tier'] );
-		$this->assertSame( 'Multiplying', $multiplying['label'] );
-		$this->assertSame( 100, $multiplying['progressPct'] );
-	}
-
-	public function test_classify_zone_saturation_assigns_expected_zone_tiers(): void {
-		$this->assertSame( 0, GisController::classify_zone_saturation( 0, 0, 0 )['tier'] );
-		$this->assertSame( 1, GisController::classify_zone_saturation( 1, 0, 0 )['tier'] );
-		$this->assertSame( 2, GisController::classify_zone_saturation( 2, 1, 0 )['tier'] );
-		$this->assertSame( 3, GisController::classify_zone_saturation( 4, 4, 20 )['tier'] );
-		$this->assertSame( 4, GisController::classify_zone_saturation( 8, 12, 50 )['tier'] );
+	public function test_removed_saturation_tier_and_xp_methods_do_not_exist(): void {
+		$this->assertFalse( method_exists( GisController::class, 'classify_saturation' ) );
+		$this->assertFalse( method_exists( GisController::class, 'classify_zone_saturation' ) );
+		$this->assertFalse( method_exists( GisController::class, 'nation_achievements' ) );
 	}
 
 	public function test_parse_optional_coords_validates_blank_paired_and_range_bounds(): void {
@@ -124,10 +92,25 @@ final class GisControllerTest extends TestCase {
 		$data = $res->get_data();
 
 		$this->assertTrue( ! empty( $data['success'] ) );
+		$this->assertArrayNotHasKey( 'xpTotal', $data );
+		$this->assertArrayNotHasKey( 'tiers', $data );
 		$this->assertCount( 1, $data['nations'] );
-		$this->assertSame( 'Kenya', $data['nations'][0]['nation'] );
-		$this->assertSame( 2, $data['nations'][0]['tier'] );
-		$this->assertSame( 340, $data['xpTotal'] );
+		$nat = $data['nations'][0];
+		$this->assertSame( 'Kenya', $nat['nation'] );
+		$this->assertSame( 5, $nat['activeChurches'] );
+		$this->assertSame( 4, $nat['completedWorkshops'] );
+		$this->assertSame( 90, $nat['traineesEquipped'] );
+		$this->assertSame( 60, $nat['graduatedCount'] );
+		$this->assertArrayNotHasKey( 'tier', $nat );
+		$this->assertArrayNotHasKey( 'points', $nat );
+		$this->assertArrayNotHasKey( 'nextTierPoints', $nat );
+		$this->assertArrayNotHasKey( 'progressPct', $nat );
+		$this->assertArrayNotHasKey( 'badge', $nat );
+		$this->assertArrayNotHasKey( 'achievements', $nat );
+		$json = (string) json_encode( $data );
+		$this->assertStringNotContainsString( 'Great Commission Hub', $json );
+		$this->assertStringNotContainsString( 'First Fruits', $json );
+		$this->assertStringNotContainsString( 'Multiplying Hub', $json );
 		$this->assertCount( 1, $data['pins'] );
 		$this->assertSame( 'EE-KEN-101', $data['pins'][0]['ref'] );
 		$this->assertSame( 'nation', $data['scope']['level'] );
@@ -180,10 +163,20 @@ final class GisControllerTest extends TestCase {
 		$this->assertSame( 'East Africa', $data['nations'][0]['regionName'] );
 		$this->assertCount( 1, $data['zones'] );
 		$this->assertSame( 'Rift Valley', $data['zones'][0]['name'] );
-		$this->assertSame( 2, $data['zones'][0]['tier'] );
+		$this->assertSame( 3, $data['zones'][0]['activeChurches'] );
+		$this->assertSame( 2, $data['zones'][0]['completedWorkshops'] );
+		$this->assertSame( 45, $data['zones'][0]['traineesEquipped'] );
+		$this->assertSame( 30, $data['zones'][0]['graduatedCount'] );
+		$this->assertArrayNotHasKey( 'tier', $data['zones'][0] );
+		$this->assertArrayNotHasKey( 'points', $data['zones'][0] );
+		$this->assertArrayNotHasKey( 'badge', $data['zones'][0] );
 	}
 
-	public function test_handle_saturation_map_sorts_nations_by_impact_includes_zone_geocode_and_enforces_sec1(): void {
+	public function test_handle_saturation_map_sorts_nations_deterministically_supports_all_7_continents_including_eurasia_and_enforces_sec1(): void {
+		$continents = array_values( array_unique( array_column( \EEMTS\Geography\WorldNations::all(), 'continent' ) ) );
+		sort( $continents );
+		$this->assertSame( [ 'Africa', 'Asia', 'Eurasia', 'Europe', 'Latin America', 'North America', 'Oceania' ], $continents );
+
 		// 1. SEC-1 fail-closed: non-admin, non-global user with empty continentMap gets zero nations even if DB has active nations.
 		$unscopedEmail = 'unassigned-gis@example.org';
 		$unscopedToken = 'gis-tok-empty';
@@ -208,7 +201,7 @@ final class GisControllerTest extends TestCase {
 		$emptyRes = GisController::handle_saturation_map( new \WP_REST_Request( 'GET', '/eemts/v1/v2/gis/saturation' ) );
 		$this->assertSame( 200, $emptyRes->get_status() );
 		$this->assertSame( [], $emptyRes->get_data()['nations'] );
-		$this->assertSame( 0, $emptyRes->get_data()['xpTotal'] );
+		$this->assertArrayNotHasKey( 'xpTotal', $emptyRes->get_data() );
 
 		$withFilter = new \WP_REST_Request( 'GET', '/eemts/v1/v2/gis/saturation' );
 		$withFilter->set_param( 'nation', 'Kenya' );
@@ -216,7 +209,7 @@ final class GisControllerTest extends TestCase {
 		$this->assertSame( 200, $emptyFilteredRes->get_status() );
 		$this->assertSame( [], $emptyFilteredRes->get_data()['nations'] );
 
-		// 2. Sorting: points DESC, activeChurches DESC, nation ASC.
+		// 2. Deterministic sorting: activeChurches DESC, completedWorkshops DESC, traineesEquipped DESC, nation ASC; plus Eurasia continent resolution.
 		self::resetPluginStaticState();
 		$this->wpdb = new \EEMTS\Tests\Doubles\FakeWpdb();
 		$GLOBALS['wpdb'] = $this->wpdb;
@@ -244,12 +237,12 @@ final class GisControllerTest extends TestCase {
 			'get_results',
 			'/SELECT id, name FROM wp_eemts_nations/',
 			[
-				[ 'id' => 1, 'name' => 'Afghanistan' ], // 0 pts
-				[ 'id' => 2, 'name' => 'Zambia' ],      // 1 church = 50 pts
-				[ 'id' => 3, 'name' => 'Brazil' ],      // 1 church = 50 pts (ties Zambia -> Brazil first)
-				[ 'id' => 4, 'name' => 'Malawi' ],      // 1 church (50) + 3 ws (45) + 10 grad (5) = 100 pts, 1 church
-				[ 'id' => 5, 'name' => 'Uganda' ],      // 2 churches (100) = 100 pts, 2 churches (beats Malawi)
-				[ 'id' => 6, 'name' => 'Kenya' ],       // 4 churches (200) = 200 pts (highest)
+				[ 'id' => 1, 'name' => 'Afghanistan' ], // Eurasia: 0 churches, 0 ws, 0 trained
+				[ 'id' => 2, 'name' => 'Zambia' ],      // 1 church, 0 ws
+				[ 'id' => 3, 'name' => 'Brazil' ],      // 1 church, 0 ws (ties Zambia -> Brazil first alphabetically)
+				[ 'id' => 4, 'name' => 'Malawi' ],      // 1 church, 3 ws (beats Brazil & Zambia on workshops)
+				[ 'id' => 5, 'name' => 'Uganda' ],      // 2 churches
+				[ 'id' => 6, 'name' => 'Kenya' ],       // 4 churches (highest)
 			]
 		);
 		$this->wpdb->on( 'get_results', '/LEFT JOIN wp_eemts_regions/', [] );
@@ -285,6 +278,8 @@ final class GisControllerTest extends TestCase {
 		$this->assertSame( 200, $sortedRes->get_status() );
 		$orderedNames = array_column( $sortedRes->get_data()['nations'], 'nation' );
 		$this->assertSame( [ 'Kenya', 'Uganda', 'Malawi', 'Brazil', 'Zambia', 'Afghanistan' ], $orderedNames );
+		$afghanistan = $sortedRes->get_data()['nations'][5];
+		$this->assertSame( 'Eurasia', $afghanistan['continent'] );
 
 		// 3. Single-nation drill-down returns geoCode on zones.
 		$this->wpdb->on( 'get_var', '/FROM wp_eemts_nations WHERE LOWER\(name\)/', 6 );

@@ -50,6 +50,18 @@ export function StandaloneStoryForm({ request, onClose }: { request: StandaloneS
 	const programs = (legacyState.programs ?? []) as FormProgram[];
 	const nations = editableNations();
 	const isEdit = Boolean(request.editCode);
+	const existingImageCount = useMemo(() => {
+		const media = request.initial?.mediaFiles;
+		if (!Array.isArray(media)) return 0;
+		return media.filter((item) => {
+			if (!item || typeof item !== 'object') return false;
+			const entry = item as { mediaKind?: unknown; mime_type?: unknown };
+			if (entry.mediaKind === 'video') return false;
+			const mime = String(entry.mime_type || '').toLowerCase();
+			if (mime.startsWith('video/')) return false;
+			return true;
+		}).length;
+	}, [request.initial]);
 
 	const initialMeta = useMemo<StandaloneStoryMeta>(() => {
 		const init = request.initial ?? {};
@@ -169,7 +181,7 @@ export function StandaloneStoryForm({ request, onClose }: { request: StandaloneS
 	const submit = async (publishMode: 'draft' | 'published') => {
 		if (busy || asking.current) return;
 		setFormError('');
-		const { metaErrors: mErrs, storyErrors: sErrs } = validateStandaloneStory(meta, story, publishMode);
+		const { metaErrors: mErrs, storyErrors: sErrs } = validateStandaloneStory(meta, story, publishMode, existingImageCount);
 		const cfErrs = publishMode === 'published' ? validateCustomFields(activeCustomFields, customValues) : {};
 		setMetaErrors(mErrs);
 		setStoryErrors(sErrs);
@@ -397,8 +409,8 @@ export function StandaloneStoryForm({ request, onClose }: { request: StandaloneS
 						<StoryFields
 							recordType="standalone"
 							category={meta.storyCategory === 'youth_impact' ? 'kids' : category}
-							existingCount={isEdit ? 1 : 0}
-							photoOptional
+							existingCount={0}
+							existingImageCount={existingImageCount}
 							draft={story}
 							onChange={(next) => {
 								dirty.current = true;

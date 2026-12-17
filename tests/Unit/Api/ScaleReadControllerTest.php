@@ -79,7 +79,7 @@ final class ScaleReadControllerTest extends TestCase {
 			'graduated_participants'    => 220,
 			'stories_published'         => 11,
 		] );
-		$this->wpdb->on( 'get_results', '/GROUP BY year_month/', [] );
+		$this->wpdb->on( 'get_results', '/GROUP BY `?year_month`?/', [] );
 		$this->wpdb->on( 'get_results', '/GROUP BY program_id/', [] );
 
 		$first = ScaleReadController::handle_rollup_summary( new \WP_REST_Request( 'GET', '/eemts/v1/v2/rollups/summary' ) );

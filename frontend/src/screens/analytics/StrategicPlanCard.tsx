@@ -126,10 +126,10 @@ export function StrategicPlanCard() {
 								<Icon name="alertTriangle" className="eemts-icon-xs tw-shrink-0" />
 								<span>
 									<strong>Action Required (National Director):</strong> Please enter your {sp.year} planned training event targets for {missingPrograms.length} offered program(s):{' '}
-									<em>
+									<span className="tw-font-medium">
 										{missingPrograms.slice(0, 5).join(', ')}
 										{missingPrograms.length > 5 ? '…' : ''}
-									</em>
+									</span>
 									.
 								</span>
 							</span>

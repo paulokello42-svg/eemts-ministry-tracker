@@ -16,13 +16,12 @@ import { LoadErrorAlert } from '../components/LoadErrorAlert';
 import { fetchRollupSummary, type RollupSummaryResponse } from '../runtime/scaleClient';
 import { useLegacyState } from '../useLegacyState';
 import { Button, Segmented, SortableTh, sortRows, useSort, type SortDir } from '../ui';
-import { CHART_TEXTS, chartTheme, churchConfig, compareConfig, isDarkTheme, statusConfig, trajectoryConfig } from './analytics/charts';
+import { CHART_TEXTS, chartTheme, churchConfig, compareConfig, hideChartTooltip, isDarkTheme, statusConfig, trajectoryConfig } from './analytics/charts';
 import { loadChartJs } from './analytics/chartLoader';
 import { IdentityWallCard } from './analytics/IdentityWallCard';
 import { StrategicPlanCard } from './analytics/StrategicPlanCard';
 import { StoryCoachCard } from './analytics/StoryCoachCard';
 import { SaturationMapCard } from './analytics/SaturationMapCard';
-import { DataQualityScorecardCard } from './analytics/DataQualityScorecardCard';
 import { FONT_STACK } from '../ui/font';
 import {
 	LIFECYCLE_STATUSES,
@@ -219,7 +218,19 @@ function ChartCanvas({
 				if (chartRef.current === chart) chart.update('none');
 			});
 		}
+		const onHideTooltip = () => hideChartTooltip(canvas.ownerDocument);
+		canvas.addEventListener('mouseleave', onHideTooltip);
+		window.addEventListener('scroll', onHideTooltip, { capture: true, passive: true });
+		window.addEventListener('eemts:tab-shown', onHideTooltip);
+		window.addEventListener('resize', onHideTooltip, { passive: true });
+		window.addEventListener('blur', onHideTooltip);
 		return () => {
+			canvas.removeEventListener('mouseleave', onHideTooltip);
+			window.removeEventListener('scroll', onHideTooltip, true);
+			window.removeEventListener('eemts:tab-shown', onHideTooltip);
+			window.removeEventListener('resize', onHideTooltip);
+			window.removeEventListener('blur', onHideTooltip);
+			hideChartTooltip(canvas.ownerDocument);
 			chart.destroy();
 			chartRef.current = null;
 		};
@@ -808,7 +819,7 @@ export function AnalyticsScreen() {
 			{/* Annual Strategic Plan */}
 			<StrategicPlanCard />
 
-			{/* Gamified Interactive GIS Saturation Map (Option A Placement) */}
+			{/* Interactive GIS Ministry Map */}
 			<SaturationMapCard collapsed={mapCollapsed} onToggleCollapse={toggleMap} />
 
 			{/* Identity Wall | health gauge */}
@@ -1091,11 +1102,6 @@ export function AnalyticsScreen() {
 						</table>
 					</div>
 				</div>
-			</div>
-
-			{/* Data Quality & Completeness Scorecard */}
-			<div className="tw-mt-6">
-				<DataQualityScorecardCard />
 			</div>
 		</div>
 	);

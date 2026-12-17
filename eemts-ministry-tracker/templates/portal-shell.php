@@ -39,7 +39,10 @@ if ( ! headers_sent() ) {
 			(string) rest_url( 'eemts/v1' )
 		)
 	);
-	if ( is_ssl() || ( isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) && 'https' === strtolower( trim( (string) $_SERVER['HTTP_X_FORWARDED_PROTO'] ) ) ) ) {
+	$eemts_fwd_proto = isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] )
+		? strtolower( trim( sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_X_FORWARDED_PROTO'] ) ) ) )
+		: '';
+	if ( is_ssl() || 'https' === $eemts_fwd_proto ) {
 		header( 'Strict-Transport-Security: max-age=31536000; includeSubDomains' );
 	}
 }
@@ -219,8 +222,8 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 			version: <?php echo wp_json_encode( EEMTS_VERSION ); ?>,
 			restUrl: <?php echo wp_json_encode( $rest_url ); ?>,
 			nonce: <?php echo wp_json_encode( $wp_nonce ); ?>,
-			portalTitle: <?php echo wp_json_encode( $portal_title ); ?>,
-			orgName: <?php echo wp_json_encode( $org_name ); ?>,
+			portalTitle: <?php echo wp_json_encode( $portal_title, JSON_UNESCAPED_UNICODE ); ?>,
+			orgName: <?php echo wp_json_encode( $org_name, JSON_UNESCAPED_UNICODE ); ?>,
 			googleWorkspaceClientId: <?php echo wp_json_encode( trim( (string) get_option( 'eemts_google_workspace_client_id', '' ) ) ); ?>,
 			pwaSwUrl: <?php echo wp_json_encode( add_query_arg( 'eemts_pwa', 'sw', home_url( '/' ) ) ); ?>,
 			geoBaseUrl: <?php echo wp_json_encode( EEMTS_PLUGIN_URL . 'assets/geo/' ); ?>,

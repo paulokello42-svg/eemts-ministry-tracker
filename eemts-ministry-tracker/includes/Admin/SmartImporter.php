@@ -25,16 +25,6 @@ class SmartImporter {
 			}
 		}
 		$raw = (string) preg_replace( '/^\xEF\xBB\xBF/', '', $raw );
-		if ( function_exists( 'seems_utf8' ) && ! seems_utf8( $raw ) ) {
-			if ( function_exists( 'mb_convert_encoding' ) ) {
-				$raw = (string) mb_convert_encoding( $raw, 'UTF-8', 'Windows-1252' );
-			} elseif ( function_exists( 'iconv' ) ) {
-				$conv = @iconv( 'Windows-1252', 'UTF-8//IGNORE', $raw );
-				if ( is_string( $conv ) ) {
-					$raw = $conv;
-				}
-			}
-		}
 		$raw = trim( $raw );
 		if ( '' === $raw ) {
 			return [];
@@ -54,9 +44,23 @@ class SmartImporter {
 		while ( ( $parsed = fgetcsv( $fp, 0, $delim, '"', '\\' ) ) !== false ) {
 			$clean_row = array_map(
 				static function ( $v ): string {
-					$s = (string) $v;
+					$s          = (string) $v;
+					$valid_utf8 = ( 1 === preg_match( '//u', $s ) ) && ( ! function_exists( 'seems_utf8' ) || seems_utf8( $s ) );
+					if ( ! $valid_utf8 ) {
+						if ( function_exists( 'mb_convert_encoding' ) ) {
+							$s = (string) mb_convert_encoding( $s, 'UTF-8', 'Windows-1252' );
+						} elseif ( function_exists( 'iconv' ) ) {
+							$conv = @iconv( 'Windows-1252', 'UTF-8//IGNORE', $s );
+							if ( is_string( $conv ) ) {
+								$s = $conv;
+							}
+						}
+					}
 					if ( function_exists( 'wp_check_invalid_utf8' ) ) {
 						$s = wp_check_invalid_utf8( $s, true );
+					}
+					if ( class_exists( '\EEMTS\Database\Installer' ) ) {
+						$s = Installer::repair_mojibake_string( $s );
 					}
 					return trim( $s );
 				},
@@ -277,11 +281,22 @@ class SmartImporter {
 		if ( '' === $s ) {
 			return '';
 		}
-		if ( function_exists( 'seems_utf8' ) && ! seems_utf8( $s ) && function_exists( 'mb_convert_encoding' ) ) {
-			$s = (string) mb_convert_encoding( $s, 'UTF-8', 'Windows-1252' );
+		$valid_utf8 = ( 1 === preg_match( '//u', $s ) ) && ( ! function_exists( 'seems_utf8' ) || seems_utf8( $s ) );
+		if ( ! $valid_utf8 ) {
+			if ( function_exists( 'mb_convert_encoding' ) ) {
+				$s = (string) mb_convert_encoding( $s, 'UTF-8', 'Windows-1252' );
+			} elseif ( function_exists( 'iconv' ) ) {
+				$conv = @iconv( 'Windows-1252', 'UTF-8//IGNORE', $s );
+				if ( is_string( $conv ) ) {
+					$s = $conv;
+				}
+			}
 		}
 		if ( function_exists( 'wp_check_invalid_utf8' ) ) {
 			$s = wp_check_invalid_utf8( $s, true );
+		}
+		if ( class_exists( '\EEMTS\Database\Installer' ) ) {
+			$s = Installer::repair_mojibake_string( $s );
 		}
 		$s = (string) preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $s );
 		$s = (string) preg_replace( '/\s+/u', ' ', $s );
@@ -395,7 +410,7 @@ class SmartImporter {
 			'en-gb'           => 'English (UK)',
 			'anglais'         => 'English (US)',
 			'french'          => 'French',
-			'franÃ§ais'        => 'French',
+			'français'        => 'French',
 			'francais'        => 'French',
 			'fr'              => 'French',
 			'african french'  => 'African French',
@@ -406,11 +421,11 @@ class SmartImporter {
 			'kiswahili-congo' => 'Kiswahili-Congo',
 			'congo swahili'   => 'Kiswahili-Congo',
 			'portuguese'      => 'Portuguese',
-			'portuguÃªs'       => 'Portuguese',
+			'português'       => 'Portuguese',
 			'portugues'       => 'Portuguese',
 			'pt'              => 'Portuguese',
 			'spanish'         => 'Spanish',
-			'espaÃ±ol'         => 'Spanish',
+			'español'         => 'Spanish',
 			'espanol'         => 'Spanish',
 			'es'              => 'Spanish',
 			'arabic'          => 'Arabic',
@@ -427,9 +442,9 @@ class SmartImporter {
 			'luganda'         => 'Luganda',
 			'chichewa'        => 'Chichewa',
 			'afrikaans'       => 'Afrikaans',
-			'moorÃ©'           => 'Moore',
+			'mooré'           => 'Moore',
 			'moore'           => 'Moore',
-			'morÃ©'            => 'Moore',
+			'moré'            => 'Moore',
 			'bambara'         => 'Bambara',
 			'wolof'           => 'Wolof',
 			'lingala'         => 'Lingala',

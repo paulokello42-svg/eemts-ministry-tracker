@@ -136,7 +136,7 @@ class RollupEngine {
 		$wpdb->query(
 			$wpdb->prepare(
 				"INSERT INTO {$rollup_table}
-				 (year_month, nation_id, zone_id, program_id, ws_total, ws_completed, ws_cancelled, ws_churches, ws_participants, ws_tb_used, ws_ab_used,
+				 (`year_month`, nation_id, zone_id, program_id, ws_total, ws_completed, ws_cancelled, ws_churches, ws_participants, ws_tb_used, ws_ab_used,
 				  impl_total, impl_ongoing, impl_graduated, impl_halted, impl_enrolled, impl_graduated_pax, impl_materials_issued, impl_materials_used,
 				  stories_total, standalone_stories)
 				 VALUES (%s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d)
@@ -404,18 +404,18 @@ class RollupEngine {
 
 		$year = trim( (string) ( $filters['year'] ?? '' ) );
 		if ( preg_match( '/^\d{4}$/', $year ) ) {
-			$where[]  = 'year_month BETWEEN %s AND %s';
+			$where[]  = '`year_month` BETWEEN %s AND %s';
 			$params[] = $year . '-01';
 			$params[] = $year . '-12';
 		} else {
 			$from = trim( (string) ( $filters['fromMonth'] ?? '' ) );
 			$to   = trim( (string) ( $filters['toMonth'] ?? '' ) );
 			if ( preg_match( '/^\d{4}-\d{2}$/', $from ) ) {
-				$where[]  = 'year_month >= %s';
+				$where[]  = '`year_month` >= %s';
 				$params[] = $from;
 			}
 			if ( preg_match( '/^\d{4}-\d{2}$/', $to ) ) {
-				$where[]  = 'year_month <= %s';
+				$where[]  = '`year_month` <= %s';
 				$params[] = $to;
 			}
 		}
@@ -430,7 +430,7 @@ class RollupEngine {
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- dynamic IN list matches $params.
 		$rows = (array) $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT year_month, nation_id, program_id,
+				"SELECT `year_month`, nation_id, program_id,
 				        SUM(ws_total) AS ws_total, SUM(ws_completed) AS ws_completed, SUM(ws_cancelled) AS ws_cancelled,
 				        SUM(ws_churches) AS ws_churches, SUM(ws_participants) AS ws_participants,
 				        SUM(ws_tb_used) AS ws_tb_used, SUM(ws_ab_used) AS ws_ab_used,
@@ -439,8 +439,8 @@ class RollupEngine {
 				        SUM(stories_total) AS stories_total, SUM(standalone_stories) AS standalone_stories
 				 FROM {$p}eemts_rollup_monthly
 				 WHERE {$where_sql}
-				 GROUP BY year_month, nation_id, program_id
-				 ORDER BY year_month ASC",
+				 GROUP BY `year_month`, nation_id, program_id
+				 ORDER BY `year_month` ASC",
 				...$params
 			),
 			ARRAY_A

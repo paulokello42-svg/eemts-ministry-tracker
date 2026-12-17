@@ -55,20 +55,20 @@ export function StoryFields({
 	recordType,
 	category,
 	existingCount,
+	existingImageCount = 0,
 	draft,
 	onChange,
 	errors,
 	disabled,
-	photoOptional = false,
 }: {
 	recordType: 'workshop' | 'implementation' | 'standalone';
 	category: string;
 	existingCount: number;
+	existingImageCount?: number;
 	draft: StoryDraft;
 	onChange: (next: StoryDraft) => void;
 	errors: StoryErrors;
 	disabled?: boolean;
-	photoOptional?: boolean;
 }) {
 	const uid = useId();
 	const [showExample, setShowExample] = useState(false);
@@ -95,7 +95,7 @@ export function StoryFields({
 		});
 	}, [stories, arch, draft.caption, draft.quote, draft.beats]);
 
-	if (existingCount > 0) {
+	if (recordType !== 'standalone' && existingCount > 0) {
 		return (
 			<div className="eemts-ui-alert eemts-ui-alert-success tw-py-2 tw-px-4 eemts-ui-small tw-mb-0">
 				<Icon name="check" className="eemts-icon-xs tw-me-1" />
@@ -268,7 +268,11 @@ export function StoryFields({
 				<div className="tw-col-span-12 md:tw-col-span-6">
 					<label className="eemts-ui-label" htmlFor={`${uid}-photos`}>
 						Step 2: Photos / Pictures{' '}
-						{photoOptional ? <span className="eemts-badge-gray">Optional</span> : <span className="eemts-rx-danger-text">*</span>}
+						{existingImageCount > 0 ? (
+							<span className="eemts-badge-green-soft">{existingImageCount} saved</span>
+						) : (
+							<span className="eemts-rx-danger-text">*</span>
+						)}
 					</label>
 					<input
 						id={`${uid}-photos`}
@@ -280,6 +284,11 @@ export function StoryFields({
 						aria-describedby={errors.photos ? `${uid}-photos-err` : undefined}
 						onChange={(e) => set({ photos: Array.from(e.target.files ?? []) })}
 					/>
+					<div className="eemts-ui-small tw-text-eemts-muted-text tw-mt-1">
+						{existingImageCount > 0
+							? `${existingImageCount} photo(s) already on file. Upload more to add photos, or leave empty to keep existing.`
+							: 'At least 1 photo is required (auto-compressed for low-bandwidth connections).'}
+					</div>
 					<FieldError id={`${uid}-photos-err`} msg={errors.photos} />
 					<PhotoThumbs files={draft.photos} />
 				</div>

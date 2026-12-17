@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Icon } from '../components/Icon';
+import { focusFirstInvalid } from '../forms/common';
 import { countWords, weaveBeats, type ConsentChoice } from '../forms/story/model';
 import { tr } from '../i18n';
 import { apiFetch } from '../legacy';
@@ -12,7 +13,7 @@ import { CommentsPanel } from '../stories/CommentsPanel';
 import { StoryArticle } from '../stories/StoryArticle';
 import { coverReadiness, isDetached, type ReaderStory } from '../stories/model';
 import { useStoryComments } from '../stories/useStoryComments';
-import { Alert, Button, Label, Modal, controlClass } from '../ui';
+import { Alert, Button, FieldError, Label, Modal, controlClass } from '../ui';
 
 interface StoryMedia {
 	id?: number;
@@ -63,6 +64,9 @@ interface SelectedPhoto {
 	caption: string;
 	isCover: boolean;
 }
+
+type WizardErrors = Partial<Record<'caption' | 'photos' | 'videos' | 'consent' | 'consentNotes', string>>;
+type EditStoryErrors = Partial<Record<'caption' | 'consentNotes', string>>;
 
 const FALLBACK_ARCH: EemtsStoryArchetype = { key: 'general', title: 'Field Story', beats: [] };
 
@@ -139,6 +143,8 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 	const [videos, setVideos] = useState<File[]>([]);
 	const [consent, setConsent] = useState<ConsentChoice>('');
 	const [consentNotes, setConsentNotes] = useState('');
+	const [wizardErrors, setWizardErrors] = useState<WizardErrors>({});
+	const [editErrors, setEditErrors] = useState<Record<number, EditStoryErrors>>({});
 	const [saving, setSaving] = useState(false);
 	const [saveLabel, setSaveLabel] = useState('Save Story');
 
@@ -247,6 +253,8 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 		setFreeWrite(false);
 		setConsent('');
 		setConsentNotes('');
+		setWizardErrors({});
+		setEditErrors({});
 		revokePhotos(photosRef.current);
 		setPhotos([]);
 		setVideos([]);
@@ -279,7 +287,10 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 		setBeats(next);
 		if (!captionEditedManually) {
 			const woven = weaveBeats(activeArch, next);
-			if (woven) setCaptionInput(woven);
+			if (woven) {
+				setCaptionInput(woven);
+				setWizardErrors((prev) => (prev.caption ? { ...prev, caption: undefined } : prev));
+			}
 		}
 	};
 
@@ -293,6 +304,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 			isCover: idx === 0,
 		}));
 		setPhotos(mapped);
+		setWizardErrors((prev) => (prev.photos ? { ...prev, photos: undefined } : prev));
 	};
 
 	const handleSyncDrive = async () => {
@@ -369,23 +381,33 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 		if (targetStep === 2) {
 			const txt = captionInput.trim();
 			if (!txt || countWords(txt) < minWords) {
-				window.EEMTS_UI?.toast(`Please share at least ${minWords} words in your own authentic voice before moving on.`, 'warning');
+				setWizardErrors((prev) => ({
+					...prev,
+					caption: `Please share at least ${minWords} words in your own voice before moving on.`,
+				}));
+				if (step !== 2) setStep(2);
+				focusFirstInvalid();
 				return false;
 			}
+			setWizardErrors((prev) => (prev.caption ? { ...prev, caption: undefined } : prev));
 		}
 		if (targetStep === 3) {
+			const nextErrs: WizardErrors = {};
 			if (photos.length === 0) {
-				window.EEMTS_UI?.toast('Please select at least 1 photo for this story.', 'warning');
-				return false;
+				nextErrs.photos = 'Please upload at least 1 photo for this story.';
 			}
 			if (!consent) {
-				window.EEMTS_UI?.toast('Please select a Photo/Video & Name Permission option (Yes, No, or Conditional Context).', 'warning');
+				nextErrs.consent = 'Please select Yes, No, or Conditional for photo/video and name sharing.';
+			} else if (consent === 'context' && !consentNotes.trim()) {
+				nextErrs.consentNotes = 'Please enter the permission context before saving.';
+			}
+			if (nextErrs.photos || nextErrs.consent || nextErrs.consentNotes) {
+				setWizardErrors((prev) => ({ ...prev, ...nextErrs }));
+				if (step !== 3) setStep(3);
+				focusFirstInvalid();
 				return false;
 			}
-			if (consent === 'context' && !consentNotes.trim()) {
-				window.EEMTS_UI?.toast('Please enter the permission context / conditions before saving.', 'warning');
-				return false;
-			}
+			setWizardErrors((prev) => ({ ...prev, photos: undefined, consent: undefined, consentNotes: undefined }));
 		}
 		return true;
 	};
@@ -393,9 +415,11 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 	const handleSave = async () => {
 		if (!spec) return;
 		const bundles: Array<Record<string, unknown>> = [];
+		const nextEditErrs: Record<number, EditStoryErrors> = {};
+		let firstInvalidIdx: number | null = null;
 
-		// 1. Existing story updates
-		for (const st of loadedStories) {
+		// 1. Existing story updates (saved stories already on file do not force photo re-upload)
+		loadedStories.forEach((st, idx) => {
 			const ed = edits[st.story_id] ?? {
 				story_title: st.story_title || '',
 				direct_quote: st.direct_quote || '',
@@ -403,15 +427,16 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 				consent_status: st.consent_status || 'yes',
 				consent_notes: st.consent_notes || '',
 			};
-			if (ed.consent_status === 'context' && !ed.consent_notes.trim()) {
-				window.EEMTS_UI?.toast(
-					`Story ${String(st.story_number).padStart(2, '0')}: Please enter permission context notes when Conditional is selected.`,
-					'warning',
-				);
-				return;
-			}
+			const stErr: EditStoryErrors = {};
 			if (!ed.caption.trim()) {
-				window.EEMTS_UI?.toast(`Story ${String(st.story_number).padStart(2, '0')}: Story testimony cannot be empty.`, 'warning');
+				stErr.caption = 'Story testimony cannot be empty.';
+			}
+			if (ed.consent_status === 'context' && !ed.consent_notes.trim()) {
+				stErr.consentNotes = 'Please enter permission context notes when Conditional is selected.';
+			}
+			if (stErr.caption || stErr.consentNotes) {
+				nextEditErrs[st.story_id] = stErr;
+				if (firstInvalidIdx === null) firstInvalidIdx = idx;
 				return;
 			}
 			bundles.push({
@@ -427,6 +452,13 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 				safeguarding_confirmed: true,
 				files: [],
 			});
+		});
+
+		setEditErrors(nextEditErrs);
+		if (firstInvalidIdx !== null) {
+			setOpenEditorIdx(firstInvalidIdx);
+			focusFirstInvalid();
+			return;
 		}
 
 		// 2. New story from wizard
@@ -450,18 +482,26 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 				}
 				let totalBytes = compressedPhotos.reduce((s, f) => s + (Number(f.size) || 0), 0);
 				if (totalBytes > maxMb * 1024 * 1024) {
-					window.EEMTS_UI?.toast(`Selected photos exceed the ${maxMb} MB limit. Please upload fewer photos at once.`, 'danger');
+					setWizardErrors((prev) => ({
+						...prev,
+						photos: `Selected photos exceed the ${maxMb} MB limit. Please upload fewer photos at once.`,
+					}));
 					setSaving(false);
 					setSaveLabel('Save Story');
+					focusFirstInvalid();
 					return;
 				}
 				const encodedVideos: EemtsEncodedFile[] = [];
 				for (const vf of videos) {
 					totalBytes += vf.size || 0;
 					if (totalBytes > maxMb * 1024 * 1024) {
-						window.EEMTS_UI?.toast(`Total upload size exceeds ${maxMb} MB limit.`, 'danger');
+						setWizardErrors((prev) => ({
+							...prev,
+							videos: `Total upload size exceeds ${maxMb} MB limit.`,
+						}));
 						setSaving(false);
 						setSaveLabel('Save Story');
+						focusFirstInvalid();
 						return;
 					}
 					const enc = await window.EEMTS_UI?.compressImageFile?.(vf);
@@ -782,11 +822,19 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 															id={`${uid}-ec-${st.story_id}`}
 															className={controlClass('textarea', true)}
 															rows={3}
+															aria-invalid={Boolean(editErrors[st.story_id]?.caption)}
+															aria-describedby={editErrors[st.story_id]?.caption ? `${uid}-ec-err-${st.story_id}` : undefined}
 															value={ed.caption}
-															onChange={(e) =>
-																setEdits((prev) => ({ ...prev, [st.story_id]: { ...ed, caption: e.target.value } }))
-															}
+															onChange={(e) => {
+																setEdits((prev) => ({ ...prev, [st.story_id]: { ...ed, caption: e.target.value } }));
+																setEditErrors((prev) =>
+																	prev[st.story_id]?.caption
+																		? { ...prev, [st.story_id]: { ...prev[st.story_id], caption: undefined } }
+																		: prev,
+																);
+															}}
 														/>
+														<FieldError id={`${uid}-ec-err-${st.story_id}`}>{editErrors[st.story_id]?.caption}</FieldError>
 													</div>
 													<div className="tw-col-span-12 md:tw-col-span-5">
 														<Label htmlFor={`${uid}-ecs-${st.story_id}`}>Photo/Video &amp; Name Permission</Label>
@@ -794,9 +842,17 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 															id={`${uid}-ecs-${st.story_id}`}
 															className={controlClass('select', true)}
 															value={ed.consent_status}
-															onChange={(e) =>
-																setEdits((prev) => ({ ...prev, [st.story_id]: { ...ed, consent_status: e.target.value } }))
-															}
+															onChange={(e) => {
+																const val = e.target.value;
+																setEdits((prev) => ({ ...prev, [st.story_id]: { ...ed, consent_status: val } }));
+																if (val !== 'context') {
+																	setEditErrors((prev) =>
+																		prev[st.story_id]?.consentNotes
+																			? { ...prev, [st.story_id]: { ...prev[st.story_id], consentNotes: undefined } }
+																			: prev,
+																	);
+																}
+															}}
 														>
 															<option value="yes">Yes — Permission Granted</option>
 															<option value="no">No — Keep Private / Internal Only</option>
@@ -810,11 +866,19 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 															type="text"
 															className={controlClass('input', true)}
 															placeholder="Optional details or conditions for sharing..."
+															aria-invalid={Boolean(editErrors[st.story_id]?.consentNotes)}
+															aria-describedby={editErrors[st.story_id]?.consentNotes ? `${uid}-ecn-err-${st.story_id}` : undefined}
 															value={ed.consent_notes}
-															onChange={(e) =>
-																setEdits((prev) => ({ ...prev, [st.story_id]: { ...ed, consent_notes: e.target.value } }))
-															}
+															onChange={(e) => {
+																setEdits((prev) => ({ ...prev, [st.story_id]: { ...ed, consent_notes: e.target.value } }));
+																setEditErrors((prev) =>
+																	prev[st.story_id]?.consentNotes
+																		? { ...prev, [st.story_id]: { ...prev[st.story_id], consentNotes: undefined } }
+																		: prev,
+																);
+															}}
 														/>
+														<FieldError id={`${uid}-ecn-err-${st.story_id}`}>{editErrors[st.story_id]?.consentNotes}</FieldError>
 													</div>
 												</div>
 
@@ -1094,6 +1158,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 																			captionValRef.current = v;
 																			setCaptionEditedManually(true);
 																			setCaptionInput(v);
+																			setWizardErrors((prev) => (prev.caption ? { ...prev, caption: undefined } : prev));
 																		},
 																		dispatchEvent: () => true,
 																	},
@@ -1109,13 +1174,17 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 													id={`${uid}-caption`}
 													className={controlClass('textarea')}
 													rows={5}
-													placeholder={`Share what happened in your own authentic words (min. ${minWords} words)...`}
+													placeholder={`Share what happened in your own words (min. ${minWords} words)...`}
+													aria-invalid={Boolean(wizardErrors.caption)}
+													aria-describedby={wizardErrors.caption ? `${uid}-caption-err` : undefined}
 													value={captionInput}
 													onChange={(e) => {
 														setCaptionEditedManually(true);
 														setCaptionInput(e.target.value);
+														setWizardErrors((prev) => (prev.caption ? { ...prev, caption: undefined } : prev));
 													}}
 												/>
+												<FieldError id={`${uid}-caption-err`}>{wizardErrors.caption}</FieldError>
 											</div>
 										</div>
 									)}
@@ -1142,8 +1211,11 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 													className={controlClass('input', true)}
 													multiple
 													accept="image/jpeg,image/png,image/webp,image/gif"
+													aria-invalid={Boolean(wizardErrors.photos)}
+													aria-describedby={wizardErrors.photos ? `${uid}-photos-err` : undefined}
 													onChange={handlePhotoSelect}
 												/>
+												<FieldError id={`${uid}-photos-err`}>{wizardErrors.photos}</FieldError>
 												{photos.length > 0 && (
 													<div className="tw-flex tw-flex-col tw-gap-2 tw-mt-3">
 														{photos.map((p, idx) => (
@@ -1201,15 +1273,27 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 													className={controlClass('input', true)}
 													multiple
 													accept="video/mp4,video/quicktime,video/webm"
-													onChange={(e) => setVideos(Array.from(e.target.files || []))}
+													aria-invalid={Boolean(wizardErrors.videos)}
+													aria-describedby={wizardErrors.videos ? `${uid}-videos-err` : undefined}
+													onChange={(e) => {
+														setVideos(Array.from(e.target.files || []));
+														setWizardErrors((prev) => (prev.videos ? { ...prev, videos: undefined } : prev));
+													}}
 												/>
 												<div className="eemts-ui-small tw-text-eemts-muted-text tw-mt-1">
 													Keep clips short (30–60 sec) for smooth uploads on mobile data.
 												</div>
+												<FieldError id={`${uid}-videos-err`}>{wizardErrors.videos}</FieldError>
 											</div>
 
-											<div className="eemts-consent-box tw-p-4">
-												<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-mb-1 tw-flex tw-items-center tw-gap-1">
+											<div
+												className="eemts-consent-box tw-p-4"
+												role="radiogroup"
+												aria-labelledby={`${uid}-consent-h`}
+												aria-invalid={Boolean(wizardErrors.consent)}
+												aria-describedby={wizardErrors.consent ? `${uid}-consent-err` : undefined}
+											>
+												<div id={`${uid}-consent-h`} className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-mb-1 tw-flex tw-items-center tw-gap-1">
 													<Icon name="shieldCheck" className="eemts-icon-xs eemts-text-blue" />
 													<span>
 														Photo, Video &amp; Name Permission / Child Safeguarding <span className="tw-text-eemts-danger">*</span>
@@ -1236,7 +1320,15 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 																value={val}
 																className="eemts-ui-radio"
 																checked={consent === val}
-																onChange={() => setConsent(val)}
+																aria-invalid={Boolean(wizardErrors.consent)}
+																onChange={() => {
+																	setConsent(val);
+																	setWizardErrors((prev) => ({
+																		...prev,
+																		consent: undefined,
+																		consentNotes: val === 'context' ? prev.consentNotes : undefined,
+																	}));
+																}}
 															/>
 															<div>
 																<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{heading}</div>
@@ -1247,6 +1339,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 														</label>
 													))}
 												</div>
+												<FieldError id={`${uid}-consent-err`}>{wizardErrors.consent}</FieldError>
 												{consent === 'context' && (
 													<div className="tw-mt-3">
 														<Label htmlFor={`${uid}-cnotes`}>
@@ -1257,9 +1350,15 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 															className={controlClass('textarea', true)}
 															rows={2}
 															placeholder="Explain clearly what permission covers..."
+															aria-invalid={Boolean(wizardErrors.consentNotes)}
+															aria-describedby={wizardErrors.consentNotes ? `${uid}-cnotes-err` : undefined}
 															value={consentNotes}
-															onChange={(e) => setConsentNotes(e.target.value)}
+															onChange={(e) => {
+																setConsentNotes(e.target.value);
+																setWizardErrors((prev) => (prev.consentNotes ? { ...prev, consentNotes: undefined } : prev));
+															}}
 														/>
+														<FieldError id={`${uid}-cnotes-err`}>{wizardErrors.consentNotes}</FieldError>
 													</div>
 												)}
 											</div>

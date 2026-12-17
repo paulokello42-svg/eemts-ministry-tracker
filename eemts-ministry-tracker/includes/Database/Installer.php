@@ -79,6 +79,32 @@ class Installer {
 				update_option( 'eemts_workshops_table_verified_692', '1', true );
 			}
 		}
+
+		// 6.13.0 self-healing (runs even when DB_VERSION already reads 6.13.0): ensure eemts_rollup_monthly exists and is populated.
+		if ( ! get_option( 'eemts_rollup_table_verified_6130' ) ) {
+			global $wpdb;
+			if ( isset( $wpdb ) ) {
+				$rollup_table = $wpdb->prefix . 'eemts_rollup_monthly';
+				if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $rollup_table ) ) !== $rollup_table ) {
+					self::create_tables();
+				}
+				if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $rollup_table ) ) === $rollup_table ) {
+					if ( class_exists( '\EEMTS\Database\RollupEngine' ) ) {
+						try {
+							\EEMTS\Database\RollupEngine::reconcile_recent( 24, 500 );
+						} catch ( \Throwable $e ) {
+							// Non-fatal; daily maintenance cron also reconciles.
+						}
+					}
+					update_option( 'eemts_rollup_table_verified_6130', '1', true );
+				}
+			}
+		}
+
+		// 6.13.0 one-time idempotent DB mojibake repair (independent of DB_VERSION so sites already on 6.13.0 self-heal).
+		if ( ! get_option( 'eemts_mojibake_repaired_6130' ) ) {
+			self::migrate_mojibake_6_13_0();
+		}
 	}
 
 	/**
@@ -1328,7 +1354,7 @@ class Installer {
 
 		$sql[] = "CREATE TABLE {$p}eemts_rollup_monthly (
 			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-			year_month CHAR(7) NOT NULL,
+			`year_month` CHAR(7) NOT NULL,
 			nation_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
 			zone_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
 			program_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
@@ -1351,10 +1377,10 @@ class Installer {
 			standalone_stories INT UNSIGNED NOT NULL DEFAULT 0,
 			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 			PRIMARY KEY  (id),
-			UNIQUE KEY uniq_bucket (year_month, nation_id, zone_id, program_id),
-			KEY idx_ym_nat (year_month, nation_id),
-			KEY idx_nat_prog (nation_id, program_id, year_month),
-			KEY idx_ym_prog (year_month, program_id)
+			UNIQUE KEY uniq_bucket (`year_month`, nation_id, zone_id, program_id),
+			KEY idx_ym_nat (`year_month`, nation_id),
+			KEY idx_nat_prog (nation_id, program_id, `year_month`),
+			KEY idx_ym_prog (`year_month`, program_id)
 		) {$charset};";
 
 		$sql[] = "CREATE TABLE {$p}eemts_push_subscriptions (
@@ -1781,5 +1807,282 @@ class Installer {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Unicode codepoints in Windows-1252 0x80..0x9F that differ from ISO-8859-1.
+	 *
+	 * @var array<int, int>
+	 */
+	private const CP1252_UNICODE_TO_BYTE = [
+		0x20AC => 0x80,
+		0x201A => 0x82,
+		0x0192 => 0x83,
+		0x201E => 0x84,
+		0x2026 => 0x85,
+		0x2020 => 0x86,
+		0x2021 => 0x87,
+		0x02C6 => 0x88,
+		0x2030 => 0x89,
+		0x0160 => 0x8A,
+		0x2039 => 0x8B,
+		0x0152 => 0x8C,
+		0x017D => 0x8E,
+		0x2018 => 0x91,
+		0x2019 => 0x92,
+		0x201C => 0x93,
+		0x201D => 0x94,
+		0x2022 => 0x95,
+		0x2013 => 0x96,
+		0x2014 => 0x97,
+		0x02DC => 0x98,
+		0x2122 => 0x99,
+		0x0161 => 0x9A,
+		0x203A => 0x9B,
+		0x0153 => 0x9C,
+		0x017E => 0x9E,
+		0x0178 => 0x9F,
+	];
+
+	private static function utf8_char_codepoint( string $ch ): int {
+		$len = strlen( $ch );
+		if ( 1 === $len ) {
+			return ord( $ch[0] );
+		}
+		if ( 2 === $len ) {
+			return ( ( ord( $ch[0] ) & 0x1F ) << 6 ) | ( ord( $ch[1] ) & 0x3F );
+		}
+		if ( 3 === $len ) {
+			return ( ( ord( $ch[0] ) & 0x0F ) << 12 ) | ( ( ord( $ch[1] ) & 0x3F ) << 6 ) | ( ord( $ch[2] ) & 0x3F );
+		}
+		if ( 4 === $len ) {
+			return ( ( ord( $ch[0] ) & 0x07 ) << 18 ) | ( ( ord( $ch[1] ) & 0x3F ) << 12 ) | ( ( ord( $ch[2] ) & 0x3F ) << 6 ) | ( ord( $ch[3] ) & 0x3F );
+		}
+		return -1;
+	}
+
+	private static function decode_mojibake_pass( string $str ): ?string {
+		if ( '' === $str || false === preg_match_all( '/./us', $str, $matches ) || empty( $matches[0] ) ) {
+			return null;
+		}
+		$bytes = '';
+		foreach ( $matches[0] as $ch ) {
+			$cp = self::utf8_char_codepoint( $ch );
+			if ( $cp >= 0 && $cp <= 0xFF ) {
+				$bytes .= chr( $cp );
+			} elseif ( isset( self::CP1252_UNICODE_TO_BYTE[ $cp ] ) ) {
+				$bytes .= chr( self::CP1252_UNICODE_TO_BYTE[ $cp ] );
+			} else {
+				return null;
+			}
+		}
+		if ( $bytes === $str || 1 !== preg_match( '//u', $bytes ) ) {
+			return null;
+		}
+		if ( function_exists( 'mb_check_encoding' ) && ! mb_check_encoding( $bytes, 'UTF-8' ) ) {
+			return null;
+		}
+		return $bytes;
+	}
+
+	private static function repair_mojibake_segment( string $seg ): string {
+		if ( '' === $seg || ! preg_match( '/[^\x00-\x7f]/', $seg ) ) {
+			return $seg;
+		}
+		$cur = $seg;
+		for ( $pass = 0; $pass < 3; $pass++ ) {
+			$next = self::decode_mojibake_pass( $cur );
+			if ( null === $next || $next === $cur ) {
+				break;
+			}
+			$cur = $next;
+		}
+		if ( $cur === $seg ) {
+			return $seg;
+		}
+		// Reject if final output introduces control characters (outside \t \r \n) or U+FFFD replacement chars.
+		if ( preg_match( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]|\xC2[\x80-\x9F]|\xEF\xBF\xBD/', $cur ) ) {
+			return $seg;
+		}
+		return $cur;
+	}
+
+	/**
+	 * Pure, idempotent repair for double/triple-encoded UTF-8 mojibake (e.g. UTF-8 read as Latin-1/Windows-1252).
+	 * Preserves valid UTF-8 characters (accented letters, CJK, Arabic, emojis, punctuation) without data loss.
+	 */
+	public static function repair_mojibake_string( string $s ): string {
+		if ( '' === $s || ! preg_match( '/[^\x00-\x7f]/', $s ) || 1 !== preg_match( '//u', $s ) ) {
+			return $s;
+		}
+		$whole = self::repair_mojibake_segment( $s );
+		if ( $whole !== $s ) {
+			return $whole;
+		}
+		// Mixed valid UTF-8 + mojibake in the same string: repair non-ASCII runs individually.
+		$repaired = preg_replace_callback(
+			'/[^\x00-\x7f]+/u',
+			static function ( array $m ): string {
+				$seg = self::repair_mojibake_segment( $m[0] );
+				if ( $seg !== $m[0] ) {
+					return $seg;
+				}
+				if ( preg_match( '/\xC3[\x82\x83\xA2]/', $m[0] ) ) {
+					return (string) preg_replace_callback(
+						'/[\x{00C3}\x{00C2}\x{00E2}][\x{0080}-\x{00FF}\x{20AC}\x{201A}\x{0192}\x{201E}\x{2026}\x{2020}\x{2021}\x{02C6}\x{2030}\x{0160}\x{2039}\x{0152}\x{017D}\x{2018}-\x{201D}\x{2022}\x{2013}\x{2014}\x{02DC}\x{2122}\x{0161}\x{203A}\x{0153}\x{017E}\x{0178}]{1,7}/u',
+						static fn ( array $inner ): string => self::repair_mojibake_segment( $inner[0] ),
+						$m[0]
+					);
+				}
+				return $m[0];
+			},
+			$s
+		);
+		return is_string( $repaired ) ? $repaired : $s;
+	}
+
+	private static function repair_mojibake_recursive( $val, bool &$changed ) {
+		if ( is_string( $val ) ) {
+			$fixed = self::repair_mojibake_string( $val );
+			if ( $fixed !== $val ) {
+				$changed = true;
+			}
+			return $fixed;
+		}
+		if ( is_array( $val ) ) {
+			$out = [];
+			foreach ( $val as $k => $v ) {
+				$nk         = is_string( $k ) ? self::repair_mojibake_string( $k ) : $k;
+				if ( $nk !== $k ) {
+					$changed = true;
+				}
+				$out[ $nk ] = self::repair_mojibake_recursive( $v, $changed );
+			}
+			return $out;
+		}
+		return $val;
+	}
+
+	private static function repair_mojibake_field( string $raw, bool $maybe_json = false ): string {
+		if ( '' === $raw ) {
+			return '';
+		}
+		if ( $maybe_json && ( '{' === $raw[0] || '[' === $raw[0] ) ) {
+			$decoded = json_decode( $raw, true );
+			if ( is_array( $decoded ) ) {
+				$changed = false;
+				$fixed   = self::repair_mojibake_recursive( $decoded, $changed );
+				if ( $changed ) {
+					$encoded = wp_json_encode( $fixed, JSON_UNESCAPED_UNICODE );
+					if ( is_string( $encoded ) && '' !== $encoded ) {
+						return $encoded;
+					}
+				}
+				return $raw;
+			}
+		}
+		return self::repair_mojibake_string( $raw );
+	}
+
+	/**
+	 * One-time idempotent 6.13.0 migration repairing double-encoded UTF-8 mojibake across options and tables.
+	 */
+	public static function migrate_mojibake_6_13_0(): void {
+		if ( get_option( 'eemts_mojibake_repaired_6130' ) ) {
+			return;
+		}
+
+		foreach ( [ 'eemts_brand_portal_title', 'eemts_brand_org_name' ] as $opt_key ) {
+			$raw_opt = get_option( $opt_key, '' );
+			if ( is_string( $raw_opt ) && '' !== $raw_opt ) {
+				$fixed_opt = self::repair_mojibake_string( $raw_opt );
+				if ( $fixed_opt !== $raw_opt ) {
+					update_option( $opt_key, $fixed_opt );
+				}
+			}
+		}
+
+		global $wpdb;
+		if ( isset( $wpdb ) ) {
+			$p           = $wpdb->prefix;
+			$table_specs = [
+				"{$p}eemts_audit_logs"        => [ 'cols' => [ 'details' ], 'json' => [], 'desc' => true, 'max_rows' => 5000 ],
+				"{$p}eemts_translation_cache" => [ 'cols' => [ 'translated_text' ], 'json' => [], 'desc' => true, 'max_rows' => 10000 ],
+				"{$p}eemts_nations"           => [ 'cols' => [ 'name', 'nd_name', 'coord_name' ], 'json' => [], 'desc' => false, 'max_rows' => 1000 ],
+				"{$p}eemts_programs"          => [ 'cols' => [ 'name', 'description' ], 'json' => [], 'desc' => false, 'max_rows' => 500 ],
+				"{$p}eemts_workshops"         => [ 'cols' => [ 'host', 'location', 'language', 'cancel_reason', 'custom_data_json' ], 'json' => [ 'custom_data_json' ], 'desc' => false, 'max_rows' => 25000 ],
+				"{$p}eemts_implementations"   => [ 'cols' => [ 'church', 'location', 'coord_name', 'language', 'reason_text', 'custom_data_json' ], 'json' => [ 'custom_data_json' ], 'desc' => false, 'max_rows' => 25000 ],
+				"{$p}eemts_stories"           => [ 'cols' => [ 'location_label', 'story_title', 'direct_quote', 'structured_beats_json', 'caption_text', 'consent_notes', 'custom_data_json' ], 'json' => [ 'structured_beats_json', 'custom_data_json' ], 'desc' => false, 'max_rows' => 25000 ],
+				"{$p}eemts_churches"          => [ 'cols' => [ 'name', 'denomination', 'city_town', 'pastor_name', 'coord_name', 'custom_data_json' ], 'json' => [ 'custom_data_json' ], 'desc' => false, 'max_rows' => 25000 ],
+			];
+
+			foreach ( $table_specs as $table => $spec ) {
+				if ( ! self::table_exists( $table ) ) {
+					continue;
+				}
+				$cols       = $spec['cols'];
+				$json_cols  = array_flip( $spec['json'] );
+				$select_sql = 'id, ' . implode( ', ', $cols );
+				$batch_size = 500;
+				$scanned    = 0;
+				$cursor_id  = $spec['desc'] ? PHP_INT_MAX : 0;
+
+				while ( $scanned < $spec['max_rows'] ) {
+					// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal table and column whitelist.
+					if ( $spec['desc'] ) {
+						$rows = (array) $wpdb->get_results(
+							$wpdb->prepare(
+								"SELECT {$select_sql} FROM {$table} WHERE id < %d ORDER BY id DESC LIMIT %d",
+								$cursor_id,
+								$batch_size
+							),
+							ARRAY_A
+						);
+					} else {
+						$rows = (array) $wpdb->get_results(
+							$wpdb->prepare(
+								"SELECT {$select_sql} FROM {$table} WHERE id > %d ORDER BY id ASC LIMIT %d",
+								$cursor_id,
+								$batch_size
+							),
+							ARRAY_A
+						);
+					}
+					// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					if ( empty( $rows ) ) {
+						break;
+					}
+					foreach ( $rows as $row ) {
+						$row_id = (int) ( $row['id'] ?? 0 );
+						if ( $row_id <= 0 ) {
+							continue;
+						}
+						$cursor_id = $row_id;
+						$scanned++;
+						$updates = [];
+						$formats = [];
+						foreach ( $cols as $col ) {
+							if ( ! isset( $row[ $col ] ) || ! is_string( $row[ $col ] ) || '' === $row[ $col ] ) {
+								continue;
+							}
+							$orig  = $row[ $col ];
+							$fixed = self::repair_mojibake_field( $orig, isset( $json_cols[ $col ] ) );
+							if ( $fixed !== $orig ) {
+								$updates[ $col ] = $fixed;
+								$formats[]       = '%s';
+							}
+						}
+						if ( ! empty( $updates ) ) {
+							$wpdb->update( $table, $updates, [ 'id' => $row_id ], $formats, [ '%d' ] );
+						}
+					}
+					if ( count( $rows ) < $batch_size ) {
+						break;
+					}
+				}
+			}
+		}
+
+		update_option( 'eemts_mojibake_repaired_6130', '1', true );
 	}
 }

@@ -46,10 +46,163 @@ const CHART_EVENTS = ['mousemove', 'mouseout', 'click', 'touchstart', 'touchmove
 
 const legendFont = { family: FONT_STACK, size: 12 };
 
-/** Draws the total in the middle of the lifecycle doughnut (analytics.js centerTextPlugin). */
+export const CHART_TOOLTIP_ID = 'eemts-chart-tooltip';
+
+export interface ChartTooltipContext {
+	chart: {
+		canvas?: HTMLCanvasElement | null;
+		options?: { plugins?: { tooltip?: { eemtsEmpty?: boolean } } };
+		config?: { options?: { plugins?: { tooltip?: { eemtsEmpty?: boolean } } } };
+	};
+	tooltip: {
+		opacity?: number;
+		title?: string[];
+		body?: Array<{ before?: string[]; lines?: string[]; after?: string[] }>;
+		footer?: string[];
+		labelColors?: Array<{ backgroundColor?: string; borderColor?: string }>;
+		caretX?: number;
+		caretY?: number;
+	};
+}
+
+/** Hides the singleton external Chart.js HTML tooltip if present. */
+export function hideChartTooltip(doc: Document = document): void {
+	const el = doc.getElementById(CHART_TOOLTIP_ID);
+	if (!el) return;
+	el.style.opacity = '0';
+	el.style.visibility = 'hidden';
+	el.setAttribute('aria-hidden', 'true');
+}
+
+function ensureTooltipElement(doc: Document): HTMLDivElement {
+	const existing = doc.getElementById(CHART_TOOLTIP_ID);
+	if (existing instanceof HTMLDivElement) return existing;
+	const el = doc.createElement('div');
+	el.id = CHART_TOOLTIP_ID;
+	el.className = 'eemts-chart-tooltip';
+	el.setAttribute('role', 'tooltip');
+	el.setAttribute('aria-hidden', 'true');
+	el.style.position = 'fixed';
+	el.style.pointerEvents = 'none';
+	el.style.zIndex = '1080';
+	el.style.opacity = '0';
+	el.style.visibility = 'hidden';
+	doc.body.appendChild(el);
+	return el;
+}
+
+/**
+ * External HTML tooltip handler for Portal Chart.js instances.
+ * Renders on document.body above canvas boundaries, sibling cards, and chart center text.
+ */
+export function externalTooltipHandler(context: ChartTooltipContext): void {
+	const { chart, tooltip: tip } = context;
+	const canvas = chart?.canvas;
+	const doc = canvas?.ownerDocument ?? (typeof document !== 'undefined' ? document : null);
+	if (!doc || !doc.body) return;
+
+	const isEmpty = Boolean(
+		chart?.options?.plugins?.tooltip?.eemtsEmpty ??
+			chart?.config?.options?.plugins?.tooltip?.eemtsEmpty,
+	);
+	if (isEmpty || !tip || tip.opacity === 0 || !canvas || !canvas.isConnected) {
+		hideChartTooltip(doc);
+		return;
+	}
+
+	const el = ensureTooltipElement(doc);
+	el.replaceChildren();
+
+	const titleLines = Array.isArray(tip.title) ? tip.title.filter(Boolean) : [];
+	if (titleLines.length > 0) {
+		const titleBox = doc.createElement('div');
+		titleBox.className = 'eemts-chart-tooltip-title';
+		for (const line of titleLines) {
+			const row = doc.createElement('div');
+			row.textContent = String(line);
+			titleBox.appendChild(row);
+		}
+		el.appendChild(titleBox);
+	}
+
+	const bodyItems = Array.isArray(tip.body) ? tip.body : [];
+	const labelColors = Array.isArray(tip.labelColors) ? tip.labelColors : [];
+	if (bodyItems.length > 0) {
+		const bodyBox = doc.createElement('div');
+		bodyBox.className = 'eemts-chart-tooltip-body';
+		bodyItems.forEach((item, idx) => {
+			const text = [...(item.before ?? []), ...(item.lines ?? []), ...(item.after ?? [])].join(' ').trim();
+			if (!text) return;
+			const row = doc.createElement('div');
+			row.className = 'eemts-chart-tooltip-row';
+			const colors = labelColors[idx];
+			if (colors && (colors.backgroundColor || colors.borderColor)) {
+				const swatch = doc.createElement('span');
+				swatch.className = 'eemts-chart-tooltip-swatch';
+				swatch.setAttribute('aria-hidden', 'true');
+				if (colors.backgroundColor) swatch.style.backgroundColor = String(colors.backgroundColor);
+				if (colors.borderColor) swatch.style.borderColor = String(colors.borderColor);
+				row.appendChild(swatch);
+			}
+			const labelSpan = doc.createElement('span');
+			labelSpan.className = 'eemts-chart-tooltip-text';
+			labelSpan.textContent = text;
+			row.appendChild(labelSpan);
+			bodyBox.appendChild(row);
+		});
+		if (bodyBox.childNodes.length > 0) el.appendChild(bodyBox);
+	}
+
+	const footerLines = Array.isArray(tip.footer) ? tip.footer.filter(Boolean) : [];
+	if (footerLines.length > 0) {
+		const footerBox = doc.createElement('div');
+		footerBox.className = 'eemts-chart-tooltip-footer';
+		for (const line of footerLines) {
+			const row = doc.createElement('div');
+			row.textContent = String(line);
+			footerBox.appendChild(row);
+		}
+		el.appendChild(footerBox);
+	}
+
+	el.style.position = 'fixed';
+	el.style.pointerEvents = 'none';
+	el.style.zIndex = '1080';
+	el.style.visibility = 'visible';
+	el.style.opacity = '1';
+	el.removeAttribute('aria-hidden');
+
+	const rect = canvas.getBoundingClientRect();
+	const margin = 8;
+	const offset = 12;
+	const caretX = Number(tip.caretX ?? 0);
+	const caretY = Number(tip.caretY ?? 0);
+	const tipRect = el.getBoundingClientRect();
+	const tipW = tipRect.width || el.offsetWidth || 160;
+	const tipH = tipRect.height || el.offsetHeight || 48;
+	const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+	const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
+
+	let left = rect.left + caretX + offset;
+	if (left + tipW + margin > vw) {
+		left = rect.left + caretX - tipW - offset;
+	}
+	left = Math.max(margin, Math.min(Math.max(margin, vw - tipW - margin), left));
+
+	let top = rect.top + caretY - 12;
+	if (top + tipH + margin > vh) {
+		top = vh - tipH - margin;
+	}
+	top = Math.max(margin, top);
+
+	el.style.left = `${Math.round(left)}px`;
+	el.style.top = `${Math.round(top)}px`;
+}
+
+/** Draws the total in the middle of the lifecycle doughnut (beforeDatasetsDraw so tooltips stay above). */
 export const centerTextPlugin = {
 	id: 'eemtsCenterText',
-	afterDraw(chart: {
+	beforeDatasetsDraw(chart: {
 		config: { options?: { plugins?: { eemtsCenterText?: { text?: string; sub?: string; color?: string; subColor?: string } } } };
 		ctx: CanvasRenderingContext2D;
 		chartArea?: { left: number; right: number; top: number; bottom: number };
@@ -75,7 +228,9 @@ export const centerTextPlugin = {
 	},
 };
 
-const tooltip = (t: ChartTheme, callbacks?: Record<string, unknown>): Config => ({
+const tooltip = (t: ChartTheme, callbacks?: Record<string, unknown>, extra?: Record<string, unknown>): Config => ({
+	enabled: false,
+	external: externalTooltipHandler,
 	backgroundColor: t.tipBg,
 	titleColor: t.tipTxt,
 	bodyColor: t.tipTxt,
@@ -86,6 +241,7 @@ const tooltip = (t: ChartTheme, callbacks?: Record<string, unknown>): Config => 
 	cornerRadius: 12,
 	displayColors: true,
 	...(callbacks ? { callbacks } : {}),
+	...(extra ?? {}),
 });
 
 /**
@@ -201,16 +357,17 @@ export function statusConfig(m: AnalyticsModel, statusLabels: string[], t: Chart
 					position: 'bottom',
 					labels: { usePointStyle: true, boxWidth: 8, padding: 10, font: legendFont },
 				},
-				tooltip: {
-					...tooltip(t, {
+				tooltip: tooltip(
+					t,
+					{
 						label: (ctx: TooltipItem) => {
 							const count = Number(typeof ctx.parsed === 'number' ? ctx.parsed : 0);
 							const pct = total > 0 ? Math.round((count / total) * 100) : 0;
 							return `${ctx.label || ''}: ${count.toLocaleString()} ${tr(count === 1 ? 'class' : 'classes')} (${pct}%)`;
 						},
-					}),
-					enabled: total > 0,
-				},
+					},
+					{ eemtsEmpty: total === 0 },
+				),
 				// Light text on the dark card (analytics.js drew dark text in both themes).
 				eemtsCenterText: { text: total.toLocaleString(), sub: tr('Classes'), color: t.tipTxt, subColor: t.tick },
 			},

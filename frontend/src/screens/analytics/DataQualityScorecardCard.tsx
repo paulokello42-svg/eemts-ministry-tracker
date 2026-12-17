@@ -63,7 +63,7 @@ export interface DqScorecardPayload {
 export function DataQualityScorecardCard() {
 	const activeNation = useLegacyState((s) => s.activeNation);
 	const ctx = useLegacyState((s) => s.context);
-	const canResolve = Boolean(ctx?.isAdmin || ctx?.canEnterRecords || ctx?.isContinentalCommsOrAdmin);
+	const canResolve = Boolean(ctx?.isAdmin);
 
 	const [data, setData] = useState<DqScorecardPayload | null>(null);
 	const [loading, setLoading] = useState(true);

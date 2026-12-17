@@ -112,4 +112,63 @@ describe('DataQualityScorecardCard (Wave D Items #2 & #6)', () => {
 		expect(screen.getByText(/Grace Chapel Nairobi/i)).toBeTruthy();
 		expect(screen.getByText('94.2%')).toBeTruthy();
 	});
+
+	it('restricts Resolve, Dismiss, and Re-scan actions strictly to admins (isAdmin: true)', async () => {
+		const apiFetchMock = vi.fn(async () => ({
+			success: true,
+			scorecard: {
+				overall: {
+					overallScore: 88,
+					grade: 'B',
+					recordCount: 14,
+					openAnomalies: 1,
+					pillars: {
+						storyCompleteness: 85,
+						fieldCompleteness: 92,
+						reportingTimeliness: 84,
+						dataIntegrity: 91,
+					},
+				},
+				byNation: [],
+			},
+			anomalies: [
+				{
+					id: 15,
+					nationId: 12,
+					entityType: 'implementation',
+					entityRef: 'IM-KEN-04',
+					ruleCode: 'GRAD_EXCEEDS_ENROLLED',
+					severity: 'high',
+					title: 'Implementation IM-KEN-04 graduates (30) exceed enrolled (20)',
+					status: 'open',
+				},
+			],
+			duplicates: [],
+		}));
+
+		const legacy = makeLegacy({
+			context: { isAdmin: false, canEnterRecords: true, canManageUsers: true },
+		});
+		legacy.bridge.apiFetch = apiFetchMock as unknown as typeof legacy.bridge.apiFetch;
+		window.EEMTS_Legacy = legacy.bridge;
+		window.EEMTS_UI = makeUi();
+
+		render(<DataQualityScorecardCard />);
+
+		await waitFor(() => {
+			expect(screen.getByText('Grade B · 88/100')).toBeTruthy();
+		});
+
+		const refreshBtn = screen.getByRole('button', { name: 'Refresh' });
+		expect(screen.queryByRole('button', { name: 'Re-scan' })).toBeNull();
+		fireEvent.click(refreshBtn);
+		await waitFor(() => {
+			expect(apiFetchMock).toHaveBeenLastCalledWith('/quality/scorecard?rescan=0', undefined);
+		});
+
+		fireEvent.click(screen.getByRole('tab', { name: /Anomalies \(1\)/i }));
+		expect(screen.getByText('IM-KEN-04')).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'Resolve' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+	});
 });

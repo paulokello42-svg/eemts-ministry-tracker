@@ -48,8 +48,12 @@ import {
 import { ScopePicker } from './admin/ScopePicker';
 import { CustomFieldsCard } from './admin/CustomFieldsCard';
 import { BackgroundJobsPanel } from './admin/BackgroundJobsPanel';
+import { DataQualityScorecardCard } from './analytics/DataQualityScorecardCard';
 
 type Load<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: T };
+type AdminUsersResponse = { users?: AdminUser[] };
+type AdminRolesResponse = { roles?: AdminRole[] };
+type AdminAuditResponse = { logs?: AuditLog[] };
 
 const GOOGLE_CLIENT_ID_RE = /^[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/;
 
@@ -858,19 +862,22 @@ export function AdminScreen() {
 	const loadConsole = useCallback(async () => {
 		const mine = ++consoleSeq.current;
 		const [u, r, l] = await Promise.allSettled([
-			apiFetch<{ users?: AdminUser[] }>('/admin/users'),
-			apiFetch<{ roles?: AdminRole[] }>('/admin/roles'),
-			apiFetch<{ logs?: AuditLog[] }>('/admin/audit-logs'),
+			apiFetch<AdminUsersResponse>('/admin/users'),
+			apiFetch<AdminRolesResponse>('/admin/roles'),
+			apiFetch<AdminAuditResponse>('/admin/audit-logs'),
 		]);
 		if (mine !== consoleSeq.current) return;
-		setUsers(u.status === 'fulfilled' ? { status: 'ready', data: u.value?.users ?? [] } : { status: 'error', message: errorMessage(u.reason, 'Unable to load users.') });
+		const loadedUsers = u.status === 'fulfilled' && u.value && Array.isArray(u.value.users) ? u.value.users : [];
+		const loadedRoles = r.status === 'fulfilled' && r.value && Array.isArray(r.value.roles) ? r.value.roles : [];
+		const loadedLogs = l.status === 'fulfilled' && l.value && Array.isArray(l.value.logs) ? l.value.logs : [];
+		setUsers(u.status === 'fulfilled' ? { status: 'ready', data: loadedUsers } : { status: 'error', message: errorMessage(u.reason, 'Unable to load users.') });
 		if (r.status === 'fulfilled') {
-			setRoles(r.value?.roles ?? []);
+			setRoles(loadedRoles);
 			setRolesError('');
 		} else {
 			setRolesError(errorMessage(r.reason, 'Unable to load roles.'));
 		}
-		setAudit(l.status === 'fulfilled' ? { status: 'ready', data: l.value?.logs ?? [] } : { status: 'error', message: errorMessage(l.reason, 'Unable to load the audit log.') });
+		setAudit(l.status === 'fulfilled' ? { status: 'ready', data: loadedLogs } : { status: 'error', message: errorMessage(l.reason, 'Unable to load the audit log.') });
 	}, []);
 
 	// Fetched when an admin first opens the tab, not at every sign-in.
@@ -974,6 +981,11 @@ export function AdminScreen() {
 			{Boolean(ctx?.isAdmin) && (
 				<div className="tw-col-span-12">
 					{opened ? <SystemLogsCard /> : null}
+				</div>
+			)}
+			{Boolean(ctx?.isAdmin) && opened && (
+				<div className="tw-col-span-12">
+					<DataQualityScorecardCard />
 				</div>
 			)}
 			{Boolean(ctx?.isAdmin) && opened && (

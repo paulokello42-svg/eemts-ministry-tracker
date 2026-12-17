@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEGACY_EVENTS, type LegacyState } from '../src/legacy';
 import { AnalyticsScreen, COLLAPSE_KEYS } from '../src/screens/AnalyticsScreen';
 import { __resetChartLoaderForTests } from '../src/screens/analytics/chartLoader';
-import { chartTheme, statusConfig, trajectoryConfig } from '../src/screens/analytics/charts';
+import { chartTheme, externalTooltipHandler, statusConfig, trajectoryConfig } from '../src/screens/analytics/charts';
 import { requestTranslations } from '../src/i18n';
 import {
 	bucketIndex,
@@ -664,6 +664,50 @@ describe('AnalyticsScreen', () => {
 		delete window.EEMTS_CONFIG;
 		mount();
 		expect(screen.getByText('Story Tracker')).toBeTruthy();
+	});
+
+	it('never renders DataQualityScorecardCard on AnalyticsScreen even for admins', () => {
+		mount({ context: { isAdmin: true, isGlobal: true } });
+		expect(screen.queryByText('Data Quality & Completeness Scorecard')).toBeNull();
+		expect(fake.bridge.apiFetch).not.toHaveBeenCalledWith(expect.stringContaining('/quality/scorecard'), expect.anything());
+	});
+
+	it('hides #eemts-chart-tooltip on eemts:tab-shown, resize, blur, and unmount', () => {
+		const { unmount } = mount();
+		expect(FakeChart.instances.length).toBeGreaterThan(0);
+		const canvas = FakeChart.instances[0]!.canvas;
+		canvas.getBoundingClientRect = () => ({ left: 40, top: 40, right: 240, bottom: 180, width: 200, height: 140, x: 40, y: 40, toJSON: () => ({}) });
+
+		const showTip = () => {
+			externalTooltipHandler({
+				chart: { canvas, options: { plugins: { tooltip: { eemtsEmpty: false } } } },
+				tooltip: { opacity: 1, title: ['Mar'], body: [{ lines: ['People Reached: 20'] }], caretX: 25, caretY: 25 },
+			});
+			const tip = document.getElementById('eemts-chart-tooltip');
+			expect(tip).toBeTruthy();
+			expect(tip!.style.opacity).toBe('1');
+			return tip!;
+		};
+
+		let tip = showTip();
+		window.dispatchEvent(new CustomEvent('eemts:tab-shown'));
+		expect(tip.style.opacity).toBe('0');
+		expect(tip.style.visibility).toBe('hidden');
+
+		tip = showTip();
+		window.dispatchEvent(new Event('resize'));
+		expect(tip.style.opacity).toBe('0');
+		expect(tip.style.visibility).toBe('hidden');
+
+		tip = showTip();
+		window.dispatchEvent(new Event('blur'));
+		expect(tip.style.opacity).toBe('0');
+		expect(tip.style.visibility).toBe('hidden');
+
+		tip = showTip();
+		unmount();
+		expect(tip.style.opacity).toBe('0');
+		expect(tip.style.visibility).toBe('hidden');
 	});
 
 	it('lazy-loads Chart.js once with SRI when chartJs config is set and draws all four charts on load', async () => {

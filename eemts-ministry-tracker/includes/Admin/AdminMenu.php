@@ -76,8 +76,20 @@ class AdminMenu {
 	}
 
 	public static function maybe_bump_data_version(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Early cache-invalidation check; live WordPress verifies the action nonce below and every admin_post_eemts_* handler calls check_admin_referer().
 		$action = isset( $_POST['action'] ) ? sanitize_key( wp_unslash( (string) $_POST['action'] ) ) : '';
-		if ( '' !== $action && 0 === strpos( $action, 'eemts_' ) && current_user_can( 'manage_options' ) && class_exists( '\EEMTS\Api\RestRoutes' ) ) {
+		if ( '' === $action || 0 !== strpos( $action, 'eemts_' ) ) {
+			return;
+		}
+		if ( function_exists( 'wp_verify_nonce' ) ) {
+			$nonce_action = 'eemts_export_analytics_csv' === $action ? 'eemts_export_analytics_nonce' : $action . '_nonce';
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified via wp_verify_nonce() immediately below.
+			$nonce = isset( $_POST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_wpnonce'] ) ) : '';
+			if ( '' === $nonce || ! wp_verify_nonce( $nonce, $nonce_action ) ) {
+				return;
+			}
+		}
+		if ( current_user_can( 'manage_options' ) && class_exists( '\EEMTS\Api\RestRoutes' ) ) {
 			\EEMTS\Api\RestRoutes::bump_data_version();
 		}
 	}
@@ -211,7 +223,7 @@ class AdminMenu {
 			$sub_slug = 'overview' === $slug ? 'eemts-dashboard' : 'eemts-dashboard&tab=' . $slug;
 			add_submenu_page(
 				'eemts-dashboard',
-				$label . ' Ã¢â‚¬â€ EEMTS',
+				$label . ' — EEMTS',
 				$label,
 				'manage_options',
 				$sub_slug,
@@ -598,7 +610,7 @@ class AdminMenu {
 								<a class="eemts-adm-qtile" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=diagnostics' ) ); ?>">
 									<div>
 										<h4 class="eemts-adm-qtile-title">System Health</h4>
-										<p class="eemts-adm-qtile-sub">Verify all 28 MySQL tables, Portal page, OpenSSL, and Fileinfo security.</p>
+										<p class="eemts-adm-qtile-sub">Verify all 34 MySQL tables, Portal page, OpenSSL, and Fileinfo security.</p>
 									</div>
 									<span class="eemts-adm-arrow-circle"><?php self::the_icon( 'arrow-up-right', 'eemts-adm-icon-xs' ); ?></span>
 								</a>
@@ -729,7 +741,7 @@ class AdminMenu {
 								</div>
 								<div class="eemts-adm-donut-wrap">
 									<canvas id="eemtsAdminDeviceChart"></canvas>
-									<div class="eemts-adm-donut-center">
+									<div class="eemts-adm-donut-center" style="pointer-events:none;z-index:1;">
 										<div class="eemts-adm-donut-val eemts-adm-num"><?php echo esc_html( number_format_i18n( (int) $sa['totalEvents'] ) ); ?></div>
 										<div class="eemts-adm-donut-lbl">Total Hits</div>
 									</div>
@@ -982,7 +994,7 @@ class AdminMenu {
 								<div class="eemts-adm-grid-3" style="margin-bottom:16px;">
 									<div class="eemts-adm-field">
 										<label class="eemts-adm-label" for="prog_name">Program Name *</label>
-										<input type="text" id="prog_name" name="name" class="eemts-adm-input" placeholder="e.g. Hope for Kids, Classic EE, XEEÃ‚Â®" value="<?php echo esc_attr( $edit_prog ? (string) $edit_prog->name : '' ); ?>" required>
+										<input type="text" id="prog_name" name="name" class="eemts-adm-input" placeholder="e.g. Hope for Kids, Classic EE, XEE®" value="<?php echo esc_attr( $edit_prog ? (string) $edit_prog->name : '' ); ?>" required>
 									</div>
 									<div class="eemts-adm-field">
 										<label class="eemts-adm-label" for="prog_prefix">Code Prefix *</label>
@@ -1032,7 +1044,7 @@ class AdminMenu {
 									<div class="eemts-adm-field" style="grid-column:1 / -1;">
 										<label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
 											<input type="checkbox" id="ep_single_book" name="single_book_only" value="1" <?php checked( ! empty( $ep_data['single_book_only'] ) || ( isset( $ep_data['secondary_per_trainee'] ) && (float) $ep_data['secondary_per_trainee'] <= 0.0 ) ); ?>>
-											<span><strong>Single-Book Program</strong> (uses only one bookÃ¢â‚¬â€e.g. <em>Share Your Faith</em>Ã¢â‚¬â€instead of separate teacher &amp; student books)</span>
+											<span><strong>Single-Book Program</strong> (uses only one book—e.g. <strong>Share Your Faith</strong>—instead of separate teacher &amp; student books)</span>
 										</label>
 										<script>
 										(function(){
@@ -1198,7 +1210,7 @@ class AdminMenu {
 											<select id="eemts-adm-f-region_id" name="region_id" class="eemts-adm-select">
 												<option value="0">&mdash; General &mdash;</option>
 												<?php foreach ( $flat_regions as $r ) : ?>
-													<option value="<?php echo esc_attr( (string) $r['id'] ); ?>" <?php selected( $edit_nat ? (int) $edit_nat->region_id : 0, (int) $r['id'] ); ?>><?php echo esc_html( $r['continent_name'] . ' Ã¢â‚¬Âº ' . $r['name'] ); ?></option>
+													<option value="<?php echo esc_attr( (string) $r['id'] ); ?>" <?php selected( $edit_nat ? (int) $edit_nat->region_id : 0, (int) $r['id'] ); ?>><?php echo esc_html( $r['continent_name'] . ' › ' . $r['name'] ); ?></option>
 												<?php endforeach; ?>
 											</select>
 										</div>
@@ -1251,8 +1263,8 @@ class AdminMenu {
 												<td><?php echo esc_html( $fn['region_name'] ); ?></td>
 												<td><strong><?php echo esc_html( $fn['flag'] . ' ' . $fn['name'] ); ?></strong></td>
 												<td><span class="eemts-adm-pill eemts-adm-pill-neutral"><?php echo esc_html( $fn['iso_code'] ); ?></span></td>
-												<td><?php echo esc_html( $fn['nd_name'] ?: 'Ã¢â‚¬â€' ); ?><div style="font-size:11.5px;color:#7b858b;"><?php echo esc_html( $fn['nd_email'] ); ?></div></td>
-												<td><?php echo esc_html( $fn['coord_name'] ?: 'Ã¢â‚¬â€' ); ?><div style="font-size:11.5px;color:#7b858b;"><?php echo esc_html( $fn['coord_email'] ); ?></div></td>
+												<td><?php echo esc_html( $fn['nd_name'] ?: '—' ); ?><div style="font-size:11.5px;color:#7b858b;"><?php echo esc_html( $fn['nd_email'] ); ?></div></td>
+												<td><?php echo esc_html( $fn['coord_name'] ?: '—' ); ?><div style="font-size:11.5px;color:#7b858b;"><?php echo esc_html( $fn['coord_email'] ); ?></div></td>
 												<td style="white-space:nowrap;">
 													<a class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=geography&edit_nation=' . (int) $fn['id'] ) ); ?>">Edit</a>
 													<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;margin:0;">
@@ -1395,7 +1407,7 @@ class AdminMenu {
 													<option value="<?php echo esc_attr( $fn['name'] ); ?>">[Nation] <?php echo esc_html( $fn['flag'] . ' ' . $fn['name'] ); ?></option>
 												<?php endforeach; ?>
 												<?php foreach ( $flat_churches as $fc ) : ?>
-													<option value="<?php echo esc_attr( 'church:' . (int) $fc['id'] ); ?>">[Church] <?php echo esc_html( $fc['nation_name'] . ' Ã¢â‚¬Âº ' . $fc['name'] ); ?></option>
+													<option value="<?php echo esc_attr( 'church:' . (int) $fc['id'] ); ?>">[Church] <?php echo esc_html( $fc['nation_name'] . ' › ' . $fc['name'] ); ?></option>
 												<?php endforeach; ?>
 											</select>
 											<p class="eemts-adm-help">Hold Ctrl/Cmd to select multiple.</p>
@@ -1776,7 +1788,7 @@ class AdminMenu {
 						<div class="eemts-adm-page-head">
 							<div>
 								<h2 class="eemts-adm-page-title">Universal Global &amp; Hope for Kids Data Importer</h2>
-								<p class="eemts-adm-page-desc">Import any EEMTS dataset from Google Sheets or CSVÃ¢â‚¬â€including wide Hope for Kids <code>Inventory_Master</code> matrices, Workshops, Implementations, Strategic Plans, Restocks, Stories/Drive Media, Users, Board/Staff, and 4-Tier Geography.</p>
+								<p class="eemts-adm-page-desc">Import any EEMTS dataset from Google Sheets or CSV—including wide Hope for Kids <code>Inventory_Master</code> matrices, Workshops, Implementations, Strategic Plans, Restocks, Stories/Drive Media, Users, Board/Staff, and 4-Tier Geography.</p>
 							</div>
 							<div style="display:flex;gap:8px;flex-wrap:wrap;">
 								<button type="button" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm" id="imp-dl-template-btn">
@@ -2024,7 +2036,7 @@ class AdminMenu {
 										</div>
 										<div>
 											<label for="eemts-adm-f-smtp_password" class="eemts-adm-label">SMTP Password / App Password</label>
-											<input id="eemts-adm-f-smtp_password" type="password" name="smtp_password" class="eemts-adm-input" value="" placeholder="<?php echo ! empty( $mail_cfg['password'] ) ? 'Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢ (Stored Encrypted Ã¢â‚¬â€ leave blank to keep)' : 'Enter SMTP password'; ?>" autocomplete="new-password">
+											<input id="eemts-adm-f-smtp_password" type="password" name="smtp_password" class="eemts-adm-input" value="" placeholder="<?php echo ! empty( $mail_cfg['password'] ) ? '•••••••••••• (Stored Encrypted — leave blank to keep)' : 'Enter SMTP password'; ?>" autocomplete="new-password">
 										</div>
 									</div>
 
@@ -2070,7 +2082,7 @@ class AdminMenu {
 											</div>
 											<div>
 												<label for="eemts-adm-f-failover_pass" class="eemts-adm-label">Backup Password</label>
-												<input id="eemts-adm-f-failover_pass" type="password" name="failover_pass" class="eemts-adm-input" value="" placeholder="<?php echo ! empty( $mail_cfg['failover_pass'] ) ? 'Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢ (Encrypted Ã¢â‚¬â€ leave blank to keep)' : 'Optional'; ?>" autocomplete="new-password">
+												<input id="eemts-adm-f-failover_pass" type="password" name="failover_pass" class="eemts-adm-input" value="" placeholder="<?php echo ! empty( $mail_cfg['failover_pass'] ) ? '•••••••••••• (Encrypted — leave blank to keep)' : 'Optional'; ?>" autocomplete="new-password">
 											</div>
 										</div>
 										<label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#231f20;cursor:pointer;">
@@ -2221,7 +2233,7 @@ class AdminMenu {
 											<?php foreach ( $tpl_catalog as $tk => $tmeta ) :
 												$is_cust = isset( $saved_tpls[ $tk ] ) && ! empty( $saved_tpls[ $tk ] );
 											?>
-												<option value="<?php echo esc_attr( $tk ); ?>" <?php selected( $sel_tpl_key, $tk ); ?>><?php echo esc_html( $tmeta['label'] . ' [' . $tmeta['category'] . '] ' . ( $is_cust ? 'Ã¢Ëœâ€¦ Customized' : '(Default)' ) ); ?></option>
+												<option value="<?php echo esc_attr( $tk ); ?>" <?php selected( $sel_tpl_key, $tk ); ?>><?php echo esc_html( $tmeta['label'] . ' [' . $tmeta['category'] . '] ' . ( $is_cust ? '★ Customized' : '(Default)' ) ); ?></option>
 											<?php endforeach; ?>
 										</select>
 									</div>
@@ -2257,7 +2269,7 @@ class AdminMenu {
 											</div>
 										</div>
 
-										<div style="margin-bottom:14px;padding:10px 12px;background:#f8fafc;border:1px solid #e4e8ec;border-radius:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+										<div style="margin-bottom:14px;padding:10px 12px;background:#f8fafc;border:1px solid #e4e8ec;border-radius:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
 											<span style="font-size:11.5px;font-weight:700;color:#4b5563;">Insert Merge Tag:</span>
 											<?php foreach ( array_map( 'trim', explode( ',', (string) $tpl_catalog[ $sel_tpl_key ]['placeholders'] ) ) as $mtag ) : ?>
 												<button type="button" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm eemts-insert-merge-tag" data-tag="<?php echo esc_attr( $mtag ); ?>" style="padding:2px 8px;font-size:11px;font-family:monospace;"><?php echo esc_html( $mtag ); ?></button>
@@ -2340,7 +2352,7 @@ class AdminMenu {
 											'{{nation_name}}': 'Uganda',
 											'{{nd_name}}': <?php echo wp_json_encode( (string) ( $current_user->display_name ?: 'Paul Okello' ) ); ?>,
 											'{{year}}': <?php echo wp_json_encode( (string) gmdate( 'Y' ) ); ?>,
-											'{{programs_list}}': 'Hope for Kids, Classic EE, XEEÃ‚Â®',
+											'{{programs_list}}': 'Hope for Kids, Classic EE, XEE®',
 											'{{req_code}}': 'HFK-84A2C1',
 											'{{program_name}}': 'Hope for Kids',
 											'{{requester_name}}': 'Sarah Namukasa',
@@ -2818,7 +2830,7 @@ class AdminMenu {
 							<div class="eemts-adm-kpi">
 								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'server', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill eemts-adm-pill-ok">Compatible</span></div>
 								<div class="eemts-adm-kpi-val">PHP <?php echo esc_html( PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION ); ?></div>
-								<div class="eemts-adm-kpi-lbl"><?php echo esc_html( PHP_VERSION . ' Ã¢â‚¬Â¢ ' . ini_get( 'memory_limit' ) ); ?></div>
+								<div class="eemts-adm-kpi-lbl"><?php echo esc_html( PHP_VERSION . ' • ' . ini_get( 'memory_limit' ) ); ?></div>
 							</div>
 							<div class="eemts-adm-kpi">
 								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'lock', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill <?php echo function_exists( 'openssl_sign' ) ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-err'; ?>"><?php echo function_exists( 'openssl_sign' ) ? 'Active' : 'Missing'; ?></span></div>
@@ -2899,7 +2911,7 @@ class AdminMenu {
 													$ret_days  = \EEMTS\Database\Installer::log_retention_days( $ret_key );
 													$ret_txt[] = $ret_lbl . ': ' . ( $ret_days > 0 ? $ret_days . ' days' : 'kept forever' );
 												}
-												echo esc_html( implode( ' Ã¢â‚¬Â¢ ', $ret_txt ) . ' Ã¢â‚¬Â¢ System logs: 30 days' );
+												echo esc_html( implode( ' • ', $ret_txt ) . ' • System logs: 30 days' );
 											?></td>
 										</tr>
 										<?php
@@ -3427,7 +3439,7 @@ class AdminMenu {
 					var samples = [];
 					for (var r = 0; r < dataRows.length && samples.length < 5; r++) {
 						var v = (dataRows[r] && dataRows[r][colIdx] != null) ? String(dataRows[r][colIdx]).trim() : '';
-						if (v !== '' && !/^(true|false|n\/a|-|Ã¢â‚¬â€)$/i.test(v)) samples.push(v);
+						if (v !== '' && !/^(true|false|n\/a|-|—)$/i.test(v)) samples.push(v);
 					}
 					var prof = {
 						hasSamples: samples.length > 0,
@@ -3688,7 +3700,7 @@ class AdminMenu {
 					var chipsHtml = fields.map(function (f) {
 						var isDone = Boolean(mappedKeys[f.key]);
 						var cls = isDone ? 'eemts-adm-pill-ok' : (f.req ? 'eemts-adm-pill-warn' : 'eemts-adm-pill-neutral');
-						var prefix = isDone ? 'Ã¢Å“â€œ ' : (f.req ? '* ' : '');
+						var prefix = isDone ? '✓ ' : (f.req ? '* ' : '');
 						return '<span class="eemts-adm-pill ' + cls + '" style="font-size:11.5px;">'
 							+ prefix + f.label.replace(/\s*\[.*\]$/, '') + ' <code style="font-size:10.5px;background:rgba(0,0,0,0.06);padding:1px 4px;border-radius:4px;">' + f.dbCol + '</code>'
 							+ '</span>';
@@ -3697,7 +3709,7 @@ class AdminMenu {
 					guideEl.innerHTML = ''
 						+ '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">'
 						+ '  <span style="font-size:12.5px;font-weight:700;color:#003595;">Target EEMTS Database Table: <code style="background:#ebf0f9;padding:2px 7px;border-radius:6px;">' + tableLabel + '</code> &nbsp;<span class="eemts-adm-pill eemts-adm-pill-blue">' + mappedCount + ' Column(s) Matched</span></span>'
-						+ '  <span style="font-size:11.5px;color:var(--ee-muted);"><strong>Ã¢Å“â€œ</strong> Mapped &nbsp;&bull;&nbsp; <strong>*</strong> Recommended &nbsp;&bull;&nbsp; Select any dropdown below to override</span>'
+						+ '  <span style="font-size:11.5px;color:var(--ee-muted);"><strong>✓</strong> Mapped &nbsp;&bull;&nbsp; <strong>*</strong> Recommended &nbsp;&bull;&nbsp; Select any dropdown below to override</span>'
 						+ '</div>'
 						+ '<div style="display:flex;flex-wrap:wrap;gap:6px;">' + chipsHtml + '</div>';
 				}
@@ -3724,7 +3736,7 @@ class AdminMenu {
 
 					var autoRes = autoMapSheetColumns(headers, detected.dataRows, dsKey);
 					var bannerNote = detected.headerRowIdx > 0
-						? '<div style="grid-column:1 / -1;background:#ebf0f9;border:1px solid #cfe0f5;border-radius:10px;padding:8px 12px;font-size:12px;color:#003595;font-weight:600;">Smart Header Detection: Automatically skipped ' + detected.headerRowIdx + ' title/banner row(s) above the table headers.</div>'
+						? '<div style="grid-column:1 / -1;background:#ebf0f9;border:1px solid #cfe0f5;border-radius:12px;padding:8px 12px;font-size:12px;color:#003595;font-weight:600;">Smart Header Detection: Automatically skipped ' + detected.headerRowIdx + ' title/banner row(s) above the table headers.</div>'
 						: '';
 
 					impMapperGrid.innerHTML = bannerNote + headers.map(function (h, idx) {
@@ -3768,7 +3780,7 @@ class AdminMenu {
 							+ '  <span class="eemts-adm-pill imp-card-pill ' + pillCls + '" style="flex-shrink:0;">' + escImp(pillTxt) + '</span>'
 							+ '</div>'
 							+ '<div style="font-size:11px;color:var(--ee-muted);margin-bottom:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'
-							+ (sampleVal ? ('Sample: <code style="color:#231f20;">' + escImp(sampleVal) + '</code>') : 'Sample: <em>(empty in row 1)</em>')
+							+ (sampleVal ? ('Sample: <code style="color:#231f20;">' + escImp(sampleVal) + '</code>') : 'Sample: <span>(empty in row 1)</span>')
 							+ '</div>'
 							+ '<label for="imp-col-sel-' + idx + '" style="display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#003595;margin-bottom:3px;">Target EEMTS Database Column:</label>'
 							+ '<input type="hidden" name="col_header[' + idx + ']" value="' + escImp(h) + '">'
@@ -3847,7 +3859,7 @@ class AdminMenu {
 							};
 							var badgeLbl = activeLangList.length
 								? ('Import Initial: ' + activeLangList.map(escLang).join(', '))
-								: 'Skip (0 Stock Ã¢â‚¬â€ Add at Setup)';
+								: 'Skip (0 Stock — Add at Setup)';
 							return { cells: r, statusBadge: '<span class="eemts-adm-pill ' + (activeLangList.length ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-neutral') + '">' + badgeLbl + '</span>' };
 						}
 						if (dsKey === 'users') {
@@ -3889,12 +3901,12 @@ class AdminMenu {
 
 					var headCells = '<th>Validation</th>' + headers.map(function (h, i) {
 						var mk = mapByIdx[i] || 'ignored';
-						return '<th>' + escPreview(h || ('Col ' + (i + 1))) + '<div style="font-size:10px;color:#003595;">Ã¢â€ â€™ ' + escPreview(mk) + '</div></th>';
+						return '<th>' + escPreview(h || ('Col ' + (i + 1))) + '<div style="font-size:10px;color:#003595;">→ ' + escPreview(mk) + '</div></th>';
 					}).join('');
 
 					var bodyRows = evaluatedRows.slice(0, 12).map(function (ev) {
 						return '<tr><td>' + ev.statusBadge + '</td>' + headers.map(function (_, i) {
-							return '<td>' + (ev.cells[i] ? escPreview(ev.cells[i]) : '<span class="eemts-adm-muted">Ã¢â‚¬â€</span>') + '</td>';
+							return '<td>' + (ev.cells[i] ? escPreview(ev.cells[i]) : '<span class="eemts-adm-muted">—</span>') + '</td>';
 						}).join('') + '</tr>';
 					}).join('');
 
@@ -3972,21 +3984,98 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 
 				if (window.EEMTS_ADMIN_ANALYTICS && window.Chart) {
 					var ad = window.EEMTS_ADMIN_ANALYTICS;
-					Chart.defaults.font.family = "'Open Sans'";
+					Chart.defaults.font.family = "'Open Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
 					Chart.defaults.color = '#7b858b';
+
+					var getAdmTooltipEl = function () {
+						var el = document.getElementById('eemts-adm-chart-tooltip');
+						if (!el && document.body) {
+							el = document.createElement('div');
+							el.id = 'eemts-adm-chart-tooltip';
+							el.className = 'eemts-adm-chart-tooltip';
+							el.setAttribute('role', 'tooltip');
+							el.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:100000;opacity:0;background:#ffffff;color:#231f20;border:1px solid #e4e8ec;border-radius:12px;padding:8px 10px;box-shadow:0 8px 24px rgba(16,24,40,0.12);font-family:"Open Sans",system-ui,-apple-system,sans-serif;font-size:12px;line-height:1.4;max-width:260px;transition:opacity 0.1s ease;';
+							document.body.appendChild(el);
+						}
+						return el;
+					};
+					var hideAdmTooltip = function () {
+						var el = document.getElementById('eemts-adm-chart-tooltip');
+						if (el) el.style.opacity = '0';
+					};
+					window.addEventListener('scroll', hideAdmTooltip, { passive: true, capture: true });
+
+					var adminExternalTooltip = function (context) {
+						var el = getAdmTooltipEl();
+						if (!el) return;
+						var tooltip = context.tooltip;
+						if (!tooltip || tooltip.opacity === 0) {
+							el.style.opacity = '0';
+							return;
+						}
+						while (el.firstChild) {
+							el.removeChild(el.firstChild);
+						}
+						if (tooltip.title && tooltip.title.length) {
+							tooltip.title.forEach(function (tLine) {
+								var tEl = document.createElement('div');
+								tEl.className = 'eemts-adm-chart-tooltip-title';
+								tEl.style.cssText = 'font-weight:600;margin-bottom:4px;color:#231f20;';
+								tEl.textContent = String(tLine);
+								el.appendChild(tEl);
+							});
+						}
+						var bodyLines = (tooltip.body || []).map(function (b) { return b.lines || []; });
+						bodyLines.forEach(function (lines, idx) {
+							var colObj = (tooltip.labelColors && tooltip.labelColors[idx]) ? tooltip.labelColors[idx] : null;
+							var swatchColor = (colObj && typeof colObj.backgroundColor === 'string' && /^(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\))$/.test(colObj.backgroundColor))
+								? colObj.backgroundColor
+								: '#003595';
+							lines.forEach(function (lineText) {
+								var row = document.createElement('div');
+								row.className = 'eemts-adm-chart-tooltip-row';
+								row.style.cssText = 'display:flex;align-items:center;gap:6px;color:#231f20;margin-top:2px;';
+								var sw = document.createElement('span');
+								sw.style.cssText = 'width:8px;height:8px;border-radius:2px;flex-shrink:0;display:inline-block;';
+								sw.style.backgroundColor = swatchColor;
+								var txt = document.createElement('span');
+								txt.textContent = String(lineText);
+								row.appendChild(sw);
+								row.appendChild(txt);
+								el.appendChild(row);
+							});
+						});
+
+						var rect = context.chart.canvas.getBoundingClientRect();
+						el.style.visibility = 'hidden';
+						el.style.opacity = '1';
+						var tipW = el.offsetWidth || 160;
+						var tipH = el.offsetHeight || 56;
+						var margin = 8;
+						var left = rect.left + (tooltip.caretX || 0) + 12;
+						var top = rect.top + (tooltip.caretY || 0) - tipH - 10;
+						if (left + tipW > window.innerWidth - margin) {
+							left = rect.left + (tooltip.caretX || 0) - tipW - 12;
+						}
+						if (top < margin) {
+							top = rect.top + (tooltip.caretY || 0) + 12;
+						}
+						left = Math.max(margin, Math.min(left, Math.max(margin, window.innerWidth - tipW - margin)));
+						top = Math.max(margin, Math.min(top, Math.max(margin, window.innerHeight - tipH - margin)));
+						el.style.left = Math.round(left) + 'px';
+						el.style.top = Math.round(top) + 'px';
+						el.style.visibility = 'visible';
+						el.style.opacity = '1';
+					};
+
 					var tipStyle = {
-						backgroundColor: '#ffffff',
-						titleColor: '#231f20',
-						bodyColor: '#231f20',
-						borderColor: '#e4e8ec',
-						borderWidth: 1,
-						padding: 10,
-						cornerRadius: 10,
-						displayColors: true
+						enabled: false,
+						external: adminExternalTooltip
 					};
 
 					var trajCanvas = document.getElementById('eemtsAdminTrajectoryChart');
 					if (trajCanvas) {
+						trajCanvas.addEventListener('mouseleave', hideAdmTooltip);
 						var tLabels = ad.trendLabels.length ? ad.trendLabels : ['Today'];
 						var tEvents = ad.trendEvents.length ? ad.trendEvents : [0];
 						var tUsers  = ad.trendUsers.length ? ad.trendUsers : [0];
@@ -4013,6 +4102,7 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 
 					var devCanvas = document.getElementById('eemtsAdminDeviceChart');
 					if (devCanvas) {
+						devCanvas.addEventListener('mouseleave', hideAdmTooltip);
 						var dLabels = ad.devLabels.length ? ad.devLabels : ['No Sessions Yet'];
 						var dValues = ad.devValues.length ? ad.devValues : [1];
 						var dColors = ad.devLabels.length ? ['#003595', '#4f87a9', '#81a7a1', '#d3b337'] : ['#e4e8ec'];
@@ -4033,6 +4123,7 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 
 					var geoCanvas = document.getElementById('eemtsAdminGeoChart');
 					if (geoCanvas) {
+						geoCanvas.addEventListener('mouseleave', hideAdmTooltip);
 						var gLabels = ad.geoLabels.length ? ad.geoLabels : ['Awaiting Visits'];
 						var gEvents = ad.geoEvents.length ? ad.geoEvents : [0];
 						var gUsers  = (ad.geoUsers && ad.geoUsers.length) ? ad.geoUsers : [0];
@@ -4060,6 +4151,7 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 
 					var featCanvas = document.getElementById('eemtsAdminFeaturesChart');
 					if (featCanvas) {
+						featCanvas.addEventListener('mouseleave', hideAdmTooltip);
 						var fLabels = ad.featLabels.length ? ad.featLabels : ['Dashboard'];
 						var fValues = ad.featValues.length ? ad.featValues : [0];
 						new Chart(featCanvas, {
@@ -4681,6 +4773,24 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		exit;
 	}
 
+	/**
+	 * Neutralizes Excel/Google Sheets CSV formula injection (=, +, -, @, tab, CR, including after leading whitespace).
+	 *
+	 * @param array<int, mixed> $cells
+	 * @return list<string>
+	 */
+	private static function csv_safe_row( array $cells ): array {
+		$out = [];
+		foreach ( $cells as $cell ) {
+			$str = (string) ( $cell ?? '' );
+			if ( '' !== $str && preg_match( '/^[\t\r\n ]*[=+\-@\t\r]/', $str ) ) {
+				$str = "'" . $str;
+			}
+			$out[] = $str;
+		}
+		return $out;
+	}
+
 	public static function post_export_logs(): void {
 		check_admin_referer( 'eemts_export_logs_nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -4690,11 +4800,17 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="eemts-system-logs-' . gmdate( 'Y-m-d' ) . '.csv"' );
 		$out = fopen( 'php://output', 'w' );
-		fputcsv( $out, [ 'ID', 'Timestamp', 'Level', 'Category', 'Message', 'Duration_ms', 'Memory_KB', 'User_Email', 'Request_URI', 'Context_JSON' ] );
-		foreach ( $rows as $r ) {
-			fputcsv( $out, [ $r->id, $r->logged_at, $r->level, $r->category, $r->message, $r->duration_ms, $r->memory_kb, $r->user_email, $r->request_uri, $r->context_json ] );
+		if ( false !== $out ) {
+			fwrite( $out, "\xEF\xBB\xBF" );
+			fputcsv( $out, [ 'ID', 'Timestamp', 'Level', 'Category', 'Message', 'Duration_ms', 'Memory_KB', 'User_Email', 'Request_URI', 'Context_JSON' ] );
+			foreach ( $rows as $r ) {
+				fputcsv(
+					$out,
+					self::csv_safe_row( [ $r->id, $r->logged_at, $r->level, $r->category, $r->message, $r->duration_ms, $r->memory_kb, $r->user_email, $r->request_uri, $r->context_json ] )
+				);
+			}
+			fclose( $out );
 		}
-		fclose( $out );
 		exit;
 	}
 
@@ -4709,25 +4825,31 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="eemts-system-analytics-' . (int) $sa['days'] . 'd-' . gmdate( 'Y-m-d' ) . '.csv"' );
 		$out = fopen( 'php://output', 'w' );
-		fputcsv( $out, [ 'Timestamp', 'User_Email', 'Role', 'View_Or_Feature', 'Country', 'Region', 'City', 'Timezone', 'Device_Type', 'OS', 'Browser', 'Access_Mode', 'Network' ] );
-		foreach ( (array) $sa['recentSessions'] as $r ) {
-			fputcsv( $out, [
-				$r['event_at'] ?? '',
-				$r['user_email'] ?? '',
-				$r['user_role'] ?? '',
-				$r['event_target'] ?? '',
-				$r['geo_country'] ?? '',
-				$r['geo_region'] ?? '',
-				$r['geo_city'] ?? '',
-				$r['geo_timezone'] ?? '',
-				$r['device_type'] ?? '',
-				$r['os_name'] ?? '',
-				$r['browser_name'] ?? '',
-				$r['access_mode'] ?? '',
-				$r['network_type'] ?? '',
-			] );
+		if ( false !== $out ) {
+			fwrite( $out, "\xEF\xBB\xBF" );
+			fputcsv( $out, [ 'Timestamp', 'User_Email', 'Role', 'View_Or_Feature', 'Country', 'Region', 'City', 'Timezone', 'Device_Type', 'OS', 'Browser', 'Access_Mode', 'Network' ] );
+			foreach ( (array) $sa['recentSessions'] as $r ) {
+				fputcsv(
+					$out,
+					self::csv_safe_row( [
+						$r['event_at'] ?? '',
+						$r['user_email'] ?? '',
+						$r['user_role'] ?? '',
+						$r['event_target'] ?? '',
+						$r['geo_country'] ?? '',
+						$r['geo_region'] ?? '',
+						$r['geo_city'] ?? '',
+						$r['geo_timezone'] ?? '',
+						$r['device_type'] ?? '',
+						$r['os_name'] ?? '',
+						$r['browser_name'] ?? '',
+						$r['access_mode'] ?? '',
+						$r['network_type'] ?? '',
+					] )
+				);
+			}
+			fclose( $out );
 		}
-		fclose( $out );
 		exit;
 	}
 
@@ -4880,8 +5002,8 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		if ( '' === $saved ) {
 			return $empty_hint;
 		}
-		$tail = strlen( $saved ) >= 12 ? ' (ends Ã¢â‚¬Â¦' . substr( $saved, -4 ) . ')' : '';
-		return 'Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢ Stored encrypted' . $tail . ' Ã¢â‚¬â€ leave blank to keep';
+		$tail = strlen( $saved ) >= 12 ? ' (ends …' . substr( $saved, -4 ) . ')' : '';
+		return '•••••••• Stored encrypted' . $tail . ' — leave blank to keep';
 	}
 
 	/** Placeholder for the Drive service-account JSON: names the (public) service account, never the key. */
@@ -4891,7 +5013,7 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		}
 		$data  = json_decode( $saved, true );
 		$email = is_array( $data ) && ! empty( $data['client_email'] ) ? ' for ' . sanitize_email( (string) $data['client_email'] ) : '';
-		return 'Service account key stored encrypted' . $email . ' Ã¢â‚¬â€ leave blank to keep, or paste a new JSON key to replace it.';
+		return 'Service account key stored encrypted' . $email . ' — leave blank to keep, or paste a new JSON key to replace it.';
 	}
 
 	public static function post_save_bi_webhooks(): void {

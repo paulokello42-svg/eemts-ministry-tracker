@@ -17,6 +17,10 @@ import { tr } from '../../i18n';
 import { apiFetch, apiPost } from '../../legacy';
 import { Alert, Button, FieldError, Label, Segmented, SelectField, controlClass } from '../../ui';
 
+interface CustomFieldsResponse {
+	fields?: CustomFieldDef[];
+}
+
 interface DraftField {
 	id: number;
 	label: string;
@@ -61,10 +65,10 @@ export function CustomFieldsCard() {
 		let alive = true;
 		setLoading(true);
 		setLoadErr('');
-		void apiFetch<{ fields?: CustomFieldDef[] }>('/admin/custom-fields')
+		void apiFetch<CustomFieldsResponse>('/admin/custom-fields')
 			.then((res) => {
 				if (!alive) return;
-				const list = Array.isArray(res?.fields) ? res.fields : [];
+				const list = res && Array.isArray(res.fields) ? res.fields : [];
 				setFields(list);
 				setBootstrapCustomFields(list);
 			})

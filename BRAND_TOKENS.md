@@ -204,7 +204,7 @@ Pressed buttons scale to `0.975`, with no motion under `prefers-reduced-motion`.
 | `eemts-btn-light-blue` | `#4f87a9` | `1px #4f87a9` | `#ffffff` | deeper shadow |
 | `eemts-btn-green` (and `.btn-success`) | `#34635c` | `1px #34635c` | `#ffffff` | `#81a7a1` → `#34635c` gradient |
 | `.btn-danger` | `#c22026` | `1px #c22026` | `#ffffff` | deeper shadow |
-| `eemts-pill-action-btn` | `#ffffff` → `#f3f5f7` gradient | `1px #c7c8ca` | `#231f20`, `0.84rem` 600 | radius `10px`, padding `10px 16px` |
+| `eemts-pill-action-btn` | `#ffffff` → `#f3f5f7` gradient | `1px #c7c8ca` | `#231f20`, `0.84rem` 600 | radius `12px`, padding `10px 16px` |
 
 Every button also has an inset top highlight, `inset 0 1px 0 rgba(255, 255, 255, 0.28)`, plus a small tinted drop shadow in its own colour.
 

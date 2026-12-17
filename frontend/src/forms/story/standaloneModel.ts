@@ -46,6 +46,7 @@ export function validateStandaloneStory(
 	meta: StandaloneStoryMeta,
 	draft: StoryDraft,
 	publishMode: 'draft' | 'published',
+	existingImageCount = 0,
 ): { metaErrors: StandaloneMetaErrors; storyErrors: StoryErrors } {
 	const metaErrors: StandaloneMetaErrors = {};
 	const storyErrors: StoryErrors = {};
@@ -60,7 +61,8 @@ export function validateStandaloneStory(
 			draft.caption.trim() ||
 			draft.quote.trim() ||
 			draft.photos.length > 0 ||
-			draft.videos.length > 0,
+			draft.videos.length > 0 ||
+			existingImageCount > 0,
 		);
 		if (!hasAnyContent) {
 			storyErrors.caption = 'Enter a title, narrative text, or attach media before saving a draft.';
@@ -73,6 +75,9 @@ export function validateStandaloneStory(
 	}
 	if (countWords(draft.caption) < MIN_STORY_WORDS) {
 		storyErrors.caption = `Published stories require at least ${MIN_STORY_WORDS} words in your own voice.`;
+	}
+	if (draft.photos.length + existingImageCount < 1) {
+		storyErrors.photos = 'Please upload at least one photo to publish this story.';
 	}
 	if (!draft.consent) {
 		storyErrors.consent = 'Please select Yes, No, or Conditional for photo/video and name sharing.';

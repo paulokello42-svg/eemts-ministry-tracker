@@ -864,7 +864,7 @@ class RestRoutes {
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
-		// Wave D (v6.12.0): Web Push notifications, Automated Data Quality Scorecard & Gamified GIS Saturation Map.
+		// Wave D (v6.12.0): Web Push notifications, Admin Data Quality Scorecard & GIS Ministry Map.
 		register_rest_route( $ns, '/push/vapid-public-key', [
 			'methods'             => 'GET',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ PushNotificationService::class, 'handle_vapid_key' ], $req ); },
@@ -892,13 +892,13 @@ class RestRoutes {
 		register_rest_route( $ns, '/quality/scorecard', [
 			'methods'             => 'GET',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ DataQualityEngine::class, 'handle_get_scorecard' ], $req ); },
-			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+			'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
 		] );
 
 		register_rest_route( $ns, '/quality/anomalies/(?P<id>\d+)/status', [
 			'methods'             => 'POST',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ DataQualityEngine::class, 'handle_update_anomaly_status' ], $req ); },
-			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+			'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
 		] );
 
 		register_rest_route( $ns, '/v2/gis/saturation', [
@@ -2707,6 +2707,41 @@ class RestRoutes {
 		return new \WP_REST_Response( $idem_out, 200 );
 	}
 
+	/**
+	 * Returns true if a story file entry represents a valid uploaded image (base64 or multipart temp file).
+	 *
+	 * @param array<string, mixed> $file
+	 */
+	public static function is_image_upload_entry( array $file ): bool {
+		$has_payload = ! empty( $file['base64'] ) || ! empty( $file['tmp_path'] );
+		if ( ! $has_payload ) {
+			return false;
+		}
+		$mime = strtolower( trim( (string) ( $file['mimeType'] ?? $file['mime_type'] ?? '' ) ) );
+		if ( 0 === strpos( $mime, 'image/' ) ) {
+			return true;
+		}
+		if ( 0 === strpos( $mime, 'video/' ) ) {
+			return false;
+		}
+		$filename = strtolower( trim( (string) ( $file['filename'] ?? $file['name'] ?? '' ) ) );
+		return '' !== $filename && 1 === preg_match( '/\.(jpe?g|png|webp|gif)$/', $filename );
+	}
+
+	/**
+	 * Returns true if the given files list contains at least one uploaded image entry.
+	 *
+	 * @param array<int, mixed> $files
+	 */
+	public static function has_uploaded_image( array $files ): bool {
+		foreach ( $files as $f ) {
+			if ( is_array( $f ) && self::is_image_upload_entry( $f ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private static function is_valid_story_consent( array $st ): bool {
 		$c_stat  = sanitize_key( (string) ( $st['consent_status'] ?? '' ) );
 		$c_notes = trim( (string) ( $st['consent_notes'] ?? '' ) );
@@ -2894,13 +2929,7 @@ class RestRoutes {
 				if ( is_array( $stories ) ) {
 					foreach ( $stories as $st ) {
 						$cap_words = str_word_count( trim( (string) ( $st['caption'] ?? '' ) ) );
-						$has_photo = false;
-						foreach ( (array) ( $st['files'] ?? [] ) as $f ) {
-							if ( strpos( (string) ( $f['mimeType'] ?? '' ), 'image/' ) === 0 && ! empty( $f['base64'] ) ) {
-								$has_photo = true;
-								break;
-							}
-						}
+						$has_photo = self::has_uploaded_image( is_array( $st['files'] ?? null ) ? $st['files'] : [] );
 						if ( $cap_words >= $min_words && $has_photo && self::is_valid_story_consent( $st ) ) {
 							$has_valid_new_story = true;
 							break;
@@ -2971,7 +3000,7 @@ class RestRoutes {
 			if ( ! empty( $nd_list ) ) {
 				$z_nm   = (string) $wpdb->get_var( $wpdb->prepare( "SELECT name FROM {$wpdb->prefix}eemts_zones WHERE id = %d", $ws_zone_id ) );
 				$q_ex   = is_array( $stories ) && ! empty( $stories[0]['direct_quote'] ) ? (string) $stories[0]['direct_quote'] : '';
-				$tpl_ms = EmailTemplate::build_milestone_story_email( $code, (string) $prog_row->name, (string) $row_data['host'], $z_nm, $nation_name, "{$participants} Trainees Equipped Â· {$row_data['churches']} Churches", $q_ex, PwaHandler::get_portal_url() );
+				$tpl_ms = EmailTemplate::build_milestone_story_email( $code, (string) $prog_row->name, (string) $row_data['host'], $z_nm, $nation_name, "{$participants} Trainees Equipped · {$row_data['churches']} Churches", $q_ex, PwaHandler::get_portal_url() );
 				foreach ( $nd_list as $nd_em ) {
 					try {
 						SmtpMailer::send( $nd_em, $tpl_ms['subject'], $tpl_ms['html'], false, 'milestone_story', $tpl_ms['text'] );
@@ -3153,13 +3182,7 @@ class RestRoutes {
 				if ( is_array( $stories ) ) {
 					foreach ( $stories as $st ) {
 						$cap_words = str_word_count( trim( (string) ( $st['caption'] ?? '' ) ) );
-						$has_photo = false;
-						foreach ( (array) ( $st['files'] ?? [] ) as $f ) {
-							if ( strpos( (string) ( $f['mimeType'] ?? '' ), 'image/' ) === 0 && ! empty( $f['base64'] ) ) {
-								$has_photo = true;
-								break;
-							}
-						}
+						$has_photo = self::has_uploaded_image( is_array( $st['files'] ?? null ) ? $st['files'] : [] );
 						if ( $cap_words >= $min_words && $has_photo && self::is_valid_story_consent( $st ) ) {
 							$has_valid_new_story = true;
 							break;
@@ -3567,7 +3590,7 @@ class RestRoutes {
 		$meta['deletion_requested_at'] = current_time( 'mysql' );
 
 		$wpdb->update( $table, [ 'custom_data_json' => wp_json_encode( $meta ) ], [ 'id' => (int) $row->id ] );
-		RbacGuard::log_audit( $ctx['email'], $ctx['name'], $ctx['role'], 'REQUEST_DELETE_' . strtoupper( $type ), "Requested deletion of {$type} {$code} ({$nation_name}) â€” awaiting approval." );
+		RbacGuard::log_audit( $ctx['email'], $ctx['name'], $ctx['role'], 'REQUEST_DELETE_' . strtoupper( $type ), "Requested deletion of {$type} {$code} ({$nation_name}) — awaiting approval." );
 		$nd_em = sanitize_email( (string) $wpdb->get_var( $wpdb->prepare( "SELECT nd_email FROM {$wpdb->prefix}eemts_nations WHERE id = %d", (int) $row->nation_id ) ) );
 		if ( is_email( $nd_em ) && strtolower( $nd_em ) !== strtolower( (string) $ctx['email'] ) ) {
 			$tpl_del = EmailTemplate::build_record_deletion_email( $type, $code, (string) ( $row->place ?? '' ), $nation_name, (string) $ctx['name'], 'Pending Approval', '', PwaHandler::get_portal_url() );
@@ -3761,7 +3784,7 @@ class RestRoutes {
 		} elseif ( $existing_total > 0 ) {
 			$msg = sprintf( 'All Drive files are already synced (%d media file(s) in story).', $existing_total );
 		} else {
-			$msg = 'Drive folder checked â€” no new image, video, or text files were found.';
+			$msg = 'Drive folder checked — no new image, video, or text files were found.';
 		}
 
 		return new \WP_REST_Response( [
@@ -3854,7 +3877,7 @@ class RestRoutes {
 			}
 		}
 
-		// 6.11: editors see Drive and Sync; the national team sees comments (STORIES_MAGAZINE_SPEC Â§4.2, Â§5.1).
+		// 6.11: editors see Drive and Sync; the national team sees comments (STORIES_MAGAZINE_SPEC §4.2, §5.1).
 		$can_edit_nation = RbacGuard::can_edit_nation( $ctx, $nation_name );
 		$covered_nations = self::collect_allowed_nations( $ctx );
 		$open_by_story   = StoryComments::open_counts( array_map( static fn( $s ): int => (int) $s->id, (array) $stories ) );
@@ -4034,6 +4057,9 @@ class RestRoutes {
 			if ( $story_id <= 0 ) {
 				if ( str_word_count( $caption ) < $min_words ) {
 					return new \WP_REST_Response( [ 'error' => "Written story must contain at least {$min_words} words." ], 400 );
+				}
+				if ( ! self::has_uploaded_image( $files ) ) {
+					return new \WP_REST_Response( [ 'error' => 'Please upload at least one photo for this story.' ], 400 );
 				}
 				if ( ! self::is_valid_story_consent( $st ) ) {
 					return new \WP_REST_Response( [ 'error' => 'Please select a Photo/Video & Name Permission option (Yes, No, or Conditional Context with details).' ], 400 );
@@ -4389,7 +4415,7 @@ class RestRoutes {
 					'type'     => 'hfk_restock',
 					'severity' => 'caution',
 					'title'    => "HFK Restock Approval: {$hp->nation_name} ({$hp->req_code})",
-					'body'     => "{$hp->quantity} {$hp->material_type} ({$hp->language}) approved by ND â€” issue approval & next-steps guidance.",
+					'body'     => "{$hp->quantity} {$hp->material_type} ({$hp->language}) approved by ND — issue approval & next-steps guidance.",
 					'target'   => 'restocks',
 				];
 			}
@@ -4420,8 +4446,8 @@ class RestRoutes {
 						? "Approve HFK Restock ({$nr->req_code})"
 						: "Approve Local Book Addition ({$nr->req_code})",
 					'body'     => $is_hfk_nd
-						? "{$nr->nation_name} â€¢ {$nr->requester_name} requested {$nr->quantity} {$nr->material_type}. Approve to forward to Continental HFK Manager."
-						: "{$nr->nation_name} â€¢ {$nr->requester_name} requested adding {$nr->quantity} {$nr->material_type} to inventory.",
+						? "{$nr->nation_name} • {$nr->requester_name} requested {$nr->quantity} {$nr->material_type}. Approve to forward to Continental HFK Manager."
+						: "{$nr->nation_name} • {$nr->requester_name} requested adding {$nr->quantity} {$nr->material_type} to inventory.",
 					'target'   => 'restocks',
 				];
 			}
@@ -4449,7 +4475,7 @@ class RestRoutes {
 						'type'     => 'delete_approval',
 						'severity' => 'error',
 						'title'    => "Approve Deletion: Workshop {$pw->code}",
-						'body'     => "{$pw->nation_name} â€¢ Requested by {$req_by}. Review on Workshops tab.",
+						'body'     => "{$pw->nation_name} • Requested by {$req_by}. Review on Workshops tab.",
 						'target'   => 'workshops',
 					];
 				} elseif ( $is_leader && ( $meta['approval_status'] ?? '' ) === 'Pending Review' ) {
@@ -4463,7 +4489,7 @@ class RestRoutes {
 					'type'     => 'approval',
 					'severity' => 'caution',
 					'title'    => "Equipping Workshop Verification: {$pw->code}",
-					'body'     => "{$pw->nation_name} â€¢ {$pw->host} ({$pw->status}) is awaiting leadership verification.",
+					'body'     => "{$pw->nation_name} • {$pw->host} ({$pw->status}) is awaiting leadership verification.",
 					'target'   => 'workshops',
 				];
 			} elseif ( count( $ws_pending_rev ) > 1 ) {
@@ -4497,7 +4523,7 @@ class RestRoutes {
 						'type'     => 'delete_approval',
 						'severity' => 'error',
 						'title'    => "Approve Deletion: Implementation {$pi->code}",
-						'body'     => "{$pi->nation_name} â€¢ Requested by {$req_by}. Review on Implementations tab.",
+						'body'     => "{$pi->nation_name} • Requested by {$req_by}. Review on Implementations tab.",
 						'target'   => 'implementations',
 					];
 				} elseif ( $is_leader && ( $meta['approval_status'] ?? '' ) === 'Pending Review' ) {
@@ -4511,7 +4537,7 @@ class RestRoutes {
 					'type'     => 'approval',
 					'severity' => 'caution',
 					'title'    => "Local Church Implementation Review: {$pi->code}",
-					'body'     => "{$pi->nation_name} â€¢ {$pi->church} ({$pi->status}) is ready for leadership confirmation.",
+					'body'     => "{$pi->nation_name} • {$pi->church} ({$pi->status}) is ready for leadership confirmation.",
 					'target'   => 'implementations',
 				];
 			} elseif ( count( $impl_pending_rev ) > 1 ) {
@@ -5422,7 +5448,7 @@ class RestRoutes {
 			if ( '' !== $sdate ) {
 				$edate      = (string) ( $w['end_date'] ?? $sdate );
 				$detail_met = ( $ch_cnt > 0 || $tr_cnt > 0 )
-					? number_format( $ch_cnt ) . ' Church' . ( 1 === $ch_cnt ? '' : 'es' ) . ' Â· ' . number_format( $tr_cnt ) . ' Trainees'
+					? number_format( $ch_cnt ) . ' Church' . ( 1 === $ch_cnt ? '' : 'es' ) . ' · ' . number_format( $tr_cnt ) . ' Trainees'
 					: ( (string) ( $w['language'] ?? '' ) ?: 'Training Session' );
 				$upcoming[] = [
 					'eventKind'    => 'workshop',
@@ -5492,7 +5518,7 @@ class RestRoutes {
 				$sem_num     = (string) ( $im['semester'] ?? '1' );
 				$tgt_num     = max( (int) ( $im['target_participants'] ?? 0 ), $reached );
 				$detail_met  = $tgt_num > 0
-					? 'Sem ' . $sem_num . ' Â· ' . number_format( $tgt_num ) . ' Participants'
+					? 'Sem ' . $sem_num . ' · ' . number_format( $tgt_num ) . ' Participants'
 					: 'Semester ' . $sem_num;
 				$upcoming[] = [
 					'eventKind'    => 'implementation',
@@ -5630,7 +5656,7 @@ class RestRoutes {
 					}
 				}
 			}
-			// 6.11: comment counts only travel to people who may comment (STORIES_MAGAZINE_SPEC Â§5.1); the cover
+			// 6.11: comment counts only travel to people who may comment (STORIES_MAGAZINE_SPEC §5.1); the cover
 			// pick uses them for everyone but never reveals them.
 			$open_by_story   = StoryComments::open_counts( $s_ids );
 			$covered_nations = self::collect_allowed_nations( $ctx );
@@ -6126,7 +6152,7 @@ class RestRoutes {
 	public const COVER_FRESH_DAYS = 90;
 
 	/**
-	 * The Stories tab's cover story (STORIES_MAGAZINE_SPEC Â§3.2). Worked out here because it uses
+	 * The Stories tab's cover story (STORIES_MAGAZINE_SPEC §3.2). Worked out here because it uses
 	 * comment state that read-only users never receive.
 	 *
 	 * Candidates must be showable (never "Internal only") and have no open comments. Among them: Featured

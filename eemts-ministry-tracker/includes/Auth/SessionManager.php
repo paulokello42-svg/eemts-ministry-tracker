@@ -302,8 +302,10 @@ class SessionManager {
 	}
 
 	private static function set_auth_cookie( string $value, int $expires ): void {
-		$is_https = is_ssl()
-			|| ( isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) && 'https' === strtolower( trim( (string) $_SERVER['HTTP_X_FORWARDED_PROTO'] ) ) );
+		$forwarded_proto = isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] )
+			? strtolower( trim( sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_X_FORWARDED_PROTO'] ) ) ) )
+			: '';
+		$is_https = is_ssl() || 'https' === $forwarded_proto;
 		$opts = [
 			'expires'  => $expires,
 			'path'     => '/',

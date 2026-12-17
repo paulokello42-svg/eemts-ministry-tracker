@@ -149,6 +149,9 @@ class StandaloneStories {
 			if ( ! in_array( $consent, [ 'yes', 'no', 'context' ], true ) || ( 'context' === $consent && '' === $notes ) ) {
 				return new \WP_REST_Response( [ 'error' => 'Please select a Photo/Video & Name Permission option (Yes, No, or Conditional Context with details).' ], 400 );
 			}
+			if ( ! RestRoutes::has_uploaded_image( $files ) ) {
+				return new \WP_REST_Response( [ 'error' => 'Please upload at least one photo before publishing this story.' ], 400 );
+			}
 		} elseif ( '' === $caption && '' === trim( (string) ( $st['story_title'] ?? '' ) ) && empty( $files ) ) {
 			return new \WP_REST_Response( [ 'error' => 'Please enter a title, story text, or attach a photo before saving a draft.' ], 400 );
 		}
@@ -303,8 +306,23 @@ class StandaloneStories {
 			$st['consent_status'] = (string) ( $row['consent_status'] ?? 'yes' );
 		}
 
-		if ( 'published' === $status && str_word_count( trim( (string) $st['caption'] ) ) < self::MIN_WORDS ) {
-			return new \WP_REST_Response( [ 'error' => 'Published stories must contain at least ' . self::MIN_WORDS . ' words.' ], 400 );
+		$files = is_array( $st['files'] ?? null ) ? $st['files'] : [];
+		if ( 'published' === $status ) {
+			if ( str_word_count( trim( (string) $st['caption'] ) ) < self::MIN_WORDS ) {
+				return new \WP_REST_Response( [ 'error' => 'Published stories must contain at least ' . self::MIN_WORDS . ' words.' ], 400 );
+			}
+			if ( ! RestRoutes::has_uploaded_image( $files ) ) {
+				$existing_image_cnt = (int) $wpdb->get_var(
+					$wpdb->prepare(
+						"SELECT COUNT(id) FROM {$wpdb->prefix}eemts_story_media WHERE story_id = %d AND LOWER(mime_type) NOT LIKE %s",
+						(int) $row['id'],
+						'video/%'
+					)
+				);
+				if ( $existing_image_cnt <= 0 ) {
+					return new \WP_REST_Response( [ 'error' => 'Please upload at least one photo before publishing this story.' ], 400 );
+				}
+			}
 		}
 
 		$existing_meta = json_decode( (string) ( $row['custom_data_json'] ?? '' ), true ) ?: [];
@@ -340,7 +358,6 @@ class StandaloneStories {
 		}
 
 		$st['story_id'] = (int) $row['id'];
-		$files          = is_array( $st['files'] ?? null ) ? $st['files'] : [];
 		$meta           = RestRoutes::build_story_meta( $st, $nation_name, $program_nm, $location_label, $location_label, $ctx );
 		$meta['nation_id']        = $nid;
 		$meta['zone_id']          = $zone_id;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { validateStandaloneStory, type StandaloneStoryMeta } from '../src/forms/story/standaloneModel';
 import { emptyStory } from '../src/forms/story/model';
 import { StandaloneStoryForm } from '../src/forms/StandaloneStoryForm';
@@ -40,7 +40,7 @@ const SAMPLE_STANDALONE: GovernanceStory = {
 };
 
 describe('Standalone Field Stories (Item #3)', () => {
-	it('allows saving sparse drafts while requiring >= 30 words and consent to publish', () => {
+	it('allows saving sparse drafts while requiring >= 30 words, >= 1 photo, and consent to publish (video optional)', () => {
 		const meta: StandaloneStoryMeta = {
 			nation: 'Kenya',
 			zoneId: '0',
@@ -62,12 +62,26 @@ describe('Standalone Field Stories (Item #3)', () => {
 
 		const publishShortCheck = validateStandaloneStory(meta, titledDraft, 'published');
 		expect(publishShortCheck.storyErrors.caption).toContain('30 words');
+		expect(publishShortCheck.storyErrors.photos).toBe('Please upload at least one photo to publish this story.');
 		expect(publishShortCheck.storyErrors.consent).toBeTruthy();
 
 		const longText = Array.from({ length: 34 }, (_, i) => `word${i + 1}`).join(' ');
-		const publishValid = validateStandaloneStory(meta, { ...titledDraft, caption: longText, consent: 'yes' }, 'published');
+		const fakePhoto = new File(['img'], 'outreach.jpg', { type: 'image/jpeg' });
+		const fakeVideo = new File(['vid'], 'clip.mp4', { type: 'video/mp4' });
+
+		// Video alone is optional and does NOT satisfy mandatory photo requirement.
+		const videoOnlyCheck = validateStandaloneStory(meta, { ...titledDraft, caption: longText, consent: 'yes', videos: [fakeVideo] }, 'published');
+		expect(videoOnlyCheck.storyErrors.photos).toBe('Please upload at least one photo to publish this story.');
+
+		// Photo present with no video passes cleanly.
+		const publishValid = validateStandaloneStory(meta, { ...titledDraft, caption: longText, consent: 'yes', photos: [fakePhoto] }, 'published');
 		expect(publishValid.metaErrors).toEqual({});
 		expect(publishValid.storyErrors).toEqual({});
+
+		// Editing an already-illustrated story (existingImageCount >= 1) passes without re-uploading a photo.
+		const editExistingPhotoValid = validateStandaloneStory(meta, { ...titledDraft, caption: longText, consent: 'yes' }, 'published', 1);
+		expect(editExistingPhotoValid.metaErrors).toEqual({});
+		expect(editExistingPhotoValid.storyErrors).toEqual({});
 	});
 
 	it('filters and badges standalone Field Stories alongside workshop and implementation stories', () => {
@@ -159,5 +173,94 @@ describe('Standalone Field Stories (Item #3)', () => {
 		}).bridge;
 		render(<StandaloneStoryForm request={{}} onClose={vi.fn()} />);
 		expect(screen.getByRole('button', { name: 'Nation' }).textContent).toContain('Uganda');
+	});
+
+	it('enforces mandatory photo on publish in StandaloneStoryForm, keeps video optional, and preserves existingImageCount on edit', async () => {
+		const longText = Array.from({ length: 34 }, (_, i) => `word${i + 1}`).join(' ');
+		const ui = makeUi();
+		ui.compressImageFile = vi.fn(async (f: File) => ({ name: f.name, mimeType: 'image/jpeg', base64: 'ZmFrZQ==', size: 4 }));
+		window.EEMTS_UI = ui;
+		window.EEMTS_Stories = {
+			getArchetypes: () => [{ key: 'changed_life', title: 'Changed Life', beats: [{ key: 'before', label: 'Before', placeholder: '...' }] }],
+			findArchetype: () => ({ key: 'changed_life', title: 'Changed Life', beats: [{ key: 'before', label: 'Before', placeholder: '...' }] }),
+			getSubjectRoles: () => [{ key: 'leader', label: 'Leader' }],
+			evaluateVitality: () => ({ hasHuman: true, hasArc: true, hasDetail: true, hasVoice: true }),
+			startVoiceDictation: vi.fn(),
+		};
+
+		const legacy = makeLegacy({
+			activeNation: 'Kenya',
+			context: { email: 'comms@example.org', nation: 'Kenya', editableNations: ['Kenya'], isNationalComms: true },
+		});
+		const apiFetchSpy = vi.fn(async () => ({ success: true, code: 'ST-KEN-0002' }));
+		legacy.bridge.apiFetch = apiFetchSpy as unknown as typeof legacy.bridge.apiFetch;
+		window.EEMTS_Legacy = legacy.bridge;
+
+		// 1. New story without photo blocks publish with inline error.
+		render(<StandaloneStoryForm request={{}} onClose={vi.fn()} />);
+		fireEvent.change(screen.getByLabelText(/Authentic Written Story/), { target: { value: longText } });
+		fireEvent.click(screen.getByRole('radio', { name: /Yes — Permission granted/ }));
+		fireEvent.click(screen.getByRole('button', { name: 'Publish Story' }));
+
+		expect(screen.getByText('Please upload at least one photo to publish this story.')).toBeTruthy();
+		expect(apiFetchSpy).not.toHaveBeenCalled();
+
+		// 2. Attaching 1 photo (with optional video left empty) succeeds and submits.
+		const photoInput = screen.getByLabelText(/Step 2: Photos \/ Pictures/) as HTMLInputElement;
+		const photoFile = new File(['img'], 'test.jpg', { type: 'image/jpeg' });
+		fireEvent.change(photoInput, { target: { files: [photoFile] } });
+		fireEvent.click(screen.getByRole('button', { name: 'Publish Story' }));
+
+		await waitFor(() => {
+			expect(apiFetchSpy).toHaveBeenCalledWith('/stories/standalone', expect.objectContaining({ method: 'POST' }));
+		});
+
+		cleanup();
+		apiFetchSpy.mockClear();
+
+		// 3. Editing a draft that only has an existing video (no image) still requires a photo on publish.
+		render(
+			<StandaloneStoryForm
+				request={{
+					editCode: 'ST-KEN-0001',
+					initial: {
+						nation: 'Kenya',
+						status: 'draft',
+						caption: longText,
+						consentStatus: 'yes',
+						mediaFiles: [{ mediaKind: 'video', mime_type: 'video/mp4' }],
+					},
+				}}
+				onClose={vi.fn()}
+			/>,
+		);
+		fireEvent.click(screen.getByRole('button', { name: 'Publish Story' }));
+		expect(screen.getByText('Please upload at least one photo to publish this story.')).toBeTruthy();
+		expect(apiFetchSpy).not.toHaveBeenCalled();
+
+		cleanup();
+		apiFetchSpy.mockClear();
+
+		// 4. Editing a story that already has an existing image in mediaFiles publishes cleanly without re-uploading.
+		render(
+			<StandaloneStoryForm
+				request={{
+					editCode: 'ST-KEN-0001',
+					initial: {
+						nation: 'Kenya',
+						status: 'published',
+						caption: longText,
+						consentStatus: 'yes',
+						mediaFiles: [{ mediaKind: 'image', mime_type: 'image/jpeg' }],
+					},
+				}}
+				onClose={vi.fn()}
+			/>,
+		);
+		expect(screen.getByText('1 saved')).toBeTruthy();
+		fireEvent.click(screen.getByRole('button', { name: 'Publish Story' }));
+		await waitFor(() => {
+			expect(apiFetchSpy).toHaveBeenCalledWith('/stories/standalone/ST-KEN-0001', expect.objectContaining({ method: 'POST' }));
+		});
 	});
 });

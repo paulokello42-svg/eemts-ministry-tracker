@@ -21,6 +21,8 @@ final class DataQualityEngineTest extends TestCase {
 				'wp_kses_post' => static function ( $value ) {
 					return (string) $value;
 				},
+				'wp_cache_get' => false,
+				'wp_cache_set' => true,
 			]
 		);
 	}
@@ -221,5 +223,82 @@ final class DataQualityEngineTest extends TestCase {
 		$ok_res = DataQualityEngine::handle_update_anomaly_status( $ok_req );
 		$this->assertSame( 200, $ok_res->get_status() );
 		$this->assertSame( 'resolved', $ok_res->get_data()['status'] );
+	}
+
+	public function test_scorecard_and_anomaly_status_reject_non_admin_roles_and_allow_portal_admins(): void {
+		$unauth = DataQualityEngine::handle_get_scorecard( new \WP_REST_Request( 'GET', '/eemts/v1/quality/scorecard' ) );
+		$this->assertSame( 401, $unauth->get_status() );
+
+		$non_admin_cases = [
+			'record_editor' => [
+				'email'           => 'coord@example.org',
+				'name'            => 'National Coordinator',
+				'role'            => 'National Coordinator',
+				'isAdmin'         => false,
+				'canEnterRecords' => true,
+				'editableNations' => [ 'Kenya' ],
+			],
+			'continental_comms' => [
+				'email'                     => 'comms@example.org',
+				'name'                      => 'Continental Comms',
+				'role'                      => 'Continental Communications',
+				'isAdmin'                   => false,
+				'isContinentalCommsOrAdmin' => true,
+			],
+			'user_manager' => [
+				'email'          => 'um@example.org',
+				'name'           => 'User Manager',
+				'role'           => 'User Manager',
+				'isAdmin'        => false,
+				'canManageUsers' => true,
+			],
+		];
+
+		foreach ( $non_admin_cases as $label => $ctx ) {
+			$tok = 'dq-nonadmin-' . $label;
+			$_SERVER['HTTP_X_EEMTS_SESSION'] = $tok;
+			self::setPrivateStatic( SessionManager::class, 'email_memo', [ hash( 'sha256', $tok ) => $ctx['email'] ] );
+			self::setPrivateStatic( RbacGuard::class, 'context_cache', [ $ctx['email'] => $ctx ] );
+
+			$sc_res = DataQualityEngine::handle_get_scorecard( new \WP_REST_Request( 'GET', '/eemts/v1/quality/scorecard' ) );
+			$this->assertSame( 403, $sc_res->get_status(), "{$label} must receive 403 on /quality/scorecard" );
+
+			$anom_req = new \WP_REST_Request( 'POST', '/eemts/v1/quality/anomalies/5/status' );
+			$anom_req->set_param( 'id', 5 );
+			$anom_req->set_param( 'status', 'resolved' );
+			$anom_res = DataQualityEngine::handle_update_anomaly_status( $anom_req );
+			$this->assertSame( 403, $anom_res->get_status(), "{$label} must receive 403 on /quality/anomalies/{id}/status" );
+		}
+
+		// Portal admin receives 200 on /quality/scorecard.
+		$admin_email = 'portal-admin@example.org';
+		$admin_tok   = 'dq-portal-admin';
+		$_SERVER['HTTP_X_EEMTS_SESSION'] = $admin_tok;
+		self::setPrivateStatic( SessionManager::class, 'email_memo', [ hash( 'sha256', $admin_tok ) => $admin_email ] );
+		self::setPrivateStatic(
+			RbacGuard::class,
+			'context_cache',
+			[
+				$admin_email => [
+					'email'    => $admin_email,
+					'name'     => 'Portal Admin',
+					'role'     => 'System Administrator',
+					'isAdmin'  => true,
+					'isGlobal' => true,
+				],
+			]
+		);
+
+		$this->wpdb->on( 'get_col', '/FROM wp_eemts_nations/', [ 12 ] );
+		$this->wpdb->on( 'get_results', '/FROM wp_eemts_nations/', [ [ 'id' => 12, 'name' => 'Kenya' ] ] );
+		$this->wpdb->on( 'get_results', '/FROM wp_eemts_workshops/', [] );
+		$this->wpdb->on( 'get_results', '/FROM wp_eemts_implementations/', [] );
+		$this->wpdb->on( 'get_results', '/FROM wp_eemts_churches/', [] );
+		$this->wpdb->on( 'get_results', '/FROM wp_eemts_dq_anomalies/', [] );
+
+		$ok_sc = DataQualityEngine::handle_get_scorecard( new \WP_REST_Request( 'GET', '/eemts/v1/quality/scorecard' ) );
+		$this->assertSame( 200, $ok_sc->get_status() );
+		$this->assertTrue( (bool) ( $ok_sc->get_data()['success'] ?? false ) );
+		$this->assertArrayHasKey( 'scorecard', $ok_sc->get_data() );
 	}
 }

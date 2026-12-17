@@ -10,7 +10,14 @@ import {
 	projectWorldTopology,
 	type TopoTopology,
 } from '../src/screens/analytics/topoDecode';
-import { __resetGeoCacheForTests, matchZoneToRegionFeature, type GeoJsonFetcher } from '../src/screens/analytics/worldMapData';
+import {
+	__resetGeoCacheForTests,
+	CONTINENT_PRESETS,
+	matchWorldFeature,
+	matchZoneToRegionFeature,
+	NATION_CENTROIDS,
+	type GeoJsonFetcher,
+} from '../src/screens/analytics/worldMapData';
 import { __resetLegacyStoreForTests } from '../src/useLegacyState';
 import { makeLegacy, makeUi } from './fakeLegacy';
 
@@ -88,15 +95,13 @@ describe('SaturationMapCard (v6.12.1 Layered GIS Map)', () => {
 		expect(undefinedVars).toEqual([]);
 	});
 
-	it('renders multi-layer controls, Americas/Africa filters, cluster spots, and fullscreen modal without auto-drawer', async () => {
+	it('renders Ministry Map title, 4 core metrics, all 7 continents including Eurasia, equal desktop height, and zero tiers/XP/cliches', async () => {
 		const inspectRecord = vi.fn();
 		const legacy = makeLegacy({ activeNation: 'ALL_REGION', context: { isGlobal: true, isAdmin: true } });
 		legacy.actions.inspectRecord = inspectRecord;
 		legacy.bridge.apiFetch = vi.fn(async () => ({
 			success: true,
 			scope: { level: 'global', label: 'Global Ministry' },
-			xpTotal: 920,
-			tiers: { 0: 0, 1: 0, 2: 2, 3: 0, 4: 0 },
 			nations: [
 				{
 					nationId: 12,
@@ -108,30 +113,39 @@ describe('SaturationMapCard (v6.12.1 Layered GIS Map)', () => {
 					completedWorkshops: 8,
 					traineesEquipped: 180,
 					graduatedCount: 120,
-					achievements: ['First Fruits', 'Field Mapped'],
-					tier: 2,
-					label: 'Growing',
-					badge: 'Active Equipping',
-					points: 480,
-					nextTierPoints: 800,
-					progressPct: 42,
 				},
 				{
 					nationId: 25,
 					nation: 'Brazil',
 					iso2: 'BR',
-					continent: 'South America',
-					regionName: 'South America',
+					continent: 'Latin America',
+					regionName: 'Latin America',
 					activeChurches: 8,
 					completedWorkshops: 2,
 					traineesEquipped: 70,
 					graduatedCount: 20,
-					tier: 2,
-					label: 'Growing',
-					badge: 'Active Equipping',
-					points: 440,
-					nextTierPoints: 800,
-					progressPct: 35,
+				},
+				{
+					nationId: 30,
+					nation: 'Armenia',
+					iso2: 'AM',
+					continent: 'Eurasia',
+					regionName: '',
+					activeChurches: 4,
+					completedWorkshops: 3,
+					traineesEquipped: 55,
+					graduatedCount: 30,
+				},
+				{
+					nationId: 31,
+					nation: 'Canada',
+					iso2: 'CA',
+					continent: 'North America',
+					regionName: '',
+					activeChurches: 5,
+					completedWorkshops: 4,
+					traineesEquipped: 65,
+					graduatedCount: 40,
 				},
 			],
 			zones: [],
@@ -151,29 +165,59 @@ describe('SaturationMapCard (v6.12.1 Layered GIS Map)', () => {
 		window.EEMTS_Legacy = legacy.bridge;
 		window.EEMTS_UI = makeUi();
 
-		render(<SaturationMapCard />);
+		const { container } = render(<SaturationMapCard />);
 
 		await waitFor(() => {
-			expect(screen.getByText('920 XP')).toBeTruthy();
+			expect(screen.getByRole('heading', { name: 'Ministry Map' })).toBeTruthy();
 		});
 
+		const section = screen.getByRole('region', { name: 'Ministry Map' });
+		// Zero tier rings, XP, globe icon, "Next milestone", "Global View · Global Ministry", or clichés/slang.
+		expect(section.textContent).not.toMatch(/\bXP\b|Next milestone|Global View|Great Commission Hub|First Fruits|Multiplying Hub|Seeded|Thriving|Frontier Opportunity|Ministry Saturation Map/i);
+		expect(section.querySelector('.lucide-globe')).toBeNull();
+		expect(screen.queryByRole('progressbar')).toBeNull();
+
+		// Equal desktop height grid & wrappers.
+		const grid = container.querySelector('.tw-grid.tw-grid-cols-12.tw-gap-4.tw-items-stretch');
+		expect(grid).toBeTruthy();
+		expect(grid!.children).toHaveLength(2);
+		expect(Array.from(grid!.children).every((c) => c.className.includes('tw-flex') && c.className.includes('tw-h-full'))).toBe(true);
+
+		// Core 4 operational metrics present.
+		expect(screen.getByText('Active Churches')).toBeTruthy();
+		expect(screen.getByText('Completed Workshops')).toBeTruthy();
+		expect(screen.getByText('Leaders Trained')).toBeTruthy();
+		expect(screen.getByText('Graduated')).toBeTruthy();
+
+		// All 7 EE continents + Global rendered as tabs.
+		const expectedTabs = ['Global', 'Africa', 'Asia', 'Eurasia', 'Europe', 'Latin America', 'North America', 'Oceania'];
+		expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(expectedTabs);
+
 		// Clicking a nation node updates inline inspector and does not open any drawer.
-		const brazilNode = screen.getByRole('button', { name: /Brazil: Growing/i });
+		const brazilNode = screen.getByRole('button', { name: 'Brazil: 8 Active Churches, 2 Completed Workshops' });
 		fireEvent.click(brazilNode);
-		expect(screen.getByText('440 / 800 XP')).toBeTruthy();
-		expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('35');
+		expect(screen.getByText('Brazil')).toBeTruthy();
 		expect(inspectRecord).not.toHaveBeenCalled();
 
-		// Americas tab matches South America / Latin America / North America nations & hides Africa markers and pins.
-		fireEvent.click(screen.getByRole('tab', { name: 'Americas' }));
-		expect(screen.getByRole('button', { name: /Brazil: Growing/i })).toBeTruthy();
-		expect(screen.queryByRole('button', { name: /Kenya: Growing/i })).toBeNull();
-		expect(screen.queryByText('Nairobi Workshop (Kenya)')).toBeNull();
+		// Eurasia tab shows Armenia and hides Africa/Latin America nodes.
+		fireEvent.click(screen.getByRole('tab', { name: 'Eurasia' }));
+		expect(screen.getByRole('button', { name: 'Armenia: 4 Active Churches, 3 Completed Workshops' })).toBeTruthy();
+		expect(screen.queryByRole('button', { name: /Brazil:/ })).toBeNull();
+		expect(screen.queryByRole('button', { name: /Kenya:/ })).toBeNull();
+
+		// Latin America & North America are distinct continent tabs.
+		fireEvent.click(screen.getByRole('tab', { name: 'Latin America' }));
+		expect(screen.getByRole('button', { name: 'Brazil: 8 Active Churches, 2 Completed Workshops' })).toBeTruthy();
+		expect(screen.queryByRole('button', { name: /Canada:/ })).toBeNull();
+
+		fireEvent.click(screen.getByRole('tab', { name: 'North America' }));
+		expect(screen.getByRole('button', { name: 'Canada: 5 Active Churches, 4 Completed Workshops' })).toBeTruthy();
+		expect(screen.queryByRole('button', { name: /Brazil:/ })).toBeNull();
 
 		// Africa tab shows Kenya & Nairobi GPS pin.
 		fireEvent.click(screen.getByRole('tab', { name: 'Africa' }));
-		expect(screen.queryByRole('button', { name: /Brazil: Growing/i })).toBeNull();
-		expect(screen.getByRole('button', { name: /Kenya: Growing/i })).toBeTruthy();
+		expect(screen.queryByRole('button', { name: /Brazil:/ })).toBeNull();
+		expect(screen.getByRole('button', { name: 'Kenya: 6 Active Churches, 8 Completed Workshops' })).toBeTruthy();
 		expect(screen.getByText('Nairobi Workshop (Kenya)')).toBeTruthy();
 
 		// Layer toggle hides & restores Workshops pins cleanly.
@@ -193,8 +237,6 @@ describe('SaturationMapCard (v6.12.1 Layered GIS Map)', () => {
 		legacy.bridge.apiFetch = vi.fn(async () => ({
 			success: true,
 			scope: { level: 'nation', label: 'Kenya', nation: 'Kenya', iso2: 'KE' },
-			xpTotal: 480,
-			tiers: { 0: 0, 1: 0, 2: 1, 3: 0, 4: 0 },
 			coverage: { totalWorkshops: 8, totalChurches: 6, geocodedWorkshops: 1, geocodedChurches: 0 },
 			nations: [
 				{
@@ -207,12 +249,6 @@ describe('SaturationMapCard (v6.12.1 Layered GIS Map)', () => {
 					completedWorkshops: 8,
 					traineesEquipped: 180,
 					graduatedCount: 120,
-					tier: 2,
-					label: 'Growing',
-					badge: 'Active Equipping',
-					points: 480,
-					nextTierPoints: 800,
-					progressPct: 42,
 				},
 			],
 			zones: [
@@ -224,12 +260,6 @@ describe('SaturationMapCard (v6.12.1 Layered GIS Map)', () => {
 					completedWorkshops: 4,
 					traineesEquipped: 90,
 					graduatedCount: 50,
-					tier: 2,
-					label: 'Growing',
-					badge: 'Active Equipping',
-					points: 235,
-					nextTierPoints: 250,
-					progressPct: 91,
 				},
 			],
 			pins: [
@@ -252,7 +282,7 @@ describe('SaturationMapCard (v6.12.1 Layered GIS Map)', () => {
 		render(<SaturationMapCard forcedNation="Kenya" compact />);
 
 		await waitFor(() => {
-			expect(screen.getByText('National View · Kenya')).toBeTruthy();
+			expect(screen.getByRole('heading', { name: 'National Ministry Map' })).toBeTruthy();
 		});
 
 		expect(screen.queryByRole('tab', { name: 'Global' })).toBeNull();
@@ -260,8 +290,35 @@ describe('SaturationMapCard (v6.12.1 Layered GIS Map)', () => {
 		expect(screen.getByText('1/14 GPS')).toBeTruthy();
 
 		// Clicking a Zone node opens Zone breakdown in inspector.
-		fireEvent.click(screen.getByRole('button', { name: /Rift Valley: Growing/i }));
+		fireEvent.click(screen.getByRole('button', { name: 'Rift Valley: 3 Active Churches, 4 Completed Workshops' }));
 		expect(screen.getByText('Ministry Zone')).toBeTruthy();
+	});
+
+	it('covers all 163 WorldNations centroids, 7 continent presets, and Eurasian/Congolese name aliases', () => {
+		expect(CONTINENT_PRESETS.map((c) => c.id)).toEqual([
+			'ALL',
+			'Africa',
+			'Asia',
+			'Eurasia',
+			'Europe',
+			'Latin America',
+			'North America',
+			'Oceania',
+		]);
+
+		const worldSrc = readFileSync(WORLD_NATIONS_PATH, 'utf8');
+		const entries = [...worldSrc.matchAll(/'name'\s*=>\s*'([^']+)'[^[]*?'iso2'\s*=>\s*'([A-Z]{2})'/g)];
+		expect(entries).toHaveLength(163);
+		for (const m of entries) {
+			expect(NATION_CENTROIDS[m[2]!], `Missing centroid for ${m[1]} (${m[2]})`).toBeTruthy();
+		}
+
+		const worldRaw = JSON.parse(readFileSync(join(GEO_DIR, 'world-countries-110m.topo.json'), 'utf8')) as TopoTopology;
+		const worldFeatures = projectWorldTopology(worldRaw, 'countries');
+		expect(matchWorldFeature({ iso2: '', nation: 'Turkiye' }, worldFeatures)?.iso2).toBe('TR');
+		expect(matchWorldFeature({ iso2: '', nation: 'Republic of Moldova' }, worldFeatures)?.iso2).toBe('MD');
+		expect(matchWorldFeature({ iso2: '', nation: 'DRC West' }, worldFeatures)?.iso2).toBe('CD');
+		expect(matchWorldFeature({ iso2: '', nation: 'DRC East' }, worldFeatures)?.iso2).toBe('CD');
 	});
 });
 
@@ -360,8 +417,6 @@ describe('SaturationMapCard Choropleth, Drill-Down & 2-Row Mobile HUD (Wave F)',
 		legacy.bridge.apiFetch = vi.fn(async () => ({
 			success: true,
 			scope: { level: 'global', label: 'Global Ministry' },
-			xpTotal: 1220,
-			tiers: { 0: 1, 1: 1, 2: 2, 3: 0, 4: 0 },
 			nations: [
 				{
 					nationId: 1,
@@ -373,12 +428,6 @@ describe('SaturationMapCard Choropleth, Drill-Down & 2-Row Mobile HUD (Wave F)',
 					completedWorkshops: 0,
 					traineesEquipped: 0,
 					graduatedCount: 0,
-					tier: 0,
-					label: 'Unreached',
-					badge: 'Frontier Opportunity',
-					points: 0,
-					nextTierPoints: 1,
-					progressPct: 0,
 				},
 				{
 					nationId: 12,
@@ -390,12 +439,6 @@ describe('SaturationMapCard Choropleth, Drill-Down & 2-Row Mobile HUD (Wave F)',
 					completedWorkshops: 8,
 					traineesEquipped: 180,
 					graduatedCount: 120,
-					tier: 2,
-					label: 'Growing',
-					badge: 'Active Equipping',
-					points: 480,
-					nextTierPoints: 800,
-					progressPct: 42,
 				},
 				{
 					nationId: 25,
@@ -407,12 +450,6 @@ describe('SaturationMapCard Choropleth, Drill-Down & 2-Row Mobile HUD (Wave F)',
 					completedWorkshops: 10,
 					traineesEquipped: 220,
 					graduatedCount: 40,
-					tier: 2,
-					label: 'Growing',
-					badge: 'Active Equipping',
-					points: 620,
-					nextTierPoints: 800,
-					progressPct: 67,
 				},
 				{
 					nationId: 40,
@@ -424,12 +461,6 @@ describe('SaturationMapCard Choropleth, Drill-Down & 2-Row Mobile HUD (Wave F)',
 					completedWorkshops: 1,
 					traineesEquipped: 20,
 					graduatedCount: 10,
-					tier: 1,
-					label: 'Seeded',
-					badge: 'First Fruits',
-					points: 120,
-					nextTierPoints: 250,
-					progressPct: 48,
 				},
 			],
 			zones: [],
@@ -455,17 +486,16 @@ describe('SaturationMapCard Choropleth, Drill-Down & 2-Row Mobile HUD (Wave F)',
 			expect(container.querySelectorAll('path.eemts-gis-country.is-interactive').length).toBe(4);
 		});
 
-		// Real choropleth country polygons carry role="button" and aria-label.
-		const brazilPath = screen.getByRole('button', { name: 'Brazil: Growing (620 XP)' });
+		// Real choropleth country polygons carry role="button" and clean metric aria-label.
+		const brazilPath = screen.getByRole('button', { name: 'Brazil: 9 Active Churches, 10 Completed Workshops' });
 		expect(brazilPath.tagName.toLowerCase()).toBe('path');
-		expect(screen.getByRole('button', { name: 'Kenya: Growing (480 XP)' }).tagName.toLowerCase()).toBe('path');
-		expect(screen.getByRole('button', { name: 'Singapore: Seeded (120 XP)' }).tagName.toLowerCase()).toBe('path');
+		expect(screen.getByRole('button', { name: 'Kenya: 6 Active Churches, 8 Completed Workshops' }).tagName.toLowerCase()).toBe('path');
+		expect(screen.getByRole('button', { name: 'Singapore: 2 Active Churches, 1 Completed Workshops' }).tagName.toLowerCase()).toBe('path');
 
-		// Default selection picks highest-impact nation (Brazil 620 XP), NEVER "Afghanistan — 0 XP".
-		expect(screen.getByText('620 / 800 XP')).toBeTruthy();
-		expect(screen.queryByText('0 / 1 XP')).toBeNull();
+		// Default selection picks highest-presence nation (Brazil), never Afghanistan (0 activity).
+		expect(screen.getByText('Brazil')).toBeTruthy();
 
-		// Zero fallback grey Unreached clutter dots and zero colliding ISO-2 text labels inside SVG.
+		// Zero fallback grey clutter dots and zero colliding ISO-2 text labels inside SVG.
 		const svg = container.querySelector('svg.eemts-gis-svg');
 		expect(svg).toBeTruthy();
 		expect(svg!.querySelectorAll('g.eemts-gis-node circle').length).toBe(1); // Only the 1 workshop pin, no nation clutter dots
@@ -482,8 +512,9 @@ describe('SaturationMapCard Choropleth, Drill-Down & 2-Row Mobile HUD (Wave F)',
 		expect(layersTrigger.getAttribute('aria-expanded')).toBe('true');
 
 		const layersGroup = screen.getByRole('group', { name: 'Map layers and legend' });
-		expect(layersGroup.textContent).toContain('Saturation Legend');
-		expect(layersGroup.textContent).toContain('Unreached');
+		expect(layersGroup.textContent).toContain('Map Legend');
+		expect(layersGroup.textContent).toContain('No Activity Logged');
+		expect(layersGroup.textContent).not.toContain('Unreached');
 
 		const heatToggle = screen.getByRole('button', { name: 'Heat Map' });
 		expect(heatToggle.getAttribute('aria-pressed')).toBe('false');
@@ -521,8 +552,6 @@ describe('SaturationMapCard Choropleth, Drill-Down & 2-Row Mobile HUD (Wave F)',
 		legacy.bridge.apiFetch = vi.fn(async () => ({
 			success: true,
 			scope: { level: 'nation', label: 'Kenya', nation: 'Kenya', iso2: 'KE' },
-			xpTotal: 480,
-			tiers: { 0: 0, 1: 0, 2: 1, 3: 0, 4: 0 },
 			coverage: { totalWorkshops: 8, totalChurches: 6, geocodedWorkshops: 1, geocodedChurches: 0 },
 			nations: [
 				{
@@ -535,12 +564,6 @@ describe('SaturationMapCard Choropleth, Drill-Down & 2-Row Mobile HUD (Wave F)',
 					completedWorkshops: 8,
 					traineesEquipped: 180,
 					graduatedCount: 120,
-					tier: 2,
-					label: 'Growing',
-					badge: 'Active Equipping',
-					points: 480,
-					nextTierPoints: 800,
-					progressPct: 42,
 				},
 			],
 			zones: [
@@ -553,12 +576,6 @@ describe('SaturationMapCard Choropleth, Drill-Down & 2-Row Mobile HUD (Wave F)',
 					completedWorkshops: 4,
 					traineesEquipped: 90,
 					graduatedCount: 50,
-					tier: 2,
-					label: 'Growing',
-					badge: 'Active Equipping',
-					points: 235,
-					nextTierPoints: 250,
-					progressPct: 91,
 				},
 				{
 					zoneId: 9,
@@ -569,12 +586,6 @@ describe('SaturationMapCard Choropleth, Drill-Down & 2-Row Mobile HUD (Wave F)',
 					completedWorkshops: 0,
 					traineesEquipped: 0,
 					graduatedCount: 0,
-					tier: 1,
-					label: 'Seeded',
-					badge: 'First Fruits',
-					points: 50,
-					nextTierPoints: 80,
-					progressPct: 63,
 				},
 			],
 			pins: [
@@ -601,12 +612,12 @@ describe('SaturationMapCard Choropleth, Drill-Down & 2-Row Mobile HUD (Wave F)',
 		});
 
 		// Rift Valley Zone matched Admin-1 polygon via geoCode KE-700/RV.
-		const rvPath = screen.getByRole('button', { name: 'Rift Valley Zone: Growing (235 XP)' });
+		const rvPath = screen.getByRole('button', { name: 'Rift Valley Zone: 3 Active Churches, 4 Completed Workshops' });
 		expect(rvPath.tagName.toLowerCase()).toBe('path');
 		// Remaining 7 Kenyan Admin-1 provinces rendered as passive borders.
 		expect(container.querySelectorAll('path.eemts-gis-region.is-passive').length).toBe(7);
 		// Unmatched Frontier North Zone falls back to Zone beacon + GPS pin remains interactive.
-		expect(screen.getByRole('button', { name: 'Frontier North Zone: Seeded (50 XP)' }).tagName.toLowerCase()).toBe('g');
+		expect(screen.getByRole('button', { name: 'Frontier North Zone: 1 Active Churches, 0 Completed Workshops' }).tagName.toLowerCase()).toBe('g');
 		expect(screen.getByRole('button', { name: 'Eldoret Workshop (Kenya)' })).toBeTruthy();
 
 		cleanup();
@@ -620,8 +631,8 @@ describe('SaturationMapCard Choropleth, Drill-Down & 2-Row Mobile HUD (Wave F)',
 		await waitFor(() => {
 			expect(fallbackContainer.querySelectorAll('path.eemts-gis-region.is-passive').length).toBe(1);
 		});
-		expect(screen.getByRole('button', { name: 'Rift Valley Zone: Growing (235 XP)' }).tagName.toLowerCase()).toBe('g');
-		expect(screen.getByRole('button', { name: 'Frontier North Zone: Seeded (50 XP)' }).tagName.toLowerCase()).toBe('g');
+		expect(screen.getByRole('button', { name: 'Rift Valley Zone: 3 Active Churches, 4 Completed Workshops' }).tagName.toLowerCase()).toBe('g');
+		expect(screen.getByRole('button', { name: 'Frontier North Zone: 1 Active Churches, 0 Completed Workshops' }).tagName.toLowerCase()).toBe('g');
 		expect(screen.getByRole('button', { name: 'Eldoret Workshop (Kenya)' })).toBeTruthy();
 	});
 });

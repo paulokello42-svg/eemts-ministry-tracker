@@ -115,6 +115,7 @@ describe('font stack', () => {
 		}
 		expect(loose).toEqual([]);
 		expect(sourceFiles('frontend/src').filter((f) => /\btw-italic\b/.test(read(f)))).toEqual([]);
+		expect(sourceFiles('frontend/src').filter((f) => f.endsWith('.tsx') && /<em\b/.test(read(f)))).toEqual([]);
 	});
 
 	it('the portal body smooths text in WebKit and Firefox on macOS', () => {

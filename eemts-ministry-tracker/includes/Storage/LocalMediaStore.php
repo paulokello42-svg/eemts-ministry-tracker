@@ -160,7 +160,7 @@ class LocalMediaStore {
 		$size  = (int) filesize( $real );
 		$start = 0;
 		$end   = $size - 1;
-		$range = isset( $_SERVER['HTTP_RANGE'] ) ? (string) $_SERVER['HTTP_RANGE'] : '';
+		$range = isset( $_SERVER['HTTP_RANGE'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_RANGE'] ) ) : '';
 		if ( '' !== $range && preg_match( '/bytes=(\d*)-(\d*)/', $range, $m ) ) {
 			if ( '' !== $m[1] ) {
 				$start = (int) $m[1];

@@ -147,6 +147,41 @@ describe('AdminScreen', () => {
 				users = [];
 				return { users };
 			},
+			'GET /quality/scorecard': () => ({
+				success: true,
+				scorecard: {
+					overall: {
+						overallScore: 88,
+						grade: 'B',
+						recordCount: 14,
+						openAnomalies: 1,
+						pillars: {
+							storyCompleteness: 85,
+							fieldCompleteness: 92,
+							reportingTimeliness: 84,
+							dataIntegrity: 91,
+						},
+					},
+					byNation: [
+						{
+							nationId: 12,
+							nationName: 'Kenya',
+							overallScore: 88,
+							grade: 'B',
+							recordCount: 14,
+							openAnomalies: 1,
+							pillars: {
+								storyCompleteness: 85,
+								fieldCompleteness: 92,
+								reportingTimeliness: 84,
+								dataIntegrity: 91,
+							},
+						},
+					],
+				},
+				anomalies: [],
+				duplicates: [],
+			}),
 		};
 	});
 
@@ -431,5 +466,21 @@ describe('AdminScreen', () => {
 		} finally {
 			delete window.EEMTS_CONFIG;
 		}
+	});
+
+	it('renders DataQualityScorecardCard strictly for admins (isAdmin: true) and hides it from non-admin user managers', async () => {
+		setup({ context: { isAdmin: true } });
+		expect(await screen.findByText('Data Quality & Completeness Scorecard')).toBeTruthy();
+		expect(await screen.findByText('Grade B · 88/100')).toBeTruthy();
+		expect(api).toHaveBeenCalledWith('/quality/scorecard?rescan=0', undefined);
+
+		cleanup();
+		api.mockClear();
+		__resetLegacyStoreForTests();
+
+		setup({ context: { canManageUsers: true, isAdmin: false } });
+		await screen.findByText('grace@ee.org');
+		expect(screen.queryByText('Data Quality & Completeness Scorecard')).toBeNull();
+		expect(api).not.toHaveBeenCalledWith(expect.stringContaining('/quality/scorecard'), expect.anything());
 	});
 });

@@ -250,6 +250,7 @@ export function StoryReaderModal({
 				consentStatus: story.consent_status || '',
 				consentNotes: story.consent_notes || '',
 				customFields: parent.custom_fields || {},
+				mediaFiles: Array.isArray(story.media_files) ? story.media_files : [],
 			},
 		});
 	};

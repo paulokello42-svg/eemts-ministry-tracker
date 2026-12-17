@@ -9,160 +9,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Gamified GIS Ministry Saturation Map endpoint (v6.12.1 Option A Overhaul).
- * Supports jurisdiction-adaptive views (Global, Continent, Region, Nation + Zones),
- * timeframe/program filters, clamped XP progression, achievement badges, and GPS spots.
+ * GIS Ministry Map endpoint.
+ * Supports jurisdiction-adaptive views (Global, all 7 Continents including Eurasia, Region, Nation + Zones),
+ * timeframe/program filters, operational ministry metrics, and GPS coordinates.
  */
 class GisController {
-
-	/**
-	 * Classifies a nation's ministry saturation score into a 5-tier gamified progression.
-	 *
-	 * @return array<string, mixed>
-	 */
-	public static function classify_saturation( int $active_churches, int $completed_workshops, int $graduated ): array {
-		$points = ( max( 0, $active_churches ) * 50 ) + ( max( 0, $completed_workshops ) * 15 ) + (int) round( max( 0, $graduated ) * 0.5 );
-
-		if ( $points >= 2500 || $active_churches >= 25 ) {
-			return [
-				'tier'           => 4,
-				'label'          => 'Multiplying',
-				'badge'          => 'Great Commission Hub',
-				'points'         => $points,
-				'nextTierPoints' => 2500,
-				'progressPct'    => 100,
-			];
-		}
-		if ( $points >= 800 || $active_churches >= 10 ) {
-			$xp_pct = (int) round( ( ( $points - 800 ) / 1700 ) * 100 );
-			$ch_pct = (int) round( ( ( $active_churches - 10 ) / 15 ) * 100 );
-			return [
-				'tier'           => 3,
-				'label'          => 'Thriving',
-				'badge'          => 'Growing Movement',
-				'points'         => $points,
-				'nextTierPoints' => 2500,
-				'progressPct'    => min( 99, max( 1, $xp_pct, $ch_pct ) ),
-			];
-		}
-		if ( $points >= 250 || $active_churches >= 3 ) {
-			$xp_pct = (int) round( ( ( $points - 250 ) / 550 ) * 100 );
-			$ch_pct = (int) round( ( ( $active_churches - 3 ) / 7 ) * 100 );
-			return [
-				'tier'           => 2,
-				'label'          => 'Growing',
-				'badge'          => 'Active Equipping',
-				'points'         => $points,
-				'nextTierPoints' => 800,
-				'progressPct'    => min( 99, max( 1, $xp_pct, $ch_pct ) ),
-			];
-		}
-		if ( $points > 0 ) {
-			return [
-				'tier'           => 1,
-				'label'          => 'Seeded',
-				'badge'          => 'First Fruits',
-				'points'         => $points,
-				'nextTierPoints' => 250,
-				'progressPct'    => min( 99, max( 1, (int) round( ( $points / 250 ) * 100 ) ) ),
-			];
-		}
-		return [
-			'tier'           => 0,
-			'label'          => 'Unreached',
-			'badge'          => 'Frontier Opportunity',
-			'points'         => 0,
-			'nextTierPoints' => 1,
-			'progressPct'    => 0,
-		];
-	}
-
-	/**
-	 * Classifies a sub-national Zone's saturation progression (ND / Nation focus view).
-	 *
-	 * @return array<string, mixed>
-	 */
-	public static function classify_zone_saturation( int $active_churches, int $completed_workshops, int $graduated ): array {
-		$points = ( max( 0, $active_churches ) * 50 ) + ( max( 0, $completed_workshops ) * 15 ) + (int) round( max( 0, $graduated ) * 0.5 );
-
-		if ( $points >= 600 || $active_churches >= 8 ) {
-			return [
-				'tier'           => 4,
-				'label'          => 'Multiplying',
-				'badge'          => 'Multiplying Zone',
-				'points'         => $points,
-				'nextTierPoints' => 600,
-				'progressPct'    => 100,
-			];
-		}
-		if ( $points >= 250 || $active_churches >= 4 ) {
-			$xp_pct = (int) round( ( ( $points - 250 ) / 350 ) * 100 );
-			$ch_pct = (int) round( ( ( $active_churches - 4 ) / 4 ) * 100 );
-			return [
-				'tier'           => 3,
-				'label'          => 'Thriving',
-				'badge'          => 'Growing Zone',
-				'points'         => $points,
-				'nextTierPoints' => 600,
-				'progressPct'    => min( 99, max( 1, $xp_pct, $ch_pct ) ),
-			];
-		}
-		if ( $points >= 80 || $active_churches >= 2 ) {
-			$xp_pct = (int) round( ( ( $points - 80 ) / 170 ) * 100 );
-			$ch_pct = (int) round( ( ( $active_churches - 2 ) / 2 ) * 100 );
-			return [
-				'tier'           => 2,
-				'label'          => 'Growing',
-				'badge'          => 'Active Equipping',
-				'points'         => $points,
-				'nextTierPoints' => 250,
-				'progressPct'    => min( 99, max( 1, $xp_pct, $ch_pct ) ),
-			];
-		}
-		if ( $points > 0 ) {
-			return [
-				'tier'           => 1,
-				'label'          => 'Seeded',
-				'badge'          => 'First Fruits',
-				'points'         => $points,
-				'nextTierPoints' => 80,
-				'progressPct'    => min( 99, max( 1, (int) round( ( $points / 80 ) * 100 ) ) ),
-			];
-		}
-		return [
-			'tier'           => 0,
-			'label'          => 'Unreached',
-			'badge'          => 'Frontier Zone',
-			'points'         => 0,
-			'nextTierPoints' => 1,
-			'progressPct'    => 0,
-		];
-	}
-
-	/**
-	 * Derives achievement badges earned by a nation based on saturation milestones & GPS mapping.
-	 *
-	 * @return string[]
-	 */
-	public static function nation_achievements( int $active_churches, int $completed_workshops, int $graduated, int $geocoded_pins ): array {
-		$badges = [];
-		if ( $completed_workshops >= 1 || $active_churches >= 1 ) {
-			$badges[] = 'First Fruits';
-		}
-		if ( $active_churches >= 10 ) {
-			$badges[] = '10+ Churches';
-		}
-		if ( $graduated >= 100 ) {
-			$badges[] = '100+ Graduates';
-		}
-		if ( $geocoded_pins >= 1 ) {
-			$badges[] = 'Field Mapped';
-		}
-		if ( $active_churches >= 25 || ( ( $active_churches * 50 ) + ( $completed_workshops * 15 ) + (int) round( $graduated * 0.5 ) ) >= 2500 ) {
-			$badges[] = 'Multiplying Hub';
-		}
-		return $badges;
-	}
 
 	/**
 	 * Parses & validates optional GPS coordinates; returns [lat, lng] or ['error' => ...].
@@ -227,7 +78,6 @@ class GisController {
 			$nids   = array_values( array_filter( array_map( 'intval', $scoped ), static fn ( int $v ): bool => $v > 0 ) );
 		}
 
-		$empty_tiers = [ 0 => 0, 1 => 0, 2 => 0, 3 => 0, 4 => 0 ];
 		if ( empty( $nids ) ) {
 			return new \WP_REST_Response( [
 				'success'  => true,
@@ -242,8 +92,6 @@ class GisController {
 				'nations'  => [],
 				'zones'    => [],
 				'pins'     => [],
-				'tiers'    => $empty_tiers,
-				'xpTotal'  => 0,
 				'coverage' => [
 					'totalWorkshops'    => 0,
 					'totalChurches'     => 0,
@@ -389,11 +237,16 @@ class GisController {
 			];
 		}
 
-		$tier_counts  = $empty_tiers;
-		$xp_total     = 0;
-		$tot_ws       = 0;
-		$tot_ch       = 0;
-		$nations_out  = [];
+		$tot_ws      = 0;
+		$tot_ch      = 0;
+		$nations_out = [];
+
+		$nation_aliases = [
+			'turkiye'             => 'turkey',
+			'republic of moldova' => 'moldova',
+			'drc west'            => 'drc-west',
+			'drc east'            => 'drc-east',
+		];
 
 		foreach ( $nat_rows as $nr ) {
 			$nid   = (int) $nr['id'];
@@ -402,12 +255,22 @@ class GisController {
 			$ws    = $ws_map[ $nid ]['ws'] ?? 0;
 			$tr    = $ws_map[ $nid ]['trained'] ?? 0;
 			$gr    = $im_map[ $nid ] ?? 0;
-			$sat   = self::classify_saturation( $ch, $ws, $gr );
-			$wmeta = $world_idx[ strtolower( trim( $nname ) ) ] ?? [ 'iso2' => '', 'continent' => '' ];
-			$geo_n = $pins_by_nation[ strtolower( trim( $nname ) ) ] ?? 0;
+			$nkey  = strtolower( trim( $nname ) );
+			$wmeta = $world_idx[ $nkey ] ?? null;
+			if ( null === $wmeta && isset( $nation_aliases[ $nkey ] ) ) {
+				$wmeta = $world_idx[ $nation_aliases[ $nkey ] ] ?? null;
+			}
+			if ( null === $wmeta ) {
+				$found_wn = WorldNations::find_by_name( $nname );
+				$wmeta    = $found_wn
+					? [
+						'iso2'      => strtoupper( (string) ( $found_wn['iso2'] ?? '' ) ),
+						'continent' => (string) ( $found_wn['continent'] ?? '' ),
+					]
+					: [ 'iso2' => '', 'continent' => '' ];
+			}
+			$geo_n = $pins_by_nation[ $nkey ] ?? 0;
 
-			$tier_counts[ $sat['tier'] ]++;
-			$xp_total     += (int) $sat['points'];
 			$tot_ws       += $ws;
 			$tot_ch       += $ch;
 			$nations_out[] = [
@@ -421,20 +284,23 @@ class GisController {
 				'traineesEquipped'   => $tr,
 				'graduatedCount'     => $gr,
 				'geocodedCount'      => $geo_n,
-				'achievements'       => self::nation_achievements( $ch, $ws, $gr, $geo_n ),
-			] + $sat;
+			];
 		}
 
 		usort(
 			$nations_out,
 			static function ( array $a, array $b ): int {
-				$pts = (int) $b['points'] <=> (int) $a['points'];
-				if ( 0 !== $pts ) {
-					return $pts;
-				}
 				$ch = (int) $b['activeChurches'] <=> (int) $a['activeChurches'];
 				if ( 0 !== $ch ) {
 					return $ch;
+				}
+				$ws = (int) $b['completedWorkshops'] <=> (int) $a['completedWorkshops'];
+				if ( 0 !== $ws ) {
+					return $ws;
+				}
+				$tr = (int) $b['traineesEquipped'] <=> (int) $a['traineesEquipped'];
+				if ( 0 !== $tr ) {
+					return $tr;
 				}
 				return strcasecmp( (string) $a['nation'], (string) $b['nation'] ) ?: strcmp( (string) $a['nation'], (string) $b['nation'] );
 			}
@@ -484,7 +350,6 @@ class GisController {
 					$ws_z = $zws_map[ $zid ]['ws'] ?? 0;
 					$tr_z = $zws_map[ $zid ]['trained'] ?? 0;
 					$gr_z = $zim_map[ $zid ] ?? 0;
-					$zsat = self::classify_zone_saturation( $ch_z, $ws_z, $gr_z );
 					$zlat = null;
 					$zlng = null;
 					if ( ! empty( $zone_pin_coords[ $zid ] ) ) {
@@ -509,7 +374,7 @@ class GisController {
 						'graduatedCount'     => $gr_z,
 						'latitude'           => $zlat,
 						'longitude'          => $zlng,
-					] + $zsat;
+					];
 				}
 			}
 		}
@@ -542,8 +407,6 @@ class GisController {
 			'nations'  => $nations_out,
 			'zones'    => $zones_out,
 			'pins'     => $pins,
-			'tiers'    => $tier_counts,
-			'xpTotal'  => $xp_total,
 			'coverage' => [
 				'totalWorkshops'    => $tot_ws,
 				'totalChurches'     => $tot_ch,

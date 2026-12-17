@@ -58,7 +58,7 @@
 .eemts-adm-topbar {
 	background: #ffffff;
 	border: 1px solid var(--ee-border);
-	border-radius: 20px;
+	border-radius: 16px;
 	padding: 16px 24px;
 	margin-bottom: 20px;
 	display: flex;
@@ -142,7 +142,7 @@
 .eemts-adm-sidebar {
 	background: #ffffff;
 	border: 1px solid var(--ee-border);
-	border-radius: 20px;
+	border-radius: 16px;
 	padding: 16px 12px;
 	box-shadow: 0 6px 20px rgba(16, 24, 40, 0.035);
 	position: sticky;
@@ -247,11 +247,11 @@
 	color: var(--ee-muted-text);
 }
 
-/* Crisp 20px Cards */
+/* Crisp 16px Cards */
 .eemts-adm-card {
 	background: #ffffff;
 	border: 1px solid var(--ee-border);
-	border-radius: 20px;
+	border-radius: 16px;
 	padding: 24px;
 	margin-bottom: 20px;
 	box-shadow: 0 6px 20px rgba(16, 24, 40, 0.035);
@@ -311,7 +311,7 @@
 .eemts-adm-kpi {
 	background: #ffffff;
 	border: 1px solid var(--ee-border);
-	border-radius: 20px;
+	border-radius: 16px;
 	padding: 20px;
 	box-shadow: 0 6px 20px rgba(16, 24, 40, 0.035);
 	transition: transform 0.15s ease, box-shadow 0.15s ease;
@@ -451,10 +451,10 @@
 	color: var(--ee-text) !important;
 	background: #ffffff !important;
 	border: 1px solid #c7c8ca !important;
-	border-radius: 10px !important;
+	border-radius: 12px !important;
 	box-shadow: none !important;
 	line-height: 1.4 !important;
-	min-height: 40px;
+	min-height: 38px;
 	transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -509,14 +509,15 @@
 	cursor: pointer;
 }
 
-/* Tactile Beveled Executive Buttons (10px radius, inner highlight rim, official EEI Palette) */
+/* Tactile Beveled Executive Buttons (12px radius, inner highlight rim, official EEI Palette) */
 .eemts-adm-btn {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	gap: 7px;
-	padding: 9px 17px;
-	border-radius: 10px;
+	min-height: 38px;
+	padding: 8px 17px;
+	border-radius: 12px;
 	font-size: var(--ee-fs-sm);
 	font-weight: 600;
 	line-height: 1.25;
@@ -532,9 +533,10 @@
 }
 
 .eemts-adm-btn-sm {
+	min-height: 32px;
 	padding: 6px 13px;
 	font-size: var(--ee-fs-xs);
-	border-radius: 9px;
+	border-radius: 12px;
 }
 
 .eemts-adm-btn-primary {
@@ -691,7 +693,7 @@
 .eemts-adm-trace-pre {
 	background: #f7f9fa;
 	border: 1px solid var(--ee-border);
-	border-radius: 10px;
+	border-radius: 12px;
 	padding: 12px;
 	max-height: 220px;
 	overflow: auto;
@@ -831,6 +833,7 @@
 	align-items: center;
 	justify-content: center;
 	pointer-events: none;
+	z-index: 1;
 }
 .eemts-adm-donut-val {
 	font-size: var(--ee-fs-xl);
@@ -898,7 +901,7 @@
 
 .eemts-adm-select, select.eemts-adm-input { padding-right: 2.25rem !important; text-overflow: ellipsis; }
 
-.eemts-adm-icon-box, .eemts-adm-badge-circle { border-radius: 10px !important; }
+.eemts-adm-icon-box, .eemts-adm-badge-circle { border-radius: 12px !important; }
 
 @keyframes eemtsAdmSpringIn { 0% { opacity: 0; transform: translateY(8px); } 100% { opacity: 1; transform: translateY(0); } }
 .eemts-adm-card, .eemts-adm-kpi { animation: eemtsAdmSpringIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.16s ease; }
@@ -936,4 +939,38 @@
 }
 .eemts-adm-wrap :where(p) {
 	text-wrap: pretty;
+}
+
+/* External Chart.js HTML Tooltip (mounted on document.body in WP Admin) */
+.eemts-adm-chart-tooltip {
+	--ee-fs-xs: 0.75rem;
+	position: fixed;
+	left: 0;
+	top: 0;
+	pointer-events: none;
+	z-index: 100000;
+	background: #ffffff;
+	color: #231f20;
+	border: 1px solid #e4e8ec;
+	border-radius: 12px !important;
+	padding: 8px 12px;
+	box-shadow: 0 8px 24px rgba(16, 24, 40, 0.12);
+	font-family: 'Open Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+	font-size: var(--ee-fs-xs);
+	line-height: 1.4;
+	max-width: 260px;
+	transition: opacity 0.1s ease;
+}
+.eemts-adm-chart-tooltip-title {
+	font-weight: 600;
+	margin-bottom: 4px;
+	color: #231f20;
+}
+.eemts-adm-chart-tooltip-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: #231f20;
+	margin-top: 2px;
+	font-variant-numeric: tabular-nums;
 }

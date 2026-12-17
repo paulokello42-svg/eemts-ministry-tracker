@@ -186,7 +186,7 @@ export function HfkGuidanceForm({ request, onClose }: { request: GuidanceRequest
 					</div>
 					{str(row.notes) ? (
 						<div className="tw-mt-1">
-							<em>Note: {str(row.notes)}</em>
+							<span className="tw-font-medium">Note: {str(row.notes)}</span>
 						</div>
 					) : null}
 				</div>

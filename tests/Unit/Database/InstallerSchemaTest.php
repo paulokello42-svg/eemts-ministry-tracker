@@ -3,7 +3,9 @@ declare( strict_types=1 );
 
 namespace EEMTS\Tests\Unit\Database;
 
-use PHPUnit\Framework\TestCase;
+use Brain\Monkey\Functions;
+use EEMTS\Database\Installer;
+use EEMTS\Tests\TestCase;
 
 /**
  * Verifies every CREATE TABLE definition in Installer::create_tables() only indexes columns
@@ -134,5 +136,95 @@ final class InstallerSchemaTest extends TestCase {
 		sort( $adminTables );
 		$this->assertCount( 34, $adminTables );
 		$this->assertSame( $installerTables, $adminTables );
+	}
+
+	public function test_rollup_monthly_table_backticks_year_month_and_uses_two_space_primary_key(): void {
+		$src = (string) file_get_contents( dirname( __DIR__, 3 ) . '/eemts-ministry-tracker/includes/Database/Installer.php' );
+		$this->assertTrue(
+			(bool) preg_match( '/CREATE TABLE \{\$p\}eemts_rollup_monthly \(([\s\S]*?)\)\s*\{\$charset\};/', $src, $m ),
+			'eemts_rollup_monthly CREATE TABLE block not found.'
+		);
+		$body = $m[1];
+		$this->assertStringContainsString( '`year_month` CHAR(7) NOT NULL,', $body );
+		$this->assertStringContainsString( 'PRIMARY KEY  (id),', $body );
+		$this->assertStringContainsString( 'UNIQUE KEY uniq_bucket (`year_month`, nation_id, zone_id, program_id),', $body );
+		$this->assertStringContainsString( 'KEY idx_ym_nat (`year_month`, nation_id),', $body );
+		$this->assertStringContainsString( 'KEY idx_nat_prog (nation_id, program_id, `year_month`),', $body );
+		$this->assertStringContainsString( 'KEY idx_ym_prog (`year_month`, program_id)', $body );
+		$this->assertDoesNotMatchRegularExpression( '/(?<!`)year_month/', $body );
+	}
+
+	public function test_repair_mojibake_string_repairs_corrupted_utf8_idempotently_and_preserves_clean_utf8(): void {
+		// Triple-encoded Windows-1252 em dash ("Ã¢â‚¬â€ "), double-encoded em dash ("â€”"), middot ("Â·"), eacute ("Ã©"), cedilla ("franÃ§ais"), registered ("XEEÃ‚Â®").
+		$cases = [
+			'Admin ' . "\xC3\x83\xC2\xA2\xC3\xA2\xE2\x80\x9A\xC2\xAC\xC3\xA2\xE2\x82\xAC\xC2\x9D" . ' EEMTS' => 'Admin — EEMTS',
+			'Admin ' . "\xC3\xA2\xE2\x82\xAC\xE2\x80\x9D" . ' EEMTS'                                         => 'Admin — EEMTS',
+			'Kenya ' . "\xC3\x82\xC2\xB7" . ' East Africa'                                                    => 'Kenya · East Africa',
+			'Caf' . "\xC3\x83\xC2\xA9"                                                                        => 'Café',
+			'fran' . "\xC3\x83\xC2\xA7" . 'ais'                                                               => 'français',
+			'XEE' . "\xC3\x83\xE2\x80\x9A\xC3\x82\xC2\xAE"                                                    => 'XEE®',
+		];
+
+		foreach ( $cases as $corrupted => $expected ) {
+			$repaired = Installer::repair_mojibake_string( $corrupted );
+			$this->assertSame( $expected, $repaired );
+			// Idempotency: running repair again must be a strict no-op.
+			$this->assertSame( $expected, Installer::repair_mojibake_string( $repaired ) );
+		}
+
+		// Clean UTF-8 across Latin accents, punctuation, CJK, Arabic, and emoji must remain untouched.
+		$cleanSamples = [
+			'Admin — EEMTS · Kenya',
+			'français · português · español · mooré',
+			'日本語のテスト',
+			'اختبار اللغة العربية',
+			'Ministry Map 🌍',
+			'',
+		];
+		foreach ( $cleanSamples as $clean ) {
+			$this->assertSame( $clean, Installer::repair_mojibake_string( $clean ) );
+		}
+	}
+
+	public function test_maybe_upgrade_self_heals_rollup_table_and_mojibake_when_already_on_6_13_0(): void {
+		$this->stubWordPressBasics();
+		$this->stubOptions();
+		Functions\stubs(
+			[
+				'wp_next_scheduled' => 1234567890,
+				'is_admin'          => false,
+			]
+		);
+
+		$this->options['eemts_db_version']        = '6.13.0';
+		$this->options['eemts_brand_portal_title'] = 'EEMTS ' . "\xC3\x83\xC2\xA2\xC3\xA2\xE2\x80\x9A\xC2\xAC\xC3\xA2\xE2\x82\xAC\xC2\x9D" . ' Portal';
+		$this->options['eemts_brand_org_name']     = 'Evangelism Explosion ' . "\xC3\x82\xC2\xB7" . ' Global';
+
+		$rollup_table = 'wp_eemts_rollup_monthly';
+		$this->wpdb->on( 'get_var', '/SHOW TABLES LIKE/i', $rollup_table );
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame( '1', $this->options['eemts_rollup_table_verified_6130'] ?? null );
+		$this->assertSame( '1', $this->options['eemts_mojibake_repaired_6130'] ?? null );
+		$this->assertSame( 'EEMTS — Portal', $this->options['eemts_brand_portal_title'] );
+		$this->assertSame( 'Evangelism Explosion · Global', $this->options['eemts_brand_org_name'] );
+
+		// Second call when both flags are set must be an idempotent no-op (no SHOW TABLES LIKE query).
+		$this->wpdb->calls = [];
+		Installer::maybe_upgrade();
+		$showCalls = array_filter( $this->wpdb->calls, static fn ( array $c ): bool => str_contains( $c['query'], 'SHOW TABLES LIKE' ) );
+		$this->assertCount( 0, $showCalls );
+
+		// Verify maybe_upgrade() runs both self-heal checks outside the DB_VERSION !== branch.
+		$src = (string) file_get_contents( dirname( __DIR__, 3 ) . '/eemts-ministry-tracker/includes/Database/Installer.php' );
+		$this->assertMatchesRegularExpression(
+			'/if\s*\(\s*!\s*get_option\(\s*\'eemts_rollup_table_verified_6130\'\s*\)\s*\)[\s\S]*?SHOW TABLES LIKE %s[\s\S]*?self::create_tables\(\)[\s\S]*?update_option\(\s*\'eemts_rollup_table_verified_6130\'/',
+			$src
+		);
+		$this->assertMatchesRegularExpression(
+			'/if\s*\(\s*!\s*get_option\(\s*\'eemts_mojibake_repaired_6130\'\s*\)\s*\)\s*\{\s*self::migrate_mojibake_6_13_0\(\);/',
+			$src
+		);
 	}
 }

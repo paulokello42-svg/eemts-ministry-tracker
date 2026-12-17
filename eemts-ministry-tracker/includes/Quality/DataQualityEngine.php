@@ -508,12 +508,14 @@ class DataQualityEngine {
 		if ( isset( $ctx['error'] ) ) {
 			return new \WP_REST_Response( $ctx, 401 );
 		}
+		if ( empty( $ctx['isAdmin'] ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Admin access required.' ], 403 );
+		}
 
 		$nation     = sanitize_text_field( (string) ( $request->get_param( 'nation' ) ?? '' ) );
 		$nids       = ScaleReadController::resolve_scoped_nation_ids( $ctx, $nation );
-		$can_write  = ! empty( $ctx['isAdmin'] ) || ! empty( $ctx['canEnterRecords'] ) || ! empty( $ctx['isContinentalCommsOrAdmin'] );
 		$rescan_req = '1' === (string) ( $request->get_param( 'rescan' ) ?? '0' );
-		$persist    = $rescan_req && $can_write;
+		$persist    = $rescan_req;
 
 		$data_ver = (string) get_option( 'eemts_data_version', '1' );
 		$cache_k  = 'dq_' . $data_ver . '_' . md5( (string) wp_json_encode( [ $nids, $ctx['allowedZoneIds'] ?? [], $ctx['allowedChurchIds'] ?? [] ] ) );
@@ -552,8 +554,8 @@ class DataQualityEngine {
 		if ( isset( $ctx['error'] ) ) {
 			return new \WP_REST_Response( $ctx, 401 );
 		}
-		if ( empty( $ctx['isAdmin'] ) && empty( $ctx['canEnterRecords'] ) && empty( $ctx['isContinentalCommsOrAdmin'] ) ) {
-			return new \WP_REST_Response( [ 'error' => 'View-Only Role: You do not have permission to update data quality flags.' ], 403 );
+		if ( empty( $ctx['isAdmin'] ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Admin access required.' ], 403 );
 		}
 
 		$id     = (int) $request->get_param( 'id' );
@@ -564,14 +566,9 @@ class DataQualityEngine {
 		}
 
 		$t_anom = $wpdb->prefix . 'eemts_dq_anomalies';
-		$row    = $wpdb->get_row( $wpdb->prepare( "SELECT id, nation_id, entity_ref, rule_code FROM {$t_anom} WHERE id = %d LIMIT 1", $id ) );
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, nation_id, entity_ref, rule_code FROM {$t_anom} WHERE id = %d LIMIT 1", $id ) );
 		if ( ! $row ) {
 			return new \WP_REST_Response( [ 'error' => 'Anomaly record not found.' ], 404 );
-		}
-
-		$nids = ScaleReadController::resolve_scoped_nation_ids( $ctx, '' );
-		if ( empty( $ctx['isAdmin'] ) && ! in_array( (int) $row->nation_id, $nids, true ) ) {
-			return new \WP_REST_Response( [ 'error' => 'Permission denied: Anomaly is outside your jurisdiction.' ], 403 );
 		}
 
 		$wpdb->update(
