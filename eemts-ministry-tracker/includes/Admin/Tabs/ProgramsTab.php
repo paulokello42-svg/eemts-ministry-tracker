@@ -124,7 +124,7 @@ class ProgramsTab {
 						<div class="eemts-adm-input-row" role="group" aria-labelledby="eemts-adm-story-rules-lbl">
 							<label style="font-size:13px;"><input type="checkbox" name="require_media" value="1" <?php checked( ! isset( $ep_story['require_media'] ) || ! empty( $ep_story['require_media'] ) ); ?>> Require Photo/Media</label>
 							<span style="margin-left:10px;font-size:13px;">Min Words:</span>
-							<input type="number" name="min_words" aria-label="Minimum words per story" value="<?php echo esc_attr( (string) ( $ep_story['min_words'] ?? 30 ) ); ?>" min="0" class="eemts-adm-input" style="width:84px;">
+							<input type="number" name="min_words" aria-label="Minimum words per story" value="<?php echo esc_attr( (string) ( $ep_story['min_words'] ?? 60 ) ); ?>" min="0" class="eemts-adm-input" style="width:84px;">
 						</div>
 					</div>
 				</div>

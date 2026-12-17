@@ -1,6 +1,7 @@
 <?php
 namespace EEMTS\Admin;
 
+use EEMTS\Api\StoryExportKeyManager;
 use EEMTS\Auth\SessionManager;
 use EEMTS\Auth\UserManager;
 use EEMTS\Compliance\PrivacyCompliance;
@@ -55,6 +56,9 @@ class AdminMenu {
 		add_action( 'admin_post_eemts_repair_schema', [ __CLASS__, 'post_repair_schema' ] );
 		add_action( 'admin_post_eemts_recompute_geo', [ __CLASS__, 'post_recompute_geo' ] );
 		add_action( 'admin_post_eemts_save_bi_webhooks', [ __CLASS__, 'post_save_bi_webhooks' ] );
+		add_action( 'admin_post_eemts_create_story_export_key', [ __CLASS__, 'post_create_story_export_key' ] );
+		add_action( 'admin_post_eemts_rotate_story_export_key', [ __CLASS__, 'post_rotate_story_export_key' ] );
+		add_action( 'admin_post_eemts_revoke_story_export_key', [ __CLASS__, 'post_revoke_story_export_key' ] );
 		add_action( 'admin_post_eemts_toggle_entity', [ __CLASS__, 'post_toggle_entity' ] );
 		add_action( 'admin_post_eemts_save_branding', [ __CLASS__, 'post_save_branding' ] );
 		add_action( 'admin_post_eemts_save_mail', [ __CLASS__, 'post_save_mail' ] );
@@ -717,7 +721,7 @@ class AdminMenu {
 			: ( is_array( $old_story_cfg['checklist'] ?? null ) ? $old_story_cfg['checklist'] : [] );
 		$min_words = isset( $_POST['min_words'] )
 			? max( 0, (int) sanitize_text_field( wp_unslash( (string) $_POST['min_words'] ) ) )
-			: 30;
+			: 60;
 		$story_cfg = wp_json_encode( [
 			'require_media' => ! empty( $_POST['require_media'] ),
 			'min_words'     => $min_words,
@@ -1462,6 +1466,76 @@ class AdminMenu {
 		update_option( 'eemts_outbound_webhook_url', esc_url_raw( wp_unslash( $_POST['webhook_url'] ?? '' ) ) );
 		self::save_secret_field( 'eemts_outbound_webhook_secret', 'webhook_secret', false );
 		self::save_secret_field( 'eemts_bi_connector_key', 'bi_api_key', true );
+		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=analytics&updated=1' ) );
+		exit;
+	}
+
+	public static function post_create_story_export_key(): void {
+		check_admin_referer( 'eemts_create_story_export_key_nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Unauthorized' );
+		}
+		$label = sanitize_text_field( wp_unslash( (string) ( $_POST['key_label'] ?? '' ) ) );
+		if ( '' === trim( $label ) ) {
+			wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=analytics&err=' . rawurlencode( 'Please enter a label for the Story Export API key.' ) ) );
+			exit;
+		}
+		$actor   = self::actor_meta();
+		$created = StoryExportKeyManager::create_key( $label, (string) ( $actor['email'] ?? '' ) );
+		$uid     = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 0;
+		set_transient(
+			'eemts_story_export_new_key_' . $uid,
+			[
+				'id'     => $created['id'],
+				'label'  => $created['meta']['label'],
+				'prefix' => $created['meta']['prefix'],
+				'key'    => $created['key'],
+			],
+			120
+		);
+		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=analytics&updated=1' ) );
+		exit;
+	}
+
+	public static function post_rotate_story_export_key(): void {
+		check_admin_referer( 'eemts_rotate_story_export_key_nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Unauthorized' );
+		}
+		$key_id  = sanitize_text_field( wp_unslash( (string) ( $_POST['key_id'] ?? '' ) ) );
+		$actor   = self::actor_meta();
+		$rotated = StoryExportKeyManager::rotate_key( $key_id, (string) ( $actor['email'] ?? '' ) );
+		if ( null === $rotated ) {
+			wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=analytics&err=' . rawurlencode( 'Story Export API key could not be rotated (not found or already revoked).' ) ) );
+			exit;
+		}
+		$uid = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 0;
+		set_transient(
+			'eemts_story_export_new_key_' . $uid,
+			[
+				'id'     => $rotated['id'],
+				'label'  => $rotated['meta']['label'],
+				'prefix' => $rotated['meta']['prefix'],
+				'key'    => $rotated['key'],
+			],
+			120
+		);
+		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=analytics&updated=1' ) );
+		exit;
+	}
+
+	public static function post_revoke_story_export_key(): void {
+		check_admin_referer( 'eemts_revoke_story_export_key_nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Unauthorized' );
+		}
+		$key_id = sanitize_text_field( wp_unslash( (string) ( $_POST['key_id'] ?? '' ) ) );
+		$actor  = self::actor_meta();
+		$ok     = StoryExportKeyManager::revoke_key( $key_id, (string) ( $actor['email'] ?? '' ) );
+		if ( ! $ok ) {
+			wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=analytics&err=' . rawurlencode( 'Story Export API key not found.' ) ) );
+			exit;
+		}
 		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=analytics&updated=1' ) );
 		exit;
 	}

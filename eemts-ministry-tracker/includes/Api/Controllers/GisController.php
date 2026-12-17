@@ -38,6 +38,28 @@ class GisController {
 	}
 
 	/**
+	 * Normalizes a continent label for comparison, treating 'South America' and 'Latin America' as equivalent.
+	 */
+	private static function canonical_continent( string $continent ): string {
+		$clean = strtolower( trim( $continent ) );
+		if ( 'south america' === $clean ) {
+			return 'latin america';
+		}
+		return $clean;
+	}
+
+	/**
+	 * Validates an optional YYYY-MM-DD date string; returns normalized date or ''.
+	 */
+	private static function normalize_ymd_param( $raw ): string {
+		$val = sanitize_text_field( (string) ( $raw ?? '' ) );
+		if ( 1 !== preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $val, $m ) ) {
+			return '';
+		}
+		return checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) ? $val : '';
+	}
+
+	/**
 	 * GET /v2/gis/saturation
 	 */
 	public static function handle_saturation_map( \WP_REST_Request $request ): \WP_REST_Response {
@@ -51,34 +73,14 @@ class GisController {
 		$region_filter    = sanitize_text_field( (string) ( $request->get_param( 'region' ) ?? '' ) );
 		$continent_filter = sanitize_text_field( (string) ( $request->get_param( 'continent' ) ?? '' ) );
 		$year_filter      = sanitize_text_field( (string) ( $request->get_param( 'year' ) ?? '' ) );
+		$date_from        = self::normalize_ymd_param( $request->get_param( 'dateFrom' ) );
+		$date_to          = self::normalize_ymd_param( $request->get_param( 'dateTo' ) );
 		$program_filter   = max( 0, (int) ( $request->get_param( 'programId' ) ?? 0 ) );
 
 		$nids = ScaleReadController::resolve_scoped_nation_ids( $ctx, $nation_filter );
 		$p    = $wpdb->prefix;
 
-		if ( '' !== $region_filter && 'ALL_CONTINENT' !== $region_filter && ! empty( $nids ) ) {
-			$ph_r   = implode( ',', array_fill( 0, count( $nids ), '%d' ) );
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-			$scoped = (array) $wpdb->get_col(
-				$wpdb->prepare(
-					"SELECT n.id FROM {$p}eemts_nations n INNER JOIN {$p}eemts_regions r ON n.region_id = r.id WHERE n.id IN ({$ph_r}) AND LOWER(r.name) = LOWER(%s)",
-					...array_merge( $nids, [ $region_filter ] )
-				)
-			);
-			$nids   = array_values( array_filter( array_map( 'intval', $scoped ), static fn ( int $v ): bool => $v > 0 ) );
-		} elseif ( '' !== $continent_filter && 'ALL_GLOBAL' !== $continent_filter && ! empty( $nids ) ) {
-			$ph_c   = implode( ',', array_fill( 0, count( $nids ), '%d' ) );
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-			$scoped = (array) $wpdb->get_col(
-				$wpdb->prepare(
-					"SELECT n.id FROM {$p}eemts_nations n INNER JOIN {$p}eemts_continents c ON n.continent_id = c.id WHERE n.id IN ({$ph_c}) AND LOWER(c.name) = LOWER(%s)",
-					...array_merge( $nids, [ $continent_filter ] )
-				)
-			);
-			$nids   = array_values( array_filter( array_map( 'intval', $scoped ), static fn ( int $v ): bool => $v > 0 ) );
-		}
-
-		if ( empty( $nids ) ) {
+		$empty_response = static function (): \WP_REST_Response {
 			return new \WP_REST_Response( [
 				'success'  => true,
 				'scope'    => [
@@ -99,6 +101,113 @@ class GisController {
 					'geocodedChurches'  => 0,
 				],
 			], 200 );
+		};
+
+		if ( empty( $nids ) ) {
+			return $empty_response();
+		}
+
+		$world_idx    = [];
+		$iso3_to_iso2 = [];
+		foreach ( WorldNations::all() as $wn ) {
+			$key               = strtolower( trim( (string) ( $wn['name'] ?? '' ) ) );
+			$iso2_wn           = strtoupper( (string) ( $wn['iso2'] ?? '' ) );
+			$iso3_wn           = strtoupper( (string) ( $wn['iso3'] ?? '' ) );
+			$world_idx[ $key ] = [
+				'iso2'      => $iso2_wn,
+				'continent' => (string) ( $wn['continent'] ?? '' ),
+			];
+			if ( '' !== $iso3_wn && '' !== $iso2_wn ) {
+				$iso3_to_iso2[ $iso3_wn ] = $iso2_wn;
+			}
+		}
+
+		$nation_aliases = [
+			'turkiye'             => 'turkey',
+			'republic of moldova' => 'moldova',
+			'drc west'            => 'drc-west',
+			'drc east'            => 'drc-east',
+		];
+
+		$ph_n = implode( ',', array_fill( 0, count( $nids ), '%d' ) );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+		$nat_rows = (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT n.id, n.name, n.iso_code, n.continent_id, n.region_id,
+				        COALESCE(c.name, '') AS continent_name,
+				        COALESCE(r.name, '') AS region_name
+				 FROM {$p}eemts_nations n
+				 LEFT JOIN {$p}eemts_continents c ON n.continent_id = c.id
+				 LEFT JOIN {$p}eemts_regions r ON n.region_id = r.id
+				 WHERE n.id IN ({$ph_n}) AND n.is_active = 1
+				 ORDER BY n.name ASC",
+				...$nids
+			),
+			ARRAY_A
+		);
+
+		$resolved_nations = [];
+		foreach ( $nat_rows as $nr ) {
+			$nid   = (int) ( $nr['id'] ?? 0 );
+			$nname = (string) ( $nr['name'] ?? '' );
+			if ( $nid <= 0 || '' === $nname ) {
+				continue;
+			}
+			$nkey  = strtolower( trim( $nname ) );
+			$wmeta = $world_idx[ $nkey ] ?? null;
+			if ( null === $wmeta && isset( $nation_aliases[ $nkey ] ) ) {
+				$wmeta = $world_idx[ $nation_aliases[ $nkey ] ] ?? null;
+			}
+			if ( null === $wmeta ) {
+				$found_wn = WorldNations::find_by_name( $nname );
+				$wmeta    = $found_wn
+					? [
+						'iso2'      => strtoupper( (string) ( $found_wn['iso2'] ?? '' ) ),
+						'continent' => (string) ( $found_wn['continent'] ?? '' ),
+					]
+					: [ 'iso2' => '', 'continent' => '' ];
+			}
+
+			$db_continent = trim( (string) ( $nr['continent_name'] ?? '' ) );
+			$db_region    = trim( (string) ( $nr['region_name'] ?? '' ) );
+			$db_iso       = strtoupper( trim( (string) ( $nr['iso_code'] ?? '' ) ) );
+
+			$continent = '' !== $db_continent ? $db_continent : $wmeta['continent'];
+			$region    = $db_region;
+			if ( 2 === strlen( $db_iso ) ) {
+				$iso2 = $db_iso;
+			} elseif ( 3 === strlen( $db_iso ) && isset( $iso3_to_iso2[ $db_iso ] ) ) {
+				$iso2 = $iso3_to_iso2[ $db_iso ];
+			} elseif ( '' !== $wmeta['iso2'] ) {
+				$iso2 = $wmeta['iso2'];
+			} else {
+				$iso2 = $db_iso;
+			}
+
+			if ( '' !== $region_filter && 'ALL_CONTINENT' !== $region_filter ) {
+				if ( 0 !== strcasecmp( $region, $region_filter ) ) {
+					continue;
+				}
+			}
+			if ( '' !== $continent_filter && 'ALL_GLOBAL' !== $continent_filter ) {
+				if ( self::canonical_continent( $continent ) !== self::canonical_continent( $continent_filter ) ) {
+					continue;
+				}
+			}
+
+			$resolved_nations[] = [
+				'id'        => $nid,
+				'name'      => $nname,
+				'nkey'      => $nkey,
+				'iso2'      => $iso2,
+				'continent' => $continent,
+				'region'    => $region,
+			];
+		}
+
+		$nids = array_values( array_map( static fn ( array $r ): int => (int) $r['id'], $resolved_nations ) );
+		if ( empty( $nids ) ) {
+			return $empty_response();
 		}
 
 		$ph     = implode( ',', array_fill( 0, count( $nids ), '%d' ) );
@@ -112,36 +221,33 @@ class GisController {
 			$ev_extra_params[] = $year_filter . '-01-01';
 			$ev_extra_params[] = $year_filter . '-12-31';
 		}
+		if ( '' !== $date_from ) {
+			$ev_extra_sql     .= ' AND start_date >= %s';
+			$ev_extra_params[] = $date_from;
+		}
+		if ( '' !== $date_to ) {
+			$ev_extra_sql     .= ' AND start_date <= %s';
+			$ev_extra_params[] = $date_to;
+		}
 		if ( $program_filter > 0 ) {
 			$ev_extra_sql     .= ' AND program_id = %d';
 			$ev_extra_params[] = $program_filter;
 		}
 
-		$ch_w = "nation_id IN ({$ph}) AND is_active = 1" . ( '' !== $sub_ch['sql'] ? ' AND ' . $sub_ch['sql'] : '' );
-		$ws_w = "nation_id IN ({$ph}) AND status = 'Completed'" . ( '' !== $sub_ev['sql'] ? ' AND ' . $sub_ev['sql'] : '' ) . $ev_extra_sql;
-		$im_w = "nation_id IN ({$ph})" . ( '' !== $sub_ev['sql'] ? ' AND ' . $sub_ev['sql'] : '' ) . $ev_extra_sql;
+		$up_sub_sql = '' !== $sub_ev['sql'] ? ' AND ' . $sub_ev['sql'] : '';
+		$ch_w       = "nation_id IN ({$ph}) AND is_active = 1" . ( '' !== $sub_ch['sql'] ? ' AND ' . $sub_ch['sql'] : '' );
+		$ws_w       = "nation_id IN ({$ph}) AND status = 'Completed'{$up_sub_sql}{$ev_extra_sql}";
+		$up_ws_w    = "nation_id IN ({$ph}) AND status NOT IN ('Completed', 'Cancelled'){$up_sub_sql}{$ev_extra_sql}";
+		$im_w       = "nation_id IN ({$ph}){$up_sub_sql}{$ev_extra_sql}";
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-		$nat_rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, name FROM {$p}eemts_nations WHERE id IN ({$ph}) AND is_active = 1 ORDER BY name ASC", ...$nids ), ARRAY_A );
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 		$ch_counts = (array) $wpdb->get_results( $wpdb->prepare( "SELECT nation_id, COUNT(DISTINCT id) AS cnt FROM {$p}eemts_churches WHERE {$ch_w} GROUP BY nation_id", ...array_merge( $nids, $sub_ch['params'] ) ), ARRAY_A );
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 		$ws_counts = (array) $wpdb->get_results( $wpdb->prepare( "SELECT nation_id, COUNT(*) AS completed_ws, COALESCE(SUM(participants_count), 0) AS trained_pax FROM {$p}eemts_workshops WHERE {$ws_w} GROUP BY nation_id", ...array_merge( $nids, $sub_ev['params'], $ev_extra_params ) ), ARRAY_A );
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-		$im_counts = (array) $wpdb->get_results( $wpdb->prepare( "SELECT nation_id, COALESCE(SUM(grad_participants), 0) AS grad_pax FROM {$p}eemts_implementations WHERE {$im_w} GROUP BY nation_id", ...array_merge( $nids, $sub_ev['params'], $ev_extra_params ) ), ARRAY_A );
-
-		// Optional region names (graceful empty array when unmocked in isolated unit tests).
+		$up_ws_counts = (array) $wpdb->get_results( $wpdb->prepare( "SELECT nation_id, COUNT(*) AS upcoming_ws FROM {$p}eemts_workshops WHERE {$up_ws_w} GROUP BY nation_id", ...array_merge( $nids, $sub_ev['params'], $ev_extra_params ) ), ARRAY_A );
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-		$reg_rows = (array) $wpdb->get_results(
-			$wpdb->prepare( "SELECT n.id AS nation_id, r.name AS region_name FROM {$p}eemts_nations n LEFT JOIN {$p}eemts_regions r ON n.region_id = r.id WHERE n.id IN ({$ph})", ...$nids ),
-			ARRAY_A
-		);
-		$reg_map  = [];
-		foreach ( $reg_rows as $rr ) {
-			if ( ! empty( $rr['nation_id'] ) ) {
-				$reg_map[ (int) $rr['nation_id'] ] = (string) ( $rr['region_name'] ?? '' );
-			}
-		}
+		$im_counts = (array) $wpdb->get_results( $wpdb->prepare( "SELECT nation_id, COALESCE(SUM(grad_participants), 0) AS grad_pax FROM {$p}eemts_implementations WHERE {$im_w} GROUP BY nation_id", ...array_merge( $nids, $sub_ev['params'], $ev_extra_params ) ), ARRAY_A );
 
 		$ch_map = [];
 		foreach ( $ch_counts as $r ) {
@@ -151,18 +257,13 @@ class GisController {
 		foreach ( $ws_counts as $r ) {
 			$ws_map[ (int) $r['nation_id'] ] = [ 'ws' => (int) $r['completed_ws'], 'trained' => (int) $r['trained_pax'] ];
 		}
+		$up_ws_map = [];
+		foreach ( $up_ws_counts as $r ) {
+			$up_ws_map[ (int) $r['nation_id'] ] = (int) $r['upcoming_ws'];
+		}
 		$im_map = [];
 		foreach ( $im_counts as $r ) {
 			$im_map[ (int) $r['nation_id'] ] = (int) $r['grad_pax'];
-		}
-
-		$world_idx = [];
-		foreach ( WorldNations::all() as $wn ) {
-			$key               = strtolower( trim( (string) ( $wn['name'] ?? '' ) ) );
-			$world_idx[ $key ] = [
-				'iso2'      => strtoupper( (string) ( $wn['iso2'] ?? '' ) ),
-				'continent' => (string) ( $wn['continent'] ?? '' ),
-			];
 		}
 
 		$sub_wpin    = ScaleReadController::subscope_sql_clause( $ctx, 'w.zone_id', 'w.church_id' );
@@ -173,6 +274,14 @@ class GisController {
 			$wpin_extra   .= ' AND w.start_date BETWEEN %s AND %s';
 			$wpin_params[] = $year_filter . '-01-01';
 			$wpin_params[] = $year_filter . '-12-31';
+		}
+		if ( '' !== $date_from ) {
+			$wpin_extra   .= ' AND w.start_date >= %s';
+			$wpin_params[] = $date_from;
+		}
+		if ( '' !== $date_to ) {
+			$wpin_extra   .= ' AND w.start_date <= %s';
+			$wpin_params[] = $date_to;
 		}
 		if ( $program_filter > 0 ) {
 			$wpin_extra   .= ' AND w.program_id = %d';
@@ -241,34 +350,15 @@ class GisController {
 		$tot_ch      = 0;
 		$nations_out = [];
 
-		$nation_aliases = [
-			'turkiye'             => 'turkey',
-			'republic of moldova' => 'moldova',
-			'drc west'            => 'drc-west',
-			'drc east'            => 'drc-east',
-		];
-
-		foreach ( $nat_rows as $nr ) {
-			$nid   = (int) $nr['id'];
-			$nname = (string) $nr['name'];
+		foreach ( $resolved_nations as $rn ) {
+			$nid   = (int) $rn['id'];
+			$nname = (string) $rn['name'];
+			$nkey  = (string) $rn['nkey'];
 			$ch    = $ch_map[ $nid ] ?? 0;
 			$ws    = $ws_map[ $nid ]['ws'] ?? 0;
+			$up_ws = $up_ws_map[ $nid ] ?? 0;
 			$tr    = $ws_map[ $nid ]['trained'] ?? 0;
 			$gr    = $im_map[ $nid ] ?? 0;
-			$nkey  = strtolower( trim( $nname ) );
-			$wmeta = $world_idx[ $nkey ] ?? null;
-			if ( null === $wmeta && isset( $nation_aliases[ $nkey ] ) ) {
-				$wmeta = $world_idx[ $nation_aliases[ $nkey ] ] ?? null;
-			}
-			if ( null === $wmeta ) {
-				$found_wn = WorldNations::find_by_name( $nname );
-				$wmeta    = $found_wn
-					? [
-						'iso2'      => strtoupper( (string) ( $found_wn['iso2'] ?? '' ) ),
-						'continent' => (string) ( $found_wn['continent'] ?? '' ),
-					]
-					: [ 'iso2' => '', 'continent' => '' ];
-			}
 			$geo_n = $pins_by_nation[ $nkey ] ?? 0;
 
 			$tot_ws       += $ws;
@@ -276,11 +366,12 @@ class GisController {
 			$nations_out[] = [
 				'nationId'           => $nid,
 				'nation'             => $nname,
-				'iso2'               => $wmeta['iso2'],
-				'continent'          => $wmeta['continent'],
-				'regionName'         => $reg_map[ $nid ] ?? '',
+				'iso2'               => (string) $rn['iso2'],
+				'continent'          => (string) $rn['continent'],
+				'regionName'         => (string) $rn['region'],
 				'activeChurches'     => $ch,
 				'completedWorkshops' => $ws,
+				'upcomingWorkshops'  => $up_ws,
 				'traineesEquipped'   => $tr,
 				'graduatedCount'     => $gr,
 				'geocodedCount'      => $geo_n,
@@ -322,12 +413,15 @@ class GisController {
 			if ( ! empty( $zone_rows ) ) {
 				$zch_where = 'nation_id = %d AND zone_id > 0 AND is_active = 1' . ( '' !== $sub_ch['sql'] ? ' AND ' . $sub_ch['sql'] : '' );
 				$zws_where = "nation_id = %d AND zone_id > 0 AND status = 'Completed'{$z_sub_sql}{$ev_extra_sql}";
+				$zup_where = "nation_id = %d AND zone_id > 0 AND status NOT IN ('Completed', 'Cancelled'){$z_sub_sql}{$ev_extra_sql}";
 				$zim_where = "nation_id = %d AND zone_id > 0{$z_sub_sql}{$ev_extra_sql}";
 
 				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 				$z_ch = (array) $wpdb->get_results( $wpdb->prepare( "SELECT zone_id, COUNT(DISTINCT id) AS cnt FROM {$p}eemts_churches WHERE {$zch_where} GROUP BY zone_id", ...array_merge( [ $single_nid ], $sub_ch['params'] ) ), ARRAY_A );
 				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 				$z_ws = (array) $wpdb->get_results( $wpdb->prepare( "SELECT zone_id, COUNT(*) AS completed_ws, COALESCE(SUM(participants_count), 0) AS trained_pax FROM {$p}eemts_workshops WHERE {$zws_where} GROUP BY zone_id", ...array_merge( [ $single_nid ], $sub_ev['params'], $ev_extra_params ) ), ARRAY_A );
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+				$z_up = (array) $wpdb->get_results( $wpdb->prepare( "SELECT zone_id, COUNT(*) AS upcoming_ws FROM {$p}eemts_workshops WHERE {$zup_where} GROUP BY zone_id", ...array_merge( [ $single_nid ], $sub_ev['params'], $ev_extra_params ) ), ARRAY_A );
 				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 				$z_im = (array) $wpdb->get_results( $wpdb->prepare( "SELECT zone_id, COALESCE(SUM(grad_participants), 0) AS grad_pax FROM {$p}eemts_implementations WHERE {$zim_where} GROUP BY zone_id", ...array_merge( [ $single_nid ], $sub_ev['params'], $ev_extra_params ) ), ARRAY_A );
 
@@ -339,6 +433,10 @@ class GisController {
 				foreach ( $z_ws as $zr ) {
 					$zws_map[ (int) $zr['zone_id'] ] = [ 'ws' => (int) $zr['completed_ws'], 'trained' => (int) $zr['trained_pax'] ];
 				}
+				$zup_map = [];
+				foreach ( $z_up as $zr ) {
+					$zup_map[ (int) $zr['zone_id'] ] = (int) $zr['upcoming_ws'];
+				}
 				$zim_map = [];
 				foreach ( $z_im as $zr ) {
 					$zim_map[ (int) $zr['zone_id'] ] = (int) $zr['grad_pax'];
@@ -348,6 +446,7 @@ class GisController {
 					$zid  = (int) $zr['id'];
 					$ch_z = $zch_map[ $zid ] ?? 0;
 					$ws_z = $zws_map[ $zid ]['ws'] ?? 0;
+					$up_z = $zup_map[ $zid ] ?? 0;
 					$tr_z = $zws_map[ $zid ]['trained'] ?? 0;
 					$gr_z = $zim_map[ $zid ] ?? 0;
 					$zlat = null;
@@ -370,6 +469,7 @@ class GisController {
 						'geoCode'            => (string) ( $zr['geo_code'] ?? '' ),
 						'activeChurches'     => $ch_z,
 						'completedWorkshops' => $ws_z,
+						'upcomingWorkshops'  => $up_z,
 						'traineesEquipped'   => $tr_z,
 						'graduatedCount'     => $gr_z,
 						'latitude'           => $zlat,
@@ -383,15 +483,17 @@ class GisController {
 		$first_nat = $nations_out[0] ?? null;
 		$level     = 'global';
 		$label     = 'Global Ministry';
+		$eff_cont  = ( '' === $continent_filter || 'ALL_GLOBAL' === $continent_filter ) ? '' : $continent_filter;
+		$eff_reg   = 'ALL_CONTINENT' === $region_filter ? '' : $region_filter;
 		if ( 1 === count( $nations_out ) && is_array( $first_nat ) ) {
 			$level = 'nation';
 			$label = (string) $first_nat['nation'];
-		} elseif ( '' !== $region_filter && 'ALL_CONTINENT' !== $region_filter ) {
+		} elseif ( '' !== $eff_reg ) {
 			$level = 'region';
-			$label = $region_filter;
-		} elseif ( '' !== $continent_filter && 'ALL_GLOBAL' !== $continent_filter ) {
+			$label = $eff_reg;
+		} elseif ( '' !== $eff_cont ) {
 			$level = 'continent';
-			$label = $continent_filter;
+			$label = $eff_cont;
 		}
 
 		return new \WP_REST_Response( [
@@ -399,8 +501,8 @@ class GisController {
 			'scope'    => [
 				'level'     => $level,
 				'label'     => $label,
-				'continent' => is_array( $first_nat ) && '' === $continent_filter ? (string) $first_nat['continent'] : $continent_filter,
-				'region'    => $region_filter,
+				'continent' => is_array( $first_nat ) && '' === $eff_cont ? (string) $first_nat['continent'] : $eff_cont,
+				'region'    => $eff_reg,
 				'nation'    => 'nation' === $level && is_array( $first_nat ) ? (string) $first_nat['nation'] : '',
 				'iso2'      => 'nation' === $level && is_array( $first_nat ) ? (string) $first_nat['iso2'] : '',
 			],

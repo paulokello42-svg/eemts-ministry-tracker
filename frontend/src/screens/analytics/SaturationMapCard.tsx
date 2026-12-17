@@ -2,11 +2,10 @@
  * Interactive GIS Ministry Map card.
  * Renders real TopoJSON country choropleth polygons, antimeridian-safe projections,
  * lazy Admin-1 sub-national drill-down, clustered Workshop/Church GPS pins,
- * and a collapsed 2-row mobile-first HUD with a useMenu() Layers popover and corner zoom controls.
+ * 7-continent 3-tier activity shading, and a compact mobile-first toolbar with corner zoom controls.
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
-import { useMenu } from '../../components/useMenu';
 import { tr } from '../../i18n';
 import { apiFetch, getLegacy } from '../../legacy';
 import { Alert, Button, Modal } from '../../ui';
@@ -27,6 +26,8 @@ import {
 	clampViewBox,
 	clusterMapPins,
 	computeJurisdictionViewBox,
+	continentDotColor,
+	continentSlug,
 	formatViewBox,
 	getNationCoords,
 	getZoneCoords,
@@ -50,6 +51,7 @@ export interface GisNationEntry {
 	regionName?: string;
 	activeChurches: number;
 	completedWorkshops: number;
+	upcomingWorkshops?: number;
 	traineesEquipped: number;
 	graduatedCount: number;
 	geocodedCount?: number;
@@ -62,6 +64,7 @@ export interface GisZoneEntry {
 	geoCode?: string;
 	activeChurches: number;
 	completedWorkshops: number;
+	upcomingWorkshops?: number;
 	traineesEquipped: number;
 	graduatedCount: number;
 	latitude?: number | null;
@@ -104,15 +107,18 @@ function hasMinistryPresence(entry: PresenceCounts): boolean {
 	return entry.activeChurches > 0 || entry.completedWorkshops > 0;
 }
 
-function ministryFill(entry: PresenceCounts): string {
-	if (!hasMinistryPresence(entry)) return 'var(--ee-blue-tint)';
-	if (entry.activeChurches >= 10 || entry.completedWorkshops >= 10) return 'var(--ee-muted-green-deep)';
-	return 'var(--ee-blue)';
+export function ministryFill(entry: PresenceCounts, continent?: string): string {
+	const completed = entry.completedWorkshops ?? 0;
+	const active = entry.activeChurches ?? 0;
+	if (completed === 0 && active === 0) return 'var(--ee-map-neutral)';
+	const slug = continentSlug(continent);
+	if (completed > 0 && active > 0) return `var(--ee-map-${slug}-full)`;
+	return `var(--ee-map-${slug}-mid)`;
 }
 
 function ministryOpacity(entry: PresenceCounts, isSelected: boolean): number {
 	if (isSelected) return 0.96;
-	return hasMinistryPresence(entry) ? 0.82 : 0.48;
+	return hasMinistryPresence(entry) ? 0.86 : 0.72;
 }
 
 function prefersReducedMotion(): boolean {
@@ -129,109 +135,6 @@ function zoomViewBox(rect: ViewBoxRect, factor: number): ViewBoxRect {
 	return clampViewBox({ x: cx - nw / 2, y: cy - nh / 2, w: nw, h: nh });
 }
 
-interface LayersPopoverProps {
-	isNationView: boolean;
-	showBorders: boolean;
-	setShowBorders: (fn: (v: boolean) => boolean) => void;
-	showZones: boolean;
-	setShowZones: (fn: (v: boolean) => boolean) => void;
-	showWorkshops: boolean;
-	setShowWorkshops: (fn: (v: boolean) => boolean) => void;
-	showChurches: boolean;
-	setShowChurches: (fn: (v: boolean) => boolean) => void;
-	showArcs: boolean;
-	setShowArcs: (fn: (v: boolean) => boolean) => void;
-	showHeat: boolean;
-	setShowHeat: (fn: (v: boolean) => boolean) => void;
-}
-
-function MapLayersPopover({
-	isNationView,
-	showBorders,
-	setShowBorders,
-	showZones,
-	setShowZones,
-	showWorkshops,
-	setShowWorkshops,
-	showChurches,
-	setShowChurches,
-	showArcs,
-	setShowArcs,
-	showHeat,
-	setShowHeat,
-}: LayersPopoverProps) {
-	const menu = useMenu({ kind: 'disclosure' });
-
-	const toggles: Array<{ id: string; label: string; active: boolean; onToggle: () => void }> = [
-		{ id: 'nations', label: isNationView ? tr('Region Borders') : tr('Nations'), active: showBorders, onToggle: () => setShowBorders((v) => !v) },
-		...(isNationView ? [{ id: 'zones', label: tr('Zones'), active: showZones, onToggle: () => setShowZones((v) => !v) }] : []),
-		{ id: 'workshops', label: tr('Workshops'), active: showWorkshops, onToggle: () => setShowWorkshops((v) => !v) },
-		{ id: 'churches', label: tr('Churches'), active: showChurches, onToggle: () => setShowChurches((v) => !v) },
-		{ id: 'network', label: tr('Network'), active: showArcs, onToggle: () => setShowArcs((v) => !v) },
-		{ id: 'heat', label: tr('Heat Map'), active: showHeat, onToggle: () => setShowHeat((v) => !v) },
-	];
-
-	return (
-		<div className="eemts-ui-menu-anchor eemts-gis-layers-anchor" ref={menu.anchorRef}>
-			<button {...menu.triggerProps} type="button" className="eemts-gis-chip eemts-gis-layers-trigger">
-				<Icon name="layers" className="eemts-icon-xs" />
-				<span>{tr('Layers')}</span>
-				<Icon name="chevronDown" className="eemts-icon-xs" />
-			</button>
-
-			<div
-				{...menu.menuProps}
-				role="group"
-				aria-label={tr('Map layers and legend')}
-				className={`eemts-ui-menu is-end eemts-gis-layers-menu${menu.open ? ' is-open' : ''}`}
-			>
-				<div className="eemts-gis-layers-heading">{tr('Map Layers')}</div>
-				<div className="eemts-gis-layers-list">
-					{toggles.map((item) => (
-						<button
-							key={item.id}
-							type="button"
-							className={`eemts-gis-layer-item${item.active ? ' is-active' : ''}`}
-							aria-pressed={item.active}
-							onClick={item.onToggle}
-						>
-							<span className="eemts-gis-layer-check" aria-hidden="true">
-								{item.active ? <Icon name="check" className="eemts-icon-xs" /> : null}
-							</span>
-							<span>{item.label}</span>
-						</button>
-					))}
-				</div>
-
-				<div className="eemts-gis-layers-divider" />
-				<div className="eemts-gis-layers-heading">{tr('Map Legend')}</div>
-				<div className="eemts-gis-legend-grid">
-					<div className="eemts-gis-legend-entry">
-						<span className="eemts-gis-swatch" style={{ backgroundColor: 'var(--ee-muted-green-deep)' }} />
-						<span>{tr('High Ministry Presence')}</span>
-					</div>
-					<div className="eemts-gis-legend-entry">
-						<span className="eemts-gis-swatch" style={{ backgroundColor: 'var(--ee-blue)' }} />
-						<span>{tr('Active Ministry')}</span>
-					</div>
-					<div className="eemts-gis-legend-entry">
-						<span className="eemts-gis-swatch" style={{ backgroundColor: 'var(--ee-blue-tint)' }} />
-						<span>{tr('No Activity Logged')}</span>
-					</div>
-					<div className="eemts-gis-legend-entry">
-						<span className="eemts-gis-swatch" style={{ backgroundColor: 'var(--ee-blue)' }} />
-						<span>{tr('Workshop GPS')}</span>
-					</div>
-					<div className="eemts-gis-legend-entry">
-						<span className="eemts-gis-swatch" style={{ backgroundColor: 'var(--ee-muted-green-deep)' }} />
-						<span>{tr('Church GPS')}</span>
-					</div>
-				</div>
-			</div>
-		</div>
-	);
-}
-
 export function SaturationMapCard({
 	forcedNation,
 	compact = false,
@@ -245,11 +148,12 @@ export function SaturationMapCard({
 	onToggleCollapse?: () => void;
 	fetchGeoJson?: GeoJsonFetcher;
 }) {
-	const svgUid = useId().replace(/[^a-zA-Z0-9]/g, '');
 	const activeContinent = useLegacyState((s) => s.activeContinent);
 	const activeRegion = useLegacyState((s) => s.activeRegion);
 	const activeNation = useLegacyState((s) => s.activeNation);
 	const activeYear = useLegacyState((s) => s.activeYear);
+	const dateFrom = useLegacyState((s) => String(s.dateFrom || '').trim());
+	const dateTo = useLegacyState((s) => String(s.dateTo || '').trim());
 	const activeProgramId = useLegacyState((s) => s.activeProgramId);
 	const ctx = useLegacyState((s) => s.context);
 
@@ -266,12 +170,6 @@ export function SaturationMapCard({
 
 	const [continent, setContinent] = useState('ALL');
 	const [zoomFactor, setZoomFactor] = useState(1);
-	const [showBorders, setShowBorders] = useState(true);
-	const [showZones, setShowZones] = useState(true);
-	const [showWorkshops, setShowWorkshops] = useState(true);
-	const [showChurches, setShowChurches] = useState(true);
-	const [showArcs, setShowArcs] = useState(true);
-	const [showHeat, setShowHeat] = useState(false);
 	const [expanded, setExpanded] = useState(false);
 	const [hoverLabel, setHoverLabel] = useState('');
 
@@ -282,7 +180,7 @@ export function SaturationMapCard({
 	const queryNation = forcedNation ? forcedNation : activeNation && activeNation !== 'ALL_REGION' ? activeNation : '';
 	const queryRegion = !queryNation && activeRegion && activeRegion !== 'ALL_CONTINENT' ? activeRegion : '';
 	const queryContinent = !queryNation && !queryRegion && activeContinent && activeContinent !== 'ALL_GLOBAL' ? activeContinent : '';
-	const scopeKey = `${queryNation}|${queryRegion}|${queryContinent}|${activeYear}|${activeProgramId ?? ''}`;
+	const scopeKey = `${queryNation}|${queryRegion}|${queryContinent}|${activeYear}|${dateFrom}|${dateTo}|${activeProgramId ?? ''}`;
 	const prevScopeKeyRef = useRef<string>(scopeKey);
 	const mountedRef = useRef(true);
 
@@ -302,6 +200,8 @@ export function SaturationMapCard({
 			if (queryRegion) params.set('region', queryRegion);
 			if (queryContinent) params.set('continent', queryContinent);
 			if (activeYear && /^\d{4}$/.test(activeYear)) params.set('year', activeYear);
+			if (dateFrom && /^\d{4}-\d{2}-\d{2}$/.test(dateFrom)) params.set('dateFrom', dateFrom);
+			if (dateTo && /^\d{4}-\d{2}-\d{2}$/.test(dateTo)) params.set('dateTo', dateTo);
 			if (activeProgramId && Number(activeProgramId) > 0) params.set('programId', String(activeProgramId));
 			const qs = params.toString();
 			const res = await apiFetch<Partial<GisMapResponse>>(`/v2/gis/saturation${qs ? `?${qs}` : ''}`);
@@ -348,7 +248,7 @@ export function SaturationMapCard({
 		} finally {
 			if (mountedRef.current) setLoading(false);
 		}
-	}, [queryNation, queryRegion, queryContinent, activeYear, activeProgramId, scopeKey]);
+	}, [queryNation, queryRegion, queryContinent, activeYear, dateFrom, dateTo, activeProgramId, scopeKey]);
 
 	useEffect(() => {
 		void load();
@@ -474,14 +374,12 @@ export function SaturationMapCard({
 		const allPins = data?.pins ?? [];
 		const nationSet = new Set(visibleNations.map((n) => n.nation.trim().toLowerCase()));
 		return allPins.filter((pin) => {
-			if (pin.kind === 'workshop' && !showWorkshops) return false;
-			if (pin.kind === 'church' && !showChurches) return false;
 			if (continent !== 'ALL' && isMultiNationOverview) {
 				if (nationSet.size > 0) return nationSet.has((pin.nation || '').trim().toLowerCase());
 			}
 			return true;
 		});
-	}, [data, continent, isMultiNationOverview, visibleNations, showWorkshops, showChurches]);
+	}, [data, continent, isMultiNationOverview, visibleNations]);
 
 	const worldFeatures: ProjectedWorldFeature[] = useMemo(() => {
 		if (!worldTopo) return [];
@@ -629,7 +527,6 @@ export function SaturationMapCard({
 		[visiblePins, animRect.w, pinProjector],
 	);
 	const coverage = data?.coverage;
-	const showAllPins = showWorkshops || showChurches;
 
 	const scopeLabel = data?.scope?.label || selected?.nation || queryRegion || queryContinent || '';
 
@@ -669,7 +566,6 @@ export function SaturationMapCard({
 	}, [isNationView, primaryNation, zones, getNationCenter, regionProjection, zoneByRegionIdx]);
 
 	const networkArcs = useMemo(() => {
-		if (!showArcs) return [];
 		const arcs: Array<{ id: string; x1: number; y1: number; cx: number; cy: number; x2: number; y2: number }> = [];
 		if (isNationView && primaryNation && zones.length > 1) {
 			const natPt = getNationCenter(primaryNation);
@@ -707,7 +603,7 @@ export function SaturationMapCard({
 			}
 		});
 		return arcs;
-	}, [showArcs, isNationView, primaryNation, zones, zoneCoordsMap, visibleNations, scaleFactor, getNationCenter]);
+	}, [isNationView, primaryNation, zones, zoneCoordsMap, visibleNations, scaleFactor, getNationCenter]);
 
 	// Fallback nations (microstates not in 110m, or active nations if worldTopo failed to load).
 	const fallbackNationBeacons = useMemo(() => {
@@ -734,405 +630,401 @@ export function SaturationMapCard({
 	const zoneSummary = (z: GisZoneEntry): string =>
 		`${z.name}: ${z.activeChurches.toLocaleString()} ${tr('Active Churches')}, ${z.completedWorkshops.toLocaleString()} ${tr('Completed Workshops')}`;
 
+	const renderLegendRow = () => {
+		const legendSlug =
+			continent !== 'ALL'
+				? continentSlug(continent)
+				: queryContinent
+					? continentSlug(queryContinent)
+					: isNationView && primaryNation?.continent
+						? continentSlug(primaryNation.continent)
+						: 'asia';
+
+		return (
+			<div className="eemts-gis-legend-row" role="note" aria-label={tr('Map legend')}>
+				<span className="eemts-gis-legend-item">
+					<span className="eemts-gis-swatch" style={{ backgroundColor: 'var(--ee-map-neutral)' }} aria-hidden="true" />
+					<span>{tr('No Activity')}</span>
+				</span>
+				<span className="eemts-gis-legend-item">
+					<span className="eemts-gis-swatch" style={{ backgroundColor: `var(--ee-map-${legendSlug}-mid)` }} aria-hidden="true" />
+					<span>{tr('Workshops Only')}</span>
+				</span>
+				<span className="eemts-gis-legend-item">
+					<span className="eemts-gis-swatch" style={{ backgroundColor: `var(--ee-map-${legendSlug}-full)` }} aria-hidden="true" />
+					<span>{tr('Workshops + Active Churches')}</span>
+				</span>
+				<span className="eemts-gis-legend-item">
+					<span className="eemts-gis-swatch" style={{ backgroundColor: 'var(--ee-blue)' }} aria-hidden="true" />
+					<span>{tr('Workshop GPS')}</span>
+				</span>
+				<span className="eemts-gis-legend-item">
+					<span className="eemts-gis-swatch" style={{ backgroundColor: 'var(--ee-muted-green-deep)' }} aria-hidden="true" />
+					<span>{tr('Church GPS')}</span>
+				</span>
+			</div>
+		);
+	};
+
 	const renderMapCanvas = (isModalView: boolean) => {
 		const isGeoPending = (worldTopoLoading && worldFeatures.length === 0) || (isNationView && admin1Loading && !regionProjection);
 		return (
-			<div className={`eemts-gis-canvas-wrap tw-flex-1 tw-h-full${isModalView ? ' is-expanded' : ''}`}>
-				{hoverLabel ? (
-					<div className="eemts-gis-hover-tip" aria-live="polite">
-						{hoverLabel}
-					</div>
-				) : null}
+			<>
+				<div className={`eemts-gis-canvas-wrap tw-flex-1 tw-h-full${isModalView ? ' is-expanded' : ''}`}>
+					{hoverLabel ? (
+						<div className="eemts-gis-hover-tip" aria-live="polite">
+							{hoverLabel}
+						</div>
+					) : null}
 
-				{worldTopoError && worldFeatures.length === 0 ? (
-					<div className="eemts-gis-geo-alert">
-						<Alert tone="warning" className="tw-mb-0 tw-flex tw-items-center tw-justify-between tw-gap-2 tw-py-2 tw-px-3">
-							<span className="eemts-ui-small">{tr('Offline or map borders unavailable. Showing active field markers.')}</span>
-							<Button variant="outline" size="sm" onClick={() => void loadWorldGeo()}>
-								{tr('Retry')}
-							</Button>
-						</Alert>
-					</div>
-				) : null}
+					{worldTopoError && worldFeatures.length === 0 ? (
+						<div className="eemts-gis-geo-alert">
+							<Alert tone="warning" className="tw-mb-0 tw-flex tw-items-center tw-justify-between tw-gap-2 tw-py-2 tw-px-3">
+								<span className="eemts-ui-small">{tr('Offline or map borders unavailable. Showing active field markers.')}</span>
+								<Button variant="outline" size="sm" onClick={() => void loadWorldGeo()}>
+									{tr('Retry')}
+								</Button>
+							</Alert>
+						</div>
+					) : null}
 
-				{isGeoPending ? (
-					<div className="eemts-ui-skeleton eemts-gis-svg-skeleton" role="status" aria-label={tr('Loading map geometry')} />
-				) : (
-					<svg
-						viewBox={formatViewBox(animRect)}
-						className="eemts-gis-svg"
-						role="img"
-						aria-label={isNationView ? `${tr('National Ministry Map')}: ${scopeLabel}` : tr('Global Ministry Map')}
-					>
-						<defs>
-							<radialGradient id={`${svgUid}-heat-blue`} cx="50%" cy="50%" r="50%">
-								<stop offset="0%" stopColor="var(--ee-blue)" stopOpacity="0.38" />
-								<stop offset="60%" stopColor="var(--ee-light-blue)" stopOpacity="0.14" />
-								<stop offset="100%" stopColor="var(--ee-light-blue)" stopOpacity="0" />
-							</radialGradient>
-							<radialGradient id={`${svgUid}-heat-green`} cx="50%" cy="50%" r="50%">
-								<stop offset="0%" stopColor="var(--ee-muted-green-deep)" stopOpacity="0.4" />
-								<stop offset="60%" stopColor="var(--ee-light-blue)" stopOpacity="0.14" />
-								<stop offset="100%" stopColor="var(--ee-light-blue)" stopOpacity="0" />
-							</radialGradient>
-						</defs>
-
-						{/* Layer 1: Graticule Grid & Equator (World / Region view) */}
-						{!isNationView || !regionProjection ? (
-							<g className="eemts-gis-layer" opacity={0.45} aria-hidden="true">
-								{graticule.vLines.map((vx) => (
+					{isGeoPending ? (
+						<div className="eemts-ui-skeleton eemts-gis-svg-skeleton" role="status" aria-label={tr('Loading map geometry')} />
+					) : (
+						<svg
+							viewBox={formatViewBox(animRect)}
+							className="eemts-gis-svg"
+							role="img"
+							aria-label={isNationView ? `${tr('National Ministry Map')}: ${scopeLabel}` : tr('Global Ministry Map')}
+						>
+							{/* Layer 1: Graticule Grid & Equator (World / Region view) */}
+							{!isNationView || !regionProjection ? (
+								<g className="eemts-gis-layer" opacity={0.45} aria-hidden="true">
+									{graticule.vLines.map((vx) => (
+										<line
+											key={`gv-${vx}`}
+											x1={vx}
+											y1={0}
+											x2={vx}
+											y2={500}
+											stroke="var(--ee-border)"
+											strokeWidth={0.65 * scaleFactor}
+										/>
+									))}
+									{graticule.hLines.map((hy) => (
+										<line
+											key={`gh-${hy}`}
+											x1={0}
+											y1={hy}
+											x2={1000}
+											y2={hy}
+											stroke="var(--ee-border)"
+											strokeWidth={0.65 * scaleFactor}
+										/>
+									))}
 									<line
-										key={`gv-${vx}`}
-										x1={vx}
-										y1={0}
-										x2={vx}
-										y2={500}
-										stroke="var(--ee-border)"
-										strokeWidth={0.65 * scaleFactor}
-									/>
-								))}
-								{graticule.hLines.map((hy) => (
-									<line
-										key={`gh-${hy}`}
 										x1={0}
-										y1={hy}
+										y1={250}
 										x2={1000}
-										y2={hy}
-										stroke="var(--ee-border)"
-										strokeWidth={0.65 * scaleFactor}
+										y2={250}
+										stroke="var(--ee-light-blue)"
+										strokeOpacity={0.35}
+										strokeWidth={0.85 * scaleFactor}
+										strokeDasharray={`${4 * scaleFactor} ${4 * scaleFactor}`}
 									/>
-								))}
-								<line
-									x1={0}
-									y1={250}
-									x2={1000}
-									y2={250}
-									stroke="var(--ee-light-blue)"
-									strokeOpacity={0.35}
-									strokeWidth={0.85 * scaleFactor}
-									strokeDasharray={`${4 * scaleFactor} ${4 * scaleFactor}`}
-								/>
-							</g>
-						) : null}
+								</g>
+							) : null}
 
-						{/* Layer 2A: Nation / Admin-1 Choropleth Polygons (National View) */}
-						{showBorders && isNationView && regionProjection ? (
-							<g className="eemts-gis-layer">
-								{regionProjection.features.map((rf, idx) => {
-									const matchedZone = zoneByRegionIdx.get(idx);
-									const isZSel = Boolean(matchedZone && selectedZone?.zoneId === matchedZone.zoneId);
+							{/* Layer 2A: Nation / Admin-1 Choropleth Polygons (National View) */}
+							{isNationView && regionProjection ? (
+								<g className="eemts-gis-layer">
+									{regionProjection.features.map((rf, idx) => {
+										const matchedZone = zoneByRegionIdx.get(idx);
+										const isZSel = Boolean(matchedZone && selectedZone?.zoneId === matchedZone.zoneId);
 
-									if (matchedZone && showZones) {
-										const zSummary = zoneSummary(matchedZone);
+										if (matchedZone) {
+											const zSummary = zoneSummary(matchedZone);
+											return (
+												<path
+													key={`adm1-${rf.iso3166_2 || rf.code || rf.name}-${idx}`}
+													d={rf.path}
+													fillRule="evenodd"
+													className={`eemts-gis-region is-interactive${isZSel ? ' is-selected' : ''}`}
+													fill={ministryFill(matchedZone, primaryNation?.continent)}
+													fillOpacity={ministryOpacity(matchedZone, isZSel)}
+													strokeWidth={(isZSel ? 2.1 : 1.0) * scaleFactor}
+													tabIndex={0}
+													role="button"
+													aria-label={zSummary}
+													onClick={() => {
+														setSelectedZone(matchedZone);
+														setSelectedSpot(null);
+													}}
+													onMouseEnter={() => setHoverLabel(zSummary)}
+													onMouseLeave={() => setHoverLabel('')}
+													onKeyDown={(e) => {
+														if (e.key === 'Enter' || e.key === ' ') {
+															e.preventDefault();
+															setSelectedZone(matchedZone);
+															setSelectedSpot(null);
+														}
+													}}
+												>
+													<title>{zSummary}</title>
+												</path>
+											);
+										}
+
 										return (
 											<path
-												key={`adm1-${rf.iso3166_2 || rf.code || rf.name}-${idx}`}
+												key={`adm1-bg-${rf.iso3166_2 || rf.code || rf.name}-${idx}`}
 												d={rf.path}
 												fillRule="evenodd"
-												className={`eemts-gis-region is-interactive${isZSel ? ' is-selected' : ''}`}
-												fill={ministryFill(matchedZone)}
-												fillOpacity={ministryOpacity(matchedZone, isZSel)}
-												strokeWidth={(isZSel ? 2.1 : 1.0) * scaleFactor}
+												className="eemts-gis-region is-passive"
+												fill="var(--ee-surface)"
+												fillOpacity={0.88}
+												strokeWidth={0.9 * scaleFactor}
+											>
+												{rf.name ? <title>{rf.name}</title> : null}
+											</path>
+										);
+									})}
+								</g>
+							) : null}
+
+							{/* Layer 2B: World Country Choropleth Polygons */}
+							{!isNationView && worldFeatures.length > 0 ? (
+								<g className="eemts-gis-layer">
+									{worldFeatures.map((wf, idx) => {
+										const nat = nationByFeatureIdx.get(idx);
+										if (!nat) {
+											return (
+												<path
+													key={`country-bg-${wf.iso2 || wf.name}-${idx}`}
+													d={wf.path}
+													fillRule="evenodd"
+													className="eemts-gis-country is-passive"
+													fill="var(--ee-surface)"
+													fillOpacity={continent === 'ALL' ? 0.72 : 0.45}
+													strokeWidth={0.75 * scaleFactor}
+												>
+													{wf.name ? <title>{wf.name}</title> : null}
+												</path>
+											);
+										}
+
+										const isSel = selected?.nation === nat.nation && !selectedZone;
+										const nSummary = nationSummary(nat);
+
+										return (
+											<path
+												key={`country-${nat.nationId}-${wf.iso2 || idx}`}
+												d={wf.path}
+												fillRule="evenodd"
+												className={`eemts-gis-country is-interactive${isSel ? ' is-selected' : ''}`}
+												fill={ministryFill(nat, nat.continent)}
+												fillOpacity={ministryOpacity(nat, isSel)}
+												strokeWidth={(isSel ? 1.9 : 0.85) * scaleFactor}
 												tabIndex={0}
 												role="button"
-												aria-label={zSummary}
+												aria-label={nSummary}
 												onClick={() => {
-													setSelectedZone(matchedZone);
+													setSelected(nat);
+													setSelectedZone(null);
 													setSelectedSpot(null);
 												}}
-												onMouseEnter={() => setHoverLabel(zSummary)}
+												onMouseEnter={() => setHoverLabel(nSummary)}
 												onMouseLeave={() => setHoverLabel('')}
 												onKeyDown={(e) => {
 													if (e.key === 'Enter' || e.key === ' ') {
 														e.preventDefault();
-														setSelectedZone(matchedZone);
+														setSelected(nat);
+														setSelectedZone(null);
 														setSelectedSpot(null);
 													}
 												}}
 											>
-												<title>{zSummary}</title>
+												<title>{nSummary}</title>
 											</path>
 										);
-									}
-
-									return (
-										<path
-											key={`adm1-bg-${rf.iso3166_2 || rf.code || rf.name}-${idx}`}
-											d={rf.path}
-											fillRule="evenodd"
-											className="eemts-gis-region is-passive"
-											fill="var(--ee-surface)"
-											fillOpacity={0.88}
-											strokeWidth={0.9 * scaleFactor}
-										>
-											{rf.name ? <title>{rf.name}</title> : null}
-										</path>
-									);
-								})}
-							</g>
-						) : null}
-
-						{/* Layer 2B: World Country Choropleth Polygons */}
-						{showBorders && !isNationView && worldFeatures.length > 0 ? (
-							<g className="eemts-gis-layer">
-								{worldFeatures.map((wf, idx) => {
-									const nat = nationByFeatureIdx.get(idx);
-									if (!nat) {
-										return (
-											<path
-												key={`country-bg-${wf.iso2 || wf.name}-${idx}`}
-												d={wf.path}
-												fillRule="evenodd"
-												className="eemts-gis-country is-passive"
-												fill="var(--ee-surface)"
-												fillOpacity={continent === 'ALL' ? 0.72 : 0.45}
-												strokeWidth={0.75 * scaleFactor}
-											>
-												{wf.name ? <title>{wf.name}</title> : null}
-											</path>
-										);
-									}
-
-									const isSel = selected?.nation === nat.nation && !selectedZone;
-									const nSummary = nationSummary(nat);
-
-									return (
-										<path
-											key={`country-${nat.nationId}-${wf.iso2 || idx}`}
-											d={wf.path}
-											fillRule="evenodd"
-											className={`eemts-gis-country is-interactive${isSel ? ' is-selected' : ''}`}
-											fill={ministryFill(nat)}
-											fillOpacity={ministryOpacity(nat, isSel)}
-											strokeWidth={(isSel ? 1.9 : 0.85) * scaleFactor}
-											tabIndex={0}
-											role="button"
-											aria-label={nSummary}
-											onClick={() => {
-												setSelected(nat);
-												setSelectedZone(null);
-												setSelectedSpot(null);
-											}}
-											onMouseEnter={() => setHoverLabel(nSummary)}
-											onMouseLeave={() => setHoverLabel('')}
-											onKeyDown={(e) => {
-												if (e.key === 'Enter' || e.key === ' ') {
-													e.preventDefault();
-													setSelected(nat);
-													setSelectedZone(null);
-													setSelectedSpot(null);
-												}
-											}}
-										>
-											<title>{nSummary}</title>
-										</path>
-									);
-								})}
-							</g>
-						) : null}
-
-						{/* Layer 3: Optional Activity Heat Plumes */}
-						{showHeat ? (
-							<g className="eemts-gis-layer" aria-hidden="true">
-								{visibleNations
-									.filter((n) => hasMinistryPresence(n))
-									.map((nat) => {
-										const pt = getNationCenter(nat);
-										const weight = Math.min(4, Math.floor((nat.activeChurches + nat.completedWorkshops) / 5) + 1);
-										const hr = (16 + weight * 6) * Math.max(0.45, scaleFactor);
-										const gradId =
-											nat.activeChurches >= 10 || nat.completedWorkshops >= 10
-												? `${svgUid}-heat-green`
-												: `${svgUid}-heat-blue`;
-										return <circle key={`heat-${nat.nationId}`} cx={pt.x} cy={pt.y} r={hr} fill={`url(#${gradId})`} />;
 									})}
-								{clusters.map((cl) => (
-									<circle
-										key={`heat-cl-${cl.id}`}
-										cx={cl.x}
-										cy={cl.y}
-										r={(9 + Math.min(12, cl.count * 2)) * scaleFactor}
-										fill={`url(#${svgUid}-heat-green)`}
-									/>
-								))}
-							</g>
-						) : null}
-
-						{/* Layer 4: Hub-and-Spoke Network Arcs */}
-						{showArcs && networkArcs.length > 0 ? (
-							<g className="eemts-gis-layer" aria-hidden="true">
-								{networkArcs.map((arc) => (
-									<path
-										key={arc.id}
-										d={`M ${arc.x1} ${arc.y1} Q ${arc.cx} ${arc.cy} ${arc.x2} ${arc.y2}`}
-										fill="none"
-										stroke="var(--ee-blue)"
-										strokeOpacity={0.35}
-										strokeWidth={1.3 * scaleFactor}
-										strokeDasharray={`${3 * scaleFactor} ${3 * scaleFactor}`}
-									/>
-								))}
-							</g>
-						) : null}
-
-						{/* Layer 5A: Selected Nation Highlight Ring */}
-						{!isNationView && worldFeatures.length > 0 && selected && !selectedZone && featureByNationName.has(selected.nation) ? (() => {
-							const pt = getNationCenter(selected);
-							const r = 4.2 * Math.max(0.35, scaleFactor);
-							return (
-								<g className="eemts-gis-layer" aria-hidden="true" style={{ pointerEvents: 'none' }}>
-									<circle
-										cx={pt.x}
-										cy={pt.y}
-										r={r + 2.8 * Math.max(0.35, scaleFactor)}
-										fill="none"
-										stroke="var(--ee-blue)"
-										strokeWidth={1.5 * Math.max(0.35, scaleFactor)}
-									/>
-									<circle
-										cx={pt.x}
-										cy={pt.y}
-										r={r}
-										fill={ministryFill(selected)}
-										stroke="var(--ee-surface)"
-										strokeWidth={1.3 * Math.max(0.35, scaleFactor)}
-									/>
 								</g>
-							);
-						})() : null}
+							) : null}
 
-						{/* Layer 5B: Fallback Beacons for microstates / offline geometry */}
-						{fallbackNationBeacons.length > 0 ? (
-							<g className="eemts-gis-layer">
-								{fallbackNationBeacons.map((nat) => {
-									const pt = getNationCoords(nat.iso2, nat.continent);
-									const isSel = selected?.nation === nat.nation && !selectedZone;
-									const presenceBoost = hasMinistryPresence(nat)
-										? Math.min(4, Math.ceil((nat.activeChurches + nat.completedWorkshops) / 4))
-										: 0;
-									const baseR = (4.5 + presenceBoost * 1.1) * Math.max(0.38, scaleFactor);
-									const ringR = baseR + 2.8 * Math.max(0.38, scaleFactor);
-									const nSummary = nationSummary(nat);
-									return (
-										<g
-											key={`fb-nat-${nat.nationId}`}
-											className="eemts-gis-node"
-											tabIndex={0}
-											role="button"
-											aria-label={nSummary}
-											onClick={() => {
-												setSelected(nat);
-												setSelectedZone(null);
-												setSelectedSpot(null);
-											}}
-											onMouseEnter={() => setHoverLabel(nSummary)}
-											onMouseLeave={() => setHoverLabel('')}
-											onKeyDown={(e) => {
-												if (e.key === 'Enter' || e.key === ' ') {
-													e.preventDefault();
-													setSelected(nat);
-													setSelectedZone(null);
-													setSelectedSpot(null);
-												}
-											}}
-										>
-											<circle cx={pt.x} cy={pt.y} r={Math.max(10 * scaleFactor, ringR + 4)} fill="transparent" />
-											{isSel ? (
-												<circle
-													cx={pt.x}
-													cy={pt.y}
-													r={ringR}
-													fill="none"
-													stroke="var(--ee-blue)"
-													strokeWidth={1.5 * Math.max(0.38, scaleFactor)}
-												/>
-											) : null}
-											<circle
-												cx={pt.x}
-												cy={pt.y}
-												r={baseR}
-												fill={ministryFill(nat)}
-												stroke="var(--ee-surface)"
-												strokeWidth={1.3 * Math.max(0.38, scaleFactor)}
-											/>
-										</g>
-									);
-								})}
-							</g>
-						) : null}
+							{/* Layer 3: Hub-and-Spoke Network Arcs */}
+							{networkArcs.length > 0 ? (
+								<g className="eemts-gis-layer" aria-hidden="true">
+									{networkArcs.map((arc) => (
+										<path
+											key={arc.id}
+											d={`M ${arc.x1} ${arc.y1} Q ${arc.cx} ${arc.cy} ${arc.x2} ${arc.y2}`}
+											fill="none"
+											stroke="var(--ee-blue)"
+											strokeOpacity={0.35}
+											strokeWidth={1.3 * scaleFactor}
+											strokeDasharray={`${3 * scaleFactor} ${3 * scaleFactor}`}
+										/>
+									))}
+								</g>
+							) : null}
 
-						{/* Layer 5C: Sub-National Zone Beacons (for Zones lacking Admin-1 polygons) */}
-						{isNationView && showZones && zones.length > 0 ? (
-							<g className="eemts-gis-layer">
-								{zones
-									.filter((z) => !matchedZoneIds.has(z.zoneId))
-									.map((z) => {
-										const zPt = zoneCoordsMap.get(z.zoneId) ?? { x: 500, y: 250 };
-										const zSel = selectedZone?.zoneId === z.zoneId;
-										const mult = regionProjection ? scaleFactor * 2.2 : Math.max(0.35, scaleFactor * 1.4);
-										const presenceBoost = hasMinistryPresence(z)
-											? Math.min(3, Math.ceil((z.activeChurches + z.completedWorkshops) / 3))
+							{/* Layer 4A: Selected Nation Highlight Ring */}
+							{!isNationView && worldFeatures.length > 0 && selected && !selectedZone && featureByNationName.has(selected.nation) ? (() => {
+								const pt = getNationCenter(selected);
+								const r = 4.2 * Math.max(0.35, scaleFactor);
+								return (
+									<g className="eemts-gis-layer" aria-hidden="true" style={{ pointerEvents: 'none' }}>
+										<circle
+											cx={pt.x}
+											cy={pt.y}
+											r={r + 2.8 * Math.max(0.35, scaleFactor)}
+											fill="none"
+											stroke="var(--ee-blue)"
+											strokeWidth={1.5 * Math.max(0.35, scaleFactor)}
+										/>
+										<circle
+											cx={pt.x}
+											cy={pt.y}
+											r={r}
+											fill={ministryFill(selected, selected.continent)}
+											stroke="var(--ee-surface)"
+											strokeWidth={1.3 * Math.max(0.35, scaleFactor)}
+										/>
+									</g>
+								);
+							})() : null}
+
+							{/* Layer 4B: Fallback Beacons for microstates / offline geometry */}
+							{fallbackNationBeacons.length > 0 ? (
+								<g className="eemts-gis-layer">
+									{fallbackNationBeacons.map((nat) => {
+										const pt = getNationCoords(nat.iso2, nat.continent);
+										const isSel = selected?.nation === nat.nation && !selectedZone;
+										const presenceBoost = hasMinistryPresence(nat)
+											? Math.min(4, Math.ceil((nat.activeChurches + nat.completedWorkshops) / 4))
 											: 0;
-										const zr = (3.8 + presenceBoost * 0.8) * mult;
-										const zSummary = zoneSummary(z);
+										const baseR = (4.5 + presenceBoost * 1.1) * Math.max(0.38, scaleFactor);
+										const ringR = baseR + 2.8 * Math.max(0.38, scaleFactor);
+										const nSummary = nationSummary(nat);
 										return (
 											<g
-												key={`zone-${z.zoneId}`}
+												key={`fb-nat-${nat.nationId}`}
 												className="eemts-gis-node"
 												tabIndex={0}
 												role="button"
-												aria-label={zSummary}
+												aria-label={nSummary}
 												onClick={() => {
-													setSelectedZone(z);
+													setSelected(nat);
+													setSelectedZone(null);
 													setSelectedSpot(null);
 												}}
-												onMouseEnter={() => setHoverLabel(zSummary)}
+												onMouseEnter={() => setHoverLabel(nSummary)}
 												onMouseLeave={() => setHoverLabel('')}
 												onKeyDown={(e) => {
 													if (e.key === 'Enter' || e.key === ' ') {
 														e.preventDefault();
-														setSelectedZone(z);
+														setSelected(nat);
+														setSelectedZone(null);
 														setSelectedSpot(null);
 													}
 												}}
 											>
-												<circle cx={zPt.x} cy={zPt.y} r={Math.max(8 * mult, zr + 4)} fill="transparent" />
-												{zSel ? (
+												<circle cx={pt.x} cy={pt.y} r={Math.max(10 * scaleFactor, ringR + 4)} fill="transparent" />
+												{isSel ? (
 													<circle
-														cx={zPt.x}
-														cy={zPt.y}
-														r={zr + 2.4 * mult}
+														cx={pt.x}
+														cy={pt.y}
+														r={ringR}
 														fill="none"
 														stroke="var(--ee-blue)"
-														strokeWidth={1.4 * mult}
+														strokeWidth={1.5 * Math.max(0.38, scaleFactor)}
 													/>
 												) : null}
 												<circle
-													cx={zPt.x}
-													cy={zPt.y}
-													r={zr}
-													fill={ministryFill(z)}
+													cx={pt.x}
+													cy={pt.y}
+													r={baseR}
+													fill={ministryFill(nat, nat.continent)}
 													stroke="var(--ee-surface)"
-													strokeWidth={1.2 * mult}
+													strokeWidth={1.3 * Math.max(0.38, scaleFactor)}
 												/>
-												<text
-													x={zPt.x}
-													y={zPt.y + zr + 6 * mult}
-													textAnchor="middle"
-													fill="var(--ee-text)"
-													fontSize={7.5 * mult}
-													fontWeight="600"
-												>
-													{z.name}
-												</text>
 											</g>
 										);
 									})}
-							</g>
-						) : null}
+								</g>
+							) : null}
 
-						{/* Layer 6: Interactive Clustered GPS Spots (Workshops & Churches) */}
-						{showAllPins ? (
+							{/* Layer 4C: Sub-National Zone Beacons (for Zones lacking Admin-1 polygons) */}
+							{isNationView && zones.length > 0 ? (
+								<g className="eemts-gis-layer">
+									{zones
+										.filter((z) => !matchedZoneIds.has(z.zoneId))
+										.map((z) => {
+											const zPt = zoneCoordsMap.get(z.zoneId) ?? { x: 500, y: 250 };
+											const zSel = selectedZone?.zoneId === z.zoneId;
+											const mult = regionProjection ? scaleFactor * 2.2 : Math.max(0.35, scaleFactor * 1.4);
+											const presenceBoost = hasMinistryPresence(z)
+												? Math.min(3, Math.ceil((z.activeChurches + z.completedWorkshops) / 3))
+												: 0;
+											const zr = (3.8 + presenceBoost * 0.8) * mult;
+											const zSummary = zoneSummary(z);
+											return (
+												<g
+													key={`zone-${z.zoneId}`}
+													className="eemts-gis-node"
+													tabIndex={0}
+													role="button"
+													aria-label={zSummary}
+													onClick={() => {
+														setSelectedZone(z);
+														setSelectedSpot(null);
+													}}
+													onMouseEnter={() => setHoverLabel(zSummary)}
+													onMouseLeave={() => setHoverLabel('')}
+													onKeyDown={(e) => {
+														if (e.key === 'Enter' || e.key === ' ') {
+															e.preventDefault();
+															setSelectedZone(z);
+															setSelectedSpot(null);
+														}
+													}}
+												>
+													<circle cx={zPt.x} cy={zPt.y} r={Math.max(8 * mult, zr + 4)} fill="transparent" />
+													{zSel ? (
+														<circle
+															cx={zPt.x}
+															cy={zPt.y}
+															r={zr + 2.4 * mult}
+															fill="none"
+															stroke="var(--ee-blue)"
+															strokeWidth={1.4 * mult}
+														/>
+													) : null}
+													<circle
+														cx={zPt.x}
+														cy={zPt.y}
+														r={zr}
+														fill={ministryFill(z, primaryNation?.continent)}
+														stroke="var(--ee-surface)"
+														strokeWidth={1.2 * mult}
+													/>
+													<text
+														x={zPt.x}
+														y={zPt.y + zr + 6 * mult}
+														textAnchor="middle"
+														fill="var(--ee-text)"
+														fontSize={7.5 * mult}
+														fontWeight="600"
+													>
+														{z.name}
+													</text>
+												</g>
+											);
+										})}
+								</g>
+							) : null}
+
+							{/* Layer 5: Interactive Clustered GPS Spots (Workshops & Churches) */}
 							<g className="eemts-gis-layer">
 								{clusters.map((cl) => {
 									const pScale = regionProjection ? Math.max(0.85, scaleFactor * 1.45) : Math.max(0.35, scaleFactor * 1.25);
@@ -1229,40 +1121,41 @@ export function SaturationMapCard({
 									);
 								})}
 							</g>
-						) : null}
-					</svg>
-				)}
+						</svg>
+					)}
 
-				{/* Corner Zoom Overlay (+, -, Reset) on the map canvas */}
-				<div className="eemts-gis-zoom-overlay" role="group" aria-label={tr('Map zoom controls')}>
-					<button
-						type="button"
-						className="eemts-gis-zoom-btn"
-						aria-label={tr('Zoom in map')}
-						onClick={() => setZoomFactor((z) => Math.min(4, Number((z * 1.35).toFixed(2))))}
-					>
-						<Icon name="plus" className="eemts-icon-xs" />
-					</button>
-					<button
-						type="button"
-						className="eemts-gis-zoom-btn"
-						aria-label={tr('Zoom out map')}
-						onClick={() => setZoomFactor((z) => Math.max(1, Number((z / 1.35).toFixed(2))))}
-					>
-						<span aria-hidden="true">−</span>
-					</button>
-					{zoomFactor > 1 ? (
+					{/* Corner Zoom Overlay (+, -, Reset) on the map canvas */}
+					<div className="eemts-gis-zoom-overlay" role="group" aria-label={tr('Map zoom controls')}>
 						<button
 							type="button"
 							className="eemts-gis-zoom-btn"
-							aria-label={tr('Reset map zoom')}
-							onClick={() => setZoomFactor(1)}
+							aria-label={tr('Zoom in map')}
+							onClick={() => setZoomFactor((z) => Math.min(4, Number((z * 1.35).toFixed(2))))}
 						>
-							<Icon name="rotateCcw" className="eemts-icon-xs" />
+							<Icon name="plus" className="eemts-icon-xs" />
 						</button>
-					) : null}
+						<button
+							type="button"
+							className="eemts-gis-zoom-btn"
+							aria-label={tr('Zoom out map')}
+							onClick={() => setZoomFactor((z) => Math.max(1, Number((z / 1.35).toFixed(2))))}
+						>
+							<span aria-hidden="true">−</span>
+						</button>
+						{zoomFactor > 1 ? (
+							<button
+								type="button"
+								className="eemts-gis-zoom-btn"
+								aria-label={tr('Reset map zoom')}
+								onClick={() => setZoomFactor(1)}
+							>
+								<Icon name="rotateCcw" className="eemts-icon-xs" />
+							</button>
+						) : null}
+					</div>
 				</div>
-			</div>
+				{renderLegendRow()}
+			</>
 		);
 	};
 
@@ -1273,11 +1166,11 @@ export function SaturationMapCard({
 		return (
 			<div className="tw-flex tw-flex-col tw-gap-3 tw-h-full tw-flex-1">
 				{selectedSpot ? (
-					<div className="eemts-profile-card tw-p-4 tw-flex-1 tw-flex tw-flex-col tw-justify-between">
+					<div className="eemts-gis-data-card tw-flex-1 tw-flex tw-flex-col tw-justify-between">
 						<div>
 							<div className="tw-flex tw-justify-between tw-items-start tw-gap-2 tw-mb-2">
 								<div>
-									<div className="tw-font-semibold tw-text-eemts-text">
+									<div className="tw-font-semibold tw-text-eemts-text" translate="no">
 										{selectedSpot.count > 1
 											? `${selectedSpot.count} ${tr('Field Spots clustered here')}`
 											: selectedSpot.pins[0]!.label || selectedSpot.pins[0]!.ref}
@@ -1299,8 +1192,8 @@ export function SaturationMapCard({
 										className="tw-flex tw-justify-between tw-items-center tw-gap-2 tw-pt-2 tw-border-0 tw-border-t tw-border-solid tw-border-eemts-border"
 									>
 										<div>
-											<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{p.label || p.ref}</div>
-											<div className="eemts-ui-small tw-text-eemts-muted-text">
+											<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text" translate="no">{p.label || p.ref}</div>
+											<div className="eemts-ui-small tw-text-eemts-muted-text" translate="no">
 												{`${p.ref} · ${p.latitude.toFixed(4)}, ${p.longitude.toFixed(4)}`}
 											</div>
 										</div>
@@ -1313,7 +1206,7 @@ export function SaturationMapCard({
 												{tr('Inspect')}
 											</Button>
 										) : (
-											<span className="eemts-soft-badge">{p.city || tr('Active')}</span>
+											<span className="eemts-soft-badge" translate="no">{p.city || tr('Active')}</span>
 										)}
 									</div>
 								))}
@@ -1321,66 +1214,74 @@ export function SaturationMapCard({
 						</div>
 					</div>
 				) : selectedZone ? (
-					<div className="eemts-profile-card tw-p-4 tw-flex-1 tw-flex tw-flex-col tw-justify-between">
+					<div className="eemts-gis-data-card tw-flex-1 tw-flex tw-flex-col tw-justify-between">
 						<div>
 							<div className="tw-flex tw-justify-between tw-items-start tw-gap-2 tw-mb-3">
 								<div>
-									<div className="tw-font-semibold tw-text-eemts-text">{selectedZone.name}</div>
+									<div className="tw-font-semibold tw-text-eemts-text" translate="no">{selectedZone.name}</div>
 									<div className="eemts-ui-small tw-text-eemts-muted-text">{tr('Ministry Zone')}</div>
 								</div>
 								<button type="button" className="eemts-gis-chip" onClick={() => setSelectedZone(null)}>
 									{tr('Nation Overview')}
 								</button>
 							</div>
-							<dl className="tw-grid tw-grid-cols-2 tw-gap-2 tw-mt-3 tw-mb-0">
+							<dl className="tw-grid tw-grid-cols-2 tw-gap-3 tw-mt-3 tw-mb-0">
 								<div>
 									<dt className="eemts-ui-small tw-text-eemts-muted-text">{tr('Active Churches')}</dt>
-									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0">{selectedZone.activeChurches.toLocaleString()}</dd>
+									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0 eemts-tabular">{selectedZone.activeChurches.toLocaleString()}</dd>
 								</div>
 								<div>
 									<dt className="eemts-ui-small tw-text-eemts-muted-text">{tr('Completed Workshops')}</dt>
-									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0">{selectedZone.completedWorkshops.toLocaleString()}</dd>
+									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0 eemts-tabular">{selectedZone.completedWorkshops.toLocaleString()}</dd>
+								</div>
+								<div>
+									<dt className="eemts-ui-small tw-text-eemts-muted-text">{tr('Upcoming Workshops')}</dt>
+									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0 eemts-tabular">{(selectedZone.upcomingWorkshops ?? 0).toLocaleString()}</dd>
 								</div>
 								<div>
 									<dt className="eemts-ui-small tw-text-eemts-muted-text">{tr('Leaders Trained')}</dt>
-									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0">{selectedZone.traineesEquipped.toLocaleString()}</dd>
+									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0 eemts-tabular">{selectedZone.traineesEquipped.toLocaleString()}</dd>
 								</div>
 								<div>
 									<dt className="eemts-ui-small tw-text-eemts-muted-text">{tr('Graduated')}</dt>
-									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0">{selectedZone.graduatedCount.toLocaleString()}</dd>
+									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0 eemts-tabular">{selectedZone.graduatedCount.toLocaleString()}</dd>
 								</div>
 							</dl>
 						</div>
 					</div>
 				) : selected ? (
-					<div className="eemts-profile-card tw-p-4 tw-flex-1 tw-flex tw-flex-col tw-justify-between">
+					<div className="eemts-gis-data-card tw-flex-1 tw-flex tw-flex-col tw-justify-between">
 						<div>
 							<div className="tw-flex tw-justify-between tw-items-start tw-gap-2 tw-mb-3">
 								<div>
-									<div className="tw-font-semibold tw-text-eemts-text">{selected.nation}</div>
-									<div className="eemts-ui-small tw-text-eemts-muted-text">
+									<div className="tw-font-semibold tw-text-eemts-text" translate="no">{selected.nation}</div>
+									<div className="eemts-ui-small tw-text-eemts-muted-text" translate="no">
 										{selected.regionName || selected.continent}
 									</div>
 								</div>
-								{selected.continent ? <span className="eemts-soft-badge">{selected.continent}</span> : null}
+								{selected.continent ? <span className="eemts-soft-badge" translate="no">{selected.continent}</span> : null}
 							</div>
 
-							<dl className="tw-grid tw-grid-cols-2 tw-gap-2 tw-mb-3">
+							<dl className="tw-grid tw-grid-cols-2 tw-gap-3 tw-mb-3">
 								<div>
 									<dt className="eemts-ui-small tw-text-eemts-muted-text">{tr('Active Churches')}</dt>
-									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0">{selected.activeChurches.toLocaleString()}</dd>
+									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0 eemts-tabular">{selected.activeChurches.toLocaleString()}</dd>
 								</div>
 								<div>
 									<dt className="eemts-ui-small tw-text-eemts-muted-text">{tr('Completed Workshops')}</dt>
-									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0">{selected.completedWorkshops.toLocaleString()}</dd>
+									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0 eemts-tabular">{selected.completedWorkshops.toLocaleString()}</dd>
+								</div>
+								<div>
+									<dt className="eemts-ui-small tw-text-eemts-muted-text">{tr('Upcoming Workshops')}</dt>
+									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0 eemts-tabular">{(selected.upcomingWorkshops ?? 0).toLocaleString()}</dd>
 								</div>
 								<div>
 									<dt className="eemts-ui-small tw-text-eemts-muted-text">{tr('Leaders Trained')}</dt>
-									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0">{selected.traineesEquipped.toLocaleString()}</dd>
+									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0 eemts-tabular">{selected.traineesEquipped.toLocaleString()}</dd>
 								</div>
 								<div>
 									<dt className="eemts-ui-small tw-text-eemts-muted-text">{tr('Graduated')}</dt>
-									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0">{selected.graduatedCount.toLocaleString()}</dd>
+									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0 eemts-tabular">{selected.graduatedCount.toLocaleString()}</dd>
 								</div>
 							</dl>
 						</div>
@@ -1396,7 +1297,7 @@ export function SaturationMapCard({
 
 				{/* Nation View: Zone Breakdown List & GPS Coverage Status */}
 				{isNationView ? (
-					<div className="eemts-profile-card tw-p-4">
+					<div className="eemts-gis-data-card">
 						<div className="tw-flex tw-justify-between tw-items-center tw-gap-2 tw-mb-2">
 							<span className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{tr('National Zones & Field Mapping')}</span>
 							<span className="eemts-soft-badge">{`${mappedRecords}/${totalRecords || 0} ${tr('GPS')}`}</span>
@@ -1413,7 +1314,7 @@ export function SaturationMapCard({
 											setSelectedSpot(null);
 										}}
 									>
-										<span className="tw-font-semibold">{z.name}</span>
+										<span className="tw-font-semibold" translate="no">{z.name}</span>
 										<span className="tw-text-eemts-muted-text">{`${z.activeChurches.toLocaleString()} ${tr('Churches')} · ${z.completedWorkshops.toLocaleString()} ${tr('Workshops')}`}</span>
 									</button>
 								))}
@@ -1448,7 +1349,12 @@ export function SaturationMapCard({
 									setZoomFactor(1);
 								}}
 							>
-								{tr(p.label)}
+								<span
+									className="eemts-gis-chip-dot"
+									style={{ backgroundColor: continentDotColor(p.id) }}
+									aria-hidden="true"
+								/>
+								<span>{tr(p.label)}</span>
 							</button>
 						))}
 					</div>
@@ -1456,21 +1362,6 @@ export function SaturationMapCard({
 			</div>
 
 			<div className="eemts-gis-toolbar-actions">
-				<MapLayersPopover
-					isNationView={isNationView}
-					showBorders={showBorders}
-					setShowBorders={setShowBorders}
-					showZones={showZones}
-					setShowZones={setShowZones}
-					showWorkshops={showWorkshops}
-					setShowWorkshops={setShowWorkshops}
-					showChurches={showChurches}
-					setShowChurches={setShowChurches}
-					showArcs={showArcs}
-					setShowArcs={setShowArcs}
-					showHeat={showHeat}
-					setShowHeat={setShowHeat}
-				/>
 				{!isModalView && data && data.nations.length > 0 ? (
 					<button
 						type="button"
@@ -1525,7 +1416,7 @@ export function SaturationMapCard({
 
 			{collapsed ? null : (
 				<>
-					{/* Row 2: Continent Filter Strip + Layers Popover */}
+					{/* Row 2: Continent Filter Strip + Expand Action */}
 					{renderToolbarRow(false)}
 
 					{loading && !data ? (

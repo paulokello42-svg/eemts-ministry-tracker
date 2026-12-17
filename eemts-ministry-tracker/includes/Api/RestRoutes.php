@@ -6,6 +6,7 @@ use EEMTS\Api\Controllers\AuthController;
 use EEMTS\Api\Controllers\GisController;
 use EEMTS\Api\Controllers\ProfileController;
 use EEMTS\Api\Controllers\ScaleReadController;
+use EEMTS\Api\Controllers\StoryExportController;
 use EEMTS\Api\Controllers\TelemetrySupportController;
 use EEMTS\Auth\RbacGuard;
 use EEMTS\Auth\SessionManager;
@@ -123,6 +124,9 @@ class RestRoutes {
 			return $result;
 		}
 		$route = (string) $request->get_route();
+		if ( '/eemts/v1/stories/export' === $route ) {
+			return $result;
+		}
 		if ( ! self::route_blocked_while_mfa_pending( $route ) ) {
 			return $result;
 		}
@@ -634,6 +638,12 @@ class RestRoutes {
 			'methods'             => 'POST',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_reject_delete_record' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
+
+		register_rest_route( $ns, '/stories/export', [
+			'methods'             => 'GET',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ StoryExportController::class, 'handle_export' ], $req ); },
+			'permission_callback' => '__return_true',
 		] );
 
 		register_rest_route( $ns, '/stories/standalone', [
@@ -2949,7 +2959,7 @@ class RestRoutes {
 		];
 
 		$story_cfg = json_decode( (string) $prog_row->story_collection_config, true ) ?: [];
-		$min_words = max( 0, (int) ( $story_cfg['min_words'] ?? 30 ) );
+		$min_words = max( 0, (int) ( $story_cfg['min_words'] ?? 60 ) );
 		$stories   = $request->get_param( 'stories' );
 		if ( 'Completed' === $status ) {
 			$existing_story_cnt = ( 'edit' === $mode && $code !== '' )
@@ -3202,7 +3212,7 @@ class RestRoutes {
 		];
 
 		$story_cfg = json_decode( (string) $prog_row->story_collection_config, true ) ?: [];
-		$min_words = max( 0, (int) ( $story_cfg['min_words'] ?? 30 ) );
+		$min_words = max( 0, (int) ( $story_cfg['min_words'] ?? 60 ) );
 		$stories   = $request->get_param( 'stories' );
 		if ( 'Graduated' === $status ) {
 			$existing_story_cnt = ( 'edit' === $mode && $code !== '' )
@@ -4074,7 +4084,7 @@ class RestRoutes {
 		}
 
 		$story_cfg = json_decode( (string) ( $parent->story_collection_config ?? '' ), true ) ?: [];
-		$min_words = max( 0, (int) ( $story_cfg['min_words'] ?? 30 ) );
+		$min_words = max( 0, (int) ( $story_cfg['min_words'] ?? 60 ) );
 		$saved     = 0;
 
 		foreach ( $stories as $st ) {
@@ -5613,10 +5623,11 @@ class RestRoutes {
 		} );
 
 		// Stories Wall (event-linked + standalone field stories)
-		$event_codes = array_values( array_unique( array_merge( array_keys( $ws_code_meta ), array_keys( $impl_code_meta ) ) ) );
-		$stories     = [];
-		$story_cover = [ 'id' => 0, 'photo' => false ];
-		$story_rows  = [];
+		$event_codes  = array_values( array_unique( array_merge( array_keys( $ws_code_meta ), array_keys( $impl_code_meta ) ) ) );
+		$stories      = [];
+		$story_cover  = [ 'id' => 0, 'photo' => false ];
+		$story_covers = [];
+		$story_rows   = [];
 		if ( ! empty( $event_codes ) ) {
 			$c_ph       = implode( ',', array_fill( 0, count( $event_codes ), '%s' ) );
 			$story_rows = $wpdb->get_results(
@@ -5824,7 +5835,8 @@ class RestRoutes {
 				}
 				return strcmp( $b['createdAt'], $a['createdAt'] );
 			} );
-			$story_cover = self::pick_cover_story( $cover_inputs, time() );
+			$story_covers = self::pick_cover_stories( $cover_inputs, time(), 2 );
+			$story_cover  = $story_covers[0] ?? [ 'id' => 0, 'photo' => false ];
 		}
 
 		// Hydrate child nation profiles
@@ -6174,6 +6186,7 @@ class RestRoutes {
 			'targets'          => $targets_out,
 			'stories'          => $stories,
 			'storyCover'       => $story_cover,
+			'storyCovers'      => $story_covers,
 		], 200 );
 	}
 
@@ -6183,21 +6196,22 @@ class RestRoutes {
 	public const COVER_FRESH_DAYS = 90;
 
 	/**
-	 * The Stories tab's cover story (STORIES_MAGAZINE_SPEC §3.2). Worked out here because it uses
+	 * The Stories tab's cover stories (up to $limit distinct items). Worked out here because it uses
 	 * comment state that read-only users never receive.
 	 *
 	 * Candidates must be showable (never "Internal only") and have no open comments. Among them: Featured
 	 * first, then complete (title, quote and a real photo: landscape, at least COVER_MIN_WIDTH wide; a video
 	 * counts only with such a photo as its poster), then fresh (last COVER_FRESH_DAYS days), then newest.
-	 * With no candidate, the newest story is the cover. 'photo' says whether the cover may show its photo;
-	 * when false the client draws the typographic cover.
+	 * When at least one eligible candidate exists, returns ONLY eligible ranked candidates up to $limit.
+	 * Only when zero eligible candidates exist and $items is non-empty, falls back to the top newest
+	 * items with 'photo' => false.
 	 *
 	 * @param list<array{id:int, title:string, quote:string, consent:string, hasVideo:bool, photoWidth:int, photoHeight:int, openComments:int, isFeatured:bool, createdAt:string}> $items
-	 * @return array{id:int, photo:bool}
+	 * @return list<array{id:int, photo:bool}>
 	 */
-	public static function pick_cover_story( array $items, int $now ): array {
-		if ( empty( $items ) ) {
-			return [ 'id' => 0, 'photo' => false ];
+	public static function pick_cover_stories( array $items, int $now, int $limit = 2 ): array {
+		if ( empty( $items ) || $limit <= 0 ) {
+			return [];
 		}
 		$fresh_after = gmdate( 'Y-m-d H:i:s', $now - self::COVER_FRESH_DAYS * 86400 );
 		$real_photo  = static fn( array $s ): bool => (int) $s['photoWidth'] >= self::COVER_MIN_WIDTH && (int) $s['photoWidth'] > (int) $s['photoHeight'];
@@ -6215,16 +6229,51 @@ class RestRoutes {
 			];
 		}
 		if ( empty( $ranked ) ) {
-			$newest = $items[0];
-			foreach ( $items as $s ) {
-				if ( [ (string) $s['createdAt'], (int) $s['id'] ] > [ (string) $newest['createdAt'], (int) $newest['id'] ] ) {
-					$newest = $s;
+			$fallback = $items;
+			usort(
+				$fallback,
+				static fn( array $a, array $b ): int => [ (string) $b['createdAt'], (int) $b['id'] ] <=> [ (string) $a['createdAt'], (int) $a['id'] ]
+			);
+			$out  = [];
+			$seen = [];
+			foreach ( $fallback as $s ) {
+				$id = (int) $s['id'];
+				if ( isset( $seen[ $id ] ) ) {
+					continue;
+				}
+				$seen[ $id ] = true;
+				$out[]       = [ 'id' => $id, 'photo' => false ];
+				if ( count( $out ) >= $limit ) {
+					break;
 				}
 			}
-			return [ 'id' => (int) $newest['id'], 'photo' => false ];
+			return $out;
 		}
 		usort( $ranked, static fn( array $a, array $b ): int => $b['key'] <=> $a['key'] );
-		return [ 'id' => $ranked[0]['id'], 'photo' => $ranked[0]['photo'] ];
+		$out  = [];
+		$seen = [];
+		foreach ( $ranked as $entry ) {
+			$id = (int) $entry['id'];
+			if ( isset( $seen[ $id ] ) ) {
+				continue;
+			}
+			$seen[ $id ] = true;
+			$out[]       = [ 'id' => $id, 'photo' => (bool) $entry['photo'] ];
+			if ( count( $out ) >= $limit ) {
+				break;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The Stories tab's primary cover story (STORIES_MAGAZINE_SPEC §3.2).
+	 *
+	 * @param list<array{id:int, title:string, quote:string, consent:string, hasVideo:bool, photoWidth:int, photoHeight:int, openComments:int, isFeatured:bool, createdAt:string}> $items
+	 * @return array{id:int, photo:bool}
+	 */
+	public static function pick_cover_story( array $items, int $now ): array {
+		return self::pick_cover_stories( $items, $now, 1 )[0] ?? [ 'id' => 0, 'photo' => false ];
 	}
 
 	public static function handle_save_governance_profile( \WP_REST_Request $request ): \WP_REST_Response {

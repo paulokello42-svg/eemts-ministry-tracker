@@ -4,7 +4,7 @@
  * Implementation forms.
  */
 
-export const MIN_STORY_WORDS = 30;
+export const MIN_STORY_WORDS = 60;
 /** Photos (after compression) plus videos, per story. */
 export const MAX_MEDIA_BYTES = 40 * 1024 * 1024;
 

@@ -1,10 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WelcomeScreen } from '../src/auth/WelcomeScreen';
 import { GreetingFilterBar, mountGreetingFilterBar } from '../src/chrome/GreetingFilterBar';
 import { MobileBottomNav, mountMobileBottomNav } from '../src/chrome/MobileBottomNav';
 import { PortalFooter, mountPortalFooter } from '../src/chrome/PortalFooter';
 import { TopNavbar, mountTopNavbar } from '../src/chrome/TopNavbar';
 import { OWNED_CLASS, ROOT_ATTR } from '../src/mount';
+import { initI18nRuntime } from '../src/runtime/i18n';
 import { __resetLegacyStoreForTests } from '../src/useLegacyState';
 import { makeLegacy, makeUi } from './fakeLegacy';
 
@@ -346,5 +348,57 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, MobileBott
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it('R6: updates TopNavbar, GreetingFilterBar, MobileBottomNav, PortalFooter, and WelcomeScreen immediately on locale switch and Show Original', () => {
+		const i18n = initI18nRuntime(true);
+		i18n.init(
+			{
+				'en-US': { label: 'English (US)', dir: 'ltr' },
+				fr: { label: 'French', dir: 'ltr' },
+				ar: { label: 'Arabic', dir: 'rtl' },
+			},
+			{ fr: {}, ar: {} },
+		);
+		window.EEMTS_Legacy = makeLegacy({
+			context: { name: 'Grace Mwangi', role: 'National Director', isAdmin: true, canEnterRecords: true },
+			activeNation: 'ALL_REGION',
+			activeProgramId: 0,
+		}).bridge;
+
+		render(
+			<>
+				<TopNavbar />
+				<GreetingFilterBar />
+				<MobileBottomNav />
+				<PortalFooter author="EEI Tech" />
+				<WelcomeScreen returning={false} logoUrl="" onContinue={vi.fn()} />
+			</>,
+		);
+
+		expect(screen.getByRole('tab', { name: /Workshops/ })).toBeTruthy();
+		expect(screen.getByRole('button', { name: /Terms, Privacy & Safeguarding/ })).toBeTruthy();
+		expect(screen.getByRole('button', { name: /Get Started/ })).toBeTruthy();
+
+		// Switch to French via TopNavbar language popover
+		fireEvent.click(screen.getByRole('button', { name: 'System Language' }));
+		fireEvent.click(screen.getByRole('menuitemradio', { name: /French/ }));
+
+		expect(screen.getByRole('tab', { name: /Ateliers/ })).toBeTruthy();
+		expect(screen.getByRole('button', { name: /Conditions, confidentialité et protection/ })).toBeTruthy();
+		expect(screen.getByRole('button', { name: /Commencer/ })).toBeTruthy();
+
+		// Toggle Show Original (rendered in French as "Voir l’original") -> reverts labels to English
+		fireEvent.click(screen.getByRole('button', { name: 'Voir l’original' }));
+		expect(screen.getByRole('tab', { name: /Workshops/ })).toBeTruthy();
+		expect(screen.getByRole('button', { name: /Terms, Privacy & Safeguarding/ })).toBeTruthy();
+
+		// Switch to Arabic (ar-SA normalized to ar) -> RTL + Arabic labels + Show Original reset
+		act(() => {
+			i18n.setLocale('ar-SA');
+		});
+		expect(document.documentElement.getAttribute('dir')).toBe('rtl');
+		expect(screen.getByRole('tab', { name: /الورش التدريبية/ })).toBeTruthy();
+		expect(screen.getByRole('button', { name: /ابدأ الآن/ })).toBeTruthy();
 	});
 });

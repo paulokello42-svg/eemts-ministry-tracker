@@ -49,7 +49,7 @@ class ProgramRegistry {
 	public static function get_default_programs(): array {
 		$default_story_rules = [
 			'require_media' => true,
-			'min_words'     => 30,
+			'min_words'     => 60,
 			'max_mb'        => 40,
 			'checklist'     => [
 				'WHO was impacted and what is their background/age group?',

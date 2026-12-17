@@ -110,7 +110,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 	const recordType = spec?.type === 'implementation' ? 'implementation' : 'workshop';
 	const code = spec?.code ?? '';
 	const canEdit = spec?.canEdit !== false;
-	const minWords = Number(spec?.storyConfig?.min_words ?? 30);
+	const minWords = Number(spec?.storyConfig?.min_words ?? 60);
 	const maxMb = Number(spec?.storyConfig?.max_mb ?? 40);
 
 	const [loading, setLoading] = useState(false);

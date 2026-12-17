@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Icon } from '../components/Icon';
 import { useMenu } from '../components/useMenu';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { LEGACY_EVENTS } from '../legacy';
 import { prefersReducedMotion, readLoginLocales } from './welcome';
 
@@ -26,6 +26,7 @@ export function AuthLanguagePicker({
 	onLocaleChange: (code: string) => void;
 	variant?: 'default' | 'welcome';
 }) {
+	useLocaleVersion();
 	const [open, setOpen] = useState(false);
 	const menu = useMenu({ open, onOpenChange: setOpen });
 	const locales = open ? readLoginLocales() : [];
@@ -42,19 +43,19 @@ export function AuthLanguagePicker({
 				{...menu.triggerProps}
 				type="button"
 				className={triggerClass}
-				title="Select Language"
-				aria-label="Select Language"
+				title={tr('Select Language')}
+				aria-label={tr('Select Language')}
 			>
 				<Icon name="globe" className="eemts-icon-sm" />
 			</button>
 			{open && (
 				<div
 					{...menu.menuProps}
-					aria-label="Language"
+					aria-label={tr('Language')}
 					className="eemts-ui-menu is-end is-open eemts-dropdown-menu eemts-lang-menu eemts-login-lang-menu tw-p-0 tw-mt-2"
 				>
 					<div className="tw-flex tw-justify-between tw-items-center tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border">
-						<span className="tw-font-semibold eemts-ui-small tw-text-eemts-text">Language</span>
+						<span className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{tr('Language')}</span>
 						<span className="eemts-ui-badge tw-bg-eemts-primary-soft tw-text-eemts-primary">{shortLang}</span>
 					</div>
 					<div style={{ maxHeight: 290, overflowY: 'auto' }}>
@@ -80,7 +81,7 @@ export function AuthLanguagePicker({
 									<span className={`tw-text-fs-xs tw-inline-flex tw-items-center tw-gap-1 ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-text-eemts-muted-text'}`}>
 										{isAct ? (
 											<>
-												<Icon name="check" className="eemts-icon-xs" /> Active
+												<Icon name="check" className="eemts-icon-xs" /> {tr('Active')}
 											</>
 										) : (
 											l.code.split('-')[0]?.toUpperCase()
@@ -138,6 +139,7 @@ export interface WelcomeScreenProps {
 }
 
 export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false }: WelcomeScreenProps) {
+	useLocaleVersion();
 	const [reducedMotion, setReducedMotion] = useState<boolean>(() => prefersReducedMotion());
 	const [skipped, setSkipped] = useState(false);
 	const [paused, setPaused] = useState<boolean>(() => typeof document !== 'undefined' && document.visibilityState === 'hidden');

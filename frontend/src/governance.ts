@@ -208,6 +208,8 @@ export interface GovernanceScope {
 	stories?: GovernanceStory[];
 	/** 6.11: the cover story the server picked (STORIES_MAGAZINE_SPEC §3.2); photo false = typographic cover. */
 	storyCover?: { id: number; photo: boolean };
+	/** 6.14: up to two cover stories picked by the server for the dual cover row. */
+	storyCovers?: Array<{ id: number; photo: boolean }>;
 	profile?: NationProfile;
 	teamSummary?: TeamSummary;
 	team?: NationalTeamPayload;

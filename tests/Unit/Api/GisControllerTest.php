@@ -66,9 +66,10 @@ final class GisControllerTest extends TestCase {
 		);
 
 		$this->wpdb->on( 'get_col', '/FROM wp_eemts_nations/', [ 12 ] );
-		$this->wpdb->on( 'get_results', '/SELECT id, name FROM wp_eemts_nations/', [ [ 'id' => 12, 'name' => 'Kenya' ] ] );
+		$this->wpdb->on( 'get_results', '/FROM wp_eemts_nations n/', [ [ 'id' => 12, 'name' => 'Kenya', 'iso_code' => 'KEN', 'continent_id' => 1, 'region_id' => 1, 'continent_name' => 'Africa', 'region_name' => 'East Africa' ] ] );
 		$this->wpdb->on( 'get_results', '/FROM wp_eemts_churches WHERE nation_id/', [ [ 'nation_id' => 12, 'cnt' => 5 ] ] );
-		$this->wpdb->on( 'get_results', '/FROM wp_eemts_workshops WHERE nation_id/', [ [ 'nation_id' => 12, 'completed_ws' => 4, 'trained_pax' => 90 ] ] );
+		$this->wpdb->on( 'get_results', '/completed_ws.*FROM wp_eemts_workshops WHERE nation_id IN/s', [ [ 'nation_id' => 12, 'completed_ws' => 4, 'trained_pax' => 90 ] ] );
+		$this->wpdb->on( 'get_results', '/upcoming_ws.*FROM wp_eemts_workshops WHERE nation_id IN/s', [ [ 'nation_id' => 12, 'upcoming_ws' => 2 ] ] );
 		$this->wpdb->on( 'get_results', '/FROM wp_eemts_implementations WHERE nation_id/', [ [ 'nation_id' => 12, 'grad_pax' => 60 ] ] );
 		$this->wpdb->on(
 			'get_results',
@@ -97,8 +98,12 @@ final class GisControllerTest extends TestCase {
 		$this->assertCount( 1, $data['nations'] );
 		$nat = $data['nations'][0];
 		$this->assertSame( 'Kenya', $nat['nation'] );
+		$this->assertSame( 'KE', $nat['iso2'] );
+		$this->assertSame( 'Africa', $nat['continent'] );
+		$this->assertSame( 'East Africa', $nat['regionName'] );
 		$this->assertSame( 5, $nat['activeChurches'] );
 		$this->assertSame( 4, $nat['completedWorkshops'] );
+		$this->assertSame( 2, $nat['upcomingWorkshops'] );
 		$this->assertSame( 90, $nat['traineesEquipped'] );
 		$this->assertSame( 60, $nat['graduatedCount'] );
 		$this->assertArrayNotHasKey( 'tier', $nat );
@@ -138,15 +143,15 @@ final class GisControllerTest extends TestCase {
 		);
 
 		$this->wpdb->on( 'get_col', '/FROM wp_eemts_nations WHERE name IN/', [ 12 ] );
-		$this->wpdb->on( 'get_col', '/JOIN wp_eemts_continents/', [ 12 ] );
-		$this->wpdb->on( 'get_results', '/SELECT id, name FROM wp_eemts_nations/', [ [ 'id' => 12, 'name' => 'Kenya' ] ] );
-		$this->wpdb->on( 'get_results', '/LEFT JOIN wp_eemts_regions/', [ [ 'nation_id' => 12, 'region_name' => 'East Africa' ] ] );
+		$this->wpdb->on( 'get_results', '/FROM wp_eemts_nations n/', [ [ 'id' => 12, 'name' => 'Kenya', 'iso_code' => 'KEN', 'continent_id' => 1, 'region_id' => 1, 'continent_name' => 'Africa', 'region_name' => 'East Africa' ] ] );
 		$this->wpdb->on( 'get_results', '/FROM wp_eemts_zones/', [ [ 'id' => 4, 'name' => 'Rift Valley', 'code' => 'RV' ] ] );
 		$this->wpdb->on( 'get_results', '/FROM wp_eemts_churches WHERE nation_id = 12 AND zone_id > 0/', [ [ 'zone_id' => 4, 'cnt' => 3 ] ] );
-		$this->wpdb->on( 'get_results', '/FROM wp_eemts_workshops WHERE nation_id = 12 AND zone_id > 0/', [ [ 'zone_id' => 4, 'completed_ws' => 2, 'trained_pax' => 45 ] ] );
+		$this->wpdb->on( 'get_results', '/completed_ws.*FROM wp_eemts_workshops WHERE nation_id = 12 AND zone_id > 0/s', [ [ 'zone_id' => 4, 'completed_ws' => 2, 'trained_pax' => 45 ] ] );
+		$this->wpdb->on( 'get_results', '/upcoming_ws.*FROM wp_eemts_workshops WHERE nation_id = 12 AND zone_id > 0/s', [ [ 'zone_id' => 4, 'upcoming_ws' => 1 ] ] );
 		$this->wpdb->on( 'get_results', '/FROM wp_eemts_implementations WHERE nation_id = 12 AND zone_id > 0/', [ [ 'zone_id' => 4, 'grad_pax' => 30 ] ] );
 		$this->wpdb->on( 'get_results', '/FROM wp_eemts_churches WHERE nation_id IN/', [ [ 'nation_id' => 12, 'cnt' => 5 ] ] );
-		$this->wpdb->on( 'get_results', '/FROM wp_eemts_workshops WHERE nation_id IN/', [ [ 'nation_id' => 12, 'completed_ws' => 4, 'trained_pax' => 90 ] ] );
+		$this->wpdb->on( 'get_results', '/completed_ws.*FROM wp_eemts_workshops WHERE nation_id IN/s', [ [ 'nation_id' => 12, 'completed_ws' => 4, 'trained_pax' => 90 ] ] );
+		$this->wpdb->on( 'get_results', '/upcoming_ws.*FROM wp_eemts_workshops WHERE nation_id IN/s', [ [ 'nation_id' => 12, 'upcoming_ws' => 3 ] ] );
 		$this->wpdb->on( 'get_results', '/FROM wp_eemts_implementations WHERE nation_id IN/', [ [ 'nation_id' => 12, 'grad_pax' => 60 ] ] );
 		$this->wpdb->on( 'get_results', '/w\.latitude IS NOT NULL/', [] );
 		$this->wpdb->on( 'get_results', '/c\.latitude IS NOT NULL/', [] );
@@ -165,6 +170,7 @@ final class GisControllerTest extends TestCase {
 		$this->assertSame( 'Rift Valley', $data['zones'][0]['name'] );
 		$this->assertSame( 3, $data['zones'][0]['activeChurches'] );
 		$this->assertSame( 2, $data['zones'][0]['completedWorkshops'] );
+		$this->assertSame( 1, $data['zones'][0]['upcomingWorkshops'] );
 		$this->assertSame( 45, $data['zones'][0]['traineesEquipped'] );
 		$this->assertSame( 30, $data['zones'][0]['graduatedCount'] );
 		$this->assertArrayNotHasKey( 'tier', $data['zones'][0] );
@@ -235,17 +241,16 @@ final class GisControllerTest extends TestCase {
 		$this->wpdb->on( 'get_col', '/FROM wp_eemts_nations/', [ 1, 2, 3, 4, 5, 6 ] );
 		$this->wpdb->on(
 			'get_results',
-			'/SELECT id, name FROM wp_eemts_nations/',
+			'/FROM wp_eemts_nations n/',
 			[
-				[ 'id' => 1, 'name' => 'Afghanistan' ], // Eurasia: 0 churches, 0 ws, 0 trained
-				[ 'id' => 2, 'name' => 'Zambia' ],      // 1 church, 0 ws
-				[ 'id' => 3, 'name' => 'Brazil' ],      // 1 church, 0 ws (ties Zambia -> Brazil first alphabetically)
-				[ 'id' => 4, 'name' => 'Malawi' ],      // 1 church, 3 ws (beats Brazil & Zambia on workshops)
-				[ 'id' => 5, 'name' => 'Uganda' ],      // 2 churches
-				[ 'id' => 6, 'name' => 'Kenya' ],       // 4 churches (highest)
+				[ 'id' => 1, 'name' => 'Afghanistan', 'iso_code' => 'AFG', 'continent_id' => 5, 'region_id' => 0, 'continent_name' => 'Eurasia', 'region_name' => '' ],
+				[ 'id' => 2, 'name' => 'Zambia', 'iso_code' => 'ZMB', 'continent_id' => 1, 'region_id' => 5, 'continent_name' => 'Africa', 'region_name' => 'Southern Africa' ],
+				[ 'id' => 3, 'name' => 'Brazil', 'iso_code' => 'BRA', 'continent_id' => 6, 'region_id' => 0, 'continent_name' => 'Latin America', 'region_name' => '' ],
+				[ 'id' => 4, 'name' => 'Malawi', 'iso_code' => 'MWI', 'continent_id' => 1, 'region_id' => 5, 'continent_name' => 'Africa', 'region_name' => 'Southern Africa' ],
+				[ 'id' => 5, 'name' => 'Uganda', 'iso_code' => 'UGA', 'continent_id' => 1, 'region_id' => 1, 'continent_name' => 'Africa', 'region_name' => 'East Africa' ],
+				[ 'id' => 6, 'name' => 'Kenya', 'iso_code' => 'KEN', 'continent_id' => 1, 'region_id' => 1, 'continent_name' => 'Africa', 'region_name' => 'East Africa' ],
 			]
 		);
-		$this->wpdb->on( 'get_results', '/LEFT JOIN wp_eemts_regions/', [] );
 		$this->wpdb->on(
 			'get_results',
 			'/FROM wp_eemts_churches WHERE nation_id IN/',
@@ -259,11 +264,12 @@ final class GisControllerTest extends TestCase {
 		);
 		$this->wpdb->on(
 			'get_results',
-			'/FROM wp_eemts_workshops WHERE nation_id IN/',
+			'/completed_ws.*FROM wp_eemts_workshops WHERE nation_id IN/s',
 			[
 				[ 'nation_id' => 4, 'completed_ws' => 3, 'trained_pax' => 40 ],
 			]
 		);
+		$this->wpdb->on( 'get_results', '/upcoming_ws.*FROM wp_eemts_workshops WHERE nation_id IN/s', [] );
 		$this->wpdb->on(
 			'get_results',
 			'/FROM wp_eemts_implementations WHERE nation_id IN/',
@@ -285,6 +291,13 @@ final class GisControllerTest extends TestCase {
 		$this->wpdb->on( 'get_var', '/FROM wp_eemts_nations WHERE LOWER\(name\)/', 6 );
 		$this->wpdb->on(
 			'get_results',
+			'/FROM wp_eemts_nations n/',
+			[
+				[ 'id' => 6, 'name' => 'Kenya', 'iso_code' => 'KEN', 'continent_id' => 1, 'region_id' => 1, 'continent_name' => 'Africa', 'region_name' => 'East Africa' ],
+			]
+		);
+		$this->wpdb->on(
+			'get_results',
 			'/FROM wp_eemts_zones/',
 			[
 				[ 'id' => 4, 'name' => 'Rift Valley', 'code' => 'RV', 'geo_code' => 'KE-700' ],
@@ -301,5 +314,109 @@ final class GisControllerTest extends TestCase {
 		$zones = $drillRes->get_data()['zones'];
 		$this->assertCount( 1, $zones );
 		$this->assertSame( 'KE-700', $zones[0]['geoCode'] );
+		$this->assertSame( 0, $zones[0]['upcomingWorkshops'] );
+	}
+
+	public function test_db_continent_region_override_and_world_nations_fallback_with_south_america_equivalence(): void {
+		$email = 'gis-geo@example.org';
+		$token = 'gis-tok-geo';
+		$_SERVER['HTTP_X_EEMTS_SESSION'] = $token;
+		self::setPrivateStatic( SessionManager::class, 'email_memo', [ hash( 'sha256', $token ) => $email ] );
+		self::setPrivateStatic(
+			RbacGuard::class,
+			'context_cache',
+			[
+				$email => [
+					'email'    => $email,
+					'name'     => 'Global Geo Admin',
+					'role'     => 'System Administrator',
+					'isAdmin'  => true,
+					'isGlobal' => true,
+				],
+			]
+		);
+
+		$this->wpdb->on( 'get_col', '/FROM wp_eemts_nations/', [ 20, 21 ] );
+		$this->wpdb->on(
+			'get_results',
+			'/FROM wp_eemts_nations n/',
+			[
+				// Israel is 'Europe' in WorldNations, but reassigned to 'Eurasia' + 'Levant' in DB.
+				[ 'id' => 20, 'name' => 'Israel', 'iso_code' => 'IL', 'continent_id' => 5, 'region_id' => 9, 'continent_name' => 'Eurasia', 'region_name' => 'Levant' ],
+				// Brazil has continent_id = 0 in DB and falls back to WorldNations ('Latin America').
+				[ 'id' => 21, 'name' => 'Brazil', 'iso_code' => '', 'continent_id' => 0, 'region_id' => 0, 'continent_name' => '', 'region_name' => '' ],
+			]
+		);
+
+		$reqEurasia = new \WP_REST_Request( 'GET', '/eemts/v1/v2/gis/saturation' );
+		$reqEurasia->set_param( 'continent', 'Eurasia' );
+		$resEurasia = GisController::handle_saturation_map( $reqEurasia );
+		$this->assertSame( 200, $resEurasia->get_status() );
+		$this->assertCount( 1, $resEurasia->get_data()['nations'] );
+		$this->assertSame( 'Israel', $resEurasia->get_data()['nations'][0]['nation'] );
+		$this->assertSame( 'Eurasia', $resEurasia->get_data()['nations'][0]['continent'] );
+		$this->assertSame( 'Levant', $resEurasia->get_data()['nations'][0]['regionName'] );
+
+		$reqRegion = new \WP_REST_Request( 'GET', '/eemts/v1/v2/gis/saturation' );
+		$reqRegion->set_param( 'region', 'Levant' );
+		$resRegion = GisController::handle_saturation_map( $reqRegion );
+		$this->assertCount( 1, $resRegion->get_data()['nations'] );
+		$this->assertSame( 'Israel', $resRegion->get_data()['nations'][0]['nation'] );
+
+		// South America filter matches Brazil even when DB continent_id = 0.
+		$reqSouthAmerica = new \WP_REST_Request( 'GET', '/eemts/v1/v2/gis/saturation' );
+		$reqSouthAmerica->set_param( 'continent', 'South America' );
+		$resSouthAmerica = GisController::handle_saturation_map( $reqSouthAmerica );
+		$this->assertCount( 1, $resSouthAmerica->get_data()['nations'] );
+		$this->assertSame( 'Brazil', $resSouthAmerica->get_data()['nations'][0]['nation'] );
+		$this->assertSame( 'Latin America', $resSouthAmerica->get_data()['nations'][0]['continent'] );
+		$this->assertSame( 'BR', $resSouthAmerica->get_data()['nations'][0]['iso2'] );
+	}
+
+	public function test_date_from_date_to_and_upcoming_workshops_are_applied_to_queries(): void {
+		$email = 'gis-dates@example.org';
+		$token = 'gis-tok-dates';
+		$_SERVER['HTTP_X_EEMTS_SESSION'] = $token;
+		self::setPrivateStatic( SessionManager::class, 'email_memo', [ hash( 'sha256', $token ) => $email ] );
+		self::setPrivateStatic(
+			RbacGuard::class,
+			'context_cache',
+			[
+				$email => [
+					'email'    => $email,
+					'name'     => 'Global Date Analyst',
+					'role'     => 'System Administrator',
+					'isAdmin'  => true,
+					'isGlobal' => true,
+				],
+			]
+		);
+
+		$this->wpdb->on( 'get_var', '/FROM wp_eemts_nations WHERE LOWER\(name\)/', 12 );
+		$this->wpdb->on( 'get_results', '/FROM wp_eemts_nations n/', [ [ 'id' => 12, 'name' => 'Kenya', 'iso_code' => 'KEN', 'continent_id' => 1, 'region_id' => 1, 'continent_name' => 'Africa', 'region_name' => 'East Africa' ] ] );
+		$this->wpdb->on( 'get_results', '/FROM wp_eemts_zones/', [ [ 'id' => 4, 'name' => 'Rift Valley', 'code' => 'RV', 'geo_code' => 'KE-700' ] ] );
+		$this->wpdb->on( 'get_results', '/upcoming_ws.*FROM wp_eemts_workshops WHERE nation_id IN/s', [ [ 'nation_id' => 12, 'upcoming_ws' => 7 ] ] );
+		$this->wpdb->on( 'get_results', '/upcoming_ws.*FROM wp_eemts_workshops WHERE nation_id = 12 AND zone_id > 0/s', [ [ 'zone_id' => 4, 'upcoming_ws' => 5 ] ] );
+
+		$req = new \WP_REST_Request( 'GET', '/eemts/v1/v2/gis/saturation' );
+		$req->set_param( 'nation', 'Kenya' );
+		$req->set_param( 'dateFrom', '2026-01-15' );
+		$req->set_param( 'dateTo', '2026-06-30' );
+
+		$res = GisController::handle_saturation_map( $req );
+		$this->assertSame( 200, $res->get_status() );
+		$data = $res->get_data();
+		$this->assertSame( 7, $data['nations'][0]['upcomingWorkshops'] );
+		$this->assertSame( 5, $data['zones'][0]['upcomingWorkshops'] );
+
+		$queries = array_column( $this->wpdb->calls, 'query' );
+		$date_filtered = array_values(
+			array_filter(
+				$queries,
+				static fn ( string $q ): bool => str_contains( $q, "start_date >= '2026-01-15'" ) && str_contains( $q, "start_date <= '2026-06-30'" )
+			)
+		);
+		// Completed ws + upcoming ws + implementations + ws pins + zone completed ws + zone upcoming ws + zone implementations = 7 queries.
+		$this->assertCount( 7, $date_filtered );
 	}
 }

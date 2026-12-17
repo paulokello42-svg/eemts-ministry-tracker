@@ -126,9 +126,11 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 			try {
 				var saved = localStorage.getItem('eemts_theme');
 				var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-				var t = saved || (sysDark ? 'dark' : 'light');
-				if (t === 'dark') {
+				var isDark = saved === 'dark' || (saved !== 'light' && sysDark);
+				if (isDark) {
 					document.documentElement.setAttribute('data-eemts-theme', 'dark');
+					var m = document.querySelector('meta[name="theme-color"]');
+					if (m) m.setAttribute('content', '#0b1120');
 				}
 			} catch (e) {}
 

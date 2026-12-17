@@ -8,7 +8,7 @@ import { Component, memo, StrictMode, useCallback, useEffect, useMemo, useRef, u
 import { createRoot, type Root } from 'react-dom/client';
 import { Icon } from '../components/Icon';
 import { bindViewportClamp, useMenu } from '../components/useMenu';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { getLegacy } from '../legacy';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
 import { showPortalTabByPaneId } from '../overlays/chromeController';
@@ -69,6 +69,7 @@ function readDismissedNotifs(): string[] {
 }
 
 const WorldClockControl = memo(function WorldClockControl({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
+	useLocaleVersion();
 	const [now, setNow] = useState<Date>(() => new Date());
 	const clockMenuRef = useRef<HTMLDivElement>(null);
 
@@ -120,8 +121,8 @@ const WorldClockControl = memo(function WorldClockControl({ isOpen, onToggle }: 
 				type="button"
 				className="eemts-chip-pill eemts-clock-btn tw-border tw-border-eemts-border"
 				aria-expanded={isOpen}
-				title="Live Local & World Time"
-				aria-label="Live Local and World Time"
+				title={tr('Live Local & World Time')}
+				aria-label={tr('Live Local and World Time')}
 				onClick={onToggle}
 			>
 				<Icon name="clock" className="eemts-icon-sm" />
@@ -132,7 +133,7 @@ const WorldClockControl = memo(function WorldClockControl({ isOpen, onToggle }: 
 				<div ref={clockMenuRef} className="eemts-ui-menu is-end is-open eemts-dropdown-menu eemts-clock-menu tw-p-3 tw-mt-2" style={{ minWidth: 255 }}>
 					<div className="eemts-ui-small tw-font-semibold eemts-text-blue tw-mb-2 tw-flex tw-items-center tw-gap-1">
 						<Icon name="globe" />
-						<span>Global EE World Clock</span>
+						<span>{tr('Global EE World Clock')}</span>
 					</div>
 					<div className="eemts-ui-small tw-flex tw-flex-col tw-gap-1">
 						{WORLD_HUBS.map((h) => {
@@ -157,6 +158,7 @@ const WorldClockControl = memo(function WorldClockControl({ isOpen, onToggle }: 
 });
 
 export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { customLogoUrl?: string; customDarkLogoUrl?: string }) {
+	useLocaleVersion();
 	const state = useLegacyState((s) => s);
 	const activeTab = useActivePortalTab();
 	const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
@@ -173,7 +175,10 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 			return false;
 		}
 	});
-	const [showOriginal, setShowOriginal] = useState<boolean>(false);
+	const [showOriginal, setShowOriginal] = useState<boolean>(() => {
+		const i18n = window.EEMTS_I18N as { isShowingOriginal?: () => boolean } | undefined;
+		return Boolean(i18n?.isShowingOriginal?.());
+	});
 	const [locale, setLocale] = useState<string>(() => window.EEMTS_I18N?.getLocale?.() || 'en-US');
 	const [notifs, setNotifs] = useState<NotifItem[]>([]);
 	const [notifLoading, setNotifLoading] = useState(false);
@@ -199,7 +204,13 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 		const onTheme = () => setIsDark(document.documentElement.getAttribute('data-eemts-theme') === 'dark');
 		const onOnline = () => setIsOnline(true);
 		const onOffline = () => setIsOnline(false);
-		const onTrans = () => setLocale(window.EEMTS_I18N?.getLocale?.() || 'en-US');
+		const onTrans = () => {
+			const i18n = window.EEMTS_I18N as { getLocale?: () => string; isShowingOriginal?: () => boolean } | undefined;
+			setLocale(i18n?.getLocale?.() || 'en-US');
+			if (typeof i18n?.isShowingOriginal === 'function') {
+				setShowOriginal(Boolean(i18n.isShowingOriginal()));
+			}
+		};
 		const obs = new MutationObserver(() => {
 			setLowData(document.body.classList.contains('eemts-low-data-mode'));
 		});
@@ -312,7 +323,7 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 		{ id: 'workshops', label: tr('Workshops'), badge: activeWsCount },
 		{ id: 'implementations', label: tr('Implementations'), badge: activeImplCount },
 		{ id: 'calendar', label: tr('Calendar') },
-		{ id: 'restocks', label: scope.governanceTabLabel, badge: pendingRestocks, hidden: !showNationHub },
+		{ id: 'restocks', label: tr(scope.governanceTabLabel), badge: pendingRestocks, hidden: !showNationHub },
 		{ id: 'stories', label: tr('Stories') },
 		{ id: 'admin', label: tr('Admin'), hidden: !canAdmin },
 	];
@@ -341,20 +352,27 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 
 	const handleToggleTheme = () => {
 		const legacyBtn = document.querySelector<HTMLElement>('#eemts-theme-toggle-btn');
-		if (legacyBtn) {
+		if (legacyBtn && legacyBtn.dataset.themeBound === '1') {
 			legacyBtn.click();
 		} else {
 			const nextDark = !isDark;
+			const nextTheme = nextDark ? 'dark' : 'light';
 			const root = document.documentElement;
 			root.classList.add('eemts-theme-switching');
 			if (nextDark) root.setAttribute('data-eemts-theme', 'dark');
 			else root.removeAttribute('data-eemts-theme');
 			document.querySelector('meta[name="theme-color"]')?.setAttribute('content', nextDark ? '#0b1120' : '#003595');
+			try {
+				localStorage.setItem('eemts_theme', nextTheme);
+			} catch {
+				// ignore
+			}
 			void root.offsetHeight;
 			const done = () => root.classList.remove('eemts-theme-switching');
 			if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(done);
 			else done();
 			setIsDark(nextDark);
+			window.dispatchEvent(new CustomEvent('eemts:theme-changed', { detail: { theme: nextTheme, mode: nextTheme } }));
 		}
 	};
 
@@ -440,7 +458,7 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 			</a>
 
 			{/* Center: Floating Pill Capsule Navigation */}
-			<nav className="eemts-pill-nav-wrap" aria-label="Primary Portal Navigation">
+			<nav className="eemts-pill-nav-wrap" aria-label={tr('Primary Portal Navigation')}>
 				<ul className="eemts-pill-nav tw-flex tw-flex-wrap tw-list-none tw-m-0 tw-p-0" role="tablist">
 					{tabs
 						.filter((t) => !t.hidden)
@@ -475,8 +493,8 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 				<button
 					type="button"
 					className={`eemts-icon-circle-btn${lowData ? ' is-active' : ''}`}
-					title={lowData ? 'Low-Data Mode Active (Select to turn off)' : 'Enable Low-Data Mode (Save mobile data)'}
-					aria-label="Toggle Low-Data Mode"
+					title={lowData ? tr('Low-Data Mode Active (Select to turn off)') : tr('Enable Low-Data Mode (Save mobile data)')}
+					aria-label={tr('Toggle Low-Data Mode')}
 					aria-pressed={lowData}
 					onClick={handleToggleLowData}
 				>
@@ -487,8 +505,8 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 				<button
 					type="button"
 					className="eemts-icon-circle-btn"
-					title="Switch Dark / Light Mode"
-					aria-label="Toggle Dark Mode"
+					title={tr('Switch Dark / Light Mode')}
+					aria-label={tr('Toggle Dark Mode')}
 					aria-pressed={isDark}
 					onClick={handleToggleTheme}
 				>
@@ -524,7 +542,7 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 											<span className={`tw-text-fs-xs tw-inline-flex tw-items-center tw-gap-1 ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-text-eemts-muted-text'}`}>
 												{isAct ? (
 													<>
-														<Icon name="check" className="eemts-icon-xs" /> Active
+														<Icon name="check" className="eemts-icon-xs" /> {tr('Active')}
 													</>
 												) : (
 													l.code.split('-')[0]?.toUpperCase()
@@ -542,8 +560,8 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 				<button
 					type="button"
 					className="eemts-icon-circle-btn"
-					title="Quick Search (Ctrl+K)"
-					aria-label="Quick Search"
+					title={tr('Quick Search (Ctrl+K)')}
+					aria-label={tr('Quick Search')}
 					onClick={() => window.EEMTS_ReactOverlays?.openCommandSearch?.()}
 				>
 					<Icon name="search" className="eemts-icon-sm" />
@@ -554,8 +572,8 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 					<button
 						type="button"
 						className={`eemts-icon-circle-btn${showOriginal ? ' is-active' : ''}`}
-						title={showOriginal ? 'Show Translated' : 'Toggle Original / Translated'}
-						aria-label={showOriginal ? 'Show Translated' : tr('Show Original')}
+						title={showOriginal ? tr('Show Translated') : tr('Toggle Original / Translated')}
+						aria-label={showOriginal ? tr('Show Translated') : tr('Show Original')}
 						aria-pressed={showOriginal}
 						onClick={() => {
 							const i18n = window.EEMTS_I18N as { toggleShowOriginal?: () => boolean } | undefined;
@@ -577,8 +595,8 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 					{...notifMenu.triggerProps}
 					type="button"
 					className="eemts-icon-circle-btn tw-relative"
-					title="Notifications & Required Actions"
-					aria-label="Notifications"
+					title={tr('Notifications & Required Actions')}
+					aria-label={tr('Notifications')}
 					onClick={() => {
 					if (openMenu !== 'notif') void fetchNotifs();
 					notifMenu.toggle();
@@ -596,29 +614,31 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 							<div className="tw-flex tw-justify-between tw-items-center tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border tw-gap-2">
 								<span className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{tr('Notifications')}</span>
 								<div className="tw-flex tw-items-center tw-gap-2">
-									<span className="eemts-delta-pill eemts-delta-blue eemts-tabular">{activeNotifs.length} pending</span>
+									<span className="eemts-delta-pill eemts-delta-blue eemts-tabular">
+										{activeNotifs.length} {tr('pending')}
+									</span>
 									{activeNotifs.length > 0 && (
 										<Button size="sm" variant="link" className="tw-p-0 tw-no-underline tw-text-fs-xs" onClick={handleClearNotifs}>
-											Clear all
+											{tr('Clear all')}
 										</Button>
 									)}
 								</div>
 							</div>
 							<div className="tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border tw-flex tw-justify-between tw-items-center tw-bg-eemts-bg">
-								<span className="tw-text-eemts-muted-text tw-text-fs-xs">Quiet Hours (21:00–07:00)</span>
+								<span className="tw-text-eemts-muted-text tw-text-fs-xs">{tr('Quiet Hours (21:00–07:00)')}</span>
 								<input
 									type="checkbox"
 									className="eemts-ui-check tw-m-0"
 									checked={quietHours}
-									aria-label="Enable Quiet Hours"
+									aria-label={tr('Enable Quiet Hours')}
 									onChange={(ev) => handleToggleQuietHours(ev.target.checked)}
 								/>
 							</div>
 							<div style={{ maxHeight: 330, overflowY: 'auto' }}>
 								{notifLoading && !activeNotifs.length ? (
-									<div className="tw-p-3 tw-text-center eemts-ui-small tw-text-eemts-muted-text">Checking notifications...</div>
+									<div className="tw-p-3 tw-text-center eemts-ui-small tw-text-eemts-muted-text">{tr('Checking notifications...')}</div>
 								) : !activeNotifs.length ? (
-									<div className="tw-p-3 tw-text-center eemts-ui-small tw-text-eemts-muted-text">All caught up! No pending actions right now.</div>
+									<div className="tw-p-3 tw-text-center eemts-ui-small tw-text-eemts-muted-text">{tr('All caught up! No pending actions right now.')}</div>
 								) : (
 									activeNotifs.map((it) => (
 										<button
@@ -658,13 +678,15 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 						</div>
 						<div className="tw-px-3 tw-py-2 tw-border-b tw-border-eemts-border">
 								{offlineCount > 0 ? (
-									<span className="eemts-badge-gold eemts-tabular">{offlineCount} queued offline</span>
+									<span className="eemts-badge-gold eemts-tabular">
+										{offlineCount} {tr('queued offline')}
+									</span>
 								) : !isOnline ? (
-									<span className="eemts-soft-badge">Offline Mode (Cache Active)</span>
+									<span className="eemts-soft-badge">{tr('Offline Mode (Cache Active)')}</span>
 								) : lowData ? (
-									<span className="eemts-delta-pill eemts-delta-blue">Low-Bandwidth Mode</span>
+									<span className="eemts-delta-pill eemts-delta-blue">{tr('Low-Bandwidth Mode')}</span>
 								) : (
-									<span className="eemts-badge-green-soft">Online &amp; Synced</span>
+									<span className="eemts-badge-green-soft">{tr('Online & Synced')}</span>
 									)}
 									</div>
 									<ul {...userMenu.menuProps} aria-label={tr('Account')} className="tw-list-none tw-m-0 tw-p-0">
@@ -676,7 +698,7 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 									onClick={userMenu.select(() => window.EEMTS_ReactOverlays?.openProfile?.())}
 									>
 									<Icon name="userCircle" className="eemts-icon-sm" />
-									<span>My Profile</span>
+									<span>{tr('My Profile')}</span>
 								</button>
 							</li>
 							<li role="none">

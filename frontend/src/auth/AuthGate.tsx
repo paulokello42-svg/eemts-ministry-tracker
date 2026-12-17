@@ -18,7 +18,7 @@ import {
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { Icon } from '../components/Icon';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { apiFetch, apiPost, getLegacy, LEGACY_EVENTS } from '../legacy';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
 import { formatAuthTitle, setDocumentTitle } from '../runtime/titleSync';
@@ -113,6 +113,7 @@ function triggerHaptic(kind: string): void {
 }
 
 export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { customLogoUrl?: string; customDarkLogoUrl?: string }) {
+	useLocaleVersion();
 	const [isDarkTheme, setIsDarkTheme] = useState(() => document.documentElement.getAttribute('data-eemts-theme') === 'dark');
 	useEffect(() => {
 		const obs = new MutationObserver(() => {
@@ -966,40 +967,40 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 	};
 
 	// Dynamic header copy
-	const { headingText, subText } = useMemo(() => {
+	const { headingText, subText } = (() => {
 		if (step === 'nd-wizard' && gateContext) {
 			const fName = String(gateContext.name || '').trim().split(/\s+/)[0] || '';
 			const ndNats = Array.isArray(gateContext.ndNations) ? (gateContext.ndNations as string[]) : [];
 			const nat = String(gateContext.ndSetupNation || ndNats[0] || 'your nation');
 			return {
-				headingText: fName ? `Welcome, ${fName}!` : 'National Director Setup',
-				subText: `Configure ${nat} in 3 quick steps before opening your national dashboard.`,
+				headingText: fName ? `${tr('Welcome')}, ${fName}!` : tr('National Director Setup'),
+				subText: `${tr('Configure')} ${nat} ${tr('in 3 quick steps before opening your national dashboard.')}`,
 			};
 		}
 		if (step === 'ifw-pending' && gateContext) {
 			const fName = String(gateContext.name || '').trim().split(/\s+/)[0] || '';
 			return {
-				headingText: fName ? `Hello, ${fName}` : 'Dashboard Setup Pending',
-				subText: 'Access to the national dashboard will open once initial national setup is completed.',
+				headingText: fName ? `${tr('Hello')}, ${fName}` : tr('Dashboard Setup Pending'),
+				subText: tr('Access to the national dashboard will open once initial national setup is completed.'),
 			};
 		}
 		if (greetingMode === 'returning' && greetingFirstName) {
 			return {
-				headingText: `Welcome back, ${greetingFirstName}!`,
-				subText: 'Enter your 4-digit Login PIN to continue',
+				headingText: `${tr('Welcome back')}, ${greetingFirstName}!`,
+				subText: tr('Enter your 4-digit Login PIN to continue'),
 			};
 		}
 		if (greetingMode === 'first' && greetingFirstName) {
 			return {
-				headingText: `Welcome, ${greetingFirstName}!`,
-				subText: 'Complete your quick first-time account setup',
+				headingText: `${tr('Welcome')}, ${greetingFirstName}!`,
+				subText: tr('Complete your quick first-time account setup'),
 			};
 		}
 		return {
-			headingText: 'Welcome to EEMTS',
-			subText: tr('Authorized Access Only') || 'Sign in with your registered ministry email',
+			headingText: tr('Welcome to EEMTS'),
+			subText: tr('Authorized Access Only') || tr('Sign in with your registered ministry email'),
 		};
-	}, [step, gateContext, greetingMode, greetingFirstName]);
+	})();
 
 	const orgName = window.EEMTS_CONFIG?.orgName || 'Evangelism Explosion International';
 	const portalTitle = window.EEMTS_CONFIG?.portalTitle || 'EE Ministry Tracking System';
@@ -1008,7 +1009,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 	const totpLabel =
 		totpSeconds > 0
 			? `${String(Math.floor(totpSeconds / 60)).padStart(2, '0')}:${String(totpSeconds % 60).padStart(2, '0')}`
-			: 'Expired';
+			: tr('Expired');
 
 	const legacyState = getLegacy().getState();
 	const allPrograms =
@@ -1073,7 +1074,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 								<div className="eemts-skel tw-mb-3 tw-rounded-eemts-pill" style={{ width: '100%', height: 44 }} />
 								<div className="eemts-skel tw-rounded-eemts-pill" style={{ width: '100%', height: 44 }} />
 								<p className="tw-mt-3 tw-mb-0 tw-text-center eemts-ui-small tw-text-eemts-muted-text tw-font-medium">
-									{tr('Verifying Identity...') || 'Preparing App Shell...'}
+									{tr('Verifying Identity...') || tr('Preparing App Shell...')}
 								</p>
 							</div>
 						)}
@@ -1088,7 +1089,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 								}}
 							>
 								<label htmlFor="rx-auth-email" className="eemts-field-label">
-									Your Email Address
+									{tr('Your Email Address')}
 								</label>
 								<input
 									ref={emailInputRef}
@@ -1109,17 +1110,17 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 								/>
 								{emailFieldErr && (
 									<div className="eemts-rx-danger-text eemts-ui-small tw-mb-3" role="alert">
-										{emailFieldErr}
+										{tr(emailFieldErr)}
 									</div>
 								)}
 								<button type="submit" className="eemts-auth-submit" disabled={busy}>
-									{busy ? 'Checking...' : 'Continue'}
+									{busy ? tr('Checking...') : tr('Continue')}
 								</button>
 
 								{showBiometricBtn && (
 									<Button variant="outline" className="tw-w-full tw-mt-2" disabled={busy} onClick={handleBiometricLogin}>
 										<Icon name="fingerprint" className="eemts-icon-sm eemts-text-blue" />
-										<span>Sign in with Fingerprint / Face ID</span>
+										<span>{tr('Sign in with Fingerprint / Face ID')}</span>
 									</Button>
 								)}
 
@@ -1129,14 +1130,15 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 										{!googleBtnReady && (
 											<Button variant="outline" className="tw-w-full" disabled={busy} onClick={handleGoogleSso}>
 												<Icon name="globe" className="eemts-icon-sm eemts-text-blue" />
-												<span>Continue with Google Workspace (@eeworks.org)</span>
+												<span>{tr('Continue with Google Workspace (@eeworks.org)')}</span>
 											</Button>
 										)}
 									</div>
 								)}
 
 								<p className="eemts-auth-hint tw-mb-0 tw-mt-3">
-									<Icon name="shieldCheck" className="eemts-icon-xs tw-me-1" /> First-time leaders onboard via their Welcome Email setup link
+									<Icon name="shieldCheck" className="eemts-icon-xs tw-me-1" />{' '}
+									{tr('First-time leaders onboard via their Welcome Email setup link')}
 								</p>
 							</form>
 						)}
@@ -1145,11 +1147,11 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 						{step === 'welcome-sent' && (
 							<div>
 								<div className="eemts-otp-banner tw-mb-3">
-									We sent your First-Time Setup Link to your registered email. Open the link in your inbox to create your 4-digit Login PIN.
+									{tr('We sent your First-Time Setup Link to your registered email. Open the link in your inbox to create your 4-digit Login PIN.')}
 								</div>
 								<Button variant="outline" className="tw-w-full tw-mb-2" disabled={busy || resendCooldown > 0} onClick={handleResendWelcome}>
 									<Icon name="refresh" />
-									<span>{resendCooldown > 0 ? `Resend available in ${resendCooldown}s` : 'Resend Setup Link'}</span>
+									<span>{resendCooldown > 0 ? `${tr('Resend available in')} ${resendCooldown}s` : tr('Resend Setup Link')}</span>
 								</Button>
 								<button
 									type="button"
@@ -1161,7 +1163,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 										window.setTimeout(() => emailInputRef.current?.focus(), 40);
 									}}
 								>
-									<Icon name="chevronLeft" className="eemts-icon-xs tw-me-1" /> Use a different email
+									<Icon name="chevronLeft" className="eemts-icon-xs tw-me-1" /> {tr('Use a different email')}
 								</button>
 							</div>
 						)}
@@ -1176,7 +1178,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 								}}
 							>
 								<label htmlFor="rx-auth-pin" className="eemts-field-label">
-									4-Digit Login PIN
+									{tr('4-Digit Login PIN')}
 								</label>
 								<div className="tw-relative tw-mb-3">
 									<input
@@ -1202,8 +1204,8 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 									<button
 										type="button"
 										className="eemts-pin-eye-btn"
-										aria-label="Show or hide PIN"
-										title="Show / Hide PIN"
+										aria-label={tr('Show or hide PIN')}
+										title={tr('Show / Hide PIN')}
 										onClick={() => {
 											triggerHaptic('tap');
 											setShowPin((v) => !v);
@@ -1213,13 +1215,13 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 									</button>
 								</div>
 								<button type="submit" className="eemts-auth-submit" disabled={busy}>
-									{busy ? 'Signing in...' : 'Sign In with PIN'}
+									{busy ? tr('Signing in...') : tr('Sign In with PIN')}
 								</button>
 
 								{showBiometricBtn && (
 									<Button variant="outline" className="tw-w-full tw-mt-2" disabled={busy} onClick={handleBiometricLogin}>
 										<Icon name="fingerprint" className="eemts-icon-sm eemts-text-blue" />
-										<span>Sign in with Fingerprint / Face ID</span>
+										<span>{tr('Sign in with Fingerprint / Face ID')}</span>
 									</Button>
 								)}
 
@@ -1234,14 +1236,14 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 											window.setTimeout(() => emailInputRef.current?.focus(), 40);
 										}}
 									>
-										<Icon name="chevronLeft" className="eemts-icon-xs tw-me-1" /> Switch account
+										<Icon name="chevronLeft" className="eemts-icon-xs tw-me-1" /> {tr('Switch account')}
 									</button>
 									<button
 										type="button"
 										className="eemts-auth-backlink tw-text-end tw-w-auto eemts-text-blue"
 										onClick={() => void handleForgotPin()}
 									>
-										Forgot PIN?
+										{tr('Forgot PIN?')}
 									</button>
 								</div>
 							</form>
@@ -1256,10 +1258,10 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 									void handleSavePin();
 								}}
 							>
-								<div className="eemts-otp-banner tw-mb-3">{pinSetupBanner}</div>
+								<div className="eemts-otp-banner tw-mb-3">{tr(pinSetupBanner)}</div>
 
 								<label htmlFor="rx-auth-new-pin" className="eemts-field-label">
-									Choose 4-Digit PIN *
+									{tr('Choose 4-Digit PIN *')}
 								</label>
 								<div className="tw-relative tw-mb-2">
 									<input
@@ -1283,8 +1285,8 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 									<button
 										type="button"
 										className="eemts-pin-eye-btn"
-										aria-label="Show or hide new PIN"
-										title="Show / Hide PIN"
+										aria-label={tr('Show or hide new PIN')}
+										title={tr('Show / Hide PIN')}
 										onClick={() => {
 											triggerHaptic('tap');
 											setShowNewPin((v) => !v);
@@ -1295,7 +1297,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 								</div>
 
 								<label htmlFor="rx-auth-confirm-pin" className="eemts-field-label">
-									Confirm 4-Digit PIN *
+									{tr('Confirm 4-Digit PIN *')}
 								</label>
 								<input
 									ref={confirmPinRef}
@@ -1325,9 +1327,9 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 													onChange={(e) => setWantBio(e.target.checked)}
 												/>
 												<Icon name="fingerprint" className="eemts-icon-sm eemts-text-blue tw-shrink-0" />
-												<span>Enable Fingerprint / Face ID on this device</span>
+												<span>{tr('Enable Fingerprint / Face ID on this device')}</span>
 											</span>
-											<span className="eemts-soft-badge tw-text-fs-xs">Fast</span>
+											<span className="eemts-soft-badge tw-text-fs-xs">{tr('Fast')}</span>
 										</label>
 									)}
 									<label className="tw-flex tw-items-center tw-justify-between tw-gap-2 eemts-ui-small tw-font-semibold tw-text-eemts-text tw-p-2 tw-px-3 eemts-onboard-opt-card tw-cursor-pointer">
@@ -1339,14 +1341,14 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 												onChange={(e) => setWant2fa(e.target.checked)}
 											/>
 											<Icon name="shieldCheck" className="eemts-icon-sm eemts-text-blue tw-shrink-0" />
-											<span>Configure Authenticator App 2FA now</span>
+											<span>{tr('Configure Authenticator App 2FA now')}</span>
 										</span>
-										<span className="eemts-soft-badge tw-text-fs-xs">Optional</span>
+										<span className="eemts-soft-badge tw-text-fs-xs">{tr('Optional')}</span>
 									</label>
 								</div>
 
 								<button type="submit" className="eemts-auth-submit" disabled={busy}>
-									{busy ? 'Saving PIN...' : 'Save 4-Digit PIN & Continue'}
+									{busy ? tr('Saving PIN...') : tr('Save 4-Digit PIN & Continue')}
 								</button>
 							</form>
 						)}
@@ -1356,7 +1358,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 							<div>
 								{mfaRequired && (
 									<div className="eemts-otp-banner tw-mb-3" role="status">
-										<strong>Two-step verification is required for your role.</strong> Set it up now to open the portal.
+										<strong>{tr('Two-step verification is required for your role.')}</strong> {tr('Set it up now to open the portal.')}
 									</div>
 								)}
 								<div className="eemts-otp-banner tw-mb-3">
@@ -1388,7 +1390,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 													}
 												}}
 											>
-												Copy
+												{tr('Copy')}
 											</Button>
 										</div>
 									)}
@@ -1403,7 +1405,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 										}}
 									>
 										<label htmlFor="rx-onboard-2fa-code" className="eemts-field-label">
-											6-Digit Verification Code *
+											{tr('6-Digit Verification Code *')}
 										</label>
 										<input
 											id="rx-onboard-2fa-code"
@@ -1424,7 +1426,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 											}}
 										/>
 										<button type="submit" className="eemts-auth-submit tw-mb-2" disabled={busy}>
-											{busy ? 'Verifying...' : 'Verify & Activate 2FA'}
+											{busy ? tr('Verifying...') : tr('Verify & Activate 2FA')}
 										</button>
 										{!mfaRequired && (
 											<button
@@ -1434,7 +1436,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 													if (pendingCtx) getLegacy().auth?.routeContext(pendingCtx);
 												}}
 											>
-												Skip 2FA setup for now →
+												{tr('Skip 2FA setup for now →')}
 											</button>
 										)}
 										{mfaRequired && (
@@ -1448,17 +1450,17 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 													void getLegacy().auth?.signOut();
 												}}
 											>
-												← Sign out
+												{tr('← Sign out')}
 											</button>
 										)}
 									</form>
 								) : (
 									<div className="tw-p-3 tw-rounded-eemts-pill tw-bg-eemts-bg tw-border tw-border-eemts-border tw-mt-2">
 										<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-mb-1">
-											Save Your 8 Backup Recovery Codes
+											{tr('Save Your 8 Backup Recovery Codes')}
 										</div>
 										<div className="tw-text-eemts-muted-text eemts-ui-small tw-mb-2">
-											Store these single-use codes safely in case you ever lose access to your phone.
+											{tr('Store these single-use codes safely in case you ever lose access to your phone.')}
 										</div>
 										<div className="tw-grid tw-grid-cols-2 tw-gap-1 eemts-tabular eemts-ui-small tw-font-semibold tw-mb-3">
 											{onboard2faBackups.map((code) => (
@@ -1476,7 +1478,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 											disabled={busy}
 											onClick={() => void handleFinishOnboard2fa()}
 										>
-											Continue to Portal →
+											{tr('Continue to Portal →')}
 										</button>
 									</div>
 								)}
@@ -1493,11 +1495,11 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 								}}
 							>
 								<div className="eemts-otp-banner tw-mb-3">
-									Enter the 6-digit code from your Authenticator App, or an 8-character single-use backup recovery code (e.g. XXXX-XXXX).
+									{tr('Enter the 6-digit code from your Authenticator App, or an 8-character single-use backup recovery code (e.g. XXXX-XXXX).')}
 								</div>
 								<div className="tw-flex tw-justify-between tw-items-center tw-mb-1">
 									<label htmlFor="rx-auth-totp" className="eemts-field-label tw-mb-0">
-										Authenticator or Backup Code
+										{tr('Authenticator or Backup Code')}
 									</label>
 									<span className="eemts-soft-badge eemts-tabular tw-text-fs-xs">{totpLabel}</span>
 								</div>
@@ -1527,7 +1529,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 									}}
 								/>
 								<button type="submit" className="eemts-auth-submit" disabled={busy}>
-									{busy ? 'Verifying...' : 'Verify Authenticator Code'}
+									{busy ? tr('Verifying...') : tr('Verify Authenticator Code')}
 								</button>
 								<button
 									type="button"
@@ -1539,7 +1541,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 										window.setTimeout(() => emailInputRef.current?.focus(), 40);
 									}}
 								>
-									<Icon name="chevronLeft" className="eemts-icon-xs tw-me-1" /> Back to sign in
+									<Icon name="chevronLeft" className="eemts-icon-xs tw-me-1" /> {tr('Back to sign in')}
 								</button>
 							</form>
 						)}
@@ -1562,17 +1564,18 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 									<div className="tw-flex tw-items-start tw-gap-2">
 										<Icon name="hourglass" className="eemts-icon-sm tw-shrink-0 tw-mt-1 tw-text-eemts-text" />
 										<div>
-											<div className="tw-font-semibold tw-text-eemts-text tw-mb-1">National Dashboard Setup Pending</div>
+											<div className="tw-font-semibold tw-text-eemts-text tw-mb-1">{tr('National Dashboard Setup Pending')}</div>
 											<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-2">
-												Your National Director for {pendingNation} has not yet completed the initial dashboard setup (selecting offered training programs, annual targets, and opening book inventory).
+												{tr('Your National Director for')} {pendingNation}{' '}
+												{tr('has not yet completed the initial dashboard setup (selecting offered training programs, annual targets, and opening book inventory).')}
 											</p>
 											<div className="eemts-ui-small tw-font-semibold tw-text-eemts-text">
 												{pendingNdEmail ? (
 													<a href={`mailto:${pendingNdEmail}`} className="eemts-text-blue tw-no-underline" translate="no">
-														{`National Director: ${pendingNdName} (${pendingNdEmail})`}
+														{`${tr('National Director')}: ${pendingNdName} (${pendingNdEmail})`}
 													</a>
 												) : (
-													`National Director: ${pendingNdName}`
+													`${tr('National Director')}: ${pendingNdName}`
 												)}
 											</div>
 										</div>
@@ -1585,10 +1588,10 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 									onClick={() => void handleRecheckIfw()}
 								>
 									<Icon name="refresh" className="eemts-icon-xs tw-me-1" />
-									{recheckingIfw ? 'Checking Setup Status...' : 'Check Setup Status'}
+									{recheckingIfw ? tr('Checking Setup Status...') : tr('Check Setup Status')}
 								</button>
 								<Button variant="outline" className="tw-w-full" onClick={() => getLegacy().auth?.signOut('')}>
-									Sign Out
+									{tr('Sign Out')}
 								</Button>
 							</div>
 						)}
@@ -1599,7 +1602,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 								<div className="tw-flex tw-items-start tw-gap-2">
 									<Icon name="shieldAlert" className="eemts-icon-sm tw-shrink-0 tw-mt-1" />
 									<div>
-										<div className="tw-font-semibold tw-mb-1">Security Notification — Unauthorized Email</div>
+										<div className="tw-font-semibold tw-mb-1">{tr('Security Notification — Unauthorized Email')}</div>
 										<div>{securityAlertMsg}</div>
 									</div>
 								</div>
@@ -1638,7 +1641,7 @@ class AuthBoundary extends Component<{ hostEl: HTMLElement; children: ReactNode 
 	override render(): ReactNode {
 		return this.state.failed ? (
 			<div className="eemts-auth-recovery tw-mx-auto tw-my-8 tw-max-w-md tw-px-4">
-				<RecoveryPanel title="Sign-in could not load" />
+				<RecoveryPanel title={tr('Sign-in could not load')} />
 			</div>
 		) : (
 			this.props.children

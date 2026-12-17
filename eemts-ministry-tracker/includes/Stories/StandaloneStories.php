@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class StandaloneStories {
 
-	public const MIN_WORDS = 30;
+	public const MIN_WORDS = 60;
 
 	public const ALLOWED_CATEGORIES = [
 		'gospel_encounter',

@@ -1,3 +1,32 @@
+import { useSyncExternalStore } from 'react';
+
+let localeVersion = 0;
+const localeListeners = new Set<() => void>();
+let localeBound = false;
+
+function bumpLocaleVersion(): void {
+	localeVersion += 1;
+	localeListeners.forEach((l) => l());
+}
+
+function subscribeLocale(listener: () => void): () => void {
+	if (!localeBound && typeof window !== 'undefined') {
+		localeBound = true;
+		window.addEventListener('eemts:translations-updated', bumpLocaleVersion);
+	}
+	localeListeners.add(listener);
+	return () => {
+		localeListeners.delete(listener);
+	};
+}
+
+const getLocaleVersion = (): number => localeVersion;
+
+/** Subscribes a React component to `eemts:translations-updated` so `tr(...)` updates immediately on locale changes. */
+export function useLocaleVersion(): number {
+	return useSyncExternalStore(subscribeLocale, getLocaleVersion, getLocaleVersion);
+}
+
 /** Dynamic-text translation through the legacy i18n engine (window.EEMTS_I18N.d); identity when absent. */
 export function tr(text: string): string {
 	const d = window.EEMTS_I18N?.d;

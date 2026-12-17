@@ -63,6 +63,18 @@ function eventToneClass(ev: DashboardEvent): string {
 	return 'is-tone-workshop';
 }
 
+export function nationToneClass(nation: string): string {
+	const clean = String(nation || '').trim().toLowerCase();
+	if (!clean) return '';
+	let hash = 0x811c9dc5;
+	for (let i = 0; i < clean.length; i++) {
+		hash ^= clean.charCodeAt(i);
+		hash = Math.imul(hash, 0x01000193);
+	}
+	const idx = (hash >>> 0) % 12;
+	return `eemts-nat-tone-${idx}`;
+}
+
 export function buildDashboardEvents(
 	workshops: ReadonlyArray<Record<string, unknown>>,
 	implementations: ReadonlyArray<Record<string, unknown>>,
@@ -271,11 +283,12 @@ export function UpcomingEventsStrip() {
 	return (
 		<div className="eemts-rx-upcoming">
 			{/* Top Horizontal 12-Month Quick-Jump Bar */}
-			<div className="eemts-cal-months-bar tw-mb-3" role="tablist" aria-label="Select Month">
+			<div className="eemts-cal-months-bar tw-mb-3" role="tablist" aria-label={tr('Select Month')}>
 				{MONTH_NAMES.map((mName, mIdx) => {
 					const ym = `${curYear}-${pad2(mIdx + 1)}`;
 					const isSelected = monthFilter === ym;
 					const isActualCurrent = ym === currentActualYm;
+					const translatedMonth = tr(mName);
 					return (
 						<button
 							key={ym}
@@ -283,10 +296,10 @@ export function UpcomingEventsStrip() {
 							role="tab"
 							aria-selected={isSelected}
 							className={`eemts-cal-month-tab${isSelected ? ' is-active' : ''}${isActualCurrent ? ' is-current-month' : ''}`}
-							title={isActualCurrent ? `Current Month (${mName})` : mName}
+							title={isActualCurrent ? `${tr('Current Month')} (${translatedMonth})` : translatedMonth}
 							onClick={() => handleSelectMonth(ym)}
 						>
-							{mName}
+							{translatedMonth}
 						</button>
 					);
 				})}
@@ -298,7 +311,7 @@ export function UpcomingEventsStrip() {
 					<button
 						type="button"
 						className="eemts-cal-nav-arrow"
-						aria-label="Previous week"
+						aria-label={tr('Previous week')}
 						onClick={() => setStripStart((prev) => addDays(prev, -7))}
 					>
 						<Icon name="chevronLeft" className="eemts-icon-sm" />
@@ -310,10 +323,10 @@ export function UpcomingEventsStrip() {
 								type="button"
 								aria-pressed={selectedDate === d.iso}
 								className={`eemts-cal-day-pill${d.isActive ? ' is-selected' : ''}${d.isToday ? ' is-today' : ''}${d.isWknd ? ' is-weekend' : ''}${d.hasEv ? ' has-events' : ''}`}
-								title={d.isToday ? `Today (${d.iso})` : d.iso}
+								title={d.isToday ? `${tr('Today')} (${d.iso})` : d.iso}
 								onClick={() => setSelectedDate((cur) => (cur === d.iso ? null : d.iso))}
 							>
-								<span className="eemts-cal-day-wd">{d.isToday ? 'Today' : d.wd}</span>
+								<span className="eemts-cal-day-wd">{d.isToday ? tr('Today') : d.wd}</span>
 								<span className="eemts-cal-day-num eemts-tabular">{d.num}</span>
 								<span className="eemts-cal-day-dot" aria-hidden="true" />
 							</button>
@@ -322,7 +335,7 @@ export function UpcomingEventsStrip() {
 					<button
 						type="button"
 						className="eemts-cal-nav-arrow"
-						aria-label="Next week"
+						aria-label={tr('Next week')}
 						onClick={() => setStripStart((prev) => addDays(prev, 7))}
 					>
 						<Icon name="chevronRight" className="eemts-icon-sm" />
@@ -336,16 +349,16 @@ export function UpcomingEventsStrip() {
 					<span className="eemts-cal-header-icon">
 						<Icon name="calendar" className="eemts-icon-sm" />
 					</span>
-					<h5 className="eemts-card-title tw-m-0">Schedule Overview</h5>
+					<h5 className="eemts-card-title tw-m-0">{tr('Schedule Overview')}</h5>
 					<span className="eemts-soft-badge eemts-tabular">
-						{filtered.length} Event{filtered.length === 1 ? '' : 's'}
+						{filtered.length} {tr(filtered.length === 1 ? 'Event' : 'Events')}
 					</span>
 				</div>
 
 				<div className="tw-flex tw-items-center tw-gap-2 tw-flex-wrap eemts-ev-toolbar-wrap">
 					<div className="tw-flex tw-items-center tw-gap-2 eemts-ev-primary-controls">
-						<Button size="sm" variant="light-blue" className="eemts-ev-today-btn" title="Jump to Today / Current Events" onClick={handleResetToday}>
-							Today
+						<Button size="sm" variant="light-blue" className="eemts-ev-today-btn" title={tr('Jump to Today / Current Events')} onClick={handleResetToday}>
+							{tr('Today')}
 						</Button>
 						<Segmented
 							size="sm"
@@ -361,11 +374,11 @@ export function UpcomingEventsStrip() {
 
 					<div className="tw-flex tw-items-center tw-gap-2 eemts-ev-secondary-controls">
 						{viewMode === 'carousel' && (
-							<div className="eemts-ui-btn-group tw-shrink-0" role="group" aria-label="Scroll Events">
-								<Button size="sm" variant="outline" className="tw-px-2" title="Scroll Backward" aria-label="Scroll Backward" onClick={() => handleScroll(-1)}>
+							<div className="eemts-ui-btn-group tw-shrink-0" role="group" aria-label={tr('Scroll Events')}>
+								<Button size="sm" variant="outline" className="tw-px-2" title={tr('Scroll Backward')} aria-label={tr('Scroll Backward')} onClick={() => handleScroll(-1)}>
 									<Icon name="arrowLeft" />
 								</Button>
-								<Button size="sm" variant="outline" className="tw-px-2" title="Scroll Forward" aria-label="Scroll Forward" onClick={() => handleScroll(1)}>
+								<Button size="sm" variant="outline" className="tw-px-2" title={tr('Scroll Forward')} aria-label={tr('Scroll Forward')} onClick={() => handleScroll(1)}>
 									<Icon name="arrowRight" />
 								</Button>
 							</div>
@@ -385,17 +398,17 @@ export function UpcomingEventsStrip() {
 
 			{/* Event Cards / Rows / Skeletons / Empty State */}
 			{loading ? (
-				<div className="tw-grid tw-grid-cols-1 md:tw-grid-cols-3 tw-gap-3" aria-busy="true" aria-label="Loading upcoming events">
+				<div className="tw-grid tw-grid-cols-1 md:tw-grid-cols-3 tw-gap-3" aria-busy="true" aria-label={tr('Loading upcoming events')}>
 					{[0, 1, 2].map((i) => (
 						<div key={i} className="eemts-skel tw-h-36 tw-rounded-eemts-card" />
 					))}
 				</div>
 			) : !displaySlice.length ? (
 				<div className="eemts-gov-empty">
-					<span>No workshops or implementations scheduled for this selection.</span>{' '}
+					<span>{tr('No workshops or implementations scheduled for this selection.')}</span>{' '}
 					{(selectedDate || monthFilter !== 'ALL') && (
 						<Button size="sm" variant="light-blue" className="tw-ms-2" onClick={handleResetToday}>
-							Show Active Events
+							{tr('Show Active Events')}
 						</Button>
 					)}
 				</div>
@@ -405,7 +418,7 @@ export function UpcomingEventsStrip() {
 						const sDt = parseIsoDate(ev.startDate);
 						const eDt = parseIsoDate(ev.endDate || ev.startDate);
 						const diffDays = sDt && eDt ? Math.max(1, Math.round((eDt.getTime() - sDt.getTime()) / 86400000) + 1) : 1;
-						const durLabel = diffDays === 1 ? '1 day' : `${diffDays} days`;
+						const durLabel = diffDays === 1 ? `1 ${tr('day')}` : `${diffDays} ${tr('days')}`;
 						const startShort = sDt ? sDt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ev.startDate;
 						const endShort =
 							eDt && ev.endDate !== ev.startDate
@@ -413,10 +426,11 @@ export function UpcomingEventsStrip() {
 								: sDt
 									? String(sDt.getFullYear())
 									: '';
+						const natTone = nationToneClass(ev.nation);
 						return (
 							<div
 								key={`${ev.kind}-${ev.code}`}
-								className={`eemts-cal-list-row ${eventToneClass(ev)}`}
+								className={`eemts-cal-list-row ${eventToneClass(ev)}${natTone ? ` ${natTone}` : ''}`}
 								role="button"
 								tabIndex={0}
 								onClick={() => openRecord(ev)}
@@ -424,7 +438,7 @@ export function UpcomingEventsStrip() {
 							>
 								<div className="eemts-cal-list-date eemts-tabular">
 									<div className="tw-font-semibold eemts-text-blue">{startShort}</div>
-									<div className="tw-text-eemts-muted-text tw-text-fs-xs">to</div>
+									<div className="tw-text-eemts-muted-text tw-text-fs-xs">{tr('to')}</div>
 									<div className="tw-font-semibold tw-text-eemts-text">{endShort}</div>
 								</div>
 								<div className="eemts-cal-list-meta">
@@ -435,25 +449,25 @@ export function UpcomingEventsStrip() {
 									<div className="tw-flex tw-items-center tw-gap-1 tw-text-eemts-muted-text eemts-ui-small tw-truncate">
 										<Icon name="mapPin" className="eemts-icon-xs tw-shrink-0" />
 										<span className="tw-truncate">
-											{ev.location || ev.nation || 'National Venue'} · {durLabel}
+											<span translate="no">{ev.location || ev.nation || tr('National Venue')}</span> · {durLabel}
 										</span>
 									</div>
 								</div>
 								<div className="eemts-cal-list-main">
 									<div className="tw-flex tw-items-center tw-gap-2 tw-mb-1">
-										<span className="eemts-cal-list-title tw-truncate" title={ev.title}>
+										<span className="eemts-cal-list-title tw-truncate" title={ev.title} translate="no">
 											{ev.title}
 										</span>
 									</div>
 									<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
 										{ev.nation && <NationBadge nation={ev.nation} />}
-										<span className="eemts-cal-prog-pill">
+										<span className="eemts-cal-prog-pill" translate="no">
 											<span>{ev.programName}</span>
 										</span>
 									</div>
 								</div>
 								<div className="eemts-cal-list-action">
-									<span className="eemts-cal-more-btn" aria-label="Inspect">
+									<span className="eemts-cal-more-btn" aria-label={tr('Inspect')}>
 										<Icon name="arrowUpRight" className="eemts-icon-sm" />
 									</span>
 								</div>
@@ -471,10 +485,11 @@ export function UpcomingEventsStrip() {
 							eDt && ev.endDate !== ev.startDate
 								? ` – ${eDt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
 								: '';
+						const natTone = nationToneClass(ev.nation);
 						return (
 							<article
 								key={`${ev.kind}-${ev.code}`}
-								className={`eemts-cal-event-card ${eventToneClass(ev)}`}
+								className={`eemts-cal-event-card ${eventToneClass(ev)}${natTone ? ` ${natTone}` : ''}`}
 								role="button"
 								tabIndex={0}
 								onClick={() => openRecord(ev)}
@@ -496,14 +511,14 @@ export function UpcomingEventsStrip() {
 									<div className="eemts-cal-event-sub tw-mb-3">
 										{ev.location && (
 											<>
-												<span>{ev.location}</span> ·{' '}
+												<span translate="no">{ev.location}</span> ·{' '}
 											</>
 										)}
 										<span>{ev.detailMetric}</span>
 									</div>
 								</div>
 								<div className="tw-flex tw-justify-between tw-items-center tw-gap-2 tw-pt-2 tw-border-t tw-border-eemts-border">
-									<span className="eemts-cal-prog-pill tw-truncate">
+									<span className="eemts-cal-prog-pill tw-truncate" translate="no">
 										<span className="tw-truncate">{ev.programName}</span>
 									</span>
 									{ev.nation && <NationBadge nation={ev.nation} />}

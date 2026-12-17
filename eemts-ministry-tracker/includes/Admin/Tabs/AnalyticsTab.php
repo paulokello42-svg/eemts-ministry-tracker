@@ -2,6 +2,7 @@
 namespace EEMTS\Admin\Tabs;
 
 use EEMTS\Admin\AdminMenu;
+use EEMTS\Api\StoryExportKeyManager;
 use EEMTS\Geography\WorldNations;
 use EEMTS\Logging\SystemLogger;
 
@@ -353,6 +354,117 @@ class AnalyticsTab {
 				</div>
 				<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm">Save BI &amp; Webhook Settings</button>
 			</form>
+		</div>
+
+		<?php
+		$sx_user_id      = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 0;
+		$sx_reveal_key   = 'eemts_story_export_new_key_' . $sx_user_id;
+		$sx_new_key_data = get_transient( $sx_reveal_key );
+		if ( is_array( $sx_new_key_data ) && ! empty( $sx_new_key_data['key'] ) ) {
+			delete_transient( $sx_reveal_key );
+		} else {
+			$sx_new_key_data = null;
+		}
+		$sx_keys = StoryExportKeyManager::list_keys();
+		?>
+		<!-- ROW 5: STORY EXPORT API KEYS -->
+		<div class="eemts-adm-card">
+			<div class="eemts-adm-card-head" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+				<div>
+					<h3 class="eemts-adm-card-title">Story Export API Keys</h3>
+					<p class="eemts-adm-card-sub">Issue encrypted, rotatable read-only API keys for external storytelling portals and partner reporting systems. Drafts, unsubmitted events, and Internal Only stories are strictly excluded.</p>
+				</div>
+				<span class="eemts-adm-pill eemts-adm-pill-blue">GET /eemts/v1/stories/export</span>
+			</div>
+
+			<?php if ( is_array( $sx_new_key_data ) ) : ?>
+				<div class="eemts-adm-alert eemts-adm-alert-success" style="margin-bottom:14px;">
+					<div>
+						<strong>New Story Export API Key (shown once):</strong>
+						<span><?php echo esc_html( (string) ( $sx_new_key_data['label'] ?? '' ) ); ?></span>
+					</div>
+					<div style="margin-top:6px;">
+						<code style="display:inline-block;padding:6px 10px;border-radius:8px;background:#ffffff;border:1px solid var(--ee-border);font-size:13px;user-select:all;word-break:break-all;"><?php echo esc_html( (string) $sx_new_key_data['key'] ); ?></code>
+					</div>
+					<div class="eemts-adm-help" style="font-size:12px;margin-top:6px;">Copy this key now and store it securely. For security, it cannot be viewed again after you leave or refresh this page.</div>
+				</div>
+			<?php endif; ?>
+
+			<div class="eemts-adm-grid-2" style="gap:14px;margin-bottom:16px;">
+				<div>
+					<label for="eemts-adm-f-story-export-endpoint" class="eemts-adm-label">Story Export API Endpoint</label>
+					<input type="text" id="eemts-adm-f-story-export-endpoint" class="eemts-adm-input" readonly value="<?php echo esc_attr( rest_url( 'eemts/v1/stories/export' ) ); ?>">
+					<div class="eemts-adm-help" style="font-size:12px;margin-top:4px;">Authenticate using <code>Authorization: Bearer &lt;key&gt;</code> or <code>X-EEMTS-API-Key: &lt;key&gt;</code>. Supports <code>?format=tree|flat</code> and filters (<code>continent</code>, <code>region</code>, <code>nation</code>, <code>category</code>, <code>program</code>, <code>date_from</code>, <code>date_to</code>, <code>since</code>, <code>page</code>, <code>per_page</code>).</div>
+				</div>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0;">
+					<input type="hidden" name="action" value="eemts_create_story_export_key">
+					<?php wp_nonce_field( 'eemts_create_story_export_key_nonce' ); ?>
+					<label for="eemts-adm-f-story-export-key-label" class="eemts-adm-label">Create New API Key</label>
+					<div class="eemts-adm-input-row">
+						<input id="eemts-adm-f-story-export-key-label" type="text" name="key_label" class="eemts-adm-input" style="flex:1;" maxlength="120" placeholder="e.g. EE Global Website Sync" required>
+						<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm">
+							<?php AdminMenu::the_icon( 'key-round', 'eemts-adm-icon-xs' ); ?>
+							<span>Generate Key</span>
+						</button>
+					</div>
+				</form>
+			</div>
+
+			<?php if ( empty( $sx_keys ) ) : ?>
+				<div class="eemts-adm-empty">No Story Export API keys have been issued yet.</div>
+			<?php else : ?>
+				<div class="eemts-adm-table-wrap">
+					<table class="eemts-adm-table">
+						<thead>
+							<tr>
+								<th>Label</th>
+								<th>Prefix</th>
+								<th>Status</th>
+								<th>Created</th>
+								<th>Last Used</th>
+								<th>Actions</th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( array_reverse( $sx_keys ) as $sx_k ) :
+								$sx_active = 'active' === (string) ( $sx_k['status'] ?? '' );
+								$sx_id     = (string) ( $sx_k['id'] ?? '' );
+							?>
+								<tr>
+									<td>
+										<strong><?php echo esc_html( (string) ( $sx_k['label'] ?? '' ) ); ?></strong>
+										<?php if ( ! empty( $sx_k['rotated_from'] ) ) : ?>
+											<div class="eemts-adm-muted" style="font-size:11px;">Rotated replacement</div>
+										<?php endif; ?>
+									</td>
+									<td class="eemts-adm-num"><code><?php echo esc_html( (string) ( $sx_k['prefix'] ?? '' ) ); ?></code></td>
+									<td><span class="eemts-adm-pill <?php echo $sx_active ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-neutral'; ?>"><?php echo $sx_active ? 'Active' : 'Revoked'; ?></span></td>
+									<td class="eemts-adm-num" style="font-size:12px;"><?php echo esc_html( (string) ( $sx_k['created_at'] ?? '' ) ); ?></td>
+									<td class="eemts-adm-num" style="font-size:12px;"><?php echo ! empty( $sx_k['last_used_at'] ) ? esc_html( (string) $sx_k['last_used_at'] ) : '<span class="eemts-adm-muted">Never</span>'; ?></td>
+									<td style="white-space:nowrap;">
+										<?php if ( $sx_active ) : ?>
+											<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;margin:0;">
+												<input type="hidden" name="action" value="eemts_rotate_story_export_key">
+												<input type="hidden" name="key_id" value="<?php echo esc_attr( $sx_id ); ?>">
+												<?php wp_nonce_field( 'eemts_rotate_story_export_key_nonce' ); ?>
+												<button type="submit" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm">Rotate</button>
+											</form>
+											<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;margin:0 0 0 6px;">
+												<input type="hidden" name="action" value="eemts_revoke_story_export_key">
+												<input type="hidden" name="key_id" value="<?php echo esc_attr( $sx_id ); ?>">
+												<?php wp_nonce_field( 'eemts_revoke_story_export_key_nonce' ); ?>
+												<button type="submit" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm">Revoke</button>
+											</form>
+										<?php else : ?>
+											<span class="eemts-adm-muted" style="font-size:12px;">Revoked <?php echo esc_html( (string) ( $sx_k['revoked_at'] ?? '' ) ); ?></span>
+										<?php endif; ?>
+									</td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+			<?php endif; ?>
 		</div>
 
 		<script>

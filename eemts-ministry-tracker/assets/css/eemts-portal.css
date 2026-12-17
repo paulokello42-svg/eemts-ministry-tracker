@@ -38,6 +38,38 @@
 	--ee-tracking-snug: -0.01em;
 	--ee-tracking-caps: 0.06em;
 	--ee-active-accent: #003595;
+	--ee-shadow-md: 0 10px 26px rgba(16, 24, 40, 0.08);
+
+	/* 7-Continent Map Hue & Activity Shade Tokens (R1) */
+	--ee-map-neutral: #eef2f6;
+	--ee-map-africa-mid: #84b8af;
+	--ee-map-africa-full: #2c6e63;
+	--ee-map-asia-mid: #7ea2dc;
+	--ee-map-asia-full: #003595;
+	--ee-map-eurasia-mid: #9c96d4;
+	--ee-map-eurasia-full: #544aa6;
+	--ee-map-europe-mid: #8db9d1;
+	--ee-map-europe-full: #356f91;
+	--ee-map-latin-america-mid: #e2ca76;
+	--ee-map-latin-america-full: #b58918;
+	--ee-map-north-america-mid: #de8b8e;
+	--ee-map-north-america-full: #a82429;
+	--ee-map-oceania-mid: #7dc4cc;
+	--ee-map-oceania-full: #1e7b85;
+
+	/* 12 Per-Nation Upcoming Events Card Background Tokens (R3) */
+	--ee-nat-card-0-bg: #eef5ff;
+	--ee-nat-card-1-bg: #edf7f3;
+	--ee-nat-card-2-bg: #f3effd;
+	--ee-nat-card-3-bg: #fdf4e7;
+	--ee-nat-card-4-bg: #fdf0f2;
+	--ee-nat-card-5-bg: #eff6ee;
+	--ee-nat-card-6-bg: #edf6f8;
+	--ee-nat-card-7-bg: #fef2ea;
+	--ee-nat-card-8-bg: #eff1fc;
+	--ee-nat-card-9-bg: #f8f5ea;
+	--ee-nat-card-10-bg: #eef4f7;
+	--ee-nat-card-11-bg: #f7effb;
 
 	/* Override ALL Bootstrap 5 default colors & fonts strictly with EEI Style Guide */
 }
@@ -4129,6 +4161,34 @@ html[data-eemts-theme="dark"] {
 	--ee-text: #f1f5f9;
 	--ee-muted: #94a3b8;
 	--ee-muted-text: #94a3b8;
+	--ee-shadow-md: 0 10px 26px rgba(0, 0, 0, 0.35);
+	--ee-map-neutral: #1e293b;
+	--ee-map-africa-mid: #2b6b62;
+	--ee-map-africa-full: #4fb3a2;
+	--ee-map-asia-mid: #2a4d8f;
+	--ee-map-asia-full: #5896ff;
+	--ee-map-eurasia-mid: #433e7a;
+	--ee-map-eurasia-full: #8b83e6;
+	--ee-map-europe-mid: #2c5670;
+	--ee-map-europe-full: #6bb0d9;
+	--ee-map-latin-america-mid: #6e5a1d;
+	--ee-map-latin-america-full: #e6c64c;
+	--ee-map-north-america-mid: #6e292d;
+	--ee-map-north-america-full: #e05c61;
+	--ee-map-oceania-mid: #225c63;
+	--ee-map-oceania-full: #4cc2cf;
+	--ee-nat-card-0-bg: #15223b;
+	--ee-nat-card-1-bg: #122925;
+	--ee-nat-card-2-bg: #201a38;
+	--ee-nat-card-3-bg: #2b2114;
+	--ee-nat-card-4-bg: #2b171d;
+	--ee-nat-card-5-bg: #15281c;
+	--ee-nat-card-6-bg: #13272c;
+	--ee-nat-card-7-bg: #2d1e15;
+	--ee-nat-card-8-bg: #181d38;
+	--ee-nat-card-9-bg: #262315;
+	--ee-nat-card-10-bg: #16232d;
+	--ee-nat-card-11-bg: #261933;
 	background-color: #0b1120;
 	color-scheme: dark;
 }
@@ -6554,6 +6614,106 @@ html[data-eemts-theme="dark"] .eemts-cal-agenda-row {
 	border: 0 !important;
 	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25) !important;
 }
+
+/* Per-nation soft pastel upcoming event cards & list rows (R3) */
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-0,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-0 { background: var(--ee-nat-card-0-bg) !important; border: 0 !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-1,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-1 { background: var(--ee-nat-card-1-bg) !important; border: 0 !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-2,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-2 { background: var(--ee-nat-card-2-bg) !important; border: 0 !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-3,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-3 { background: var(--ee-nat-card-3-bg) !important; border: 0 !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-4,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-4 { background: var(--ee-nat-card-4-bg) !important; border: 0 !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-5,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-5 { background: var(--ee-nat-card-5-bg) !important; border: 0 !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-6,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-6 { background: var(--ee-nat-card-6-bg) !important; border: 0 !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-7,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-7 { background: var(--ee-nat-card-7-bg) !important; border: 0 !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-8,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-8 { background: var(--ee-nat-card-8-bg) !important; border: 0 !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-9,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-9 { background: var(--ee-nat-card-9-bg) !important; border: 0 !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-10,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-10 { background: var(--ee-nat-card-10-bg) !important; border: 0 !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-11,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-11 { background: var(--ee-nat-card-11-bg) !important; border: 0 !important; }
+
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-0,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-0 { background: var(--ee-nat-card-0-bg) !important; border: 0 !important; }
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-1,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-1 { background: var(--ee-nat-card-1-bg) !important; border: 0 !important; }
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-2,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-2 { background: var(--ee-nat-card-2-bg) !important; border: 0 !important; }
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-3,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-3 { background: var(--ee-nat-card-3-bg) !important; border: 0 !important; }
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-4,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-4 { background: var(--ee-nat-card-4-bg) !important; border: 0 !important; }
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-5,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-5 { background: var(--ee-nat-card-5-bg) !important; border: 0 !important; }
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-6,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-6 { background: var(--ee-nat-card-6-bg) !important; border: 0 !important; }
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-7,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-7 { background: var(--ee-nat-card-7-bg) !important; border: 0 !important; }
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-8,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-8 { background: var(--ee-nat-card-8-bg) !important; border: 0 !important; }
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-9,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-9 { background: var(--ee-nat-card-9-bg) !important; border: 0 !important; }
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-10,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-10 { background: var(--ee-nat-card-10-bg) !important; border: 0 !important; }
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-11,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-11 { background: var(--ee-nat-card-11-bg) !important; border: 0 !important; }
+
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-0:hover,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-0:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-0:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-0:hover { background: var(--ee-nat-card-0-bg) !important; box-shadow: var(--ee-shadow-md) !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-1:hover,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-1:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-1:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-1:hover { background: var(--ee-nat-card-1-bg) !important; box-shadow: var(--ee-shadow-md) !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-2:hover,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-2:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-2:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-2:hover { background: var(--ee-nat-card-2-bg) !important; box-shadow: var(--ee-shadow-md) !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-3:hover,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-3:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-3:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-3:hover { background: var(--ee-nat-card-3-bg) !important; box-shadow: var(--ee-shadow-md) !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-4:hover,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-4:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-4:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-4:hover { background: var(--ee-nat-card-4-bg) !important; box-shadow: var(--ee-shadow-md) !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-5:hover,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-5:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-5:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-5:hover { background: var(--ee-nat-card-5-bg) !important; box-shadow: var(--ee-shadow-md) !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-6:hover,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-6:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-6:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-6:hover { background: var(--ee-nat-card-6-bg) !important; box-shadow: var(--ee-shadow-md) !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-7:hover,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-7:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-7:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-7:hover { background: var(--ee-nat-card-7-bg) !important; box-shadow: var(--ee-shadow-md) !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-8:hover,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-8:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-8:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-8:hover { background: var(--ee-nat-card-8-bg) !important; box-shadow: var(--ee-shadow-md) !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-9:hover,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-9:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-9:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-9:hover { background: var(--ee-nat-card-9-bg) !important; box-shadow: var(--ee-shadow-md) !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-10:hover,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-10:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-10:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-10:hover { background: var(--ee-nat-card-10-bg) !important; box-shadow: var(--ee-shadow-md) !important; }
+.eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-11:hover,
+.eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-11:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-event-card.eemts-nat-tone-11:hover,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-list-row.eemts-nat-tone-11:hover { background: var(--ee-nat-card-11-bg) !important; box-shadow: var(--ee-shadow-md) !important; }
 
 /* 4. Skeleton Shimmer & Reduced-Motion Accessibility */
 @keyframes eemtsShimmer {

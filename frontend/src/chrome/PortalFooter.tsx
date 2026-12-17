@@ -4,12 +4,13 @@
  */
 import { Component, StrictMode, useMemo, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
 import { maybeAutoRecover, RecoveryPanel } from '../ui/Recovery';
 import { readFooterAuthorFallback } from './chromeHelpers';
 
 export function PortalFooter({ author }: { author?: string }) {
+	useLocaleVersion();
 	const orgName = window.EEMTS_CONFIG?.orgName || 'Evangelism Explosion International';
 	const portalTitle = window.EEMTS_CONFIG?.portalTitle || 'EE Ministry Tracking System';
 	const version = window.EEMTS_CONFIG?.version || '';
@@ -23,7 +24,7 @@ export function PortalFooter({ author }: { author?: string }) {
 					&copy; {year} {orgName}
 				</span>
 				<span className="eemts-footer-sep" aria-hidden="true" />
-				<span className="eemts-footer-app">{portalTitle}</span>
+				<span className="eemts-footer-app">{tr(portalTitle)}</span>
 			</div>
 			<div className="eemts-footer-meta">
 				<button

@@ -77,6 +77,23 @@ export default {
 			'eemts-dark-surface-hover': '#18233c',
 			'eemts-dark-input': '#0f172a',
 			'eemts-dark-placeholder': '#94a3b8',
+
+			// 7-Continent Map Hue & Activity Shade Tokens (R1).
+			'eemts-map-neutral': v('--ee-map-neutral', '#eef2f6'),
+			'eemts-map-africa-mid': v('--ee-map-africa-mid', '#84b8af'),
+			'eemts-map-africa-full': v('--ee-map-africa-full', '#2c6e63'),
+			'eemts-map-asia-mid': v('--ee-map-asia-mid', '#7ea2dc'),
+			'eemts-map-asia-full': v('--ee-map-asia-full', '#003595'),
+			'eemts-map-eurasia-mid': v('--ee-map-eurasia-mid', '#9c96d4'),
+			'eemts-map-eurasia-full': v('--ee-map-eurasia-full', '#544aa6'),
+			'eemts-map-europe-mid': v('--ee-map-europe-mid', '#8db9d1'),
+			'eemts-map-europe-full': v('--ee-map-europe-full', '#356f91'),
+			'eemts-map-latin-america-mid': v('--ee-map-latin-america-mid', '#e2ca76'),
+			'eemts-map-latin-america-full': v('--ee-map-latin-america-full', '#b58918'),
+			'eemts-map-north-america-mid': v('--ee-map-north-america-mid', '#de8b8e'),
+			'eemts-map-north-america-full': v('--ee-map-north-america-full', '#a82429'),
+			'eemts-map-oceania-mid': v('--ee-map-oceania-mid', '#7dc4cc'),
+			'eemts-map-oceania-full': v('--ee-map-oceania-full', '#1e7b85'),
 		},
 		fontFamily: {
 			sans: ['"Open Sans"', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'Arial', 'sans-serif'],

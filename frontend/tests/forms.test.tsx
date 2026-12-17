@@ -103,7 +103,9 @@ describe('inline story rules (same as modals.js)', () => {
 	it('counts words and validates the story gate in order', () => {
 		expect(countWords('  one two\nthree ')).toBe(3);
 		expect(Object.keys(validateStory(emptyStory(), 'Completion')).sort()).toEqual(['caption', 'consent', 'photos']);
-		const ready = { ...emptyStory(), caption: words(30), photos: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })], consent: 'context' as const };
+		const tooShort = { ...emptyStory(), caption: words(59), photos: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })], consent: 'yes' as const };
+		expect(validateStory(tooShort, 'Completion').caption).toContain('60 words');
+		const ready = { ...emptyStory(), caption: words(60), photos: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })], consent: 'context' as const };
 		expect(validateStory(ready, 'Completion')).toEqual({ consentNotes: 'Please describe the permission context.' });
 		expect(validateStory({ ...ready, consentNotes: 'no names' }, 'Completion')).toEqual({});
 	});
@@ -329,10 +331,16 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 		expect(dialog()!.textContent).toContain('Story required before Completion');
 		expect(dialog()!.textContent).toContain('Photo required before Completion');
 
-		type(/Authentic Written Story/, words(31));
-		expect(dialog()!.textContent).toContain('31 / 30 words');
+		type(/Authentic Written Story/, words(59));
+		expect(dialog()!.textContent).toContain('59 / 60 words');
 		fireEvent.change(field(/Step 2: Photos/), { target: { files: [new File(['p'], 'p.jpg', { type: 'image/jpeg' })] } });
 		fireEvent.click(within(dialog()!).getByRole('radio', { name: /Yes/ }));
+		await save();
+		expect(legacy.bridge.apiFetch).not.toHaveBeenCalled();
+		expect(dialog()!.textContent).toContain('at least 60 words');
+
+		type(/Authentic Written Story/, words(61));
+		expect(dialog()!.textContent).toContain('61 / 60 words');
 		await save();
 		expect(ui.compressImageFile).toHaveBeenCalledTimes(1);
 		const body = JSON.parse(String(vi.mocked(legacy.bridge.apiFetch).mock.calls[0]![1]?.body));
@@ -349,7 +357,7 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 		fillRequired();
 		type(/Workshop Status/, 'Completed');
 		fireEvent.click(within(dialog()!).getByRole('button', { name: 'Next: Story' }));
-		type(/Authentic Written Story/, words(31));
+		type(/Authentic Written Story/, words(61));
 		fireEvent.change(field(/Step 2: Photos/), { target: { files: [new File(['p'], 'p.jpg', { type: 'image/jpeg' })] } });
 
 		const radiogroup = within(dialog()!).getByRole('radiogroup');

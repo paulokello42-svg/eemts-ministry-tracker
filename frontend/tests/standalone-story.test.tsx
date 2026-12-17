@@ -40,7 +40,7 @@ const SAMPLE_STANDALONE: GovernanceStory = {
 };
 
 describe('Standalone Field Stories (Item #3)', () => {
-	it('allows saving sparse drafts while requiring >= 30 words, >= 1 photo, and consent to publish (video optional)', () => {
+	it('allows saving sparse drafts while requiring >= 60 words, >= 1 photo, and consent to publish (video optional)', () => {
 		const meta: StandaloneStoryMeta = {
 			nation: 'Kenya',
 			zoneId: '0',
@@ -61,11 +61,14 @@ describe('Standalone Field Stories (Item #3)', () => {
 		expect(draftOkCheck.storyErrors).toEqual({});
 
 		const publishShortCheck = validateStandaloneStory(meta, titledDraft, 'published');
-		expect(publishShortCheck.storyErrors.caption).toContain('30 words');
+		expect(publishShortCheck.storyErrors.caption).toContain('60 words');
 		expect(publishShortCheck.storyErrors.photos).toBe('Please upload at least one photo to publish this story.');
 		expect(publishShortCheck.storyErrors.consent).toBeTruthy();
 
-		const longText = Array.from({ length: 34 }, (_, i) => `word${i + 1}`).join(' ');
+		const fiftyNineWords = Array.from({ length: 59 }, (_, i) => `word${i + 1}`).join(' ');
+		expect(validateStandaloneStory(meta, { ...titledDraft, caption: fiftyNineWords, consent: 'yes', photos: [new File(['img'], 'a.jpg', { type: 'image/jpeg' })] }, 'published').storyErrors.caption).toContain('60 words');
+
+		const longText = Array.from({ length: 62 }, (_, i) => `word${i + 1}`).join(' ');
 		const fakePhoto = new File(['img'], 'outreach.jpg', { type: 'image/jpeg' });
 		const fakeVideo = new File(['vid'], 'clip.mp4', { type: 'video/mp4' });
 
@@ -176,7 +179,7 @@ describe('Standalone Field Stories (Item #3)', () => {
 	});
 
 	it('enforces mandatory photo on publish in StandaloneStoryForm, keeps video optional, and preserves existingImageCount on edit', async () => {
-		const longText = Array.from({ length: 34 }, (_, i) => `word${i + 1}`).join(' ');
+		const longText = Array.from({ length: 62 }, (_, i) => `word${i + 1}`).join(' ');
 		const ui = makeUi();
 		ui.compressImageFile = vi.fn(async (f: File) => ({ name: f.name, mimeType: 'image/jpeg', base64: 'ZmFrZQ==', size: 4 }));
 		window.EEMTS_UI = ui;

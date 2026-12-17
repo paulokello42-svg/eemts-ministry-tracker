@@ -52,6 +52,40 @@ export type GeoJsonFetcher = (url: string) => Promise<unknown>;
 export const GLOBAL_VIEWBOX = '0 0 1000 500';
 const DEFAULT_GEO_BASE_URL = '/wp-content/plugins/eemts-ministry-tracker/assets/geo/';
 
+export type ContinentSlug =
+	| 'africa'
+	| 'asia'
+	| 'eurasia'
+	| 'europe'
+	| 'latin-america'
+	| 'north-america'
+	| 'oceania';
+
+const CONTINENT_SLUG_MAP: Record<string, ContinentSlug> = {
+	africa: 'africa',
+	asia: 'asia',
+	eurasia: 'eurasia',
+	europe: 'europe',
+	'latin america': 'latin-america',
+	'south america': 'latin-america',
+	'latin-america': 'latin-america',
+	'north america': 'north-america',
+	'north-america': 'north-america',
+	oceania: 'oceania',
+};
+
+/** Normalizes any EE continent name (including South America alias) to its canonical CSS token slug. */
+export function continentSlug(continent?: string): ContinentSlug {
+	const key = String(continent || '').trim().toLowerCase();
+	return CONTINENT_SLUG_MAP[key] ?? 'asia';
+}
+
+/** Returns the CSS variable color for a continent tab swatch dot. */
+export function continentDotColor(presetId: string): string {
+	if (!presetId || presetId === 'ALL') return 'var(--ee-blue)';
+	return `var(--ee-map-${continentSlug(presetId)}-full)`;
+}
+
 export const CONTINENT_PRESETS: ReadonlyArray<MapContinentPreset> = [
 	{ id: 'ALL', label: 'Global', viewBox: GLOBAL_VIEWBOX, fallbackLatLng: [10, 15], matchContinents: [] },
 	{ id: 'Africa', label: 'Africa', viewBox: '420 135 245 230', fallbackLatLng: [2, 21], matchContinents: ['Africa'] },

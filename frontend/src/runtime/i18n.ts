@@ -27,6 +27,8 @@ export interface I18nRuntime {
 	setLocale: (locale: string) => void;
 	applyLocale: (locale: string) => void;
 	getLocale: () => string;
+	toggleShowOriginal: () => boolean;
+	isShowingOriginal: () => boolean;
 }
 
 export function createI18nRuntime(): I18nRuntime {
@@ -55,11 +57,13 @@ export function createI18nRuntime(): I18nRuntime {
 			}
 		}
 		for (const loc of SUPPORTED_LOCALE_CODES) {
-			if (!Object.prototype.hasOwnProperty.call(callerDict, loc)) {
-				merged[loc] = { ...getStaticDictionary(loc) };
-			}
+			const callerEntries = callerDict[loc] && typeof callerDict[loc] === 'object' ? callerDict[loc] : {};
+			merged[loc] = { ...getStaticDictionary(loc), ...callerEntries };
 		}
 		dictionary = merged;
+		if (!dictionary[currentLocale] && currentLocale === 'ar-SA' && dictionary['ar']) {
+			currentLocale = 'ar';
+		}
 		translateEndpointFn = translateEndpoint || null;
 		onLocaleChangedFn = onLocaleChanged || null;
 		serverReady = Boolean(dynamicTranslateReady);
@@ -119,14 +123,12 @@ export function createI18nRuntime(): I18nRuntime {
 		const toggleBtn = document.getElementById('eemts-toggle-original-btn');
 		if (toggleBtn) {
 			toggleBtn.addEventListener('click', () => {
-				showOriginal = !showOriginal;
-				updateOriginalToggleUi();
-				applyDomTranslations();
-				if (typeof onLocaleChangedFn === 'function') onLocaleChangedFn(currentLocale);
+				toggleShowOriginal();
 			});
 		}
 
 		applyLocale(currentLocale);
+		window.dispatchEvent(new CustomEvent('eemts:translations-updated', { detail: { locale: currentLocale } }));
 	}
 
 	function t(text: string): string {
@@ -289,7 +291,12 @@ export function createI18nRuntime(): I18nRuntime {
 	}
 
 	function setLocale(locale: string): void {
-		currentLocale = dictionary[locale] ? locale : 'en-US';
+		const resolved = dictionary[locale]
+			? locale
+			: locale === 'ar-SA' && dictionary['ar']
+				? 'ar'
+				: 'en-US';
+		currentLocale = resolved;
 		localStorage.setItem('eemts_locale', currentLocale);
 		['eemts-locale-select', 'eemts-login-locale-select'].forEach((id) => {
 			const s = document.getElementById(id) as HTMLSelectElement | null;
@@ -297,9 +304,23 @@ export function createI18nRuntime(): I18nRuntime {
 		});
 		showOriginal = false;
 		applyLocale(currentLocale);
+		window.dispatchEvent(new CustomEvent('eemts:translations-updated', { detail: { locale: currentLocale } }));
 		if (typeof onLocaleChangedFn === 'function') {
 			onLocaleChangedFn(currentLocale);
 		}
+	}
+
+	function toggleShowOriginal(): boolean {
+		showOriginal = !showOriginal;
+		updateOriginalToggleUi();
+		applyDomTranslations();
+		if (typeof onLocaleChangedFn === 'function') onLocaleChangedFn(currentLocale);
+		window.dispatchEvent(new CustomEvent('eemts:translations-updated', { detail: { locale: currentLocale, showOriginal } }));
+		return showOriginal;
+	}
+
+	function isShowingOriginal(): boolean {
+		return showOriginal;
 	}
 
 	function applyLocale(locale: string): void {
@@ -328,7 +349,7 @@ export function createI18nRuntime(): I18nRuntime {
 		return currentLocale;
 	}
 
-	return { init, t, d, translateDynamic, translateDomTree, applyDomTranslations, setLocale, applyLocale, getLocale };
+	return { init, t, d, translateDynamic, translateDomTree, applyDomTranslations, setLocale, applyLocale, getLocale, toggleShowOriginal, isShowingOriginal };
 }
 
 export function initI18nRuntime(force = false): I18nRuntime {

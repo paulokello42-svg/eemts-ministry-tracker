@@ -107,9 +107,9 @@ final class InstallerSchemaTest extends TestCase {
 			$adminSrc .= "\n" . (string) file_get_contents( $tabFile );
 		}
 
-		// 1. DB_VERSION === '6.13.0'
+		// 1. DB_VERSION === '6.14.0'
 		$ref = new \ReflectionClass( \EEMTS\Database\Installer::class );
-		$this->assertSame( '6.13.0', $ref->getConstant( 'DB_VERSION' ) );
+		$this->assertSame( '6.14.0', $ref->getConstant( 'DB_VERSION' ) );
 
 		// 2. eemts_background_jobs table structure & indexes
 		$this->assertMatchesRegularExpression(
@@ -199,7 +199,7 @@ final class InstallerSchemaTest extends TestCase {
 			]
 		);
 
-		$this->options['eemts_db_version']        = '6.13.0';
+		$this->options['eemts_db_version']        = '6.14.0';
 		$this->options['eemts_brand_portal_title'] = 'EEMTS ' . "\xC3\x83\xC2\xA2\xC3\xA2\xE2\x80\x9A\xC2\xAC\xC3\xA2\xE2\x82\xAC\xC2\x9D" . ' Portal';
 		$this->options['eemts_brand_org_name']     = 'Evangelism Explosion ' . "\xC3\x82\xC2\xB7" . ' Global';
 
@@ -210,16 +210,16 @@ final class InstallerSchemaTest extends TestCase {
 
 		$this->assertSame( '1', $this->options['eemts_rollup_table_verified_6130'] ?? null );
 		$this->assertSame( '1', $this->options['eemts_mojibake_repaired_6130'] ?? null );
+		$this->assertSame( '1', $this->options['eemts_min_words_60_migrated_6140'] ?? null );
 		$this->assertSame( 'EEMTS — Portal', $this->options['eemts_brand_portal_title'] );
 		$this->assertSame( 'Evangelism Explosion · Global', $this->options['eemts_brand_org_name'] );
 
-		// Second call when both flags are set must be an idempotent no-op (no SHOW TABLES LIKE query).
+		// Second call when all flags are set must be an idempotent no-op (zero SQL queries).
 		$this->wpdb->calls = [];
 		Installer::maybe_upgrade();
-		$showCalls = array_filter( $this->wpdb->calls, static fn ( array $c ): bool => str_contains( $c['query'], 'SHOW TABLES LIKE' ) );
-		$this->assertCount( 0, $showCalls );
+		$this->assertCount( 0, $this->wpdb->calls );
 
-		// Verify maybe_upgrade() runs both self-heal checks outside the DB_VERSION !== branch.
+		// Verify maybe_upgrade() runs self-heal checks outside the DB_VERSION !== branch.
 		$src = (string) file_get_contents( dirname( __DIR__, 3 ) . '/eemts-ministry-tracker/includes/Database/Installer.php' );
 		$this->assertMatchesRegularExpression(
 			'/if\s*\(\s*!\s*get_option\(\s*\'eemts_rollup_table_verified_6130\'\s*\)\s*\)[\s\S]*?SHOW TABLES LIKE %s[\s\S]*?self::create_tables\(\)[\s\S]*?update_option\(\s*\'eemts_rollup_table_verified_6130\'/',
@@ -229,5 +229,53 @@ final class InstallerSchemaTest extends TestCase {
 			'/if\s*\(\s*!\s*get_option\(\s*\'eemts_mojibake_repaired_6130\'\s*\)\s*\)\s*\{\s*self::migrate_mojibake_6_13_0\(\);/',
 			$src
 		);
+	}
+
+	public function test_migrate_min_words_60_updates_legacy_programs_idempotently(): void {
+		$this->stubWordPressBasics();
+		$this->stubOptions();
+		Functions\stubs(
+			[
+				'wp_next_scheduled' => 1234567890,
+				'is_admin'          => false,
+			]
+		);
+
+		$this->options['eemts_db_version']                  = '6.14.0';
+		$this->options['eemts_rollup_table_verified_6130']  = '1';
+		$this->options['eemts_mojibake_repaired_6130']      = '1';
+
+		$prog_table = 'wp_eemts_programs';
+		$this->wpdb->on( 'get_var', '/SHOW TABLES LIKE/i', $prog_table );
+		$this->wpdb->on(
+			'get_results',
+			'/FROM wp_eemts_programs/',
+			[
+				[
+					'id'                      => 1,
+					'story_collection_config' => json_encode( [ 'require_media' => true, 'min_words' => 30, 'max_mb' => 40, 'checklist' => [ 'WHO?' ] ] ),
+				],
+				[
+					'id'                      => 2,
+					'story_collection_config' => json_encode( [ 'require_media' => false, 'min_words' => 80, 'max_mb' => 40 ] ),
+				],
+			]
+		);
+
+		Installer::maybe_upgrade();
+
+		$this->assertSame( '1', $this->options['eemts_min_words_60_migrated_6140'] ?? null );
+		$updates = array_values( array_filter( $this->wpdb->calls, static fn ( array $c ): bool => 'update' === $c['method'] ) );
+		$this->assertCount( 1, $updates );
+		$this->assertSame( [ 'id' => 1 ], $updates[0]['args'][1] );
+		$decoded = json_decode( (string) $updates[0]['args'][0]['story_collection_config'], true );
+		$this->assertSame( 60, $decoded['min_words'] );
+		$this->assertTrue( $decoded['require_media'] );
+		$this->assertSame( [ 'WHO?' ], $decoded['checklist'] );
+
+		// Subsequent call on already-migrated 6.14.0 site executes 0 queries.
+		$this->wpdb->calls = [];
+		Installer::maybe_upgrade();
+		$this->assertCount( 0, $this->wpdb->calls );
 	}
 }

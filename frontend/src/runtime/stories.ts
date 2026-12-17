@@ -345,7 +345,7 @@ export function createStoriesRuntime(): StoriesRuntime {
 		quote,
 		beats,
 		isMult,
-		minWords = 20,
+		minWords = 60,
 	}: {
 		caption?: string;
 		quote?: string;
@@ -358,7 +358,7 @@ export function createStoriesRuntime(): StoriesRuntime {
 		const hasHuman = Boolean(beats && Object.values(beats).some((v) => String(v || '').trim().length > 8)) || words >= 12;
 		const hasArc = isMult
 			? Boolean(Array.isArray(beats?.chain) && beats.chain.filter((c) => String(c || '').trim().length > 5).length >= 2)
-			: /\b(before|used to|then|after|now|changed|realized|repented|trusted|began|started|decided|finally|instead|first time)\b/i.test(text) || words >= Math.max(25, minWords);
+			: /\b(before|used to|then|after|now|changed|realized|repented|trusted|began|started|decided|finally|instead|first time)\b/i.test(text) || words >= Math.max(60, minWords);
 		const hasDetail = words >= minWords;
 		const hasVoice = Boolean(String(quote || '').trim().length >= 6) || /["“”‘’'][^"“”]{8,}["“”‘’']/.test(caption || '');
 		const score = [hasHuman, hasArc, hasDetail, hasVoice].filter(Boolean).length;

@@ -95,6 +95,16 @@ describe('language change updates dir/lang cleanly without Bootstrap CDN (runtim
 		expect(document.documentElement.getAttribute('dir')).toBe('ltr');
 		expect(document.documentElement.getAttribute('lang')).toBe('fr');
 		expect(document.head.querySelectorAll('link[rel="stylesheet"]')).toHaveLength(0);
+
+		const updates: string[] = [];
+		const onUpdate = (ev: Event) => updates.push(String((ev as CustomEvent<{ locale?: string }>).detail?.locale || ''));
+		window.addEventListener('eemts:translations-updated', onUpdate);
+		i18n.setLocale('ar-SA');
+		window.removeEventListener('eemts:translations-updated', onUpdate);
+		expect(i18n.getLocale()).toBe('ar');
+		expect(document.documentElement.getAttribute('dir')).toBe('rtl');
+		expect(document.documentElement.getAttribute('lang')).toBe('ar');
+		expect(updates).toEqual(['ar']);
 	});
 });
 

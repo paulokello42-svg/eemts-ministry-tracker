@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { UpcomingEventsStrip, mountUpcomingEventsStrip } from '../src/chrome/UpcomingEventsStrip';
+import { UpcomingEventsStrip, mountUpcomingEventsStrip, nationToneClass } from '../src/chrome/UpcomingEventsStrip';
 import { OWNED_CLASS, ROOT_ATTR } from '../src/mount';
 import { __resetLegacyStoreForTests } from '../src/useLegacyState';
 import { makeLegacy, makeUi } from './fakeLegacy';
@@ -26,6 +28,7 @@ describe('UpcomingEventsStrip (React Dashboard Hero Calendar Strip)', () => {
 		__resetLegacyStoreForTests();
 		delete window.EEMTS_Legacy;
 		delete window.EEMTS_UI;
+		delete window.EEMTS_I18N;
 		delete window.EEMTS_ReactOverlays;
 		document.body.innerHTML = '';
 	});
@@ -69,10 +72,64 @@ describe('UpcomingEventsStrip (React Dashboard Hero Calendar Strip)', () => {
 		fireEvent.click(screen.getByRole('button', { name: /List/ }));
 		expect(screen.getByText(/4 Churches · 32 Trainees/)).toBeTruthy();
 		expect(screen.getByText(/Sem 1 · 48\/60 Children/)).toBeTruthy();
+		const listRows = Array.from(document.querySelectorAll('.eemts-cal-list-row'));
+		expect(listRows).toHaveLength(2);
+		expect(listRows[0]!.classList.contains(nationToneClass('Uganda')) || listRows[1]!.classList.contains(nationToneClass('Uganda'))).toBe(true);
+		expect(listRows[0]!.classList.contains(nationToneClass('Kenya')) || listRows[1]!.classList.contains(nationToneClass('Kenya'))).toBe(true);
 
 		// Click event opens React RecordDetailDrawer
 		fireEvent.click(screen.getByText('Nairobi Bible Church'));
 		expect(openRecord).toHaveBeenCalledWith('workshop', 'WS-101');
+	});
+
+	it('assigns deterministic per-nation card background classes, enforces zero raw hexes, and translates UI chrome via tr()', () => {
+		expect(nationToneClass('')).toBe('');
+		expect(nationToneClass('   ')).toBe('');
+		const keTone = nationToneClass('Kenya');
+		expect(keTone).toMatch(/^eemts-nat-tone-(?:[0-9]|10|11)$/);
+		expect(nationToneClass('  kenya  ')).toBe(keTone);
+
+		const ugTone = nationToneClass('Uganda');
+		expect(ugTone).toMatch(/^eemts-nat-tone-(?:[0-9]|10|11)$/);
+
+		const src = readFileSync(resolve(__dirname, '../src/chrome/UpcomingEventsStrip.tsx'), 'utf8');
+		expect(src).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+
+		const dict: Record<string, string> = {
+			'Schedule Overview': 'Resumen de Agenda',
+			Today: 'Hoy',
+			'No workshops or implementations scheduled for this selection.': 'No hay eventos para esta seleccion.',
+			'Show Active Events': 'Mostrar Eventos Activos',
+		};
+		window.EEMTS_I18N = {
+			getLocale: () => 'es-ES',
+			d: (t: string) => dict[t] ?? t,
+		} as unknown as typeof window.EEMTS_I18N;
+		window.EEMTS_Legacy = makeLegacy({
+			hasLoadedData: true,
+			isLoading: false,
+			workshops: [
+				{ code: 'WS-101', host: 'Nairobi Bible Church', location: 'Nairobi', nation: 'Kenya', programName: 'Hope for Kids', status: 'Scheduled', startDate: isoOffset(1), endDate: isoOffset(2) },
+			],
+			implementations: [],
+		}).bridge;
+
+		const { container } = render(<UpcomingEventsStrip />);
+		expect(screen.getByText('Resumen de Agenda')).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'Hoy' })).toBeTruthy();
+
+		const card = container.querySelector('.eemts-cal-event-card');
+		expect(card).toBeTruthy();
+		expect(card!.classList.contains(keTone)).toBe(true);
+		expect(container.querySelector('[translate="no"]')?.textContent).toBe('Nairobi Bible Church');
+
+		// Clicking a day without events reveals translated empty state + Show Active Events button
+		const emptyDay = Array.from(container.querySelectorAll<HTMLButtonElement>('.eemts-cal-day-pill')).find((b) => !b.classList.contains('has-events'));
+		if (emptyDay) {
+			fireEvent.click(emptyDay);
+			expect(screen.getByText('No hay eventos para esta seleccion.')).toBeTruthy();
+			expect(screen.getByRole('button', { name: 'Mostrar Eventos Activos' })).toBeTruthy();
+		}
 	});
 
 	it('switches to Calendar tab without Bootstrap JS and mounts cleanly over legacy section', () => {

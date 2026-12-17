@@ -60,6 +60,8 @@ export function bindMobileNavSheets(): void {
 }
 
 let activeBootFn: (() => Promise<void>) | null = null;
+let activeOsThemeMq: MediaQueryList | null = null;
+let activeOsThemeListener: ((ev: MediaQueryListEvent) => void) | null = null;
 
 export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	const runtime = (() => {
@@ -68,7 +70,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	const byImgId = (id: string): HTMLImageElement | null => document.getElementById(id) as HTMLImageElement | null;
 	const byButtonId = (id: string): HTMLButtonElement | null => document.getElementById(id) as HTMLButtonElement | null;
 	const cfg: Store.PortalConfigRef = window.EEMTS_CONFIG || {};
-	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.13.0');
+	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.14.0');
 	let deferredPwaPrompt: Store.BeforeInstallPromptEventLike | null = null;
 	if (!window.__eemtsBeforeInstallBound) {
 		window.__eemtsBeforeInstallBound = true;
@@ -188,26 +190,30 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		timerId = setInterval(tick, 1000);
 	}
 
-	function applyPortalTheme(theme: string) {
+	function applyPortalTheme(theme: string, options: { persist?: boolean; mode?: 'system' | 'light' | 'dark' } = {}) {
 		const isDark = theme === 'dark';
+		const resolvedTheme = isDark ? 'dark' : 'light';
+		const mode = options.mode ?? (options.persist ? resolvedTheme : 'system');
 		const root = document.documentElement;
 		root.classList.add('eemts-theme-switching');
 		if (isDark) root.setAttribute('data-eemts-theme', 'dark');
 		else root.removeAttribute('data-eemts-theme');
 		document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#0b1120' : '#003595');
-		try { localStorage.setItem('eemts_theme', isDark ? 'dark' : 'light'); } catch { /* ignore */ }
+		if (options.mode === 'system') {
+			try { localStorage.removeItem('eemts_theme'); } catch { /* ignore */ }
+		} else if (options.persist === true) {
+			try { localStorage.setItem('eemts_theme', resolvedTheme); } catch { /* ignore */ }
+		}
 		void root.offsetHeight;
 		const finish = () => root.classList.remove('eemts-theme-switching');
 		if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(finish);
 		else finish();
-		try { window.dispatchEvent(new CustomEvent('eemts:theme-changed', { detail: { theme: isDark ? 'dark' : 'light' } })); } catch { /* ignore */ }
+		try { window.dispatchEvent(new CustomEvent('eemts:theme-changed', { detail: { theme: resolvedTheme, mode } })); } catch { /* ignore */ }
 	}
 
 	function syncTopbarHeightVar() {
 		const navEl = document.getElementById('eemts-top-navbar');
-		if (navEl && navEl.offsetHeight > 0) {
-			document.documentElement.style.setProperty('--eemts-topbar-h', `${navEl.offsetHeight}px`);
-		}
+		if (navEl && navEl.offsetHeight > 0) document.documentElement.style.setProperty('--eemts-topbar-h', `${navEl.offsetHeight}px`);
 	}
 
 	function initThemeToggle() {
@@ -219,32 +225,28 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		const mqDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 		let explicitTheme: string | null = null;
 		try { explicitTheme = localStorage.getItem('eemts_theme'); } catch { /* ignore */ }
-		const initialTheme = explicitTheme || (mqDark && mqDark.matches ? 'dark' : 'light');
-		applyPortalTheme(initialTheme);
-		if (!explicitTheme) {
-			try { localStorage.removeItem('eemts_theme'); } catch { /* ignore */ }
+		if (explicitTheme === 'light' || explicitTheme === 'dark') {
+			applyPortalTheme(explicitTheme, { persist: false, mode: explicitTheme });
+		} else {
+			applyPortalTheme(mqDark && mqDark.matches ? 'dark' : 'light', { persist: false, mode: 'system' });
 		}
-
-		if (mqDark && !window.__eemtsOsThemeBound) {
+		if (mqDark && (!window.__eemtsOsThemeBound || force)) {
+			if (activeOsThemeMq && activeOsThemeListener) activeOsThemeMq.removeEventListener?.('change', activeOsThemeListener);
 			window.__eemtsOsThemeBound = true;
-			mqDark.addEventListener('change', (ev) => {
+			activeOsThemeMq = mqDark;
+			activeOsThemeListener = (ev: MediaQueryListEvent) => {
 				let userChoice: string | null = null;
 				try { userChoice = localStorage.getItem('eemts_theme'); } catch { /* ignore */ }
-				if (!userChoice) {
-					applyPortalTheme(ev.matches ? 'dark' : 'light');
-					try { localStorage.removeItem('eemts_theme'); } catch { /* ignore */ }
-				}
-			});
+				if (userChoice !== 'light' && userChoice !== 'dark') applyPortalTheme(ev.matches ? 'dark' : 'light', { persist: false, mode: 'system' });
+			};
+			mqDark.addEventListener('change', activeOsThemeListener);
 		}
-
 		const btn = document.getElementById('eemts-theme-toggle-btn');
 		if (btn && !btn.dataset.themeBound) {
 			btn.dataset.themeBound = '1';
 			btn.addEventListener('click', () => {
-				const curDark = document.documentElement.getAttribute('data-eemts-theme') === 'dark';
-				const next = curDark ? 'light' : 'dark';
-				applyPortalTheme(next);
-				try { localStorage.setItem('eemts_theme', next); } catch { /* ignore */ }
+				const next = document.documentElement.getAttribute('data-eemts-theme') === 'dark' ? 'light' : 'dark';
+				applyPortalTheme(next, { persist: true, mode: next });
 			});
 		}
 	}

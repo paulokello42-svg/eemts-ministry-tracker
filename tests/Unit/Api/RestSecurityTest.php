@@ -5,7 +5,9 @@ namespace EEMTS\Tests\Unit\Api;
 
 use Brain\Monkey\Functions;
 use EEMTS\Api\Controllers\AdminApiController;
+use EEMTS\Api\Controllers\StoryExportController;
 use EEMTS\Api\RestRoutes;
+use EEMTS\Api\StoryExportKeyManager;
 use EEMTS\Auth\RbacGuard;
 use EEMTS\Auth\SessionManager;
 use EEMTS\Jobs\BackgroundJobRunner;
@@ -767,5 +769,241 @@ final class RestSecurityTest extends TestCase {
 			}
 			@rmdir( $tempBase );
 		}
+	}
+
+	// ---- v6.14.0 R2 & R4: RestRoutes integration -------------------------------------------------
+
+	public function test_r4_stories_export_route_is_registered_and_passes_pre_dispatch_gates(): void {
+		$this->stubOptions();
+		$this->stubTransients();
+		Functions\stubs(
+			[
+				'current_time' => '2026-12-17 12:00:00',
+				'wp_kses_post' => static fn ( $s ): string => (string) $s,
+				'apply_filters'=> static fn ( string $hook, $value ) => $value,
+			]
+		);
+
+		$registered = [];
+		Functions\when( 'register_rest_route' )->alias(
+			static function ( string $namespace, string $route, array $args ) use ( &$registered ): void {
+				$registered[ $namespace . $route ] = $args;
+			}
+		);
+
+		RestRoutes::register_routes();
+
+		$this->assertArrayHasKey( 'eemts/v1/stories/export', $registered );
+		$routeArgs = $registered['eemts/v1/stories/export'];
+		$this->assertSame( 'GET', $routeArgs['methods'] ?? null );
+		$this->assertSame( '__return_true', $routeArgs['permission_callback'] ?? null );
+		$this->assertIsCallable( $routeArgs['callback'] ?? null );
+
+		// External API-key request without a WP/EEMTS session cookie passes every rest_pre_dispatch hook.
+		$created = StoryExportKeyManager::create_key( 'External Sync', 'admin@example.org' );
+
+		$bearerReq = self::request( 'GET', '/eemts/v1/stories/export' );
+		$bearerReq->set_header( 'Authorization', 'Bearer ' . $created['key'] );
+		$this->assertNull( RestRoutes::unpack_multipart_payload( null, null, $bearerReq ) );
+		$this->assertNull( RestRoutes::enforce_csrf( null, null, $bearerReq ) );
+		$this->assertNull( RestRoutes::enforce_mfa_enrolment( null, null, $bearerReq ) );
+		$this->assertNull( RestRoutes::enforce_user_rate_limits( null, null, $bearerReq ) );
+
+		$xKeyReq = self::request( 'GET', '/eemts/v1/stories/export' );
+		$xKeyReq->set_header( 'X-EEMTS-API-Key', $created['key'] );
+		$this->assertNull( RestRoutes::enforce_csrf( null, null, $xKeyReq ) );
+		$this->assertNull( RestRoutes::enforce_mfa_enrolment( null, null, $xKeyReq ) );
+		$this->assertNull( RestRoutes::enforce_user_rate_limits( null, null, $xKeyReq ) );
+
+		// Even if a browser has a stale mfa_pending cookie alongside an API key, /stories/export is not blocked.
+		$this->wpdb->on(
+			'get_row',
+			'/FROM wp_eemts_sessions WHERE token_hash = \'' . hash( 'sha256', self::TOKEN ) . '\'/',
+			[ 'email' => self::EMAIL, 'issued_at' => time() - 100, 'last_active' => time() - 5, 'expires_at' => time() + 600, 'mfa_pending' => 1 ]
+		);
+		$_COOKIE['eemts_auth_token'] = self::TOKEN;
+		$this->assertNull( RestRoutes::enforce_mfa_enrolment( null, null, $bearerReq ) );
+		unset( $_COOKIE['eemts_auth_token'] );
+		self::resetPluginStaticState();
+
+		// Route callback dispatches cleanly to StoryExportController::handle_export.
+		Functions\when( 'wp_generate_uuid4' )->justReturn( '11111111-2222-4333-8444-555555555555' );
+		$unauthRes = ( $routeArgs['callback'] )( self::request( 'GET', '/eemts/v1/stories/export' ) );
+		$this->assertInstanceOf( \WP_REST_Response::class, $unauthRes );
+		$this->assertSame( 401, $unauthRes->get_status() );
+
+		$okRes = ( $routeArgs['callback'] )( $bearerReq );
+		$this->assertInstanceOf( \WP_REST_Response::class, $okRes );
+		$this->assertSame( 200, $okRes->get_status() );
+		$this->assertTrue( ! empty( $okRes->get_data()['success'] ) );
+	}
+
+	public function test_r2_story_word_minimum_defaults_to_60_on_save_endpoints(): void {
+		$this->stubOptions();
+		$this->stubTransients();
+		Functions\stubs(
+			[
+				'current_time'            => '2026-12-17 12:00:00',
+				'wp_kses_post'            => static fn ( $s ): string => (string) $s,
+				'sanitize_textarea_field' => static fn ( $s ): string => trim( strip_tags( (string) $s ) ),
+				'wp_check_filetype'       => static fn ( string $f ): array => [ 'ext' => (string) pathinfo( $f, PATHINFO_EXTENSION ), 'type' => 'image/png' ],
+			]
+		);
+		$this->signIn( 'header', self::EMAIL );
+		self::primeContext(
+			self::EMAIL,
+			[
+				'email'           => self::EMAIL,
+				'name'            => 'Kenya Editor',
+				'role'            => 'National Director',
+				'isAdmin'         => false,
+				'canEnterRecords' => true,
+				'editableNations' => [ 'Kenya' ],
+				'ndNations'       => [ 'Kenya' ],
+				'continentMap'    => [ 'Africa' => [ 'East Africa' => [ 'Kenya' ] ] ],
+			]
+		);
+
+		$this->wpdb->on( 'get_row', '/FROM wp_eemts_nations WHERE name =/i', (object) [ 'id' => 1, 'name' => 'Kenya' ] );
+		$this->wpdb->on(
+			'get_row',
+			'/FROM wp_eemts_programs/i',
+			(object) [
+				'id'                      => 1,
+				'code_prefix'             => 'CEE',
+				'name'                    => 'Classic EE',
+				'category'                => 'adult',
+				'data_collection_config'  => '{}',
+				'story_collection_config' => '{}', // Deliberately omit min_words to test ?? 60 fallback.
+			]
+		);
+		$this->wpdb->on(
+			'get_row',
+			'/FROM wp_eemts_workshops p/i',
+			(object) [
+				'id'                      => 10,
+				'program_id'              => 1,
+				'nation_id'               => 1,
+				'zone_id'                 => 0,
+				'church_id'               => 0,
+				'host_name'               => 'Grace Church',
+				'location'                => 'Nairobi',
+				'created_by_email'        => self::EMAIL,
+				'nation_name'             => 'Kenya',
+				'program_name'            => 'Classic EE',
+				'story_collection_config' => '{}',
+			]
+		);
+
+		$png1x1   = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+		$words59  = implode( ' ', array_fill( 0, 59, 'story' ) );
+		$words60  = implode( ' ', array_fill( 0, 60, 'story' ) );
+
+		// 1. handle_save_workshop rejects 59 words with 400 and accepts 60 words past the story gate.
+		$wsReq = self::request( 'POST', '/eemts/v1/workshops' );
+		$wsReq->set_param( 'mode', 'edit' );
+		$wsReq->set_param( 'code', 'KEN-WS-NOTFOUND' );
+		$wsReq->set_param( 'nation', 'Kenya' );
+		$wsReq->set_param( 'programId', 1 );
+		$wsReq->set_param( 'status', 'Completed' );
+		$wsReq->set_param( 'host', 'Grace Church' );
+		$wsReq->set_param( 'location', 'Nairobi' );
+		$wsReq->set_param(
+			'stories',
+			[
+				[
+					'caption'        => $words59,
+					'consent_status' => 'yes',
+					'files'          => [ [ 'name' => 'photo.png', 'base64' => $png1x1 ] ],
+				],
+			]
+		);
+		$ws59 = RestRoutes::handle_save_workshop( $wsReq );
+		$this->assertSame( 400, $ws59->get_status() );
+		$this->assertStringContainsString( 'at least 60 words', (string) ( $ws59->get_data()['error'] ?? '' ) );
+
+		$wsReq->set_param(
+			'stories',
+			[
+				[
+					'caption'        => $words60,
+					'consent_status' => 'yes',
+					'files'          => [ [ 'name' => 'photo.png', 'base64' => $png1x1 ] ],
+				],
+			]
+		);
+		$ws60 = RestRoutes::handle_save_workshop( $wsReq );
+		$this->assertSame( 404, $ws60->get_status() );
+		$this->assertSame( 'Workshop not found.', (string) ( $ws60->get_data()['error'] ?? '' ) );
+
+		// 2. handle_save_implementation rejects 59 words with 400 and accepts 60 words past the story gate.
+		$imReq = self::request( 'POST', '/eemts/v1/implementations' );
+		$imReq->set_param( 'mode', 'edit' );
+		$imReq->set_param( 'code', 'KEN-IM-NOTFOUND' );
+		$imReq->set_param( 'nation', 'Kenya' );
+		$imReq->set_param( 'programId', 1 );
+		$imReq->set_param( 'status', 'Graduated' );
+		$imReq->set_param( 'continuing', 'No' );
+		$imReq->set_param( 'church', 'Grace Church' );
+		$imReq->set_param( 'location', 'Nairobi' );
+		$imReq->set_param(
+			'stories',
+			[
+				[
+					'caption'        => $words59,
+					'consent_status' => 'yes',
+					'files'          => [ [ 'name' => 'photo.png', 'base64' => $png1x1 ] ],
+				],
+			]
+		);
+		$im59 = RestRoutes::handle_save_implementation( $imReq );
+		$this->assertSame( 400, $im59->get_status() );
+		$this->assertStringContainsString( 'at least 60 words', (string) ( $im59->get_data()['error'] ?? '' ) );
+
+		$imReq->set_param(
+			'stories',
+			[
+				[
+					'caption'        => $words60,
+					'consent_status' => 'yes',
+					'files'          => [ [ 'name' => 'photo.png', 'base64' => $png1x1 ] ],
+				],
+			]
+		);
+		$im60 = RestRoutes::handle_save_implementation( $imReq );
+		$this->assertSame( 404, $im60->get_status() );
+		$this->assertSame( 'Implementation not found.', (string) ( $im60->get_data()['error'] ?? '' ) );
+
+		// 3. handle_save_stories rejects 59 words and accepts 60 words past the word-count check.
+		$stReq = self::request( 'POST', '/eemts/v1/stories/workshop/KEN-WS-001' );
+		$stReq->set_param( 'type', 'workshop' );
+		$stReq->set_param( 'code', 'KEN-WS-001' );
+		$stReq->set_param(
+			'stories',
+			[
+				[
+					'caption'        => $words59,
+					'consent_status' => 'yes',
+					'files'          => [],
+				],
+			]
+		);
+		$st59 = RestRoutes::handle_save_stories( $stReq );
+		$this->assertSame( 400, $st59->get_status() );
+		$this->assertSame( 'Written story must contain at least 60 words.', (string) ( $st59->get_data()['error'] ?? '' ) );
+
+		$stReq->set_param(
+			'stories',
+			[
+				[
+					'caption'        => $words60,
+					'consent_status' => 'yes',
+					'files'          => [],
+				],
+			]
+		);
+		$st60 = RestRoutes::handle_save_stories( $stReq );
+		$this->assertSame( 400, $st60->get_status() );
+		$this->assertSame( 'Please upload at least one photo for this story.', (string) ( $st60->get_data()['error'] ?? '' ) );
 	}
 }

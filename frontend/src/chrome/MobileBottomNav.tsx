@@ -7,7 +7,7 @@
 import { Component, StrictMode, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Icon } from '../components/Icon';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
 import { showPortalTabByPaneId } from '../overlays/chromeController';
 import { useLegacyState } from '../useLegacyState';
@@ -16,6 +16,7 @@ import { canAccessNationHub, countPendingRestocks, useActivePortalTab, type Port
 const MORE_TABS = new Set<PortalTabId>(['calendar', 'restocks', 'stories', 'admin']);
 
 export function MobileBottomNav() {
+	useLocaleVersion();
 	const state = useLegacyState((s) => s);
 	const activeTab = useActivePortalTab();
 
@@ -64,7 +65,7 @@ export function MobileBottomNav() {
 					type="button"
 					className="eemts-mbn-item eemts-mbn-quick"
 					aria-haspopup="dialog"
-					aria-label="New record or request"
+					aria-label={tr('New record or request')}
 					onClick={() => window.EEMTS_ReactOverlays?.openMobileQuick?.()}
 				>
 					<span className="eemts-mbn-quick-disc" aria-hidden="true">
@@ -81,7 +82,7 @@ export function MobileBottomNav() {
 				onClick={() => goTab('implementations')}
 			>
 				<Icon name="building" className="eemts-mbn-icon" />
-				<span>Impl.</span>
+				<span>{tr('Impl.')}</span>
 			</button>
 
 			<button
@@ -90,7 +91,7 @@ export function MobileBottomNav() {
 				className={`eemts-mbn-item eemts-mbn-more${moreActive ? ' active' : ''}`}
 				aria-haspopup="dialog"
 				aria-current={moreActive ? 'page' : undefined}
-				aria-label={pendingRestocks > 0 ? `More: ${pendingRestocks} pending restock request(s)` : 'More'}
+				aria-label={pendingRestocks > 0 ? `${tr('More')}: ${pendingRestocks} ${tr('pending restock request(s)')}` : tr('More')}
 				onClick={() => window.EEMTS_ReactOverlays?.openMobileMore?.()}
 			>
 				<Icon name="moreHorizontal" className="eemts-mbn-icon" />

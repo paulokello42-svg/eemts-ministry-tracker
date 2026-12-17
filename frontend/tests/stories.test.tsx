@@ -14,6 +14,7 @@ import {
 	mastheadLine,
 	permissionLabel,
 	pickCover,
+	pickCovers,
 	standfirst,
 	storyFacets,
 	wallTitle,
@@ -122,6 +123,22 @@ describe('stories model (same rules as renderStoriesWall)', () => {
 		expect(activeFilterCount(DEFAULT_FILTERS)).toBe(0);
 		expect(activeFilterCount(f({ nation: 'Kenya', media: 'photo', search: 'x', kind: 'featured' }))).toBe(2);
 	});
+
+	it('R5: pickCovers selects up to 2 eligible covers, excludes consentStatus=no when eligible stories exist, and falls back cleanly', () => {
+		// Picks 2 distinct eligible covers from STORIES (skips id:3 because consentStatus === 'no').
+		expect(pickCovers(STORIES, [{ id: 1, photo: true }, { id: 2, photo: true }]).map((c) => c.story.id)).toEqual([1, 2]);
+		// Safeguarding: when only 1 eligible story exists alongside a consentStatus='no' story, return 1 cover (never promote 'no' to slot #2).
+		const oneEligibleOnePrivate = [
+			ST({ id: 1, coverUrl: '/m/1.jpg', consentStatus: 'yes' }),
+			ST({ id: 3, coverUrl: '/m/3.jpg', consentStatus: 'no', isFeatured: true }),
+		];
+		expect(pickCovers(oneEligibleOnePrivate, [{ id: 1, photo: true }, { id: 3, photo: true }]).map((c) => c.story.id)).toEqual([1]);
+		// Only falls back to 'no' when zero non-'no' stories exist in scope.
+		const onlyPrivate = [ST({ id: 3, consentStatus: 'no' }), ST({ id: 4, consentStatus: 'no' })];
+		expect(pickCovers(onlyPrivate).map((c) => c.story.id)).toEqual([3, 4]);
+		// Empty list returns [].
+		expect(pickCovers([])).toEqual([]);
+	});
 });
 
 
@@ -156,6 +173,7 @@ describe('StoriesScreen (6.11 magazine index)', () => {
 		delete window.EEMTS_Legacy;
 		delete window.EEMTS_UI;
 		delete window.EEMTS_ReactOverlays;
+		delete window.EEMTS_I18N;
 	});
 
 	it('shows a skeleton until the hub has a scope', () => {
@@ -170,20 +188,50 @@ describe('StoriesScreen (6.11 magazine index)', () => {
 		expect(cards()).toHaveLength(3);
 	});
 
-	it('leads with a cover story, then Featured, then the latest stories; each story once', () => {
-		mount(SCOPE({ storyCover: { id: 1, photo: true } }));
-		const cover = screen.getByRole('article', { name: 'Cover story' });
-		expect(within(cover).getByRole('heading').textContent).toBe('Revival in Nakuru');
-		expect(within(cover).getByRole('img', { name: 'Revival in Nakuru' })).toBeTruthy();
-		expect(within(screen.getByRole('region', { name: 'Featured stories' })).getAllByRole('article').map((a) => within(a).getByRole('heading').textContent)).toEqual(['Children learn']);
+	it('leads with two cover stories side-by-side in .eemts-mag-covers.is-dual, then Featured, then the latest stories; each story once', () => {
+		const extended = [
+			...STORIES,
+			ST({ id: 4, storyTitle: 'Schools reached', isFeatured: true, coverUrl: '/m/4.jpg', createdAt: '2026-01-15' }),
+			ST({ id: 5, storyTitle: 'Youth mobilized', isFeatured: true, coverUrl: '/m/5.jpg', createdAt: '2026-01-10' }),
+		];
+		const { container } = mount(SCOPE({ stories: extended, storyCovers: [{ id: 1, photo: true }, { id: 2, photo: true }] }));
+		const dualWrap = container.querySelector('.eemts-mag-covers.is-dual');
+		expect(dualWrap).not.toBeNull();
+		const covers = screen.getAllByRole('article', { name: 'Cover story' });
+		expect(covers).toHaveLength(2);
+		expect(within(covers[0]!).getByRole('heading').textContent).toBe('Revival in Nakuru');
+		expect(within(covers[0]!).getByRole('img', { name: 'Revival in Nakuru' })).toBeTruthy();
+		expect(within(covers[1]!).getByRole('heading').textContent).toBe('Children learn');
+		expect(within(screen.getByRole('region', { name: 'Featured stories' })).getAllByRole('article').map((a) => within(a).getByRole('heading').textContent)).toEqual(['Schools reached', 'Youth mobilized']);
 		expect(within(screen.getByRole('region', { name: 'Latest stories' })).getAllByRole('article').map((a) => within(a).getByRole('heading').textContent)).toEqual(['Pastors trained']);
-		expect(titles()).toEqual(['Revival in Nakuru', 'Children learn', 'Pastors trained']);
+		expect(titles()).toEqual(['Revival in Nakuru', 'Children learn', 'Schools reached', 'Youth mobilized', 'Pastors trained']);
+	});
+
+	it('falls back cleanly to 1 cover when only 1 story exists and never promotes consentStatus=no into cover #2', () => {
+		// 1-story scope: 1 cover, no .is-dual class, no empty-state underneath.
+		const { container } = mount(SCOPE({ stories: [STORIES[0]!], storyCovers: [{ id: 1, photo: true }] }));
+		expect(container.querySelector('.eemts-mag-covers')).not.toBeNull();
+		expect(container.querySelector('.eemts-mag-covers.is-dual')).toBeNull();
+		expect(screen.getAllByRole('article', { name: 'Cover story' })).toHaveLength(1);
+		expect(screen.queryByText(/No stories from/)).toBeNull();
+
+		// 1 eligible + 1 consentStatus='no' story: only 1 cover rendered; 'no' stays in Latest grid with Internal only.
+		cleanup();
+		const oneEligiblePlusPrivate = [STORIES[0]!, STORIES[2]!];
+		const res = mount(SCOPE({ stories: oneEligiblePlusPrivate, storyCovers: [{ id: 1, photo: true }] }));
+		expect(res.container.querySelector('.eemts-mag-covers.is-dual')).toBeNull();
+		const covers = screen.getAllByRole('article', { name: 'Cover story' });
+		expect(covers).toHaveLength(1);
+		expect(within(covers[0]!).getByRole('heading').textContent).toBe('Revival in Nakuru');
+		const latest = within(screen.getByRole('region', { name: 'Latest stories' })).getAllByRole('article');
+		expect(latest.map((a) => within(a).getByRole('heading').textContent)).toEqual(['Pastors trained']);
+		expect(within(latest[0]!).getByText('Internal only')).toBeTruthy();
 	});
 
 	it('renders CoverStory media whenever coverUrl/media exists and falls back cleanly without orphaned quotes when no photo exists', () => {
 		// Even when server hint says photo: false, coverUrl/media on the story renders <StoryMedia>.
 		mount(SCOPE({ storyCover: { id: 1, photo: false } }));
-		const cover = screen.getByRole('article', { name: 'Cover story' });
+		const cover = screen.getAllByRole('article', { name: 'Cover story' })[0]!;
 		expect(within(cover).getByRole('img', { name: 'Revival in Nakuru' })).toBeTruthy();
 		expect(within(cover).getByText('“He changed my life”')).toBeTruthy();
 
@@ -207,7 +255,8 @@ describe('StoriesScreen (6.11 magazine index)', () => {
 	});
 
 	it('shows one standfirst per card (quote or excerpt), labels only unusual permissions, and keeps story text untranslated', () => {
-		mount(SCOPE({ storyCover: { id: 2, photo: false } }));
+		const extra = ST({ id: 4, storyTitle: 'Schools reached', isFeatured: true, coverUrl: '/m/4.jpg', createdAt: '2026-01-15' });
+		mount(SCOPE({ stories: [...STORIES, extra], storyCovers: [{ id: 2, photo: false }, { id: 4, photo: true }] }));
 		const nakuru = cards().find((c) => within(c).queryByText('Revival in Nakuru'))!;
 		expect(nakuru.querySelectorAll('.eemts-mag-standfirst')).toHaveLength(1);
 		expect(within(nakuru).getByText('“He changed my life”').getAttribute('translate')).toBe('no');
@@ -250,10 +299,10 @@ describe('StoriesScreen (6.11 magazine index)', () => {
 		expect(cards()[0]!.querySelector('img.eemts-real-flag-xs')).toBeNull();
 	});
 
-	it('pages 24 stories at a time below the cover', () => {
+	it('pages 24 stories at a time below the covers', () => {
 		mount(SCOPE({ stories: Array.from({ length: 30 }, (_, i) => ST({ id: i + 1, storyTitle: `S${i + 1}` })) }));
-		expect(cards()).toHaveLength(25);
-		fireEvent.click(screen.getByRole('button', { name: 'Show More Stories (24 of 29)' }));
+		expect(cards()).toHaveLength(26);
+		fireEvent.click(screen.getByRole('button', { name: 'Show More Stories (24 of 28)' }));
 		expect(cards()).toHaveLength(30);
 	});
 
@@ -364,5 +413,78 @@ describe('StoriesScreen (6.11 magazine index)', () => {
 		fireEvent.click(screen.getByRole('button', { name: /Select to load photo/ }));
 		expect(screen.getByRole('img', { name: 'Revival in Nakuru' })).toBeTruthy();
 		expect(screen.getByRole('button', { name: /Select to load video/ })).toBeTruthy();
+	});
+
+	it('R6: translates visible chrome via tr() on eemts:translations-updated while keeping story content untranslated', () => {
+		const dict: Record<string, string> = {
+			Filters: 'Filtres',
+			Reset: 'Réinitialiser',
+			Featured: 'En vedette',
+			'Latest stories': 'Dernières histoires',
+			By: 'Par',
+		};
+		window.EEMTS_I18N = {
+			d: (s: unknown) => dict[String(s)] ?? String(s),
+			getLocale: () => 'fr-FR',
+		} as unknown as NonNullable<Window['EEMTS_I18N']>;
+
+		const extended = [
+			...STORIES,
+			ST({ id: 4, storyTitle: 'Schools reached', isFeatured: true, coverUrl: '/m/4.jpg', createdAt: '2026-01-15' }),
+		];
+		mount(SCOPE({ stories: extended, storyCovers: [{ id: 1, photo: true }, { id: 2, photo: true }] }));
+
+		expect(screen.getByRole('button', { name: 'Filtres' })).toBeTruthy();
+		expect(screen.getByRole('heading', { name: 'En vedette' })).toBeTruthy();
+		expect(screen.getByRole('heading', { name: 'Dernières histoires' })).toBeTruthy();
+		expect(screen.getByText(/Par/)).toBeTruthy();
+		// Story content stays untranslated
+		expect(screen.getByRole('button', { name: 'Revival in Nakuru' }).closest('h3')?.getAttribute('translate')).toBe('no');
+
+		// Dynamic update via eemts:translations-updated re-renders immediately
+		dict.Filters = 'Filter-DE';
+		act(() => {
+			window.dispatchEvent(new CustomEvent('eemts:translations-updated'));
+		});
+		expect(screen.getByRole('button', { name: 'Filter-DE' })).toBeTruthy();
+	});
+
+	it('renders Load more in scaleMode even when all page-1 stories are promoted to the 2 cover slots', async () => {
+		hub = makeGovernanceHub(null);
+		legacy = makeLegacy({ scaleMode: true, hasLoadedData: true, context: { isAdmin: true }, activeNation: 'ALL_REGION', activeYear: 'ALL' });
+		ui = makeUi();
+		vi.mocked(legacy.bridge.apiFetch).mockImplementation(async (path: string) => {
+			if (path.includes('cursor=c1')) {
+				return {
+					items: [ST({ id: 103, storyTitle: 'Page Two Story', createdAt: '2026-01-01' })],
+					nextCursor: null,
+					hasMore: false,
+					limit: 24,
+				};
+			}
+			return {
+				items: [
+					ST({ id: 101, storyTitle: 'Cover One', coverUrl: '/m/101.jpg', createdAt: '2026-03-01' }),
+					ST({ id: 102, storyTitle: 'Cover Two', coverUrl: '/m/102.jpg', createdAt: '2026-02-01' }),
+				],
+				nextCursor: 'c1',
+				hasMore: true,
+				limit: 24,
+			};
+		});
+		window.EEMTS_GovernanceHub = hub as unknown as GovernanceHub;
+		window.EEMTS_Legacy = legacy.bridge;
+		window.EEMTS_UI = ui;
+
+		render(<StoriesScreen />);
+		await waitFor(() => expect(screen.getByText('Cover One')).toBeTruthy());
+		expect(screen.getByText('Cover Two')).toBeTruthy();
+		expect(screen.getAllByRole('article', { name: 'Cover story' })).toHaveLength(2);
+
+		const loadMoreBtn = screen.getByRole('button', { name: 'Load more' });
+		expect(loadMoreBtn).toBeTruthy();
+		fireEvent.click(loadMoreBtn);
+		await waitFor(() => expect(screen.getByText('Page Two Story')).toBeTruthy());
+		expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 	});
 });

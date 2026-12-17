@@ -123,6 +123,67 @@ final class StoryCommentsTest extends TestCase {
 		$this->assertTrue( RestRoutes::pick_cover_story( [ self::item( 1, [ 'photoWidth' => 1200, 'photoHeight' => 800 ] ) ], $now )['photo'] );
 	}
 
+	public function test_pick_cover_stories_selects_two_distinct_covers_in_rank_order(): void {
+		$now   = strtotime( '2026-12-15 00:00:00 UTC' );
+		$items = [
+			self::item( 10, [ 'createdAt' => '2026-12-01 09:00:00', 'photoWidth' => 800, 'photoHeight' => 600 ] ),
+			self::item( 11, [ 'createdAt' => '2026-12-05 09:00:00', 'isFeatured' => true ] ),
+			self::item( 12, [ 'createdAt' => '2026-12-10 09:00:00' ] ),
+			// Duplicate entry for id 11 must never yield duplicate cover IDs.
+			self::item( 11, [ 'createdAt' => '2026-12-05 09:00:00', 'isFeatured' => true ] ),
+		];
+
+		$covers = RestRoutes::pick_cover_stories( $items, $now, 2 );
+		$this->assertSame(
+			[
+				[ 'id' => 11, 'photo' => true ],
+				[ 'id' => 12, 'photo' => true ],
+			],
+			$covers
+		);
+		// Backward-compatible single-cover helper matches the #1 pick.
+		$this->assertSame( $covers[0], RestRoutes::pick_cover_story( $items, $now ) );
+	}
+
+	public function test_pick_cover_stories_falls_back_to_one_when_only_one_eligible_exists(): void {
+		$now   = strtotime( '2026-12-15 00:00:00 UTC' );
+		$items = [
+			self::item( 1, [ 'isFeatured' => true, 'consent' => 'no', 'createdAt' => '2026-12-12 09:00:00' ] ),
+			self::item( 2, [ 'isFeatured' => true, 'openComments' => 1, 'createdAt' => '2026-12-11 09:00:00' ] ),
+			self::item( 3, [ 'createdAt' => '2026-12-01 09:00:00' ] ),
+		];
+
+		// Slot #2 must NOT promote Internal Only (id 1) or open-comment (id 2) stories.
+		$this->assertSame(
+			[ [ 'id' => 3, 'photo' => true ] ],
+			RestRoutes::pick_cover_stories( $items, $now, 2 )
+		);
+		$this->assertSame(
+			[ 'id' => 3, 'photo' => true ],
+			RestRoutes::pick_cover_story( $items, $now )
+		);
+	}
+
+	public function test_pick_cover_stories_handles_empty_and_all_ineligible_fallbacks(): void {
+		$now = strtotime( '2026-12-15 00:00:00 UTC' );
+		$this->assertSame( [], RestRoutes::pick_cover_stories( [], $now, 2 ) );
+		$this->assertSame( [ 'id' => 0, 'photo' => false ], RestRoutes::pick_cover_story( [], $now ) );
+
+		$ineligible = [
+			self::item( 1, [ 'consent' => 'no', 'createdAt' => '2026-12-01 09:00:00' ] ),
+			self::item( 2, [ 'openComments' => 3, 'createdAt' => '2026-12-10 09:00:00' ] ),
+			self::item( 3, [ 'consent' => 'no', 'createdAt' => '2026-12-05 09:00:00' ] ),
+		];
+		$this->assertSame(
+			[
+				[ 'id' => 2, 'photo' => false ],
+				[ 'id' => 3, 'photo' => false ],
+			],
+			RestRoutes::pick_cover_stories( $ineligible, $now, 2 )
+		);
+		$this->assertSame( [ 'id' => 2, 'photo' => false ], RestRoutes::pick_cover_story( $ineligible, $now ) );
+	}
+
 	public function test_comment_writes_have_their_own_rate_limit(): void {
 		$this->assertSame( 'story_comment', RestRoutes::rate_limit_rule_for( 'POST', '/eemts/v1/stories/12/comments' ) );
 		$this->assertSame( 'story_comment', RestRoutes::rate_limit_rule_for( 'POST', '/eemts/v1/stories/comments/70/resolve' ) );

@@ -244,9 +244,14 @@ describe('Implementation form (React, served through EEMTS_ReactForms)', () => {
 
 		fireEvent.click(within(dialog()!).getByRole('radio', { name: /Yes — Auto-schedule/ }));
 		type(/Next Start/, '2026-05-01');
-		type(/Authentic Written Story/, Array.from({ length: 30 }, () => 'word').join(' '));
+		type(/Authentic Written Story/, Array.from({ length: 59 }, () => 'word').join(' '));
 		fireEvent.change(field(/Step 2: Photos/), { target: { files: [new File(['p'], 'p.jpg', { type: 'image/jpeg' })] } });
 		fireEvent.click(within(dialog()!).getByRole('radio', { name: /^Yes — Permission/ }));
+		await save();
+		expect(legacy.bridge.apiFetch).not.toHaveBeenCalled();
+		expect(dialog()!.textContent).toContain('at least 60 words');
+
+		type(/Authentic Written Story/, Array.from({ length: 60 }, () => 'word').join(' '));
 		vi.mocked(legacy.bridge.apiFetch).mockResolvedValueOnce({ code: 'KEN-IM-004', nextSemesterCode: 'KEN-IM-051' });
 		await save();
 		expect(ui.confirmDialog).toHaveBeenCalledWith('Confirm Graduation Count', 'Please confirm that 35 children graduated from this class before marking it Graduated.', 'Confirm & Save', false);

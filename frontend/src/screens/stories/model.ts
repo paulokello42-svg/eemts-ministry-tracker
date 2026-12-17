@@ -143,6 +143,88 @@ export function hasStoryMedia(st: GovernanceStory): boolean {
 }
 
 /**
+ * Up to `limit` distinct cover stories: excludes `consentStatus === 'no'` whenever at least one
+ * non-'no' story exists in scope (only falling back to 'no' if zero non-'no' stories exist).
+ * Prioritizes server-picked covers and media-bearing stories, then fills remaining slots with
+ * highest-priority eligible stories. Falls back cleanly to 1 cover if only 1 eligible story exists.
+ */
+export function pickCovers(
+	stories: GovernanceStory[],
+	covers?: Array<{ id: number; photo: boolean }>,
+	fallbackCover?: { id: number; photo: boolean },
+	limit = 2,
+): Array<{ story: GovernanceStory; photo: boolean }> {
+	if (!stories.length || limit <= 0) return [];
+	const byPriority = (a: GovernanceStory, b: GovernanceStory): number => {
+		const featDiff = Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured));
+		if (featDiff !== 0) return featDiff;
+		return str(b.createdAt || b.storyDate).localeCompare(str(a.createdAt || a.storyDate));
+	};
+	const nonPrivate = stories.filter((s) => s.consentStatus !== 'no');
+	const pool = nonPrivate.length > 0 ? nonPrivate : stories;
+	const targetCount = Math.min(limit, pool.length);
+	const seeds = covers && covers.length > 0 ? covers : fallbackCover ? [fallbackCover] : [];
+
+	const chosenIds = new Set<string>();
+	const result: Array<{ story: GovernanceStory; photo: boolean }> = [];
+	const withMedia = pool.filter(hasStoryMedia);
+
+	if (withMedia.length > 0) {
+		for (const c of seeds) {
+			if (result.length >= targetCount) break;
+			if (!c || Number(c.id) <= 0) continue;
+			const st = pool.find((s) => Number(s.id) === Number(c.id));
+			if (st && hasStoryMedia(st) && !chosenIds.has(String(st.id))) {
+				chosenIds.add(String(st.id));
+				result.push({ story: st, photo: true });
+			}
+		}
+		for (const st of [...withMedia].sort(byPriority)) {
+			if (result.length >= targetCount) break;
+			if (!chosenIds.has(String(st.id))) {
+				chosenIds.add(String(st.id));
+				result.push({ story: st, photo: true });
+			}
+		}
+		for (const c of seeds) {
+			if (result.length >= targetCount) break;
+			if (!c || Number(c.id) <= 0) continue;
+			const st = pool.find((s) => Number(s.id) === Number(c.id));
+			if (st && !chosenIds.has(String(st.id))) {
+				chosenIds.add(String(st.id));
+				result.push({ story: st, photo: false });
+			}
+		}
+		for (const st of [...pool].sort(byPriority)) {
+			if (result.length >= targetCount) break;
+			if (!chosenIds.has(String(st.id))) {
+				chosenIds.add(String(st.id));
+				result.push({ story: st, photo: false });
+			}
+		}
+		return result;
+	}
+
+	for (const c of seeds) {
+		if (result.length >= targetCount) break;
+		if (!c || Number(c.id) <= 0) continue;
+		const st = pool.find((s) => Number(s.id) === Number(c.id));
+		if (st && !chosenIds.has(String(st.id))) {
+			chosenIds.add(String(st.id));
+			result.push({ story: st, photo: false });
+		}
+	}
+	for (const st of [...pool].sort(byPriority)) {
+		if (result.length >= targetCount) break;
+		if (!chosenIds.has(String(st.id))) {
+			chosenIds.add(String(st.id));
+			result.push({ story: st, photo: false });
+		}
+	}
+	return result;
+}
+
+/**
  * The cover story: prefers photo/media-bearing stories (highest-priority featured/recent story
  * with media, respecting the server's pick when it has media), and falls back cleanly when no
  * story has media.

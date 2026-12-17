@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Installer {
 
 	private const DB_VERSION_OPTION = 'eemts_db_version';
-	private const DB_VERSION        = '6.13.0';
+	private const DB_VERSION        = '6.14.0';
 
 	public static function activate(): void {
 		self::migrate_integrity_6_9_6(); // idempotent; also lets "Verify & Repair Schema" finish a manual user merge
@@ -104,6 +104,11 @@ class Installer {
 		// 6.13.0 one-time idempotent DB mojibake repair (independent of DB_VERSION so sites already on 6.13.0 self-heal).
 		if ( ! get_option( 'eemts_mojibake_repaired_6130' ) ) {
 			self::migrate_mojibake_6_13_0();
+		}
+
+		// 6.14.0 one-time idempotent minimum story word count migration (30 -> 60).
+		if ( ! get_option( 'eemts_min_words_60_migrated_6140' ) ) {
+			self::migrate_min_words_60_6_14_0();
 		}
 	}
 
@@ -2084,5 +2089,46 @@ class Installer {
 		}
 
 		update_option( 'eemts_mojibake_repaired_6130', '1', true );
+	}
+
+	/**
+	 * One-time idempotent 6.14.0 migration raising legacy program story_collection_config.min_words (< 60) to 60.
+	 */
+	public static function migrate_min_words_60_6_14_0(): void {
+		if ( get_option( 'eemts_min_words_60_migrated_6140' ) ) {
+			return;
+		}
+		global $wpdb;
+		if ( isset( $wpdb ) ) {
+			$p     = $wpdb->prefix;
+			$table = "{$p}eemts_programs";
+			if ( self::table_exists( $table ) ) {
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal plugin table.
+				$rows = (array) $wpdb->get_results( "SELECT id, story_collection_config FROM {$table}", ARRAY_A );
+				foreach ( $rows as $row ) {
+					$id = (int) ( $row['id'] ?? 0 );
+					if ( $id <= 0 ) {
+						continue;
+					}
+					$raw = trim( (string) ( $row['story_collection_config'] ?? '' ) );
+					if ( '' === $raw ) {
+						continue;
+					}
+					$cfg = json_decode( $raw, true );
+					if ( ! is_array( $cfg ) ) {
+						continue;
+					}
+					$cur_min = isset( $cfg['min_words'] ) ? (int) $cfg['min_words'] : 0;
+					if ( $cur_min < 60 ) {
+						$cfg['min_words'] = 60;
+						$encoded          = wp_json_encode( $cfg );
+						if ( is_string( $encoded ) && '' !== $encoded ) {
+							$wpdb->update( $table, [ 'story_collection_config' => $encoded ], [ 'id' => $id ], [ '%s' ], [ '%d' ] );
+						}
+					}
+				}
+			}
+		}
+		update_option( 'eemts_min_words_60_migrated_6140', '1', true );
 	}
 }

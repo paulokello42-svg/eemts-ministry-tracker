@@ -177,4 +177,59 @@ describe('R1.6 & R2-4: 3-tier static dictionaries and zero duplicate /translate 
 		expect(document.getElementById('t2')!.textContent).toBe('Estudio de Testimonios EE');
 		expect(document.getElementById('t3')!.textContent).toBe('Tareas en segundo plano');
 	});
+
+	it('R6: init() merges static dictionaries underneath boot.translations and dispatches eemts:translations-updated', () => {
+		localStorage.setItem('eemts_locale', 'fr');
+		const updated = vi.fn();
+		window.addEventListener(LEGACY_EVENTS.translationsUpdated, updated);
+		const runtime = initI18nRuntime(true);
+		runtime.init(
+			{ 'en-US': { label: 'English (US)', dir: 'ltr' }, fr: { label: 'French', dir: 'ltr' } },
+			{ fr: { Dashboard: 'Tableau Custom', CustomKey: 'Valeur Custom' } },
+		);
+		window.removeEventListener(LEGACY_EVENTS.translationsUpdated, updated);
+
+		expect(updated).toHaveBeenCalledTimes(1);
+		expect(runtime.d('Dashboard')).toBe('Tableau Custom');
+		expect(runtime.d('Workshops')).toBe('Ateliers');
+		expect(runtime.d('EE Story Studio')).toBe('Studio de Témoignages EE');
+		expect(runtime.d('CustomKey')).toBe('Valeur Custom');
+	});
+
+	it('R6: setLocale() and toggleShowOriginal() dispatch eemts:translations-updated synchronously and resolve ar-SA', () => {
+		const events: Array<{ locale?: string; showOriginal?: boolean }> = [];
+		const onUpdate = (ev: Event) => {
+			events.push((ev as CustomEvent<{ locale?: string; showOriginal?: boolean }>).detail || {});
+		};
+		const runtime = initI18nRuntime(true);
+		runtime.init(
+			{
+				'en-US': { label: 'English (US)', dir: 'ltr' },
+				fr: { label: 'French', dir: 'ltr' },
+				ar: { label: 'Arabic', dir: 'rtl' },
+			},
+			{ fr: {}, ar: {} },
+		);
+
+		window.addEventListener(LEGACY_EVENTS.translationsUpdated, onUpdate);
+		runtime.setLocale('fr');
+		expect(events).toHaveLength(1);
+		expect(events[0]?.locale).toBe('fr');
+		expect(runtime.d('Dashboard')).toBe('Tableau de bord');
+		expect(runtime.isShowingOriginal()).toBe(false);
+
+		expect(runtime.toggleShowOriginal()).toBe(true);
+		expect(events).toHaveLength(2);
+		expect(events[1]?.showOriginal).toBe(true);
+		expect(runtime.d('Dashboard')).toBe('Dashboard');
+
+		runtime.setLocale('ar-SA');
+		window.removeEventListener(LEGACY_EVENTS.translationsUpdated, onUpdate);
+		expect(runtime.getLocale()).toBe('ar');
+		expect(document.documentElement.getAttribute('dir')).toBe('rtl');
+		expect(runtime.isShowingOriginal()).toBe(false);
+		expect(runtime.d('Dashboard')).toBe('لوحة القيادة');
+		expect(events).toHaveLength(3);
+		expect(events[2]?.locale).toBe('ar');
+	});
 });

@@ -60,7 +60,14 @@ final class StandaloneStoriesTest extends TestCase {
 		$resp = StandaloneStories::handle_create( $req );
 		$this->assertSame( 400, $resp->get_status() );
 		$data = $resp->get_data();
-		$this->assertStringContainsString( 'at least 30 words', (string) ( $data['error'] ?? '' ) );
+		$this->assertStringContainsString( 'at least 60 words', (string) ( $data['error'] ?? '' ) );
+
+		// 59 words must also be rejected under the 60-word minimum.
+		$fifty_nine = implode( ' ', array_map( static fn ( int $i ): string => 'word' . $i, range( 1, 59 ) ) );
+		$req->set_param( 'caption', $fifty_nine );
+		$resp_59 = StandaloneStories::handle_create( $req );
+		$this->assertSame( 400, $resp_59->get_status() );
+		$this->assertStringContainsString( 'at least 60 words', (string) ( $resp_59->get_data()['error'] ?? '' ) );
 	}
 
 	public function test_story_comments_story_row_supports_standalone_record_type(): void {
@@ -177,7 +184,7 @@ final class StandaloneStoriesTest extends TestCase {
 		);
 
 		$this->wpdb->on( 'get_row', '/eemts_nations/i', (object) [ 'id' => 12, 'name' => 'Kenya', 'iso_code' => 'KEN' ] );
-		$long_caption = implode( ' ', array_map( static fn ( int $i ): string => 'word' . $i, range( 1, 35 ) ) );
+		$long_caption = implode( ' ', array_map( static fn ( int $i ): string => 'word' . $i, range( 1, 62 ) ) );
 		// Valid 1x1 transparent PNG so finfo detects image/png cleanly.
 		$png_b64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 

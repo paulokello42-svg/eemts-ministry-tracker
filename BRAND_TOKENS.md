@@ -99,6 +99,47 @@ Gauge: lit `#003595` / `#5896ff`, unlit `#e6edf5` / `#253452`.
 
 Tooltip border: `#e4e8ec` light, `#263352` dark.
 
+### 7-Continent Map Hue & Activity Shade Tokens (`SaturationMapCard.tsx`, R1)
+
+Each of the 7 EE continents has a distinct hue with three semantic activity shades: neutral (`0` workshops & `0` active churches), medium tint (workshops only or partial presence), and full shade (both workshops and active churches). Declared on `:root` and `html[data-eemts-theme="dark"]` in `eemts-portal.css` and exposed as `eemts-map-*` utilities in `tailwind.config.js`.
+
+| Continent | Tailwind token | CSS variable | Light | Dark (`html[data-eemts-theme="dark"]`) |
+|---|---|---|---|---|
+| Neutral (zero activity) | `eemts-map-neutral` | `--ee-map-neutral` | `#eef2f6` | `#1e293b` |
+| Africa (workshops only) | `eemts-map-africa-mid` | `--ee-map-africa-mid` | `#84b8af` | `#2b6b62` |
+| Africa (workshops + active churches) | `eemts-map-africa-full` | `--ee-map-africa-full` | `#2c6e63` | `#4fb3a2` |
+| Asia (workshops only) | `eemts-map-asia-mid` | `--ee-map-asia-mid` | `#7ea2dc` | `#2a4d8f` |
+| Asia (workshops + active churches) | `eemts-map-asia-full` | `--ee-map-asia-full` | `#003595` | `#5896ff` |
+| Eurasia (workshops only) | `eemts-map-eurasia-mid` | `--ee-map-eurasia-mid` | `#9c96d4` | `#433e7a` |
+| Eurasia (workshops + active churches) | `eemts-map-eurasia-full` | `--ee-map-eurasia-full` | `#544aa6` | `#8b83e6` |
+| Europe (workshops only) | `eemts-map-europe-mid` | `--ee-map-europe-mid` | `#8db9d1` | `#2c5670` |
+| Europe (workshops + active churches) | `eemts-map-europe-full` | `--ee-map-europe-full` | `#356f91` | `#6bb0d9` |
+| Latin America (workshops only) | `eemts-map-latin-america-mid` | `--ee-map-latin-america-mid` | `#e2ca76` | `#6e5a1d` |
+| Latin America (workshops + active churches) | `eemts-map-latin-america-full` | `--ee-map-latin-america-full` | `#b58918` | `#e6c64c` |
+| North America (workshops only) | `eemts-map-north-america-mid` | `--ee-map-north-america-mid` | `#de8b8e` | `#6e292d` |
+| North America (workshops + active churches) | `eemts-map-north-america-full` | `--ee-map-north-america-full` | `#a82429` | `#e05c61` |
+| Oceania (workshops only) | `eemts-map-oceania-mid` | `--ee-map-oceania-mid` | `#7dc4cc` | `#225c63` |
+| Oceania (workshops + active churches) | `eemts-map-oceania-full` | `--ee-map-oceania-full` | `#1e7b85` | `#4cc2cf` |
+
+### Per-Nation Upcoming Events Card Palettes (`UpcomingEventsStrip.tsx`, R3)
+
+Twelve deterministic soft pastel card background tokens (`eemts-nat-tone-0`..`11`), declared on `:root` and `html[data-eemts-theme="dark"]` in `eemts-portal.css` (borderless `border: 0 !important;`).
+
+| Tone index | Class | CSS variable | Light | Dark (`html[data-eemts-theme="dark"]`) |
+|---|---|---|---|---|
+| `0` | `eemts-nat-tone-0` | `--ee-nat-card-0-bg` | `#eef5ff` | `#15223b` |
+| `1` | `eemts-nat-tone-1` | `--ee-nat-card-1-bg` | `#edf7f3` | `#122925` |
+| `2` | `eemts-nat-tone-2` | `--ee-nat-card-2-bg` | `#f3effd` | `#201a38` |
+| `3` | `eemts-nat-tone-3` | `--ee-nat-card-3-bg` | `#fdf4e7` | `#2b2114` |
+| `4` | `eemts-nat-tone-4` | `--ee-nat-card-4-bg` | `#fdf0f2` | `#2b171d` |
+| `5` | `eemts-nat-tone-5` | `--ee-nat-card-5-bg` | `#eff6ee` | `#15281c` |
+| `6` | `eemts-nat-tone-6` | `--ee-nat-card-6-bg` | `#edf6f8` | `#13272c` |
+| `7` | `eemts-nat-tone-7` | `--ee-nat-card-7-bg` | `#fef2ea` | `#2d1e15` |
+| `8` | `eemts-nat-tone-8` | `--ee-nat-card-8-bg` | `#eff1fc` | `#181d38` |
+| `9` | `eemts-nat-tone-9` | `--ee-nat-card-9-bg` | `#f8f5ea` | `#262315` |
+| `10` | `eemts-nat-tone-10` | `--ee-nat-card-10-bg` | `#eef4f7` | `#16232d` |
+| `11` | `eemts-nat-tone-11` | `--ee-nat-card-11-bg` | `#f7effb` | `#261933` |
+
 ## 2. Status badges
 
 All badges: `inline-flex`, `0.72rem`, line height `1.2`, padding `4px 10px`, radius `12px`, tabular numerals.

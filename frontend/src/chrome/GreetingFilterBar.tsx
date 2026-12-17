@@ -9,7 +9,7 @@ import { Component, StrictMode, useEffect, useRef, useState, type ErrorInfo, typ
 import { createRoot, type Root } from 'react-dom/client';
 import { Icon } from '../components/Icon';
 import { useMenu } from '../components/useMenu';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
 import { Button, DateField } from '../ui';
 import { useLegacyState } from '../useLegacyState';
@@ -46,6 +46,7 @@ function setBackingValue(id: string, value: string): void {
 }
 
 export function GreetingFilterBar() {
+	useLocaleVersion();
 	const state = useLegacyState((s) => s);
 	const activeTab = useActivePortalTab();
 	const [drawerOpen, setDrawerOpen] = useState(false);
@@ -185,8 +186,8 @@ export function GreetingFilterBar() {
 	return (
 		<div ref={rootRef} className="eemts-rx-greeting">
 			{isDashboardTab && (
-				<h1 className="eemts-greeting-title tw-mb-3" translate="no">
-					{salutation}, {firstName}!
+				<h1 className="eemts-greeting-title tw-mb-3">
+					{tr(salutation)}, <span translate="no">{firstName}</span>!
 				</h1>
 			)}
 
@@ -210,9 +211,10 @@ export function GreetingFilterBar() {
 								}}
 							>
 								<Icon name="slidersHorizontal" />
-								<span className="eemts-filter-toggle-label">Filters</span>
+								<span className="eemts-filter-toggle-label">{tr('Filters')}</span>
 								<span className="eemts-filter-scope-tag">
-									{scope.scopeLabel} · {scope.programLabel}
+									{scope.scopeLabel === 'Global' ? tr('Global') : scope.scopeLabel} ·{' '}
+									{scope.programLabel === 'All Programs' ? tr('All Programs') : scope.programLabel}
 								</span>
 								{scope.activeFilterCount > 0 && (
 									<span className="eemts-soft-badge eemts-tabular">{scope.activeFilterCount}</span>
@@ -221,9 +223,9 @@ export function GreetingFilterBar() {
 							</button>
 
 							{scope.activeFilterCount > 0 && (
-								<Button size="sm" variant="outline" className="eemts-filter-reset-btn tw-shrink-0" title="Reset all filters" onClick={handleResetAll}>
+								<Button size="sm" variant="outline" className="eemts-filter-reset-btn tw-shrink-0" title={tr('Reset all filters')} onClick={handleResetAll}>
 									<Icon name="x" />
-									<span className="eemts-hero-cta-label">Reset</span>
+									<span className="eemts-hero-cta-label">{tr('Reset')}</span>
 								</Button>
 							)}
 						</div>
@@ -304,10 +306,10 @@ export function GreetingFilterBar() {
 						<div className="eemts-filter-strip">
 						<div className="eemts-filter-pill">
 							<Icon name="globe" className="eemts-icon-xs eemts-text-blue tw-shrink-0" />
-							<span className="eemts-fp-lbl">Continent</span>
+							<span className="eemts-fp-lbl">{tr('Continent')}</span>
 							<select
 								className="eemts-fp-select"
-								aria-label="Continent"
+								aria-label={tr('Continent')}
 								value={contSel.value || state.activeContinent || 'ALL_GLOBAL'}
 								disabled={contSel.disabled}
 								onChange={(e) => {
@@ -318,20 +320,20 @@ export function GreetingFilterBar() {
 								{contSel.options.length > 0 ? (
 									contSel.options.map((o) => (
 										<option key={o.value} value={o.value}>
-											{o.label}
+											{o.value === 'ALL_GLOBAL' ? tr(o.label) : o.label}
 										</option>
 									))
 								) : (
-									<option value="ALL_GLOBAL">All Continents</option>
+									<option value="ALL_GLOBAL">{tr('All Continents')}</option>
 								)}
 							</select>
 						</div>
 
 						<div className="eemts-filter-pill">
-							<span className="eemts-fp-lbl">Region</span>
+							<span className="eemts-fp-lbl">{tr('Region')}</span>
 							<select
 								className="eemts-fp-select"
-								aria-label="Region"
+								aria-label={tr('Region')}
 								value={regSel.value || state.activeRegion || 'ALL_CONTINENT'}
 								disabled={regSel.disabled}
 								onChange={(e) => {
@@ -342,20 +344,20 @@ export function GreetingFilterBar() {
 								{regSel.options.length > 0 ? (
 									regSel.options.map((o) => (
 										<option key={o.value} value={o.value}>
-											{o.label}
+											{o.value === 'ALL_CONTINENT' ? tr(o.label) : o.label}
 										</option>
 									))
 								) : (
-									<option value="ALL_CONTINENT">All Regions</option>
+									<option value="ALL_CONTINENT">{tr('All Regions')}</option>
 								)}
 							</select>
 						</div>
 
 						<div className="eemts-filter-pill">
-							<span className="eemts-fp-lbl">Nation</span>
+							<span className="eemts-fp-lbl">{tr('Nation')}</span>
 							<select
 								className="eemts-fp-select"
-								aria-label="Nation"
+								aria-label={tr('Nation')}
 								value={natSel.value || state.activeNation || 'ALL_REGION'}
 								disabled={natSel.disabled}
 								onChange={(e) => {
@@ -366,11 +368,11 @@ export function GreetingFilterBar() {
 								{natSel.options.length > 0 ? (
 									natSel.options.map((o) => (
 										<option key={o.value} value={o.value}>
-											{o.label}
+											{o.value === 'ALL_REGION' ? tr(o.label) : o.label}
 										</option>
 									))
 								) : (
-									<option value="ALL_REGION">All Nations</option>
+									<option value="ALL_REGION">{tr('All Nations')}</option>
 								)}
 							</select>
 						</div>
@@ -379,10 +381,10 @@ export function GreetingFilterBar() {
 							{activeProgLogo && (
 								<img src={activeProgLogo} alt="" loading="lazy" decoding="async" style={{ height: 16, width: 'auto', borderRadius: 4 }} />
 							)}
-							<span className="eemts-fp-lbl">Program</span>
+							<span className="eemts-fp-lbl">{tr('Program')}</span>
 							<select
 								className="eemts-fp-select tw-font-semibold"
-								aria-label="Training Program"
+								aria-label={tr('Training Program')}
 								value={progSel.value || String(state.activeProgramId || 0)}
 								disabled={progSel.disabled}
 								onChange={(e) => {
@@ -393,20 +395,20 @@ export function GreetingFilterBar() {
 								{progSel.options.length > 0 ? (
 									progSel.options.map((o) => (
 										<option key={o.value} value={o.value}>
-											{o.label}
+											{o.value === '0' ? tr(o.label) : o.label}
 										</option>
 									))
 								) : (
-									<option value="0">All Programs</option>
+									<option value="0">{tr('All Programs')}</option>
 								)}
 							</select>
 						</div>
 
 						<div className="eemts-filter-pill">
-							<span className="eemts-fp-lbl">Year</span>
+							<span className="eemts-fp-lbl">{tr('Year')}</span>
 							<select
 								className="eemts-fp-select"
-								aria-label="Year"
+								aria-label={tr('Year')}
 								value={yearSel.value || state.activeYear || 'ALL'}
 								onChange={(e) => {
 									setBackingValue('filter-year', e.target.value);
@@ -416,7 +418,7 @@ export function GreetingFilterBar() {
 								{yearSel.options.length > 0 ? (
 									yearSel.options.map((o) => (
 										<option key={o.value} value={o.value}>
-											{o.label}
+											{o.value === 'ALL' ? tr(o.label) : o.label}
 										</option>
 									))
 								) : (
@@ -426,10 +428,10 @@ export function GreetingFilterBar() {
 						</div>
 
 						<div className="eemts-filter-pill eemts-filter-pill-range">
-							<span className="eemts-fp-lbl">Range</span>
+							<span className="eemts-fp-lbl">{tr('Range')}</span>
 							<DateField
 								variant="pill"
-								aria-label="From Date"
+								aria-label={tr('From Date')}
 								value={dateFrom}
 								max={dateTo || undefined}
 								onChange={(iso) => {
@@ -440,7 +442,7 @@ export function GreetingFilterBar() {
 							<span className="tw-text-eemts-muted-text eemts-ui-small">–</span>
 							<DateField
 								variant="pill"
-								aria-label="To Date"
+								aria-label={tr('To Date')}
 								value={dateTo}
 								min={dateFrom || undefined}
 								onChange={(iso) => {
@@ -451,8 +453,8 @@ export function GreetingFilterBar() {
 							<button
 								type="button"
 								className={`eemts-fp-reset${resetSpinning ? ' is-spinning' : ''}`}
-								title="Reset dates"
-								aria-label="Reset dates"
+								title={tr('Reset dates')}
+								aria-label={tr('Reset dates')}
 								onClick={handleResetDates}
 							>
 								<Icon name="rotateCcw" />

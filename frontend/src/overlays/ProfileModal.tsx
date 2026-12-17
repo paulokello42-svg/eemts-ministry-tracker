@@ -66,6 +66,16 @@ interface PushTestStatus {
 	message: string;
 }
 
+function readStoredThemePref(): 'system' | 'light' | 'dark' {
+	try {
+		const saved = localStorage.getItem('eemts_theme');
+		if (saved === 'light' || saved === 'dark') return saved;
+	} catch {
+		// ignore
+	}
+	return 'system';
+}
+
 function applyAvatarToNavbar(profile: UserProfile): void {
 	const imgEl = document.getElementById('eemts-avatar-img') as HTMLImageElement | null;
 	const initEl = document.getElementById('eemts-avatar-initials');
@@ -243,6 +253,7 @@ export function ProfileModal({
 		setBackupCodes([]);
 		setDisableOpen(false);
 		setDisablePin('');
+		setThemePref(readStoredThemePref());
 
 		let active = true;
 		setLoading(true);
@@ -475,15 +486,20 @@ export function ProfileModal({
 		}
 	};
 
-	const [themePref, setThemePref] = useState<'system' | 'light' | 'dark'>(() => {
-		try {
-			const saved = localStorage.getItem('eemts_theme');
-			if (saved === 'light' || saved === 'dark') return saved;
-		} catch {
-			// ignore
-		}
-		return 'system';
-	});
+	const [themePref, setThemePref] = useState<'system' | 'light' | 'dark'>(() => readStoredThemePref());
+
+	useEffect(() => {
+		const onThemeChanged = (ev: Event) => {
+			const mode = (ev as CustomEvent<{ mode?: string }>).detail?.mode;
+			if (mode === 'system' || mode === 'light' || mode === 'dark') {
+				setThemePref(mode);
+			} else {
+				setThemePref(readStoredThemePref());
+			}
+		};
+		window.addEventListener('eemts:theme-changed', onThemeChanged);
+		return () => window.removeEventListener('eemts:theme-changed', onThemeChanged);
+	}, []);
 
 	const handleThemeSwitch = (target: 'system' | 'light' | 'dark') => {
 		setThemePref(target);
@@ -513,7 +529,7 @@ export function ProfileModal({
 		const finish = () => root.classList.remove('eemts-theme-switching');
 		if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(finish);
 		else finish();
-		window.dispatchEvent(new CustomEvent('eemts:theme-changed', { detail: { theme: wantDark ? 'dark' : 'light' } }));
+		window.dispatchEvent(new CustomEvent('eemts:theme-changed', { detail: { theme: wantDark ? 'dark' : 'light', mode: target } }));
 	};
 
 	const handleSavePreferences = async () => {
