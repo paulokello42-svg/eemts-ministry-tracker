@@ -54,7 +54,8 @@ final class ContentSecurityPolicyTest extends TestCase {
 		$this->assertSame( 1, count( array_keys( $csp['img-src'], 'https://cdn.example.net', true ) ) );
 		$this->assertNotContains( 'https:', $csp['img-src'] );
 		$this->assertNotContains( '*', $csp['img-src'] );
-		$this->assertSame( [ "'self'", 'https://accounts.google.com/gsi/', 'https://api.example.org' ], $csp['connect-src'] );
+		$this->assertContains( 'https://portal.example.org', $csp['connect-src'] );
+		$this->assertSame( [ "'self'", 'https://accounts.google.com/gsi/', 'https://portal.example.org', 'https://api.example.org' ], $csp['connect-src'] );
 	}
 
 	public function test_url_origin(): void {

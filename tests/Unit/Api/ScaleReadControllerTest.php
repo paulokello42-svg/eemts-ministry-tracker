@@ -241,4 +241,32 @@ final class ScaleReadControllerTest extends TestCase {
 		);
 		$this->assertSame( [ 'KEN-WS-010', "'+Grace Chapel", "'=CMD|calc", 'Yes' ], $row );
 	}
+
+	public function test_resolve_scoped_nation_ids_fails_closed_for_empty_allowed_nations_and_matches_case_insensitively(): void {
+		// SEC-1: non-admin, non-global user with empty collect_allowed_nations() must NEVER fall back to all active nations.
+		$this->wpdb->on( 'get_col', '/FROM wp_eemts_nations/', [ 1, 2, 3 ] );
+		$this->wpdb->on( 'get_var', '/FROM wp_eemts_nations/', 12 );
+
+		$emptyCtx = [
+			'email'        => 'unassigned@example.org',
+			'isAdmin'      => false,
+			'isGlobal'     => false,
+			'continentMap' => [],
+		];
+
+		$this->assertSame( [], ScaleReadController::resolve_scoped_nation_ids( $emptyCtx, '' ) );
+		$this->assertSame( [], ScaleReadController::resolve_scoped_nation_ids( $emptyCtx, 'Kenya' ) );
+
+		// Mixed-case allowed nation in continentMap ('Kenya') must match lowercase/uppercase ?nation= parameter.
+		$scopedCtx = [
+			'email'        => 'nd@example.org',
+			'isAdmin'      => false,
+			'isGlobal'     => false,
+			'continentMap' => [ 'Africa' => [ 'East Africa' => [ 'Kenya' ] ] ],
+		];
+
+		$this->assertSame( [ 12 ], ScaleReadController::resolve_scoped_nation_ids( $scopedCtx, 'kenya' ) );
+		$this->assertSame( [ 12 ], ScaleReadController::resolve_scoped_nation_ids( $scopedCtx, 'KENYA' ) );
+		$this->assertSame( [], ScaleReadController::resolve_scoped_nation_ids( $scopedCtx, 'uganda' ) );
+	}
 }

@@ -170,6 +170,7 @@ class PwaHandler {
 		echo "const EEMTS_CACHE = 'eemts-shell-v" . esc_js( $cache_ver ) . "';\n";
 		echo "const EEMTS_CDN_CACHE = 'eemts-cdn-v" . esc_js( $ver ) . "';\n";
 		echo "const EEMTS_API_CACHE = 'eemts-api-v" . esc_js( $ver ) . "';\n";
+		echo "const EEMTS_GEO_CACHE = 'eemts-geo-v" . esc_js( $ver ) . "';\n";
 		echo "const PORTAL_URL = " . wp_json_encode( $portal_url, JSON_UNESCAPED_SLASHES ) . ";\n";
 		echo "const SHELL_URLS = " . wp_json_encode( $shell_urls, JSON_UNESCAPED_SLASHES ) . ";\n";
 		echo <<<'JS'
@@ -204,7 +205,7 @@ self.addEventListener('message', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-	const keep = new Set([EEMTS_CACHE, EEMTS_CDN_CACHE, EEMTS_API_CACHE]);
+	const keep = new Set([EEMTS_CACHE, EEMTS_CDN_CACHE, EEMTS_API_CACHE, EEMTS_GEO_CACHE]);
 	event.waitUntil(
 		caches.keys().then((keys) =>
 			Promise.all(keys.filter((k) => k.startsWith('eemts-') && !keep.has(k)).map((k) => caches.delete(k)))
@@ -320,6 +321,33 @@ self.addEventListener('fetch', (event) => {
 					return resp;
 				} catch (e) {
 					return cached || Response.error();
+				}
+			})
+		);
+		return;
+	}
+
+	// 2b. Cache-First with background revalidation (Stale-While-Revalidate) for static TopoJSON packs
+	if (/\/assets\/geo\/.*\.topo\.json$/i.test(url.pathname)) {
+		event.respondWith(
+			caches.open(EEMTS_GEO_CACHE).then(async (cache) => {
+				const cached = await cache.match(req);
+				if (cached) {
+					fetch(req).then((resp) => {
+						if (resp && resp.status === 200) {
+							cache.put(req, resp.clone()).catch(() => {});
+						}
+					}).catch(() => {});
+					return cached;
+				}
+				try {
+					const resp = await fetch(req);
+					if (resp && resp.status === 200) {
+						cache.put(req, resp.clone()).catch(() => {});
+					}
+					return resp;
+				} catch (e) {
+					return Response.error();
 				}
 			})
 		);

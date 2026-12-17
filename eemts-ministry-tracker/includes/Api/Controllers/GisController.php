@@ -425,6 +425,21 @@ class GisController {
 			] + $sat;
 		}
 
+		usort(
+			$nations_out,
+			static function ( array $a, array $b ): int {
+				$pts = (int) $b['points'] <=> (int) $a['points'];
+				if ( 0 !== $pts ) {
+					return $pts;
+				}
+				$ch = (int) $b['activeChurches'] <=> (int) $a['activeChurches'];
+				if ( 0 !== $ch ) {
+					return $ch;
+				}
+				return strcasecmp( (string) $a['nation'], (string) $b['nation'] ) ?: strcmp( (string) $a['nation'], (string) $b['nation'] );
+			}
+		);
+
 		// Sub-national Zone breakdown when inspecting a single Nation (ND or drilled Nation scope).
 		$zones_out = [];
 		if ( 1 === count( $nids ) ) {
@@ -433,7 +448,7 @@ class GisController {
 			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 			$zone_rows = (array) $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT id, name, code FROM {$p}eemts_zones WHERE nation_id = %d AND is_active = 1 ORDER BY sort_order ASC, name ASC LIMIT 100",
+					"SELECT id, name, code, geo_code FROM {$p}eemts_zones WHERE nation_id = %d AND is_active = 1 ORDER BY sort_order ASC, name ASC LIMIT 100",
 					$single_nid
 				),
 				ARRAY_A
@@ -487,6 +502,7 @@ class GisController {
 						'zoneId'             => $zid,
 						'name'               => (string) ( $zr['name'] ?? '' ),
 						'code'               => (string) ( $zr['code'] ?? '' ),
+						'geoCode'            => (string) ( $zr['geo_code'] ?? '' ),
 						'activeChurches'     => $ch_z,
 						'completedWorkshops' => $ws_z,
 						'traineesEquipped'   => $tr_z,

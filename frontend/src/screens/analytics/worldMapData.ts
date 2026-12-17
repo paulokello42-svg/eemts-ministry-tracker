@@ -1,7 +1,13 @@
 /**
- * Offline-safe cartographic vector world landmasses (smooth cubic Beziers on 1000x500 Equirectangular projection),
- * jurisdiction auto-framing, ISO-2 nation centroids, zone ring layout, and spatial pin clustering.
+ * Cartographic GIS helpers: TopoJSON asset loading & caching, world/Admin-1 feature matching,
+ * jurisdiction auto-framing, ISO-2 nation centroids, zone coordinates, and spatial pin clustering.
  */
+import {
+	isTopoTopology,
+	type ProjectedRegionFeature,
+	type ProjectedWorldFeature,
+	type TopoTopology,
+} from './topoDecode';
 
 export interface ViewBoxRect {
 	x: number;
@@ -16,13 +22,6 @@ export interface MapContinentPreset {
 	viewBox: string;
 	fallbackLatLng: [number, number];
 	matchContinents: ReadonlyArray<string>;
-}
-
-export interface VectorLandmass {
-	id: string;
-	name: string;
-	continentGroup: 'Americas' | 'Europe' | 'Africa' | 'Asia' | 'Oceania';
-	d: string;
 }
 
 export interface RawMapPin {
@@ -48,7 +47,10 @@ export interface ClusteredPin {
 	pins: RawMapPin[];
 }
 
+export type GeoJsonFetcher = (url: string) => Promise<unknown>;
+
 export const GLOBAL_VIEWBOX = '0 0 1000 500';
+const DEFAULT_GEO_BASE_URL = '/wp-content/plugins/eemts-ministry-tracker/assets/geo/';
 
 export const CONTINENT_PRESETS: ReadonlyArray<MapContinentPreset> = [
 	{ id: 'ALL', label: 'Global', viewBox: GLOBAL_VIEWBOX, fallbackLatLng: [10, 15], matchContinents: [] },
@@ -64,84 +66,6 @@ export const CONTINENT_PRESETS: ReadonlyArray<MapContinentPreset> = [
 	{ id: 'Europe', label: 'Europe', viewBox: '450 45 185 115', fallbackLatLng: [50, 14], matchContinents: ['Europe', 'Eurasia'] },
 	{ id: 'Oceania', label: 'Oceania', viewBox: '780 250 220 160', fallbackLatLng: [-25, 138], matchContinents: ['Oceania'] },
 ];
-
-export const WORLD_LANDMASSES: ReadonlyArray<VectorLandmass> = [
-	{
-		id: 'NorthAmerica',
-		name: 'North America',
-		continentGroup: 'Americas',
-		d: 'M42,82 C75,58 145,52 215,56 C272,60 328,74 345,98 C355,114 316,132 292,150 C276,162 276,184 268,184 C258,184 256,166 240,168 C228,170 222,190 206,192 C194,194 184,174 172,158 C152,132 108,118 68,108 C48,103 28,94 42,82 Z',
-	},
-	{
-		id: 'CentralAmerica',
-		name: 'Central America & Caribbean',
-		continentGroup: 'Americas',
-		d: 'M206,192 C220,196 242,204 262,216 C276,224 282,228 278,233 C271,236 254,226 238,214 C222,204 202,199 206,192 Z M268,196 C284,193 302,198 308,205 C295,208 278,204 268,196 Z',
-	},
-	{
-		id: 'Greenland',
-		name: 'Greenland',
-		continentGroup: 'Americas',
-		d: 'M345,26 C375,18 422,20 434,38 C438,54 412,78 390,86 C374,90 356,72 346,52 C340,40 338,28 345,26 Z',
-	},
-	{
-		id: 'SouthAmerica',
-		name: 'South America',
-		continentGroup: 'Americas',
-		d: 'M280,226 C308,214 345,224 378,248 C406,268 412,282 396,312 C382,340 356,374 328,402 C314,414 304,404 306,386 C308,358 302,324 288,296 C276,272 268,240 280,226 Z',
-	},
-	{
-		id: 'Europe',
-		name: 'Europe',
-		continentGroup: 'Europe',
-		d: 'M474,142 C472,126 482,114 498,108 C508,96 520,76 544,64 C568,54 596,62 608,78 C616,94 606,116 588,128 C576,136 566,146 558,144 C550,142 544,128 536,134 C526,142 508,144 488,146 C479,147 475,146 474,142 Z',
-	},
-	{
-		id: 'UK',
-		name: 'UK & Ireland',
-		continentGroup: 'Europe',
-		d: 'M482,92 C490,84 499,88 501,99 C502,107 492,112 484,110 C478,106 477,97 482,92 Z',
-	},
-	{
-		id: 'Africa',
-		name: 'Africa',
-		continentGroup: 'Africa',
-		d: 'M476,154 C506,148 548,154 584,168 C596,174 604,196 626,208 C646,218 646,232 626,248 C610,264 606,294 588,322 C572,346 554,354 542,338 C530,318 524,284 516,258 C508,240 482,238 462,224 C446,212 448,184 462,166 C468,158 470,155 476,154 Z',
-	},
-	{
-		id: 'Madagascar',
-		name: 'Madagascar',
-		continentGroup: 'Africa',
-		d: 'M626,286 C634,282 641,292 637,308 C634,318 624,322 620,314 C618,302 621,290 626,286 Z',
-	},
-	{
-		id: 'Asia',
-		name: 'Asia',
-		continentGroup: 'Asia',
-		d: 'M590,140 C606,112 612,74 646,62 C718,48 824,52 912,72 C956,82 958,104 926,120 C898,134 868,154 842,182 C824,202 802,222 784,238 C774,242 758,218 742,208 C726,200 718,232 708,232 C698,232 688,200 668,194 C652,190 644,218 620,214 C600,210 584,186 588,166 C588,154 584,148 590,140 Z',
-	},
-	{
-		id: 'Japan',
-		name: 'Japan',
-		continentGroup: 'Asia',
-		d: 'M892,126 C902,128 906,142 892,156 C880,168 866,170 864,162 C874,148 884,132 892,126 Z',
-	},
-	{
-		id: 'SoutheastAsia',
-		name: 'Southeast Asia Maritime',
-		continentGroup: 'Asia',
-		d: 'M774,248 C786,252 802,262 812,268 C798,272 782,262 774,248 Z M814,238 C828,234 838,242 834,254 C824,258 812,248 814,238 Z M836,208 C846,208 852,222 846,232 C836,228 832,216 836,208 Z M858,248 C876,246 892,254 894,264 C878,266 862,258 858,248 Z',
-	},
-	{
-		id: 'Oceania',
-		name: 'Australia & New Zealand',
-		continentGroup: 'Oceania',
-		d: 'M818,296 C846,280 894,282 918,304 C934,320 926,348 898,354 C874,358 844,344 820,336 C808,328 806,306 818,296 Z M962,348 C974,342 986,350 978,366 C968,378 952,374 956,360 C958,354 958,350 962,348 Z',
-	},
-];
-
-// Export compatibility alias.
-export const WORLD_CONTINENT_PATHS = WORLD_LANDMASSES;
 
 export const NATION_CENTROIDS: Record<string, [number, number]> = {
 	AF: [33.9, 67.7], AL: [41.2, 20.2], DZ: [28.0, 1.7], AO: [-11.2, 17.9], AR: [-38.4, -63.6],
@@ -168,6 +92,278 @@ export const NATION_CENTROIDS: Record<string, [number, number]> = {
 	GB: [55.4, -3.4], US: [37.1, -95.7], UY: [-32.5, -55.8], VE: [6.4, -66.6], VN: [14.1, 108.3],
 	ZM: [-13.1, 27.8], ZW: [-19.0, 29.2],
 };
+
+function ensureTrailingSlash(url: string): string {
+	const trimmed = url.trim();
+	return trimmed.endsWith('/') ? trimmed : `${trimmed}/`;
+}
+
+/**
+ * Resolves the base URL for static TopoJSON assets (`assets/geo/`).
+ */
+export function resolveGeoBaseUrl(): string {
+	if (typeof window !== 'undefined') {
+		const configured = window.EEMTS_CONFIG?.geoBaseUrl;
+		if (typeof configured === 'string' && configured.trim() !== '') {
+			return ensureTrailingSlash(configured);
+		}
+	}
+	if (typeof document !== 'undefined') {
+		const script = document.querySelector<HTMLScriptElement>('script[src*="/assets/react/"]');
+		const rawUrl = script?.getAttribute('src') || script?.src;
+		if (rawUrl) {
+			const clean = rawUrl.split(/[?#]/)[0]!;
+			const idx = clean.indexOf('/assets/react/');
+			if (idx >= 0) {
+				return `${clean.slice(0, idx)}/assets/geo/`;
+			}
+		}
+		const link = document.querySelector<HTMLLinkElement>('link[href*="/assets/react/"]');
+		const rawHref = link?.getAttribute('href') || link?.href;
+		if (rawHref) {
+			const clean = rawHref.split(/[?#]/)[0]!;
+			const idx = clean.indexOf('/assets/react/');
+			if (idx >= 0) {
+				return `${clean.slice(0, idx)}/assets/geo/`;
+			}
+		}
+	}
+	return DEFAULT_GEO_BASE_URL;
+}
+
+class GeoNotFoundError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = 'GeoNotFoundError';
+	}
+}
+
+async function defaultFetchJson(url: string): Promise<unknown> {
+	if (typeof fetch !== 'function') {
+		throw new Error('Fetch API is unavailable in this environment.');
+	}
+	const res = await fetch(url, { credentials: 'same-origin' });
+	if (res.status === 404) {
+		throw new GeoNotFoundError(`Geo asset not found: ${url}`);
+	}
+	if (!res.ok) {
+		throw new Error(`Failed to load geo asset (${res.status})`);
+	}
+	return res.json() as Promise<unknown>;
+}
+
+const worldTopoCache = new Map<string, Promise<TopoTopology>>();
+const admin1TopoCache = new Map<string, Promise<TopoTopology | null>>();
+
+export function __resetGeoCacheForTests(): void {
+	worldTopoCache.clear();
+	admin1TopoCache.clear();
+}
+
+export async function loadWorldCountriesTopo(fetcher?: GeoJsonFetcher): Promise<TopoTopology> {
+	const url = `${resolveGeoBaseUrl()}world-countries-110m.topo.json`;
+	const cacheKey = fetcher ? '' : url;
+	if (cacheKey) {
+		const hit = worldTopoCache.get(cacheKey);
+		if (hit) return hit;
+	}
+
+	const run = async (): Promise<TopoTopology> => {
+		const raw = await (fetcher ? fetcher(url) : defaultFetchJson(url));
+		if (!isTopoTopology(raw)) {
+			throw new Error('Invalid world TopoJSON payload.');
+		}
+		return raw;
+	};
+
+	const promise = run().catch((err) => {
+		if (cacheKey) worldTopoCache.delete(cacheKey);
+		throw err;
+	});
+
+	if (cacheKey) {
+		worldTopoCache.set(cacheKey, promise);
+	}
+	return promise;
+}
+
+export async function loadAdmin1Topo(iso2: string, fetcher?: GeoJsonFetcher): Promise<TopoTopology | null> {
+	const cleanIso = iso2.trim().toUpperCase();
+	if (!/^[A-Z]{2}$/.test(cleanIso)) return null;
+	const url = `${resolveGeoBaseUrl()}admin1/${cleanIso}.topo.json`;
+	const cacheKey = fetcher ? '' : url;
+
+	if (cacheKey) {
+		const hit = admin1TopoCache.get(cacheKey);
+		if (hit) return hit;
+	}
+
+	const run = async (): Promise<TopoTopology | null> => {
+		try {
+			const raw = await (fetcher ? fetcher(url) : defaultFetchJson(url));
+			if (!raw) return null;
+			return isTopoTopology(raw) ? raw : null;
+		} catch (err) {
+			if (err instanceof GeoNotFoundError) return null;
+			throw err;
+		}
+	};
+
+	const promise = run().catch((err) => {
+		if (cacheKey) admin1TopoCache.delete(cacheKey);
+		throw err;
+	});
+
+	if (cacheKey) {
+		admin1TopoCache.set(cacheKey, promise);
+	}
+	return promise;
+}
+
+function normalizeGeoName(value: string): string {
+	return value
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.toLowerCase()
+		.replace(/&/g, ' and ')
+		.replace(/[^a-z0-9]+/g, ' ')
+		.trim();
+}
+
+const COUNTRY_NAME_ALIASES: Record<string, string[]> = {
+	'united states': ['united states of america', 'usa', 'us'],
+	'united kingdom': ['uk', 'great britain'],
+	'tanzania': ['united republic of tanzania'],
+	'south korea': ['republic of korea', 'korea'],
+	'north korea': ['democratic peoples republic of korea'],
+	'dr congo': ['democratic republic of the congo', 'congo kinshasa', 'drc'],
+	'republic of the congo': ['congo brazzaville', 'congo'],
+	'cote divoire': ['ivory coast'],
+	'czech republic': ['czechia'],
+	'eswatini': ['swaziland'],
+	'myanmar': ['burma'],
+	'north macedonia': ['macedonia'],
+	'russia': ['russian federation'],
+	'vietnam': ['viet nam'],
+	'laos': ['lao pdr', 'lao peoples democratic republic'],
+	'syria': ['syrian arab republic'],
+	'iran': ['iran islamic republic'],
+	'bolivia': ['bolivia plurinational state'],
+	'venezuela': ['venezuela bolivarian republic'],
+};
+
+export function matchWorldFeature(
+	nation: { iso2: string; nation: string },
+	features: ReadonlyArray<ProjectedWorldFeature>,
+): ProjectedWorldFeature | undefined {
+	const iso = nation.iso2.trim().toUpperCase();
+	if (iso) {
+		const byIso = features.find((f) => f.iso2.toUpperCase() === iso);
+		if (byIso) return byIso;
+	}
+	const normNation = normalizeGeoName(nation.nation);
+	if (!normNation) return undefined;
+	const byExact = features.find((f) => normalizeGeoName(f.name) === normNation);
+	if (byExact) return byExact;
+
+	const candidates = new Set<string>([normNation]);
+	for (const [k, aliases] of Object.entries(COUNTRY_NAME_ALIASES)) {
+		if (k === normNation || aliases.includes(normNation)) {
+			candidates.add(k);
+			for (const a of aliases) candidates.add(a);
+		}
+	}
+	return features.find((f) => candidates.has(normalizeGeoName(f.name)));
+}
+
+const ADMIN1_SUFFIX_RE = /\b(province|state|region|county|district|department|governorate|prefecture|oblast|territory|municipality|autonomous|republic)\b/g;
+
+function stripAdminSuffix(name: string): string {
+	return normalizeGeoName(name).replace(ADMIN1_SUFFIX_RE, '').replace(/\s+/g, ' ').trim();
+}
+
+export function matchZoneToRegionFeature(
+	zone: { name: string; code?: string; geoCode?: string },
+	regions: ReadonlyArray<ProjectedRegionFeature>,
+): ProjectedRegionFeature | undefined {
+	const geoCode = (zone.geoCode || '').trim().toUpperCase();
+	const zoneCode = (zone.code || '').trim().toUpperCase();
+
+	// 1. Exact geoCode match against ISO-3166-2 / feature id (plus ISO-3166-2 zone.code when formatted as CC-SUB).
+	if (geoCode) {
+		const byGeoCode = regions.find((r) => {
+			const rid = r.id !== undefined ? String(r.id).trim().toUpperCase() : '';
+			return (
+				r.iso3166_2 === geoCode ||
+				rid === geoCode ||
+				(geoCode !== 'NA' && r.iso3166_2.endsWith(`-${geoCode}`))
+			);
+		});
+		if (byGeoCode) return byGeoCode;
+	}
+
+	if (/^[A-Z]{2}-[A-Z0-9~]{1,6}$/.test(zoneCode)) {
+		const byIsoCode = regions.find((r) => {
+			const rid = r.id !== undefined ? String(r.id).trim().toUpperCase() : '';
+			return r.iso3166_2 === zoneCode || rid === zoneCode;
+		});
+		if (byIsoCode) return byIsoCode;
+	}
+
+	// 2. Normalized name match (name, name_en, gn_name, name_local, name_alt) before any short-code fallback.
+	const normZone = normalizeGeoName(zone.name);
+	if (normZone) {
+		const readNames = (r: ProjectedRegionFeature): string[] => {
+			const out = [r.name];
+			const props = r.properties;
+			for (const key of ['name_en', 'NAME_EN', 'gn_name', 'name_local']) {
+				const val = props[key];
+				if (typeof val === 'string' && val.trim()) out.push(val);
+			}
+			const alt = props.name_alt;
+			if (typeof alt === 'string' && alt.trim()) {
+				for (const part of alt.split('|')) {
+					if (part.trim()) out.push(part);
+				}
+			}
+			return out;
+		};
+
+		const exactMatch = regions.find((r) => readNames(r).some((n) => normalizeGeoName(n) === normZone));
+		if (exactMatch) return exactMatch;
+
+		const strippedZone = stripAdminSuffix(zone.name);
+		if (strippedZone) {
+			const strippedMatch = regions.find((r) => readNames(r).some((n) => stripAdminSuffix(n) === strippedZone));
+			if (strippedMatch) return strippedMatch;
+		}
+	}
+
+	// 3. Fallback to zone.code === r.code ONLY when not 'NA' and r.code is unique across this nation's regions.
+	if (zoneCode && zoneCode !== 'NA') {
+		const codeMatches = regions.filter((r) => r.code === zoneCode);
+		if (codeMatches.length === 1) {
+			return codeMatches[0];
+		}
+	}
+
+	return undefined;
+}
+
+export function pickDefaultNation<
+	T extends { points: number; tier: number; completedWorkshops?: number; activeChurches?: number; nation: string },
+>(nations: ReadonlyArray<T>): T | null {
+	if (nations.length === 0) return null;
+	const sorted = [...nations].sort((a, b) => {
+		if (b.points !== a.points) return b.points - a.points;
+		if (b.tier !== a.tier) return b.tier - a.tier;
+		const actA = (a.completedWorkshops ?? 0) + (a.activeChurches ?? 0);
+		const actB = (b.completedWorkshops ?? 0) + (b.activeChurches ?? 0);
+		if (actB !== actA) return actB - actA;
+		return a.nation.localeCompare(b.nation);
+	});
+	return sorted[0] ?? null;
+}
 
 export function parseViewBox(vb: string): ViewBoxRect {
 	const parts = vb.trim().split(/\s+/).map(Number);
@@ -271,9 +467,10 @@ export function getZoneCoords(
 	index: number,
 	total: number,
 	spreadRadius = 11,
+	projectFn: (lat: number, lng: number) => { x: number; y: number } = projectLatLng,
 ): { x: number; y: number } {
 	if (typeof zone.latitude === 'number' && typeof zone.longitude === 'number' && Number.isFinite(zone.latitude) && Number.isFinite(zone.longitude)) {
-		return projectLatLng(zone.latitude, zone.longitude);
+		return projectFn(zone.latitude, zone.longitude);
 	}
 	if (total <= 1) return nationPt;
 	const angle = (index / total) * Math.PI * 2 - Math.PI / 2;
@@ -286,12 +483,16 @@ export function getZoneCoords(
 /**
  * Clusters nearby GPS pins within a viewBox-relative distance so overlapping city markers stay legible.
  */
-export function clusterMapPins(pins: ReadonlyArray<RawMapPin>, viewBoxWidth: number): ClusteredPin[] {
+export function clusterMapPins(
+	pins: ReadonlyArray<RawMapPin>,
+	viewBoxWidth: number,
+	projectFn: (lat: number, lng: number) => { x: number; y: number } = projectLatLng,
+): ClusteredPin[] {
 	const threshold = Math.max(1.2, viewBoxWidth * 0.022);
 	const buckets: Array<{ xSum: number; ySum: number; x: number; y: number; pins: RawMapPin[] }> = [];
 
 	for (const pin of pins) {
-		const pt = projectLatLng(pin.latitude, pin.longitude);
+		const pt = projectFn(pin.latitude, pin.longitude);
 		let matched = false;
 		for (const b of buckets) {
 			const dx = pt.x - b.x;

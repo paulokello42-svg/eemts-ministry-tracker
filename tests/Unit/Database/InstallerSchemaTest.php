@@ -68,4 +68,31 @@ final class InstallerSchemaTest extends TestCase {
 		$this->assertStringContainsString( 'self::migrate_privacy_6_9_5();', $src );
 		$this->assertMatchesRegularExpression( '/function migrate_privacy_6_9_5\(\)[\s\S]*?eemts_translation_cache_purged_695[\s\S]*?Translator::clear_cache\(\)/', $src );
 	}
+
+	public function test_zones_table_includes_geo_code_and_composite_index(): void {
+		$src = (string) file_get_contents( dirname( __DIR__, 3 ) . '/eemts-ministry-tracker/includes/Database/Installer.php' );
+		$this->assertMatchesRegularExpression(
+			'/CREATE TABLE \{\$p\}eemts_zones \([^;]*\bgeo_code VARCHAR\(40\) NOT NULL DEFAULT \'\',[^;]*KEY idx_zone_geo \(nation_id, geo_code\)/',
+			$src
+		);
+		$this->assertStringContainsString( 'ADD COLUMN geo_code VARCHAR(40)', $src );
+		$this->assertStringContainsString( 'ADD KEY idx_zone_geo (nation_id, geo_code)', $src );
+	}
+
+	public function test_write_security_shields_v4_exempts_topo_json_while_denying_plain_json(): void {
+		$src = (string) file_get_contents( dirname( __DIR__, 3 ) . '/eemts-ministry-tracker/includes/Database/Installer.php' );
+		$this->assertStringContainsString( 'EEMTS Security Shield v4', $src );
+		$this->assertMatchesRegularExpression( '/<FilesMatch \\\\"([^"]*topo[^"]*)\\\\"/', $src );
+		preg_match( '/<FilesMatch \\\\"([^"]*topo[^"]*)\\\\"/', $src, $m );
+		$apacheRegex = stripcslashes( $m[1] );
+		$this->assertSame( '(?i)(?<!\.topo)\.json$', $apacheRegex );
+
+		$pcre = '/' . $apacheRegex . '/';
+		$this->assertSame( 0, preg_match( $pcre, 'world-countries-110m.topo.json' ) );
+		$this->assertSame( 0, preg_match( $pcre, 'KE.topo.json' ) );
+		$this->assertSame( 0, preg_match( $pcre, 'KE.TOPO.JSON' ) );
+		$this->assertSame( 1, preg_match( $pcre, 'composer.json' ) );
+		$this->assertSame( 1, preg_match( $pcre, 'secrets.json' ) );
+		$this->assertSame( 1, preg_match( $pcre, 'SECRETS.JSON' ) );
+	}
 }

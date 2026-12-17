@@ -235,6 +235,8 @@ declare global {
 			googleWorkspaceClientId?: string;
 			/** wp_max_upload_size(): the largest multipart upload the server accepts (6.9.6). */
 			maxUploadBytes?: number;
+			/** Base URL for TopoJSON geo assets (assets/geo/). */
+			geoBaseUrl?: string;
 			chartJs?: { url: string; integrity?: string };
 			react?: { screens: string[]; available: boolean };
 		};

@@ -243,6 +243,60 @@ class JurisdictionManager {
 	}
 
 	/**
+	 * Validates and normalizes an optional ISO 3166-2 / TopoJSON zone geo_code.
+	 *
+	 * @param mixed $raw
+	 * @return array{geo_code: string, error?: string}
+	 */
+	public static function sanitize_geo_code( $raw ): array {
+		$clean = strtoupper( trim( sanitize_text_field( (string) ( $raw ?? '' ) ) ) );
+		if ( ! preg_match( '/^[A-Z0-9-]{0,40}$/', $clean ) ) {
+			return [
+				'geo_code' => '',
+				'error'    => 'Zone geo_code must be at most 40 uppercase alphanumeric or hyphen characters.',
+			];
+		}
+		return [ 'geo_code' => $clean ];
+	}
+
+	/**
+	 * Lists Local Area Teams (LAT / zones) for a nation, including optional geo_code.
+	 *
+	 * @return list<array<string, mixed>>
+	 */
+	public static function get_zones( int $nation_id, bool $include_inactive = false ): array {
+		global $wpdb;
+		if ( $nation_id <= 0 ) {
+			return [];
+		}
+		$z_table = $wpdb->prefix . 'eemts_zones';
+		$where   = $include_inactive ? 'nation_id = %d' : 'nation_id = %d AND is_active = 1';
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$rows = (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, nation_id, name, code, geo_code, coord_name, coord_email, sort_order, is_active FROM {$z_table} WHERE {$where} ORDER BY sort_order ASC, name ASC",
+				$nation_id
+			),
+			ARRAY_A
+		);
+		$out = [];
+		foreach ( $rows as $r ) {
+			$out[] = [
+				'id'          => (int) ( $r['id'] ?? 0 ),
+				'nation_id'   => (int) ( $r['nation_id'] ?? 0 ),
+				'name'        => (string) ( $r['name'] ?? '' ),
+				'code'        => (string) ( $r['code'] ?? '' ),
+				'geo_code'    => (string) ( $r['geo_code'] ?? '' ),
+				'coord_name'  => (string) ( $r['coord_name'] ?? '' ),
+				'coord_email' => (string) ( $r['coord_email'] ?? '' ),
+				'sort_order'  => (int) ( $r['sort_order'] ?? 0 ),
+				'is_active'   => (bool) ( $r['is_active'] ?? true ),
+			];
+		}
+		return $out;
+	}
+
+	/**
 	 * Creates or updates a Local Area Team — LAT (Tier 5).
 	 *
 	 * @param array<string, mixed> $input
@@ -265,6 +319,16 @@ class JurisdictionManager {
 			$code = sprintf( 'ZN-%d-%02d', $nation_id, $cnt + 1 );
 		}
 
+		$has_geo  = array_key_exists( 'geo_code', $input ) || array_key_exists( 'geoCode', $input );
+		$geo_code = '';
+		if ( $has_geo ) {
+			$geo_check = self::sanitize_geo_code( $input['geo_code'] ?? $input['geoCode'] ?? '' );
+			if ( isset( $geo_check['error'] ) ) {
+				return [ 'error' => $geo_check['error'] ];
+			}
+			$geo_code = $geo_check['geo_code'];
+		}
+
 		$record = [
 			'nation_id'   => $nation_id,
 			'name'        => $name,
@@ -275,6 +339,10 @@ class JurisdictionManager {
 			'is_active'   => isset( $input['is_active'] ) ? (int) (bool) $input['is_active'] : 1,
 		];
 		$formats = [ '%d', '%s', '%s', '%s', '%s', '%d', '%d' ];
+		if ( $has_geo ) {
+			$record['geo_code'] = $geo_code;
+			$formats[]          = '%s';
+		}
 
 		if ( $id > 0 ) {
 			$ok = $wpdb->update( $z_table, $record, [ 'id' => $id ], $formats, [ '%d' ] );

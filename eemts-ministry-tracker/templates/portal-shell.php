@@ -223,6 +223,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 			orgName: <?php echo wp_json_encode( $org_name ); ?>,
 			googleWorkspaceClientId: <?php echo wp_json_encode( trim( (string) get_option( 'eemts_google_workspace_client_id', '' ) ) ); ?>,
 			pwaSwUrl: <?php echo wp_json_encode( add_query_arg( 'eemts_pwa', 'sw', home_url( '/' ) ) ); ?>,
+			geoBaseUrl: <?php echo wp_json_encode( EEMTS_PLUGIN_URL . 'assets/geo/' ); ?>,
 			maxUploadBytes: <?php echo (int) ( function_exists( 'wp_max_upload_size' ) ? wp_max_upload_size() : 0 ); ?>,
 			chartJs: {
 				url: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',

@@ -182,8 +182,9 @@ class ReactScreens {
 		$img    = [ "'self'", 'data:', 'blob:', 'https://flagcdn.com', 'https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/', 'https://drive.google.com', 'https://*.googleusercontent.com' ];
 		$connect = [ "'self'", 'https://accounts.google.com/gsi/' ];
 		if ( '' !== $plugin_origin ) {
-			$script[] = $plugin_origin;
-			$img[]    = $plugin_origin;
+			$script[]  = $plugin_origin;
+			$img[]     = $plugin_origin;
+			$connect[] = $plugin_origin;
 		}
 		if ( '' !== $rest_origin ) {
 			$connect[] = $rest_origin;

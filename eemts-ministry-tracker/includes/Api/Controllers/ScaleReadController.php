@@ -84,13 +84,17 @@ class ScaleReadController {
 		if ( ! isset( $wpdb ) ) {
 			return [];
 		}
-		$p     = $wpdb->prefix;
-		$allow = ! empty( $ctx['isAdmin'] ) || ! empty( $ctx['isGlobal'] )
-			? []
-			: RestRoutes::collect_allowed_nations( $ctx );
+		$p           = $wpdb->prefix;
+		$is_unscoped = ! empty( $ctx['isAdmin'] ) || ! empty( $ctx['isGlobal'] );
+		$allow       = $is_unscoped ? [] : RestRoutes::collect_allowed_nations( $ctx );
 
+		if ( ! $is_unscoped && empty( $allow ) ) {
+			return [];
+		}
+
+		$filter_nation = trim( $filter_nation );
 		if ( '' !== $filter_nation && 'ALL_REGION' !== $filter_nation ) {
-			if ( ! empty( $allow ) && ! in_array( $filter_nation, $allow, true ) ) {
+			if ( ! $is_unscoped && ! in_array( strtolower( $filter_nation ), array_map( 'strtolower', $allow ), true ) ) {
 				return [];
 			}
 			$nid = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$p}eemts_nations WHERE LOWER(name) = LOWER(%s) LIMIT 1", $filter_nation ) );

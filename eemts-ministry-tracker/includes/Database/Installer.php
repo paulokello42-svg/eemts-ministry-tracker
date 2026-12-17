@@ -16,6 +16,7 @@ class Installer {
 	public static function activate(): void {
 		self::migrate_integrity_6_9_6(); // idempotent; also lets "Verify & Repair Schema" finish a manual user merge
 		self::create_tables();
+		self::maybe_upgrade_columns();
 		self::seed_defaults();
 		self::write_security_shields();
 		self::ensure_cron_scheduled();
@@ -37,6 +38,7 @@ class Installer {
 			// turn an existing plain index into a unique one.
 			self::migrate_integrity_6_9_6();
 			self::create_tables();
+			self::maybe_upgrade_columns();
 			self::seed_defaults();
 			if ( class_exists( '\EEMTS\Database\RollupEngine' ) ) {
 				try {
@@ -205,6 +207,32 @@ class Installer {
 	}
 
 	/**
+	 * Idempotent column & index migrations for pre-existing tables.
+	 */
+	public static function maybe_upgrade_columns(): void {
+		global $wpdb;
+		if ( ! isset( $wpdb ) ) {
+			return;
+		}
+		$p     = $wpdb->prefix;
+		$zones = "{$p}eemts_zones";
+		if ( self::table_exists( $zones ) ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$col = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$zones} LIKE %s", 'geo_code' ) );
+			if ( null === $col || '' === (string) $col ) {
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$wpdb->query( "ALTER TABLE {$zones} ADD COLUMN geo_code VARCHAR(40) NOT NULL DEFAULT '' AFTER code" );
+			}
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$idx = (array) $wpdb->get_results( $wpdb->prepare( "SHOW INDEX FROM {$zones} WHERE Key_name = %s", 'idx_zone_geo' ), ARRAY_A );
+			if ( empty( $idx ) ) {
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$wpdb->query( "ALTER TABLE {$zones} ADD KEY idx_zone_geo (nation_id, geo_code)" );
+			}
+		}
+	}
+
+	/**
 	 * true = the index exists and is unique, false = it exists and is not unique, null = no such index.
 	 */
 	private static function index_is_unique( string $table, string $index ): ?bool {
@@ -321,9 +349,9 @@ class Installer {
 			return;
 		}
 		$htaccess_file = trailingslashit( EEMTS_PLUGIN_DIR ) . '.htaccess';
-		$rules         = "# EEMTS Security Shield v3 — Deny Direct Access to Internal & Unminified Source\n"
+		$rules         = "# EEMTS Security Shield v4 — Deny Direct Access to Internal & Unminified Source (Allow .topo.json)\n"
 			. "Options -Indexes\n"
-			. "<FilesMatch \"^(\\.|composer\\.|package\\.|phpcs\\.|phpunit\\.)\">\n"
+			. "<FilesMatch \"(?i)^(\\.|composer\\.|package\\.|phpcs\\.|phpunit\\.)\">\n"
 			. "  <IfModule mod_authz_core.c>\n"
 			. "    Require all denied\n"
 			. "  </IfModule>\n"
@@ -333,24 +361,31 @@ class Installer {
 			. "  </IfModule>\n"
 			. "</FilesMatch>\n"
 			. "<IfModule mod_authz_core.c>\n"
-			. "  <FilesMatch \"\\.(php|md|txt|json|log|sql|sh|bak|yml|yaml|xml)$\">\n"
+			. "  <FilesMatch \"(?i)\\.(php|md|txt|log|sql|sh|bak|yml|yaml|xml)$\">\n"
 			. "    Require all denied\n"
 			. "  </FilesMatch>\n"
-			. "  <FilesMatch \"(?<!\\.min)\\.(js|css)$\">\n"
+			. "  <FilesMatch \"(?i)(?<!\\.topo)\\.json$\">\n"
+			. "    Require all denied\n"
+			. "  </FilesMatch>\n"
+			. "  <FilesMatch \"(?i)(?<!\\.min)\\.(js|css)$\">\n"
 			. "    Require all denied\n"
 			. "  </FilesMatch>\n"
 			. "</IfModule>\n"
 			. "<IfModule !mod_authz_core.c>\n"
-			. "  <FilesMatch \"\\.(php|md|txt|json|log|sql|sh|bak|yml|yaml|xml)$\">\n"
+			. "  <FilesMatch \"(?i)\\.(php|md|txt|log|sql|sh|bak|yml|yaml|xml)$\">\n"
 			. "    Order allow,deny\n"
 			. "    Deny from all\n"
 			. "  </FilesMatch>\n"
-			. "  <FilesMatch \"(?<!\\.min)\\.(js|css)$\">\n"
+			. "  <FilesMatch \"(?i)(?<!\\.topo)\\.json$\">\n"
+			. "    Order allow,deny\n"
+			. "    Deny from all\n"
+			. "  </FilesMatch>\n"
+			. "  <FilesMatch \"(?i)(?<!\\.min)\\.(js|css)$\">\n"
 			. "    Order allow,deny\n"
 			. "    Deny from all\n"
 			. "  </FilesMatch>\n"
 			. "</IfModule>\n";
-		if ( ! file_exists( $htaccess_file ) || strpos( (string) file_get_contents( $htaccess_file ), 'EEMTS Security Shield v3' ) === false ) {
+		if ( ! file_exists( $htaccess_file ) || strpos( (string) file_get_contents( $htaccess_file ), 'EEMTS Security Shield v4' ) === false ) {
 			@file_put_contents( $htaccess_file, $rules );
 		}
 	}
@@ -1123,13 +1158,15 @@ class Installer {
 			nation_id BIGINT UNSIGNED NOT NULL,
 			name VARCHAR(150) NOT NULL,
 			code VARCHAR(40) NOT NULL DEFAULT '',
+			geo_code VARCHAR(40) NOT NULL DEFAULT '',
 			coord_name VARCHAR(150) NOT NULL DEFAULT '',
 			coord_email VARCHAR(190) NOT NULL DEFAULT '',
 			sort_order INT NOT NULL DEFAULT 0,
 			is_active TINYINT(1) NOT NULL DEFAULT 1,
 			PRIMARY KEY  (id),
 			KEY nation_id (nation_id),
-			KEY idx_nation_zone (nation_id, is_active)
+			KEY idx_nation_zone (nation_id, is_active),
+			KEY idx_zone_geo (nation_id, geo_code)
 		) {$charset};";
 
 		$sql[] = "CREATE TABLE {$p}eemts_churches (
