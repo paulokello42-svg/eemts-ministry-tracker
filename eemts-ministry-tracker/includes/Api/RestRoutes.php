@@ -140,15 +140,17 @@ class RestRoutes {
 	 * matching rule wins; the last rule is the generic write ceiling.
 	 */
 	public const USER_RATE_LIMITS = [
-		'translate'   => [ 'POST', '#^/eemts/v1/translate$#', 120, 600 ],
-		'story_save'  => [ 'POST', '#^/eemts/v1/stories/(workshop|implementation)/[A-Za-z0-9\-_]+$#', 60, 3600 ],
-		'drive_sync'  => [ 'POST', '#^/eemts/v1/stories/(workshop|implementation)/[A-Za-z0-9\-_]+/sync-drive$#', 20, 3600 ],
-		'drive_all'   => [ 'POST', '#^/eemts/v1/stories/sync-all-drive$#', 3, 3600 ],
-		'story_comment' => [ 'POST', '#^/eemts/v1/stories/(\d+/comments|comments/\d+/(resolve|edit|delete))$#', 60, 3600 ],
-		'bug_report'  => [ 'POST', '#^/eemts/v1/support/bug-report$#', 10, 3600 ],
-		'user_support' => [ 'POST', '#^/eemts/v1/admin/users/\d+/support$#', 20, 3600 ],
-		'push_test'   => [ 'POST', '#^/eemts/v1/push/test$#', 10, 60 ],
-		'write'       => [ 'WRITE', '#^/eemts/v1/(?!telemetry/|logs/client$|auth/heartbeat$)#', 300, 300 ],
+		'translate'            => [ 'POST', '#^/eemts/v1/translate$#', 120, 600 ],
+		'story_save'           => [ 'POST', '#^/eemts/v1/stories/(workshop|implementation)/[A-Za-z0-9\-_]+$#', 60, 3600 ],
+		'drive_sync'           => [ 'POST', '#^/eemts/v1/stories/(workshop|implementation)/[A-Za-z0-9\-_]+/sync-drive$#', 20, 3600 ],
+		'drive_all'            => [ 'POST', '#^/eemts/v1/stories/sync-all-drive$#', 3, 3600 ],
+		'story_comment'        => [ 'POST', '#^/eemts/v1/stories/(\d+/comments|comments/\d+/(resolve|edit|delete))$#', 60, 3600 ],
+		'bug_report'           => [ 'POST', '#^/eemts/v1/support/bug-report$#', 10, 3600 ],
+		'user_support'         => [ 'POST', '#^/eemts/v1/admin/users/\d+/support$#', 20, 3600 ],
+		'push_test'            => [ 'POST', '#^/eemts/v1/push/test$#', 10, 60 ],
+		'jobs_export'          => [ 'POST', '#^/eemts/v1/v2/jobs/export$#', 10, 300 ],
+		'jobs_rebuild_rollups' => [ 'POST', '#^/eemts/v1/admin/jobs/rebuild-rollups$#', 5, 300 ],
+		'write'                => [ 'WRITE', '#^/eemts/v1/(?!telemetry/|logs/client$|auth/heartbeat$)#', 300, 300 ],
 	];
 
 	/**
@@ -900,6 +902,43 @@ class RestRoutes {
 		register_rest_route( $ns, '/v2/gis/saturation', [
 			'methods'             => 'GET',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ GisController::class, 'handle_saturation_map' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
+
+		// Wave G (v6.13.0): Async chunked background jobs (formula-safe CSV export & rollup rebuilds).
+		register_rest_route( $ns, '/v2/jobs/export', [
+			'methods'             => 'POST',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_enqueue_export_job' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
+
+		register_rest_route( $ns, '/admin/jobs/rebuild-rollups', [
+			'methods'             => 'POST',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_enqueue_rebuild_rollups_job' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
+		] );
+
+		register_rest_route( $ns, '/v2/jobs', [
+			'methods'             => 'GET',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_list_jobs' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
+
+		register_rest_route( $ns, '/v2/jobs/(?P<uuid>[a-fA-F0-9-]+)', [
+			'methods'             => 'GET',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_get_job' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
+
+		register_rest_route( $ns, '/v2/jobs/(?P<uuid>[a-fA-F0-9-]+)/download', [
+			'methods'             => 'GET',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_download_job' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
+
+		register_rest_route( $ns, '/v2/jobs/(?P<uuid>[a-fA-F0-9-]+)/cancel', [
+			'methods'             => 'POST',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_cancel_job' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 	}

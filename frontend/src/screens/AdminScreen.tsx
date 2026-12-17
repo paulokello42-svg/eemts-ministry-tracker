@@ -47,6 +47,7 @@ import {
 } from './admin/model';
 import { ScopePicker } from './admin/ScopePicker';
 import { CustomFieldsCard } from './admin/CustomFieldsCard';
+import { BackgroundJobsPanel } from './admin/BackgroundJobsPanel';
 
 type Load<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: T };
 
@@ -973,6 +974,11 @@ export function AdminScreen() {
 			{Boolean(ctx?.isAdmin) && (
 				<div className="tw-col-span-12">
 					{opened ? <SystemLogsCard /> : null}
+				</div>
+			)}
+			{Boolean(ctx?.isAdmin) && opened && (
+				<div className="tw-col-span-12">
+					<BackgroundJobsPanel canRebuildRollups={Boolean(ctx?.isAdmin)} />
 				</div>
 			)}
 		</div>

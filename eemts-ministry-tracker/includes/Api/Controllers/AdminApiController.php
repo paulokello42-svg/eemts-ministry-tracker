@@ -6,6 +6,7 @@ use EEMTS\Auth\RbacGuard;
 use EEMTS\Auth\SessionManager;
 use EEMTS\Auth\UserManager;
 use EEMTS\CustomFields\CustomFieldRegistry;
+use EEMTS\Jobs\BackgroundJobRunner;
 use EEMTS\Mail\EmailTemplate;
 use EEMTS\Mail\SmtpMailer;
 use EEMTS\Pwa\PwaHandler;
@@ -427,5 +428,405 @@ class AdminApiController {
 		global $wpdb;
 		$logs = $wpdb->get_results( "SELECT * FROM {$wpdb->prefix}eemts_audit_logs ORDER BY id DESC LIMIT 300" );
 		return new \WP_REST_Response( [ 'logs' => $logs ?: [] ], 200 );
+	}
+
+	/**
+	 * Checks whether the current actor owns a background job or holds portal admin rights.
+	 *
+	 * @param array<string, mixed> $ctx
+	 * @param array<string, mixed> $job
+	 */
+	private static function can_access_background_job( array $ctx, array $job ): bool {
+		if ( ! empty( $ctx['isAdmin'] ) ) {
+			return true;
+		}
+		$actor = strtolower( trim( (string) ( $ctx['email'] ?? '' ) ) );
+		$owner = strtolower( trim( (string) ( $job['createdByEmail'] ?? '' ) ) );
+		return '' !== $actor && '' !== $owner && hash_equals( $owner, $actor );
+	}
+
+	/**
+	 * POST /v2/jobs/export — Enqueue a chunked formula-safe CSV export job.
+	 */
+	public static function handle_enqueue_export_job( \WP_REST_Request $request ): \WP_REST_Response {
+		$ctx = RestRoutes::current_context();
+		if ( isset( $ctx['error'] ) ) {
+			return new \WP_REST_Response( $ctx, 401 );
+		}
+
+		$body = $request->get_json_params();
+		if ( ! is_array( $body ) || empty( $body ) ) {
+			$body = $request->get_params();
+		}
+		$body = is_array( $body ) ? $body : [];
+
+		$entity = sanitize_key( (string) ( $body['entity'] ?? $request->get_param( 'entity' ) ?? '' ) );
+		if ( ! in_array( $entity, [ 'workshops', 'implementations', 'stories', 'churches' ], true ) ) {
+			return new \WP_REST_Response(
+				[ 'error' => 'Invalid export entity. Allowed values: workshops, implementations, stories, churches.' ],
+				400
+			);
+		}
+
+		$raw_nation    = sanitize_text_field( (string) ( $body['nation'] ?? $request->get_param( 'nation' ) ?? '' ) );
+		$nation_upper  = strtoupper( trim( $raw_nation ) );
+		$nation_filter = ( '' === trim( $raw_nation ) || 'ALL' === $nation_upper || 'ALL_REGION' === $nation_upper )
+			? ''
+			: trim( $raw_nation );
+
+		$is_unscoped = ! empty( $ctx['isAdmin'] ) || ! empty( $ctx['isGlobal'] );
+		$nids        = ScaleReadController::resolve_scoped_nation_ids( $ctx, $nation_filter );
+		if ( ! $is_unscoped && empty( $nids ) ) {
+			return new \WP_REST_Response(
+				[ 'error' => 'You do not have permission to export records for the requested nation scope.' ],
+				403
+			);
+		}
+		if ( $is_unscoped && '' !== $nation_filter && empty( $nids ) ) {
+			return new \WP_REST_Response(
+				[ 'error' => 'Requested nation was not found.' ],
+				400
+			);
+		}
+
+		$is_church_scoped   = ! empty( $ctx['isChurchScoped'] ) || ! empty( $ctx['isLocalChurchScoped'] );
+		$is_zone_scoped     = ! $is_church_scoped && ! empty( $ctx['isZoneScoped'] );
+		$allowed_zone_ids   = $is_zone_scoped
+			? array_values( array_filter( array_map( 'intval', (array) ( $ctx['allowedZoneIds'] ?? [] ) ), static fn ( int $v ): bool => $v > 0 ) )
+			: [];
+		$allowed_church_ids = $is_church_scoped
+			? array_values( array_filter( array_map( 'intval', (array) ( $ctx['allowedChurchIds'] ?? [] ) ), static fn ( int $v ): bool => $v > 0 ) )
+			: [];
+
+		if ( $is_church_scoped && empty( $allowed_church_ids ) ) {
+			return new \WP_REST_Response( [ 'error' => 'No churches are assigned to your scope for export.' ], 403 );
+		}
+		if ( $is_zone_scoped && empty( $allowed_zone_ids ) ) {
+			return new \WP_REST_Response( [ 'error' => 'No zones are assigned to your scope for export.' ], 403 );
+		}
+
+		$year_raw   = trim( sanitize_text_field( (string) ( $body['year'] ?? $request->get_param( 'year' ) ?? '' ) ) );
+		$year       = preg_match( '/^\d{4}$/', $year_raw ) ? $year_raw : '';
+		$status_raw = trim( sanitize_text_field( (string) ( $body['status'] ?? $request->get_param( 'status' ) ?? '' ) ) );
+		$status     = 'ALL' === strtoupper( $status_raw ) ? '' : $status_raw;
+		$q          = trim( sanitize_text_field( (string) ( $body['q'] ?? $request->get_param( 'q' ) ?? '' ) ) );
+		$program_id = max( 0, (int) ( $body['programId'] ?? $request->get_param( 'programId' ) ?? 0 ) );
+
+		$allowed_nations = RestRoutes::collect_allowed_nations( $ctx );
+		if ( '' !== $nation_filter ) {
+			$nation_scope = $nation_filter;
+		} elseif ( $is_unscoped ) {
+			$nation_scope = 'Global';
+		} elseif ( count( $allowed_nations ) <= 3 ) {
+			$nation_scope = implode( ', ', $allowed_nations );
+		} else {
+			$nation_scope = count( $allowed_nations ) . ' Nations';
+		}
+		$nation_scope = substr( $nation_scope, 0, 255 );
+
+		$params = [
+			'entity'           => $entity,
+			'nation'           => $nation_filter,
+			'nationIds'        => $nids,
+			'year'             => $year,
+			'status'           => $status,
+			'q'                => $q,
+			'programId'        => $program_id,
+			'isZoneScoped'     => $is_zone_scoped,
+			'isChurchScoped'   => $is_church_scoped,
+			'allowedZoneIds'   => $allowed_zone_ids,
+			'allowedChurchIds' => $allowed_church_ids,
+			'viewerEmail'      => strtolower( trim( (string) ( $ctx['email'] ?? '' ) ) ),
+			'isAdmin'          => ! empty( $ctx['isAdmin'] ),
+		];
+
+		$res = BackgroundJobRunner::enqueue(
+			BackgroundJobRunner::JOB_EXPORT_CSV,
+			(string) ( $ctx['email'] ?? '' ),
+			$nation_scope,
+			$params
+		);
+		if ( isset( $res['error'] ) ) {
+			return new \WP_REST_Response( [ 'error' => (string) $res['error'] ], (int) ( $res['status'] ?? 400 ) );
+		}
+
+		return new \WP_REST_Response( [
+			'success' => true,
+			'job'     => $res['job'] ?? null,
+		], 202 );
+	}
+
+	/**
+	 * POST /admin/jobs/rebuild-rollups — Admin-only async multi-year rollup rebuild.
+	 */
+	public static function handle_enqueue_rebuild_rollups_job( \WP_REST_Request $request ): \WP_REST_Response {
+		$ctx = RestRoutes::current_context();
+		if ( isset( $ctx['error'] ) ) {
+			return new \WP_REST_Response( $ctx, 401 );
+		}
+		if ( empty( $ctx['isAdmin'] ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Only System Administrators can rebuild monthly rollups.' ], 403 );
+		}
+
+		$body = $request->get_json_params();
+		if ( ! is_array( $body ) ) {
+			$body = [];
+		}
+		$params = [];
+		if ( ! empty( $body['nationId'] ) ) {
+			$params['nationId'] = max( 0, (int) $body['nationId'] );
+		}
+		if ( ! empty( $body['year'] ) && preg_match( '/^\d{4}$/', (string) $body['year'] ) ) {
+			$params['year'] = (string) $body['year'];
+		}
+
+		$res = BackgroundJobRunner::enqueue(
+			BackgroundJobRunner::JOB_REBUILD_ROLLUPS,
+			(string) ( $ctx['email'] ?? '' ),
+			'Global',
+			$params
+		);
+		if ( isset( $res['error'] ) ) {
+			return new \WP_REST_Response( [ 'error' => (string) $res['error'] ], (int) ( $res['status'] ?? 400 ) );
+		}
+
+		if ( function_exists( 'current_time' ) ) {
+			RbacGuard::log_audit(
+				(string) ( $ctx['email'] ?? '' ),
+				(string) ( $ctx['name'] ?? '' ),
+				(string) ( $ctx['role'] ?? '' ),
+				'REBUILD_ROLLUPS_ENQUEUED',
+				'Enqueued background monthly rollup rebuild job.'
+			);
+		}
+
+		return new \WP_REST_Response( [
+			'success' => true,
+			'job'     => $res['job'] ?? null,
+		], 202 );
+	}
+
+	/**
+	 * GET /v2/jobs — Lists background jobs visible to the caller.
+	 */
+	public static function handle_list_jobs( \WP_REST_Request $request ): \WP_REST_Response {
+		$ctx = RestRoutes::current_context();
+		if ( isset( $ctx['error'] ) ) {
+			return new \WP_REST_Response( $ctx, 401 );
+		}
+
+		$is_admin = ! empty( $ctx['isAdmin'] );
+		$mine     = filter_var( $request->get_param( 'mine' ), FILTER_VALIDATE_BOOLEAN );
+		$limit    = max( 1, min( 100, (int) ( $request->get_param( 'limit' ) ?: 25 ) ) );
+
+		$owner_filter = null;
+		if ( ! $is_admin || $mine ) {
+			$owner_filter = strtolower( trim( (string) ( $ctx['email'] ?? '' ) ) );
+			if ( '' === $owner_filter ) {
+				return new \WP_REST_Response( [ 'error' => 'Not authenticated.' ], 401 );
+			}
+		}
+
+		return new \WP_REST_Response( [
+			'success' => true,
+			'jobs'    => BackgroundJobRunner::list_jobs( $owner_filter, $limit ),
+		], 200 );
+	}
+
+	/**
+	 * GET /v2/jobs/{uuid} — Polls status and progress of a single background job.
+	 */
+	public static function handle_get_job( \WP_REST_Request $request ): \WP_REST_Response {
+		$ctx = RestRoutes::current_context();
+		if ( isset( $ctx['error'] ) ) {
+			return new \WP_REST_Response( $ctx, 401 );
+		}
+
+		$uuid = trim( (string) $request->get_param( 'uuid' ) );
+		if ( ! BackgroundJobRunner::is_valid_uuid( $uuid ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Invalid job ID format.' ], 400 );
+		}
+
+		$job = BackgroundJobRunner::get_job( $uuid );
+		if ( null === $job ) {
+			return new \WP_REST_Response( [ 'error' => 'Background job not found.' ], 404 );
+		}
+		if ( ! self::can_access_background_job( $ctx, $job ) ) {
+			return new \WP_REST_Response( [ 'error' => 'You do not have permission to view this background job.' ], 403 );
+		}
+
+		return new \WP_REST_Response( [
+			'success' => true,
+			'job'     => $job,
+		], 200 );
+	}
+
+	/**
+	 * POST /v2/jobs/{uuid}/cancel — Cancels a queued or running background job.
+	 */
+	public static function handle_cancel_job( \WP_REST_Request $request ): \WP_REST_Response {
+		$ctx = RestRoutes::current_context();
+		if ( isset( $ctx['error'] ) ) {
+			return new \WP_REST_Response( $ctx, 401 );
+		}
+
+		$uuid = trim( (string) $request->get_param( 'uuid' ) );
+		if ( ! BackgroundJobRunner::is_valid_uuid( $uuid ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Invalid job ID format.' ], 400 );
+		}
+
+		$job = BackgroundJobRunner::get_job( $uuid );
+		if ( null === $job ) {
+			return new \WP_REST_Response( [ 'error' => 'Background job not found.' ], 404 );
+		}
+		if ( ! self::can_access_background_job( $ctx, $job ) ) {
+			return new \WP_REST_Response( [ 'error' => 'You do not have permission to cancel this background job.' ], 403 );
+		}
+
+		$res = BackgroundJobRunner::cancel_job(
+			$uuid,
+			(string) ( $ctx['email'] ?? '' ),
+			! empty( $ctx['isAdmin'] )
+		);
+		if ( isset( $res['error'] ) ) {
+			return new \WP_REST_Response( [ 'error' => (string) $res['error'] ], (int) ( $res['status'] ?? 409 ) );
+		}
+
+		return new \WP_REST_Response( [
+			'success' => true,
+			'job'     => $res['job'] ?? BackgroundJobRunner::get_job( $uuid ),
+		], 200 );
+	}
+
+	/**
+	 * GET /v2/jobs/{uuid}/download — Streams a completed CSV export in bounded 64 KB chunks (SEC-6).
+	 */
+	public static function handle_download_job( \WP_REST_Request $request ): \WP_REST_Response {
+		$ctx = RestRoutes::current_context();
+		if ( isset( $ctx['error'] ) ) {
+			return new \WP_REST_Response( $ctx, 401 );
+		}
+
+		$uuid = trim( (string) $request->get_param( 'uuid' ) );
+		if ( ! BackgroundJobRunner::is_valid_uuid( $uuid ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Invalid job ID format.' ], 400 );
+		}
+
+		$job = BackgroundJobRunner::get_job( $uuid );
+		if ( null === $job ) {
+			return new \WP_REST_Response( [ 'error' => 'Background job not found.' ], 404 );
+		}
+		if ( ! self::can_access_background_job( $ctx, $job ) ) {
+			return new \WP_REST_Response( [ 'error' => 'You do not have permission to download this export.' ], 403 );
+		}
+		if ( 'done' !== (string) ( $job['status'] ?? '' ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Export is not ready for download.' ], 409 );
+		}
+
+		$expires_raw = trim( (string) ( $job['expiresAt'] ?? '' ) );
+		if ( '' !== $expires_raw && $expires_raw < gmdate( 'Y-m-d H:i:s' ) ) {
+			return new \WP_REST_Response( [ 'error' => 'This export has expired. Please run a new export.' ], 410 );
+		}
+
+		$path = BackgroundJobRunner::resolve_download_path( $uuid );
+		if ( null === $path || '' === $path || ! is_file( $path ) || ! is_readable( $path ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Export file is missing or unavailable.' ], 404 );
+		}
+
+		$entity = '';
+		if ( ! empty( $job['entity'] ) && is_string( $job['entity'] ) ) {
+			$entity = sanitize_key( $job['entity'] );
+		} elseif ( is_array( $job['params'] ?? null ) && ! empty( $job['params']['entity'] ) ) {
+			$entity = sanitize_key( (string) $job['params']['entity'] );
+		} elseif ( preg_match( '/-(workshops|implementations|stories|churches)-/i', basename( $path ), $em ) ) {
+			$entity = strtolower( $em[1] );
+		}
+		if ( '' === $entity ) {
+			$entity = BackgroundJobRunner::JOB_EXPORT_CSV === (string) ( $job['jobType'] ?? '' ) ? 'export' : 'data';
+		}
+
+		$created_raw = trim( (string) ( $job['createdAt'] ?? '' ) );
+		$created_ts  = '' !== $created_raw ? strtotime( $created_raw . ' UTC' ) : false;
+		$date_str    = false !== $created_ts ? gmdate( 'Y-m-d', $created_ts ) : gmdate( 'Y-m-d' );
+		$filename    = sprintf( 'eemts-export-%s-%s.csv', $entity, $date_str );
+		$filename    = (string) preg_replace( '/[^a-zA-Z0-9._-]/', '-', $filename );
+
+		$response = new \WP_REST_Response(
+			[
+				'success'  => true,
+				'jobId'    => $uuid,
+				'filename' => $filename,
+			],
+			200
+		);
+		$response->header( 'Content-Type', 'text/csv; charset=utf-8' );
+		$response->header( 'Content-Disposition', 'attachment; filename="' . $filename . '"' );
+		$response->header( 'X-Content-Type-Options', 'nosniff' );
+		$response->header( 'Cache-Control', 'no-store' );
+		$size = @filesize( $path );
+		if ( false !== $size ) {
+			$response->header( 'Content-Length', (string) $size );
+		}
+
+		if ( function_exists( 'add_filter' ) ) {
+			add_filter(
+				'rest_pre_serve_request',
+				static function ( $served, $result ) use ( $response, $path, $filename ) {
+					if ( $served || $result !== $response ) {
+						return $served;
+					}
+					self::stream_csv_file( $path, $filename );
+					return true;
+				},
+				10,
+				2
+			);
+		}
+
+		return $response;
+	}
+
+	/**
+	 * Streams a CSV export file in bounded 64 KB chunks without calling exit() (PHPUnit-safe).
+	 */
+	public static function stream_csv_file( string $path, string $filename ): bool {
+		if ( '' === $path || ! is_file( $path ) || ! is_readable( $path ) ) {
+			return false;
+		}
+		$safe_name = (string) preg_replace( '/[^a-zA-Z0-9._-]/', '-', basename( $filename ) );
+		if ( '' === $safe_name ) {
+			$safe_name = 'eemts-export.csv';
+		}
+
+		if ( ! headers_sent() ) {
+			header( 'Content-Type: text/csv; charset=utf-8' );
+			header( 'Content-Disposition: attachment; filename="' . $safe_name . '"' );
+			header( 'X-Content-Type-Options: nosniff' );
+			header( 'Cache-Control: no-store' );
+			$size = @filesize( $path );
+			if ( false !== $size ) {
+				header( 'Content-Length: ' . (string) $size );
+			}
+		}
+
+		$fh = @fopen( $path, 'rb' );
+		if ( false === $fh ) {
+			return false;
+		}
+
+		while ( ! feof( $fh ) ) {
+			$chunk = fread( $fh, 65536 );
+			if ( false === $chunk ) {
+				fclose( $fh );
+				return false;
+			}
+			if ( '' !== $chunk ) {
+				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- streaming sanitized CSV bytes.
+				echo $chunk;
+			}
+		}
+
+		fclose( $fh );
+		return true;
 	}
 }

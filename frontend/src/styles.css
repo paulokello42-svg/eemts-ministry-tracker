@@ -5453,4 +5453,73 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-gis-zone-row.is-selected
 	}
 }
 
+/* ---- Background jobs & inline async export banner (BackgroundJobsPanel.tsx, RecordTable.tsx) ---- */
+.eemts-portal-body .eemts-job-progress-wrap {
+	min-width: 130px;
+}
+.eemts-portal-body .eemts-job-progress {
+	width: 100%;
+	height: 8px;
+	border-radius: 6px;
+	background: var(--ee-bg, #f3f5f7);
+	border: 1px solid var(--ee-border, #e4e8ec);
+	overflow: hidden;
+}
+.eemts-portal-body .eemts-job-progress-bar {
+	height: 100%;
+	border-radius: 4px;
+	background: var(--ee-blue, #003595);
+	transition: width 0.25s ease;
+}
+.eemts-portal-body .eemts-job-progress-bar.is-done {
+	background: var(--ee-muted-green-deep, #34635c);
+}
+.eemts-portal-body .eemts-job-progress-bar.is-failed {
+	background: var(--ee-danger, #c22026);
+}
+.eemts-portal-body .eemts-job-banner {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 10px 14px;
+	margin-bottom: 16px;
+	border-radius: 12px;
+	border: 1px solid var(--ee-border, #e4e8ec);
+	background: var(--ee-bg, #f3f5f7);
+}
+.eemts-portal-body .eemts-job-banner-body {
+	flex: 1 1 220px;
+	min-width: 0;
+}
+.eemts-portal-body .eemts-job-banner-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-job-progress {
+	background: #0f172a;
+	border-color: #253452;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-job-progress-bar {
+	background: #5896ff;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-job-progress-bar.is-done {
+	background: #8ad8cc;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-job-progress-bar.is-failed {
+	background: #c22026;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-job-banner {
+	background: #0f172a;
+	border-color: #253452;
+}
+@media (prefers-reduced-motion: reduce) {
+	.eemts-portal-body .eemts-job-progress-bar {
+		transition: none;
+	}
+}
+
 @tailwind utilities;

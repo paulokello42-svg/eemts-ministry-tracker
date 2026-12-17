@@ -248,6 +248,126 @@ class RollupEngine {
 	}
 
 	/**
+	 * Discovers all distinct (nation_id, year) targets across workshops, implementations, and stories
+	 * for chunked background rollup rebuilds.
+	 *
+	 * @return list<array{nation_id: int, year: int}>
+	 */
+	public static function get_active_rebuild_targets(): array {
+		global $wpdb;
+		if ( ! isset( $wpdb ) ) {
+			return [];
+		}
+		$p = $wpdb->prefix;
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal plugin tables only.
+		$ws = (array) $wpdb->get_results(
+			"SELECT DISTINCT nation_id, LEFT(COALESCE(start_date, DATE(created_at)), 4) AS yr
+			 FROM {$p}eemts_workshops WHERE nation_id > 0",
+			ARRAY_A
+		);
+		$im = (array) $wpdb->get_results(
+			"SELECT DISTINCT nation_id, LEFT(COALESCE(start_date, DATE(created_at)), 4) AS yr
+			 FROM {$p}eemts_implementations WHERE nation_id > 0",
+			ARRAY_A
+		);
+		$st = (array) $wpdb->get_results(
+			"SELECT DISTINCT nation_id, LEFT(COALESCE(story_date, DATE(created_at)), 4) AS yr
+			 FROM {$p}eemts_stories WHERE nation_id > 0",
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$targets = [];
+		foreach ( array_merge( $ws, $im, $st ) as $row ) {
+			$nid = (int) ( $row['nation_id'] ?? 0 );
+			$yr  = (int) ( $row['yr'] ?? 0 );
+			if ( $nid <= 0 || $yr < 1970 || $yr > 2100 ) {
+				continue;
+			}
+			$targets[ "{$nid}:{$yr}" ] = [
+				'nation_id' => $nid,
+				'year'      => $yr,
+			];
+		}
+
+		$list = array_values( $targets );
+		usort(
+			$list,
+			static fn ( array $a, array $b ): int => ( $a['nation_id'] <=> $b['nation_id'] ) ?: ( $a['year'] <=> $b['year'] )
+		);
+		return $list;
+	}
+
+	/**
+	 * Recomputes all active monthly rollup buckets for one (nation_id, year) slice.
+	 */
+	public static function rebuild_nation_year( int $nation_id, int $year ): int {
+		global $wpdb;
+		if ( ! isset( $wpdb ) || $nation_id <= 0 || $year < 1970 || $year > 2100 ) {
+			return 0;
+		}
+		$p     = $wpdb->prefix;
+		$start = sprintf( '%04d-01-01', $year );
+		$end   = sprintf( '%04d-12-31', $year );
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal plugin tables only.
+		$ws = (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT DISTINCT LEFT(COALESCE(start_date, DATE(created_at)), 7) AS ym, zone_id, program_id
+				 FROM {$p}eemts_workshops
+				 WHERE nation_id = %d AND COALESCE(start_date, DATE(created_at)) BETWEEN %s AND %s",
+				$nation_id,
+				$start,
+				$end
+			),
+			ARRAY_A
+		);
+		$im = (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT DISTINCT LEFT(COALESCE(start_date, DATE(created_at)), 7) AS ym, zone_id, program_id
+				 FROM {$p}eemts_implementations
+				 WHERE nation_id = %d AND COALESCE(start_date, DATE(created_at)) BETWEEN %s AND %s",
+				$nation_id,
+				$start,
+				$end
+			),
+			ARRAY_A
+		);
+		$st = (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT DISTINCT LEFT(COALESCE(story_date, DATE(created_at)), 7) AS ym, zone_id, program_id
+				 FROM {$p}eemts_stories
+				 WHERE nation_id = %d AND COALESCE(story_date, DATE(created_at)) BETWEEN %s AND %s",
+				$nation_id,
+				$start,
+				$end
+			),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$seen  = [];
+		$count = 0;
+		foreach ( array_merge( $ws, $im, $st ) as $b ) {
+			$ym  = (string) ( $b['ym'] ?? '' );
+			$zid = (int) ( $b['zone_id'] ?? 0 );
+			$pid = (int) ( $b['program_id'] ?? 0 );
+			if ( ! preg_match( '/^\d{4}-\d{2}$/', $ym ) ) {
+				continue;
+			}
+			$key = "{$ym}|{$zid}|{$pid}";
+			if ( isset( $seen[ $key ] ) ) {
+				continue;
+			}
+			$seen[ $key ] = true;
+			self::refresh_bucket( $ym, $nation_id, $zid, $pid );
+			++$count;
+		}
+		return $count;
+	}
+
+	/**
 	 * Aggregates Dashboard KPIs, monthly trajectory, and per-nation totals straight from
 	 * wp_eemts_rollup_monthly with optional WP object caching keyed by data version.
 	 *

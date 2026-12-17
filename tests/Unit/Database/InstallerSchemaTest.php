@@ -95,4 +95,44 @@ final class InstallerSchemaTest extends TestCase {
 		$this->assertSame( 1, preg_match( $pcre, 'secrets.json' ) );
 		$this->assertSame( 1, preg_match( $pcre, 'SECRETS.JSON' ) );
 	}
+
+	public function test_background_jobs_schema_db_version_and_34_table_parity(): void {
+		$root          = dirname( __DIR__, 3 );
+		$installerSrc  = (string) file_get_contents( $root . '/eemts-ministry-tracker/includes/Database/Installer.php' );
+		$uninstallSrc  = (string) file_get_contents( $root . '/eemts-ministry-tracker/uninstall.php' );
+		$adminMenuSrc  = (string) file_get_contents( $root . '/eemts-ministry-tracker/includes/Admin/AdminMenu.php' );
+
+		// 1. DB_VERSION === '6.13.0'
+		$ref = new \ReflectionClass( \EEMTS\Database\Installer::class );
+		$this->assertSame( '6.13.0', $ref->getConstant( 'DB_VERSION' ) );
+
+		// 2. eemts_background_jobs table structure & indexes
+		$this->assertMatchesRegularExpression(
+			'/CREATE TABLE \{\$p\}eemts_background_jobs \([\s\S]*?\bid CHAR\(36\) NOT NULL,[\s\S]*?\bcreated_by_email VARCHAR\(190\) NOT NULL DEFAULT \'\',[\s\S]*?PRIMARY KEY  \(id\),[\s\S]*?KEY idx_status_updated \(status, updated_at\),[\s\S]*?KEY idx_creator_created \(created_by_email, created_at\),[\s\S]*?KEY idx_expires \(expires_at\)/',
+			$installerSrc
+		);
+
+		// 3. Extract all 34 tables from Installer::create_tables()
+		preg_match_all( '/CREATE TABLE\s+\{\$p\}(eemts_[a-z0-9_]+)\s*\(/', $installerSrc, $instMatches );
+		$installerTables = array_values( array_unique( $instMatches[1] ) );
+		sort( $installerTables );
+		$this->assertCount( 34, $installerTables );
+		$this->assertContains( 'eemts_background_jobs', $installerTables );
+
+		// 4. uninstall.php 34-table parity
+		$this->assertTrue( (bool) preg_match( '/\$tables\s*=\s*\[([\s\S]*?)\];/', $uninstallSrc, $unMatch ) );
+		preg_match_all( '/\'(eemts_[a-z0-9_]+)\'/', $unMatch[1], $unTables );
+		$uninstallTables = array_values( array_unique( $unTables[1] ) );
+		sort( $uninstallTables );
+		$this->assertCount( 34, $uninstallTables );
+		$this->assertSame( $installerTables, $uninstallTables );
+
+		// 5. AdminMenu.php System Health 34-table parity
+		$this->assertTrue( (bool) preg_match( '/DEDICATED SYSTEM HEALTH[\s\S]*?\$tables\s*=\s*\[([\s\S]*?)\];/', $adminMenuSrc, $amMatch ) );
+		preg_match_all( '/\'(eemts_[a-z0-9_]+)\'/', $amMatch[1], $amTables );
+		$adminTables = array_values( array_unique( $amTables[1] ) );
+		sort( $adminTables );
+		$this->assertCount( 34, $adminTables );
+		$this->assertSame( $installerTables, $adminTables );
+	}
 }

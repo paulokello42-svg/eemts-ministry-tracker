@@ -3,12 +3,22 @@
  * KPI strip, alert pills, pagination and the per-row verification / stories / action cells.
  * Every write goes through the shared legacy actions (window.EEMTS_Legacy.actions).
  */
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Icon, type IconName } from '../components/Icon';
 import { useMenu } from '../components/useMenu';
 import { fmt, tr } from '../i18n';
 import { SearchField, SelectField } from '../ui';
 import { getLegacy, type RecordType } from '../legacy';
+import {
+	cancelBackgroundJob,
+	downloadBackgroundJob,
+	enqueueExportJob,
+	isActiveJobStatus,
+	isTerminalJobStatus,
+	pollJobUntilDone,
+	type BackgroundExportEntity,
+	type BackgroundJob,
+} from '../runtime/jobsClient';
 import {
 	APPROVAL_OPTIONS,
 	formatCustomFieldValue,
@@ -154,35 +164,261 @@ export interface ToolbarProps {
 	list: RecordListState<string>;
 	columns: readonly ToggleColumn[];
 	onExport: () => void;
+	exportEntity?: BackgroundExportEntity;
+	onBackgroundExport?: () => void;
 	add?: { label: string; className: string; onClick: () => void };
 }
 
-export function RecordToolbar({ title, searchPlaceholder, searchLabel, statusOptions, list, columns, onExport, add }: ToolbarProps) {
+export interface BackgroundExportBannerProps {
+	job: BackgroundJob | null;
+	error: string;
+	downloading: boolean;
+	cancelling: boolean;
+	onDownload: () => void;
+	onCancel: () => void;
+	onDismiss: () => void;
+}
+
+export function BackgroundExportBanner({
+	job,
+	error,
+	downloading,
+	cancelling,
+	onDownload,
+	onCancel,
+	onDismiss,
+}: BackgroundExportBannerProps) {
+	if (!job && !error) return null;
+
+	const status = job?.status ?? 'failed';
+	const badgeClass =
+		status === 'done'
+			? 'eemts-badge-green-soft'
+			: status === 'failed' || error
+				? 'eemts-badge-red'
+				: status === 'cancelled'
+					? 'eemts-soft-badge'
+					: 'eemts-badge-blue';
+	const badgeText =
+		status === 'done'
+			? tr('Export ready')
+			: status === 'failed' || error
+				? tr('Export failed')
+				: status === 'cancelled'
+					? tr('Cancelled')
+					: status === 'running'
+						? tr('Exporting')
+						: tr('Queued');
+	const barMod = status === 'done' ? ' is-done' : status === 'failed' || error ? ' is-failed' : '';
+	const pct = job?.progressPct ?? 0;
+
 	return (
-		<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-4 tw-mb-4">
-			<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
-				<h5 className="eemts-card-title tw-mb-0 tw-me-2">{tr(title)}</h5>
-				<SearchField size="sm" className="eemts-rx-search-input" placeholder={searchPlaceholder} label={searchLabel} value={list.query} onChange={list.setQuery} />
-				<SelectField
-					size="sm"
-					aria-label="Filter by status"
-					value={list.status}
-					onChange={list.setStatus}
-					options={statusOptions.map((s) => ({ value: s, label: s === 'ALL' ? tr('All Statuses') : tr(s) }))}
-				/>
+		<div className="eemts-job-banner" role={error || status === 'failed' ? 'alert' : 'status'} aria-live="polite">
+			<div className="eemts-job-banner-body">
+				<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-mb-1">
+					<span className={badgeClass}>{badgeText}</span>
+					{job ? (
+						<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text eemts-tabular">
+							{job.totalRows > 0 ? `${pct}% · ${fmt(job.processedRows)} / ${fmt(job.totalRows)}` : `${pct}%`}
+						</span>
+					) : null}
+				</div>
+				{job && !error ? (
+					<div
+						className="eemts-job-progress"
+						role="progressbar"
+						aria-valuenow={pct}
+						aria-valuemin={0}
+						aria-valuemax={100}
+						aria-label={tr('Background export progress')}
+					>
+						<div className={`eemts-job-progress-bar${barMod}`} style={{ width: `${pct}%` }} />
+					</div>
+				) : null}
+				{(error || job?.errorMessage) ? (
+					<div className="eemts-rx-danger-text tw-text-fs-xs tw-mt-1">{error || job?.errorMessage}</div>
+				) : null}
 			</div>
-			<div className="tw-flex tw-flex-wrap tw-gap-2">
-				<ColumnsMenu columns={columns} hidden={list.hidden} onToggle={list.toggleColumn} />
-				<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" onClick={onExport}>
-					<Icon name="download" className="eemts-icon-xs tw-me-1" /> Export CSV
-				</button>
-				{add && (
-					<button type="button" className={`eemts-ui-btn eemts-ui-btn-sm ${add.className}`} onClick={add.onClick}>
-						<Icon name="plus" className="eemts-icon-xs tw-me-1" /> {add.label}
+			<div className="eemts-job-banner-actions">
+				{job?.status === 'done' && job.hasDownload ? (
+					<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary" disabled={downloading} onClick={onDownload}>
+						<Icon name="download" className="eemts-icon-xs tw-me-1" /> {downloading ? tr('Downloading...') : tr('Download CSV')}
 					</button>
-				)}
+				) : null}
+				{job && isActiveJobStatus(job.status) ? (
+					<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-danger-outline" disabled={cancelling} onClick={onCancel}>
+						{cancelling ? tr('Cancelling...') : tr('Cancel')}
+					</button>
+				) : null}
+				<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" aria-label={tr('Dismiss export status')} onClick={onDismiss}>
+					<Icon name="x" className="eemts-icon-xs" />
+				</button>
 			</div>
 		</div>
+	);
+}
+
+export function RecordToolbar({
+	title,
+	searchPlaceholder,
+	searchLabel,
+	statusOptions,
+	list,
+	columns,
+	onExport,
+	exportEntity,
+	onBackgroundExport,
+	add,
+}: ToolbarProps) {
+	const resolvedEntity: BackgroundExportEntity | undefined =
+		exportEntity ?? (title === 'Workshops' ? 'workshops' : title === 'Implementations' ? 'implementations' : undefined);
+	const canBackgroundExport = Boolean(onBackgroundExport || resolvedEntity);
+
+	const [bgJob, setBgJob] = useState<BackgroundJob | null>(null);
+	const [bgError, setBgError] = useState('');
+	const [enqueuing, setEnqueuing] = useState(false);
+	const [downloading, setDownloading] = useState(false);
+	const [cancelling, setCancelling] = useState(false);
+	const abortRef = useRef<AbortController | null>(null);
+	const mountedRef = useRef(true);
+
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+			abortRef.current?.abort();
+		};
+	}, []);
+
+	const startBackgroundExport = async () => {
+		if (onBackgroundExport) {
+			onBackgroundExport();
+			return;
+		}
+		if (!resolvedEntity) return;
+
+		abortRef.current?.abort();
+		setEnqueuing(true);
+		setBgError('');
+
+		try {
+			const state = window.EEMTS_Legacy?.getState();
+			const rawNation = String(state?.activeNation ?? '');
+			const nation = rawNation && rawNation !== 'ALL_REGION' && rawNation !== 'ALL' ? rawNation : undefined;
+			const rawYear = String(state?.activeYear ?? '');
+			const year = rawYear && rawYear !== 'ALL' ? rawYear : undefined;
+			const status = list.status && list.status !== 'ALL' ? list.status : undefined;
+			const q = list.query.trim() || undefined;
+
+			const job = await enqueueExportJob({ entity: resolvedEntity, nation, year, status, q });
+			if (!mountedRef.current) return;
+			setBgJob(job);
+			setEnqueuing(false);
+
+			if (!isTerminalJobStatus(job.status)) {
+				const ctrl = new AbortController();
+				abortRef.current = ctrl;
+				void pollJobUntilDone(job.id, {
+					signal: ctrl.signal,
+					intervalMs: 2000,
+					onUpdate: (updated) => {
+						if (mountedRef.current) setBgJob(updated);
+					},
+				})
+					.then((finalJob) => {
+						if (mountedRef.current) setBgJob(finalJob);
+					})
+					.catch((err) => {
+						if (!mountedRef.current || (err instanceof Error && err.name === 'AbortError')) return;
+						setBgError(err instanceof Error && err.message ? err.message : 'Unable to check background export status.');
+					});
+			}
+		} catch (err) {
+			if (!mountedRef.current) return;
+			const msg = err instanceof Error && err.message ? err.message : 'Unable to start background export.';
+			setBgError(msg);
+			setEnqueuing(false);
+			window.EEMTS_UI?.toast(msg, 'danger');
+		}
+	};
+
+	const handleDownload = async () => {
+		if (!bgJob) return;
+		setDownloading(true);
+		try {
+			await downloadBackgroundJob(bgJob.id, bgJob.downloadFilename || `eemts-${resolvedEntity ?? 'records'}-${bgJob.id.slice(0, 8)}.csv`);
+		} catch (err) {
+			const msg = err instanceof Error && err.message ? err.message : 'Could not download export file.';
+			if (mountedRef.current) setBgError(msg);
+			window.EEMTS_UI?.toast(msg, 'danger');
+		} finally {
+			if (mountedRef.current) setDownloading(false);
+		}
+	};
+
+	const handleCancel = async () => {
+		if (!bgJob) return;
+		setCancelling(true);
+		try {
+			abortRef.current?.abort();
+			const updated = await cancelBackgroundJob(bgJob.id);
+			if (mountedRef.current) setBgJob(updated);
+		} catch (err) {
+			const msg = err instanceof Error && err.message ? err.message : 'Could not cancel export job.';
+			if (mountedRef.current) setBgError(msg);
+			window.EEMTS_UI?.toast(msg, 'danger');
+		} finally {
+			if (mountedRef.current) setCancelling(false);
+		}
+	};
+
+	const handleDismiss = () => {
+		abortRef.current?.abort();
+		setBgJob(null);
+		setBgError('');
+	};
+
+	return (
+		<>
+			<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-4 tw-mb-4">
+				<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
+					<h5 className="eemts-card-title tw-mb-0 tw-me-2">{tr(title)}</h5>
+					<SearchField size="sm" className="eemts-rx-search-input" placeholder={searchPlaceholder} label={searchLabel} value={list.query} onChange={list.setQuery} />
+					<SelectField
+						size="sm"
+						aria-label="Filter by status"
+						value={list.status}
+						onChange={list.setStatus}
+						options={statusOptions.map((s) => ({ value: s, label: s === 'ALL' ? tr('All Statuses') : tr(s) }))}
+					/>
+				</div>
+				<div className="tw-flex tw-flex-wrap tw-gap-2">
+					<ColumnsMenu columns={columns} hidden={list.hidden} onToggle={list.toggleColumn} />
+					<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" onClick={onExport}>
+						<Icon name="download" className="eemts-icon-xs tw-me-1" /> Export CSV
+					</button>
+					{canBackgroundExport && (
+						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" disabled={enqueuing} onClick={() => void startBackgroundExport()}>
+							<Icon name="download" className="eemts-icon-xs tw-me-1" /> {enqueuing ? tr('Queuing...') : tr('Export All (Background)')}
+						</button>
+					)}
+					{add && (
+						<button type="button" className={`eemts-ui-btn eemts-ui-btn-sm ${add.className}`} onClick={add.onClick}>
+							<Icon name="plus" className="eemts-icon-xs tw-me-1" /> {add.label}
+						</button>
+					)}
+				</div>
+			</div>
+			<BackgroundExportBanner
+				job={bgJob}
+				error={bgError}
+				downloading={downloading}
+				cancelling={cancelling}
+				onDownload={() => void handleDownload()}
+				onCancel={() => void handleCancel()}
+				onDismiss={handleDismiss}
+			/>
+		</>
 	);
 }
 

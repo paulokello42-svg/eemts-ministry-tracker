@@ -2744,7 +2744,7 @@ class AdminMenu {
 						</div>
 
 					<?php else :
-						// DEDICATED SYSTEM HEALTH & DIAGNOSTICS TAB (ALL 29 TABLES, INDEXES, CRON & STORAGE)
+						// DEDICATED SYSTEM HEALTH & DIAGNOSTICS TAB (ALL 34 TABLES, INDEXES, CRON & STORAGE)
 						$tables = [
 							'eemts_continents', 'eemts_regions', 'eemts_nations', 'eemts_zones',
 							'eemts_churches', 'eemts_programs', 'eemts_program_levels',
@@ -2755,6 +2755,8 @@ class AdminMenu {
 							'eemts_scope_profiles', 'eemts_scope_team', 'eemts_strategic_plans',
 							'eemts_translation_cache', 'eemts_mail_logs', 'eemts_telemetry_events',
 							'eemts_audit_logs', 'eemts_system_logs',
+							'eemts_custom_fields', 'eemts_rollup_monthly', 'eemts_push_subscriptions',
+							'eemts_dq_anomalies', 'eemts_background_jobs',
 						];
 						$tables_ok  = 0;
 						$total_idx  = 0;
@@ -2789,7 +2791,7 @@ class AdminMenu {
 						<div class="eemts-adm-page-head" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
 							<div>
 								<h2 class="eemts-adm-page-title">System Health &amp; Diagnostics</h2>
-								<p class="eemts-adm-page-desc">Infrastructure verification across all 28 custom EEMTS tables, MySQL indexes, security shields, PHP runtime, and background workers.</p>
+								<p class="eemts-adm-page-desc">Infrastructure verification across all 34 custom EEMTS tables, MySQL indexes, security shields, PHP runtime, and background workers.</p>
 							</div>
 							<div style="display:flex;gap:8px;flex-wrap:wrap;">
 								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0;">

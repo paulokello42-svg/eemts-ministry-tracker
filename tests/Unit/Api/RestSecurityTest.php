@@ -4,9 +4,11 @@ declare( strict_types=1 );
 namespace EEMTS\Tests\Unit\Api;
 
 use Brain\Monkey\Functions;
+use EEMTS\Api\Controllers\AdminApiController;
 use EEMTS\Api\RestRoutes;
 use EEMTS\Auth\RbacGuard;
 use EEMTS\Auth\SessionManager;
+use EEMTS\Jobs\BackgroundJobRunner;
 use EEMTS\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -522,5 +524,248 @@ final class RestSecurityTest extends TestCase {
 		$data = $limited->get_error_data();
 		$this->assertIsArray( $data );
 		$this->assertSame( 429, $data['status'] ?? 0 );
+	}
+
+	// ---- Wave G Security & Background Jobs (SEC-6) -----------------------------------------------
+
+	public function test_sec6_enqueue_export_job_enforces_scope_fail_closed_and_rate_limit(): void {
+		$this->stubOptions();
+		$this->stubTransients();
+		Functions\when( 'wp_schedule_single_event' )->justReturn( true );
+		$this->signIn( 'header', self::EMAIL );
+
+		// 1. Fail-closed when non-admin/non-global user has empty allowed nations.
+		self::primeContext( self::EMAIL, [
+			'email'        => self::EMAIL,
+			'isAdmin'      => false,
+			'isGlobal'     => false,
+			'continentMap' => [],
+		] );
+		$reqEmpty = self::request( 'POST', '/eemts/v1/v2/jobs/export' );
+		$reqEmpty->set_param( 'entity', 'workshops' );
+		$resEmpty = AdminApiController::handle_enqueue_export_job( $reqEmpty );
+		$this->assertSame( 403, $resEmpty->get_status() );
+		$this->assertNoDatabaseWrites( 'Empty allowed nations must fail closed without inserting a job' );
+
+		// 2. Scoped nation + zone subscope captured in persisted params_json and returns HTTP 202.
+		$this->wpdb->on( 'get_col', '/FROM wp_eemts_nations WHERE name IN/i', [ 7 ] );
+		$this->wpdb->on( 'get_var', '/SELECT COUNT\(r\.id\) FROM wp_eemts_workshops/i', 42 );
+		$insertedJob = null;
+		$this->wpdb->on(
+			'insert',
+			'/^wp_eemts_background_jobs$/',
+			static function ( string $table, array $args ) use ( &$insertedJob ): int {
+				$insertedJob = $args[0];
+				return 1;
+			}
+		);
+
+		self::primeContext( self::EMAIL, [
+			'email'          => self::EMAIL,
+			'isAdmin'        => false,
+			'isGlobal'       => false,
+			'continentMap'   => [ 'Africa' => [ 'East Africa' => [ 'Kenya' ] ] ],
+			'isZoneScoped'   => true,
+			'allowedZoneIds' => [ 14, 15 ],
+		] );
+		$reqScoped = self::request( 'POST', '/eemts/v1/v2/jobs/export' );
+		$reqScoped->set_param( 'entity', 'workshops' );
+		$reqScoped->set_param( 'year', '2026' );
+		$resScoped = AdminApiController::handle_enqueue_export_job( $reqScoped );
+		$this->assertSame( 202, $resScoped->get_status() );
+		$data = $resScoped->get_data();
+		$this->assertTrue( ! empty( $data['success'] ) );
+		$this->assertSame( 'Kenya', $data['job']['nationScope'] ?? '' );
+
+		$this->assertIsArray( $insertedJob );
+		$persistedParams = json_decode( (string) $insertedJob['params_json'], true );
+		$this->assertSame( [ 7 ], $persistedParams['nationIds'] ?? [] );
+		$this->assertTrue( ! empty( $persistedParams['isZoneScoped'] ) );
+		$this->assertSame( [ 14, 15 ], $persistedParams['allowedZoneIds'] ?? [] );
+
+		// 3. Rate limit rule `jobs_export`: 10 / 300s -> 429 on 11th request.
+		$this->assertArrayHasKey( 'jobs_export', RestRoutes::USER_RATE_LIMITS );
+		$rule = RestRoutes::USER_RATE_LIMITS['jobs_export'];
+		$this->assertSame( 'POST', $rule[0] );
+		$this->assertSame( 10, $rule[2] );
+		$this->assertSame( 300, $rule[3] );
+
+		$rlReq = self::request( 'POST', '/eemts/v1/v2/jobs/export' );
+		for ( $i = 0; $i < 10; $i++ ) {
+			$this->assertNull( RestRoutes::enforce_user_rate_limits( null, null, $rlReq ) );
+		}
+		$limited = RestRoutes::enforce_user_rate_limits( null, null, $rlReq );
+		$this->assertInstanceOf( \WP_Error::class, $limited );
+		$this->assertSame( 'eemts_rate_limited', $limited->get_error_code() );
+		$this->assertSame( 429, $limited->get_error_data()['status'] ?? 0 );
+	}
+
+	public function test_sec6_rebuild_rollups_job_requires_admin_and_is_rate_limited(): void {
+		$this->stubOptions();
+		$this->stubTransients();
+		Functions\when( 'wp_schedule_single_event' )->justReturn( true );
+		Functions\when( 'current_time' )->justReturn( '2026-12-17 12:00:00' );
+		Functions\when( 'wp_kses_post' )->returnArg();
+		$this->signIn( 'header', self::EMAIL );
+
+		// 1. Non-admin gets 403 from both permission callback and handler.
+		self::primeContext( self::EMAIL, [
+			'email'   => self::EMAIL,
+			'isAdmin' => false,
+		] );
+		$req = self::request( 'POST', '/eemts/v1/admin/jobs/rebuild-rollups' );
+		$this->assertFalse( RestRoutes::require_portal_admin( $req ) );
+		$resDenied = AdminApiController::handle_enqueue_rebuild_rollups_job( $req );
+		$this->assertSame( 403, $resDenied->get_status() );
+		$this->assertNoDatabaseWrites();
+
+		// 2. Admin receives HTTP 202.
+		$this->wpdb->on( 'get_results', '/SELECT DISTINCT nation_id/i', [ [ 'nation_id' => 1, 'yr' => 2026 ] ] );
+		self::primeContext( self::EMAIL, [
+			'email'   => self::EMAIL,
+			'name'    => 'Admin User',
+			'role'    => 'System Administrator',
+			'isAdmin' => true,
+		] );
+		$resOk = AdminApiController::handle_enqueue_rebuild_rollups_job( $req );
+		$this->assertSame( 202, $resOk->get_status() );
+		$this->assertSame( 'rebuild_rollups', $resOk->get_data()['job']['jobType'] ?? '' );
+
+		// 3. Rate limit rule `jobs_rebuild_rollups`: 5 / 300s -> 429 on 6th request.
+		$this->assertArrayHasKey( 'jobs_rebuild_rollups', RestRoutes::USER_RATE_LIMITS );
+		$rule = RestRoutes::USER_RATE_LIMITS['jobs_rebuild_rollups'];
+		$this->assertSame( 'POST', $rule[0] );
+		$this->assertSame( 5, $rule[2] );
+		$this->assertSame( 300, $rule[3] );
+
+		for ( $i = 0; $i < 5; $i++ ) {
+			$this->assertNull( RestRoutes::enforce_user_rate_limits( null, null, $req ) );
+		}
+		$limited = RestRoutes::enforce_user_rate_limits( null, null, $req );
+		$this->assertInstanceOf( \WP_Error::class, $limited );
+		$this->assertSame( 'eemts_rate_limited', $limited->get_error_code() );
+		$this->assertSame( 429, $limited->get_error_data()['status'] ?? 0 );
+	}
+
+	public function test_sec6_job_endpoints_enforce_uuid_idor_ownership_expiry_containment_and_streaming(): void {
+		$this->stubOptions();
+		$this->signIn( 'header', 'userb@example.org' );
+
+		$tempBase  = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'eemts-sec6-' . bin2hex( random_bytes( 5 ) );
+		$exportDir = $tempBase . DIRECTORY_SEPARATOR . 'eemts-exports';
+		mkdir( $exportDir, 0777, true );
+		Functions\when( 'wp_upload_dir' )->justReturn( [ 'basedir' => $tempBase ] );
+
+		try {
+			$jobUuid    = BackgroundJobRunner::generate_uuid_v4();
+			$csvFile    = $exportDir . DIRECTORY_SEPARATOR . 'eemts-workshops-' . $jobUuid . '.csv';
+			$csvPayload = "\xEF\xBB\xBFCode,Host\nKEN-WS-1,\"'=CMD()\"\n";
+			file_put_contents( $csvFile, $csvPayload );
+
+			$jobRow = [
+				'id'               => $jobUuid,
+				'job_type'         => 'export_csv',
+				'status'           => 'done',
+				'created_by_email' => 'usera@example.org',
+				'nation_scope'     => 'Kenya',
+				'params_json'      => '{"entity":"workshops"}',
+				'cursor_id'        => 1,
+				'processed_rows'   => 1,
+				'total_rows'       => 1,
+				'artifact_path'    => $csvFile,
+				'error_message'    => '',
+				'created_at'       => '2026-12-17 10:00:00',
+				'updated_at'       => '2026-12-17 10:01:00',
+				'expires_at'       => gmdate( 'Y-m-d H:i:s', time() + 3600 ),
+			];
+			$this->wpdb->on(
+				'get_row',
+				'/FROM wp_eemts_background_jobs WHERE id =/i',
+				static function () use ( &$jobRow ): array {
+					return $jobRow;
+				}
+			);
+
+			self::primeContext( 'userb@example.org', [
+				'email'   => 'userb@example.org',
+				'isAdmin' => false,
+			] );
+
+			// 1. Invalid UUID -> 400 across get / cancel / download.
+			foreach ( [ 'not-a-uuid', '550e8400-e29b-11d4-a716-446655440000', '../secret' ] as $badId ) {
+				$rGet = self::request( 'GET', '/eemts/v1/v2/jobs/' . $badId );
+				$rGet->set_param( 'uuid', $badId );
+				$this->assertSame( 400, AdminApiController::handle_get_job( $rGet )->get_status() );
+
+				$rCan = self::request( 'POST', '/eemts/v1/v2/jobs/' . $badId . '/cancel' );
+				$rCan->set_param( 'uuid', $badId );
+				$this->assertSame( 400, AdminApiController::handle_cancel_job( $rCan )->get_status() );
+
+				$rDl = self::request( 'GET', '/eemts/v1/v2/jobs/' . $badId . '/download' );
+				$rDl->set_param( 'uuid', $badId );
+				$this->assertSame( 400, AdminApiController::handle_download_job( $rDl )->get_status() );
+			}
+
+			// 2. Non-owner non-admin email (IDOR check userB -> userA's job) -> 403 on get / cancel / download.
+			$reqGet = self::request( 'GET', '/eemts/v1/v2/jobs/' . $jobUuid );
+			$reqGet->set_param( 'uuid', $jobUuid );
+			$this->assertSame( 403, AdminApiController::handle_get_job( $reqGet )->get_status() );
+
+			$reqCancel = self::request( 'POST', '/eemts/v1/v2/jobs/' . $jobUuid . '/cancel' );
+			$reqCancel->set_param( 'uuid', $jobUuid );
+			$this->assertSame( 403, AdminApiController::handle_cancel_job( $reqCancel )->get_status() );
+
+			$reqDl = self::request( 'GET', '/eemts/v1/v2/jobs/' . $jobUuid . '/download' );
+			$reqDl->set_param( 'uuid', $jobUuid );
+			$this->assertSame( 403, AdminApiController::handle_download_job( $reqDl )->get_status() );
+
+			// 3. Admin can inspect and download userA's job with strict SEC-6 headers.
+			self::primeContext( 'userb@example.org', [
+				'email'   => 'userb@example.org',
+				'isAdmin' => true,
+			] );
+			$this->assertSame( 200, AdminApiController::handle_get_job( $reqGet )->get_status() );
+
+			$dlOk    = AdminApiController::handle_download_job( $reqDl );
+			$headers = $dlOk->get_headers();
+			$this->assertSame( 200, $dlOk->get_status() );
+			$this->assertSame( 'text/csv; charset=utf-8', $headers['Content-Type'] ?? '' );
+			$this->assertStringContainsString( 'attachment; filename="eemts-export-workshops-', (string) ( $headers['Content-Disposition'] ?? '' ) );
+			$this->assertSame( 'nosniff', $headers['X-Content-Type-Options'] ?? '' );
+			$this->assertSame( 'no-store', $headers['Cache-Control'] ?? '' );
+
+			// Verify stream_csv_file() streams exact file contents in chunks cleanly.
+			ob_start();
+			$streamed = AdminApiController::stream_csv_file( $csvFile, 'eemts-export-workshops-2026-12-17.csv' );
+			$output   = (string) ob_get_clean();
+			$this->assertTrue( $streamed );
+			$this->assertSame( $csvPayload, $output );
+
+			// 4. realpath() containment blocks files outside uploads/eemts-exports/.
+			$outsideFile = $tempBase . DIRECTORY_SEPARATOR . 'outside.csv';
+			file_put_contents( $outsideFile, "secret\n" );
+			$jobRow['artifact_path'] = $outsideFile;
+			$this->assertSame( 404, AdminApiController::handle_download_job( $reqDl )->get_status() );
+			$jobRow['artifact_path'] = $csvFile;
+
+			// 5. Expired job returns 410 Gone.
+			$jobRow['expires_at'] = gmdate( 'Y-m-d H:i:s', time() - 60 );
+			$this->assertSame( 410, AdminApiController::handle_download_job( $reqDl )->get_status() );
+			$jobRow['expires_at'] = gmdate( 'Y-m-d H:i:s', time() + 3600 );
+
+			// 6. Non-done job returns 409 Conflict on download, and succeeds on cancel.
+			$jobRow['status'] = 'running';
+			$this->assertSame( 409, AdminApiController::handle_download_job( $reqDl )->get_status() );
+			$this->assertSame( 200, AdminApiController::handle_cancel_job( $reqCancel )->get_status() );
+		} finally {
+			$it = new \RecursiveIteratorIterator(
+				new \RecursiveDirectoryIterator( $tempBase, \FilesystemIterator::SKIP_DOTS ),
+				\RecursiveIteratorIterator::CHILD_FIRST
+			);
+			foreach ( $it as $f ) {
+				$f->isDir() ? @rmdir( $f->getPathname() ) : @unlink( $f->getPathname() );
+			}
+			@rmdir( $tempBase );
+		}
 	}
 }

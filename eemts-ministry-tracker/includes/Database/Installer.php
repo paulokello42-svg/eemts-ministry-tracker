@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Installer {
 
 	private const DB_VERSION_OPTION = 'eemts_db_version';
-	private const DB_VERSION        = '6.12.0';
+	private const DB_VERSION        = '6.13.0';
 
 	public static function activate(): void {
 		self::migrate_integrity_6_9_6(); // idempotent; also lets "Verify & Repair Schema" finish a manual user merge
@@ -465,6 +465,11 @@ class Installer {
 				\EEMTS\Auth\SessionManager::purge_expired_sessions();
 			}
 			self::prune_retained_logs();
+			if ( class_exists( '\EEMTS\Jobs\BackgroundJobRunner' ) ) {
+				try {
+					\EEMTS\Jobs\BackgroundJobRunner::cleanup_expired();
+				} catch ( \Throwable $job_err ) {}
+			}
 			if ( class_exists( '\EEMTS\Database\RollupEngine' ) ) {
 				\EEMTS\Database\RollupEngine::reconcile_recent( 12, 500 );
 			}
@@ -1389,6 +1394,27 @@ class Installer {
 			PRIMARY KEY  (id),
 			UNIQUE KEY idx_fp (fingerprint),
 			KEY idx_nat_status (nation_id, status, severity)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_background_jobs (
+			id CHAR(36) NOT NULL,
+			job_type VARCHAR(40) NOT NULL,
+			status VARCHAR(20) NOT NULL DEFAULT 'queued',
+			created_by_email VARCHAR(190) NOT NULL DEFAULT '',
+			nation_scope VARCHAR(255) NOT NULL DEFAULT '',
+			params_json LONGTEXT NOT NULL,
+			cursor_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			processed_rows BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			total_rows BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			artifact_path VARCHAR(512) NOT NULL DEFAULT '',
+			error_message TEXT NOT NULL,
+			created_at DATETIME NOT NULL,
+			updated_at DATETIME NOT NULL,
+			expires_at DATETIME NOT NULL,
+			PRIMARY KEY  (id),
+			KEY idx_status_updated (status, updated_at),
+			KEY idx_creator_created (created_by_email, created_at),
+			KEY idx_expires (expires_at)
 		) {$charset};";
 
 		foreach ( $sql as $query ) {

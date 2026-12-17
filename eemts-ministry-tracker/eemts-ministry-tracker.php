@@ -45,6 +45,7 @@ add_action( 'plugins_loaded', function (): void {
 	\EEMTS\Pwa\PwaHandler::init();
 	\EEMTS\Compliance\PrivacyCompliance::init();
 	\EEMTS\Storage\DriveBackupWorker::init();
+	\EEMTS\Jobs\BackgroundJobRunner::init();
 	\EEMTS\Api\RestRoutes::init();
 	if ( is_admin() ) {
 		\EEMTS\Admin\AdminMenu::init();
