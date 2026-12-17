@@ -5,6 +5,7 @@ use EEMTS\Api\RestRoutes;
 use EEMTS\Auth\RbacGuard;
 use EEMTS\CustomFields\CustomFieldRegistry;
 use EEMTS\Database\CodeGenerator;
+use EEMTS\Database\RollupEngine;
 use EEMTS\Storage\LocalMediaStore;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -181,6 +182,13 @@ class StandaloneStories {
 			return new \WP_REST_Response( $res, 400 );
 		}
 
+		RollupEngine::refresh_bucket(
+			RollupEngine::month_key( $story_date ?: null ),
+			$nation_id,
+			$zone_id,
+			$program_id
+		);
+
 		RbacGuard::log_audit(
 			$ctx['email'],
 			$ctx['name'],
@@ -308,6 +316,13 @@ class StandaloneStories {
 			return new \WP_REST_Response( $res, 400 );
 		}
 
+		RollupEngine::refresh_bucket(
+			RollupEngine::month_key( $meta['story_date'] ),
+			(int) $meta['nation_id'],
+			(int) $meta['zone_id'],
+			$program_id
+		);
+
 		RbacGuard::log_audit( $ctx['email'], $ctx['name'], $ctx['role'], 'UPDATE_STANDALONE_STORY', "Updated standalone story {$code} (status={$status})." );
 		return new \WP_REST_Response( [
 			'success' => true,
@@ -329,7 +344,7 @@ class StandaloneStories {
 		$code = sanitize_text_field( (string) $request->get_param( 'code' ) );
 		$row  = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT s.id, s.created_by_email, n.name AS nation_name
+				"SELECT s.id, s.created_by_email, s.nation_id, s.zone_id, s.program_id, s.story_date, s.created_at, n.name AS nation_name
 				 FROM {$wpdb->prefix}eemts_stories s
 				 LEFT JOIN {$wpdb->prefix}eemts_nations n ON s.nation_id = n.id
 				 WHERE s.record_type = 'standalone' AND s.record_code = %s LIMIT 1",
@@ -352,6 +367,14 @@ class StandaloneStories {
 		StoryComments::delete_for_stories( [ $sid ] );
 		$wpdb->delete( $wpdb->prefix . 'eemts_story_media', [ 'story_id' => $sid ], [ '%d' ] );
 		$wpdb->delete( $wpdb->prefix . 'eemts_stories', [ 'id' => $sid ], [ '%d' ] );
+
+		$del_date = (string) ( $row['story_date'] ?? '' ) ?: (string) ( $row['created_at'] ?? '' );
+		RollupEngine::refresh_bucket(
+			RollupEngine::month_key( $del_date ?: null ),
+			(int) ( $row['nation_id'] ?? 0 ),
+			(int) ( $row['zone_id'] ?? 0 ),
+			(int) ( $row['program_id'] ?? 0 )
+		);
 
 		RbacGuard::log_audit( $ctx['email'], $ctx['name'], $ctx['role'], 'DELETE_STANDALONE_STORY', "Deleted standalone story {$code}." );
 		return new \WP_REST_Response( [ 'success' => true, 'code' => $code ], 200 );

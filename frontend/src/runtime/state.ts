@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Native ES-module runtime for EEMTS portal session, API fetch, filters, workspace state, CSV export, and PWA boot.
  * Absorbed from assets/js/state.js into the Vite ES-module bundle so portal-shell.php ships zero legacy <script> tags.
@@ -6,11 +5,15 @@
 import { storyBodyToFormData } from './multipart';
 import { allTimeLabel, needsOlderYears, normalizeDataWindow } from './dataWindow';
 import { syncPortalUrlAndTitle } from './titleSync';
+import type { LegacyBridge, LegacyState, DrilldownSpec, RecordType } from '../legacy';
+import type { BeforeInstallPromptEventLike, CategoryCopy, CsvRow, PortalConfigRef } from './store/types';
+import { downloadCsv } from './store/csvExport';
+import { createTelemetryDispatcher } from './store/telemetry';
 
 // Keeps the static shell bottom bar (#eemts-mobile-bottom-nav, shown only if the React bar fails) in step
 // with the active tab and the restock badge. The React MobileBottomNav renders its own state, so its
 // buttons ([data-eemts-react-root]) are left alone: toggling their classes here fought React's render.
-export function syncMobileNav(tabId) {
+export function syncMobileNav(tabId?: string) {
 		const activeId = tabId || document.querySelector('#eemtsMainTabs .eemts-tab-link.active')?.id || 'tab-btn-analytics';
 		const moreBtn = document.getElementById('mbn-btn-more');
 		// Tabs that do not fit the 5-slot bar live in the More sheet.
@@ -45,19 +48,21 @@ let activeBootFn: (() => Promise<void>) | null = null;
 export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	const runtime = (() => {
 
-	const cfg = window.EEMTS_CONFIG || {};
-	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.11.2');
-	let deferredPwaPrompt = null;
+	const win: any = window;
+	const byId = (id: string): any => document.getElementById(id);
+	const cfg: PortalConfigRef = window.EEMTS_CONFIG || {};
+	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.12.0');
+	let deferredPwaPrompt: BeforeInstallPromptEventLike | null = null;
 	if (!window.__eemtsBeforeInstallBound) { window.__eemtsBeforeInstallBound = true; window.addEventListener('beforeinstallprompt', (e) => {
 		e.preventDefault();
-		deferredPwaPrompt = e;
+		deferredPwaPrompt = e as BeforeInstallPromptEventLike;
 		try { localStorage.removeItem('eemts_pwa_installed'); } catch (err) {}
 		const hb = document.getElementById('btn-hero-install-app');
 		if (hb) hb.style.removeProperty('display');
 		const nativeBox = document.getElementById('eemts-pwa-native-box');
 		if (nativeBox) nativeBox.style.display = 'block';
 	}); }
-	const CATEGORY_FALLBACK = {
+	const CATEGORY_FALLBACK: Record<string, CategoryCopy> = {
 		children: {
 			participant_term: 'Children',
 			reached_label: 'Children Reached',
@@ -92,7 +97,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		},
 	};
 
-	const state = {
+	const state: any = {
 		hierarchy: { continents: [] },
 		programs: [],
 		allPrograms: [],
@@ -142,7 +147,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			{ label: 'Asia (Singapore)', tz: 'Asia/Singapore' },
 			{ label: 'Oceania (Sydney)', tz: 'Australia/Sydney' },
 		];
-		let timerId = null;
+		let timerId: ReturnType<typeof setInterval> | null = null;
 		const tick = () => {
 			const nav = document.getElementById('eemts-top-navbar');
 			if (nav && nav.classList.contains('eemts-react-owned')) {
@@ -167,7 +172,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		timerId = setInterval(tick, 1000);
 	}
 
-	function applyPortalTheme(theme) {
+	function applyPortalTheme(theme: string) {
 		const isDark = theme === 'dark';
 		const root = document.documentElement;
 		root.classList.add('eemts-theme-switching');
@@ -237,7 +242,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		} catch (e) {}
 	}
 
-	const AUTH = window.EEMTS_Auth || { absorb() {}, getToken() { return ''; }, clear() {}, headers() { return {}; } };
+	const AUTH: Record<string, any> = window.EEMTS_Auth || { absorb() {}, getToken() { return ''; }, clear() {}, headers() { return {}; } };
 
 	function getStoredSessionToken() {
 		return AUTH.getToken();
@@ -245,7 +250,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 	/* Session credentials live in memory only (EEMTS_Auth); localStorage keeps just the
 	   non-secret expiry hint used by the pre-paint guard. */
-	function setStoredSessionToken(tok, res) {
+	function setStoredSessionToken(tok: string, res?: Record<string, any>) {
 		try {
 			if (tok) {
 				AUTH.absorb(Object.assign({}, res || {}, { sessionToken: tok }));
@@ -261,8 +266,8 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 	/* WebAuthn registration payload: the server verifies the challenge, origin, RP ID hash, flags and
 	   attested credential ID, and stores the SPKI public key used to verify every later sign-in. */
-	function passkeyRegistrationPayload(cred, label) {
-		const toB64Url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+	function passkeyRegistrationPayload(cred: any, label: string) {
+		const toB64Url = (buf: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 		const resp = cred && cred.response;
 		if (!resp || typeof resp.getPublicKey !== 'function' || typeof resp.getAuthenticatorData !== 'function') {
 			throw new Error('This browser cannot export a passkey public key. Please update your browser to enable Fingerprint / Face ID.');
@@ -279,10 +284,10 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		};
 	}
 
-	async function apiFetch(path, options = {}, _retried = false) {
+	async function apiFetch(path: string, options: Record<string, any> = {}, _retried = false): Promise<any> {
 		const url = `${cfg.restUrl}${path}`;
 		const isPreAuthRoute = path.indexOf('/auth/') === 0 && path !== '/auth/logout';
-		const headers = {
+		const headers: Record<string, string> = {
 			...(!isPreAuthRoute && cfg.nonce ? { 'X-WP-Nonce': cfg.nonce } : {}),
 			...AUTH.headers(options.method || 'GET'),
 			...(options.headers || {}),
@@ -297,12 +302,12 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			throw new Error('You are offline. Connect to the internet and try again.');
 		}
 		if (!navigator.onLine && options.method === 'POST' && path !== '/translate') {
-			await window.EEMTS_Offline.enqueue(path, options.body ? JSON.parse(options.body) : {});
+			await window.EEMTS_Offline?.enqueue?.(path, options.body ? JSON.parse(options.body) : {});
 			return { queued: true };
 		}
 
 		// 6.9.6 (audit P2-8): story media goes as multipart/form-data while online (no base64 on the server).
-		let sendOptions = options;
+		let sendOptions: Record<string, any> = options;
 		if (options.method === 'POST' && typeof options.body === 'string' && options.body.indexOf('"base64"') !== -1) {
 			const form = storyBodyToFormData(options.body, Number(cfg.maxUploadBytes || 0));
 			if (form) {
@@ -318,14 +323,14 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				const bData = await bResp.json();
 				if (bData && bData.restNonce) {
 					cfg.nonce = bData.restNonce;
-					AUTH.absorb(bData);
+					AUTH.absorb?.(bData);
 					return apiFetch(path, options, true);
 				}
 			} catch (e) {}
 		}
 
 		const rawText = await resp.text();
-		let data = {};
+		let data: Record<string, any> = {};
 		try {
 			data = rawText ? JSON.parse(rawText) : {};
 		} catch (parseErr) {
@@ -344,7 +349,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		return data;
 	}
 
-	function showAuthError(msg, isSecurityAlert = false) {
+	function showAuthError(msg: string, isSecurityAlert = false) {
 		const errBox = document.getElementById('eemts-auth-error');
 		const secBox = document.getElementById('eemts-security-alert');
 		const secMsg = document.getElementById('eemts-security-alert-msg');
@@ -371,8 +376,8 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		}
 	}
 
-	function resetOtpLoginFields({ clearEmail = true, showEmailStep = false } = {}) {
-		const emailEl = document.getElementById('eemts-otp-email');
+	function resetOtpLoginFields({ clearEmail = true, clearCode: _clearCode = false, showEmailStep = false }: { clearEmail?: boolean; clearCode?: boolean; showEmailStep?: boolean } = {}) {
+		const emailEl = document.getElementById('eemts-otp-email') as HTMLInputElement | null;
 		if (clearEmail && emailEl) emailEl.value = '';
 		if (showEmailStep) {
 			const stepE = document.getElementById('eemts-otp-step-email');
@@ -396,22 +401,22 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		}
 	}
 
-	function getActiveProgram() {
+	function getActiveProgram(): any {
 		const pid = Number(state.activeProgramId || 0);
 		if (pid <= 0) return null;
-		return (state.programs || []).find((p) => Number(p.id) === pid)
-			|| (state.allPrograms || []).find((p) => Number(p.id) === pid)
+		return (state.programs || []).find((p: any) => Number(p.id) === pid)
+			|| (state.allPrograms || []).find((p: any) => Number(p.id) === pid)
 			|| null;
 	}
 
-	function isHfkRecord(row) {
+	function isHfkRecord(row: any): boolean {
 		if (!row) return false;
 		const pref = String(row.programPrefix || row.code_prefix || '').toUpperCase().trim();
 		const nm = String(row.programName || row.name || '').toLowerCase().trim();
 		return pref === 'HFK' || nm.indexOf('hope for kids') !== -1;
 	}
 
-	function inferRecordCategory(row) {
+	function inferRecordCategory(row: any): string {
 		if (!row) return '';
 		const pref = String(row.programPrefix || row.code_prefix || '').toUpperCase().trim();
 		const nm = String(row.programName || row.name || '').toLowerCase().trim();
@@ -421,59 +426,68 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		if (pref === 'XEE' || pref === 'FTK' || pref === 'EE4G' || nm.indexOf('xee') !== -1 || nm.indexOf('faithtalks') !== -1 || nm.indexOf('ee4g') !== -1) {
 			return 'youth';
 		}
-		let c = String(row.programCategory || row.category || '').toLowerCase().trim();
+		const c = String(row.programCategory || row.category || '').toLowerCase().trim();
 		if (!c && row.programId) {
-			const pr = (state.programs || []).find((p) => Number(p.id) === Number(row.programId))
-				|| (state.allPrograms || []).find((p) => Number(p.id) === Number(row.programId));
+			const pr = (state.programs || []).find((p: any) => Number(p.id) === Number(row.programId))
+				|| (state.allPrograms || []).find((p: any) => Number(p.id) === Number(row.programId));
 			if (pr) return inferRecordCategory(pr);
 		}
 		return c;
 	}
 
-	function getCategoryLabels(categoryOverride = null) {
+	const DEFAULT_CATEGORY_COPY: CategoryCopy = CATEGORY_FALLBACK.mixed ?? {
+		participant_term: 'Participants',
+		reached_label: 'Participants Reached',
+		ongoing_label: 'Participants Being Equipped',
+		graduated_label: 'Participants Graduated',
+		target_label: 'Target Participants',
+		enrolled_label: 'Actual Participants Enrolled',
+	};
+
+	function getCategoryLabels(categoryOverride: string | null = null): CategoryCopy {
 		if (categoryOverride) {
-			return CATEGORY_FALLBACK[categoryOverride] || CATEGORY_FALLBACK.mixed;
+			return CATEGORY_FALLBACK[categoryOverride] || DEFAULT_CATEGORY_COPY;
 		}
 		const activeProg = getActiveProgram();
 		if (activeProg) {
 			const progCat = inferRecordCategory(activeProg) || activeProg.category;
-			if (progCat) return CATEGORY_FALLBACK[progCat] || CATEGORY_FALLBACK.mixed;
+			if (progCat) return CATEGORY_FALLBACK[progCat] || DEFAULT_CATEGORY_COPY;
 		}
 
 		// Auto-detect category from active filtered records when "All Programs" is selected
-		const cats = new Set();
+		const cats = new Set<string>();
 		const inspectList = [...(state.workshops || []), ...(state.implementations || [])];
-		inspectList.forEach((r) => {
+		inspectList.forEach((r: any) => {
 			const c = inferRecordCategory(r);
 			if (c) cats.add(c);
 		});
 
 		if (cats.size === 1) {
-			const onlyCat = Array.from(cats)[0];
-			return CATEGORY_FALLBACK[onlyCat] || CATEGORY_FALLBACK.mixed;
+			const onlyCat = Array.from(cats)[0] || 'mixed';
+			return CATEGORY_FALLBACK[onlyCat] || DEFAULT_CATEGORY_COPY;
 		}
 		if (cats.size > 1) {
-			return CATEGORY_FALLBACK.mixed;
+			return DEFAULT_CATEGORY_COPY;
 		}
 
 		// If no records loaded yet, check visible programs list
-		const progCats = new Set((state.programs || []).map((p) => String(p.category || '').toLowerCase().trim()).filter(Boolean));
+		const progCats = new Set<string>((state.programs || []).map((p: any) => String(p.category || '').toLowerCase().trim()).filter(Boolean));
 		if (progCats.size === 1) {
-			const soleProgCat = Array.from(progCats)[0];
-			return CATEGORY_FALLBACK[soleProgCat] || CATEGORY_FALLBACK.mixed;
+			const soleProgCat = Array.from(progCats)[0] || 'mixed';
+			return CATEGORY_FALLBACK[soleProgCat] || DEFAULT_CATEGORY_COPY;
 		}
-		return CATEGORY_FALLBACK.mixed;
+		return DEFAULT_CATEGORY_COPY;
 	}
 
-	function getSelectedNations() {
+	function getSelectedNations(): string[] {
 		const cmap = (state.context && state.context.continentMap) || {};
-		const out = [];
+		const out: string[] = [];
 		Object.keys(cmap).forEach((cName) => {
 			if (state.activeContinent !== 'ALL_GLOBAL' && state.activeContinent !== cName) return;
 			const regs = cmap[cName] || {};
 			Object.keys(regs).forEach((rName) => {
 				if (state.activeRegion !== 'ALL_CONTINENT' && state.activeRegion !== rName) return;
-				(regs[rName] || []).forEach((nName) => {
+				(regs[rName] || []).forEach((nName: string) => {
 					if (state.activeNation !== 'ALL_REGION' && state.activeNation !== nName) return;
 					if (!out.includes(nName)) out.push(nName);
 				});
@@ -482,8 +496,8 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		return out;
 	}
 
-	function filterByTimeframe(rows, dateFieldPrimary, dateFieldFallback) {
-		return (rows || []).filter((r) => {
+	function filterByTimeframe<T extends Record<string, any>>(rows: T[], dateFieldPrimary: string, dateFieldFallback: string): T[] {
+		return (rows || []).filter((r: any) => {
 			const raw = r[dateFieldPrimary] || r[dateFieldFallback] || '';
 			if (!raw) return state.activeYear === 'ALL' && !state.dateFrom && !state.dateTo;
 			const iso = String(raw).slice(0, 10);
@@ -495,24 +509,24 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	}
 
 	function populateYearDropdown() {
-		const ySel = document.getElementById('filter-year');
+		const ySel = byId('filter-year');
 		if (!ySel) return;
-		const years = new Set([String(new Date().getFullYear())]);
-		state.workshops.forEach((w) => {
+		const years = new Set<string>([String(new Date().getFullYear())]);
+		state.workshops.forEach((w: any) => {
 			if (w.startDate && w.startDate.length >= 4) years.add(w.startDate.slice(0, 4));
 		});
-		state.implementations.forEach((i) => {
+		state.implementations.forEach((i: any) => {
 			const d = i.startDate || i.distDate;
 			if (d && d.length >= 4) years.add(d.slice(0, 4));
 		});
 		// Older years the /data window left out are listed too; picking one loads every year.
 		const olderYears = (!state.loadAllYears && state.dataWindow && Array.isArray(state.dataWindow.olderYears)) ? state.dataWindow.olderYears : [];
-		olderYears.forEach((y) => years.add(String(y)));
+		olderYears.forEach((y: any) => years.add(String(y)));
 		const windowed = olderYears.length > 0 && !!(state.dataWindow && state.dataWindow.from);
-		const t = window.EEMTS_I18N.t;
+		const t = win.EEMTS_I18N.t;
 		const prev = state.activeYear;
 		const sorted = Array.from(years).sort().reverse();
-		const esc = window.EEMTS_UI.escapeHtml;
+		const esc = win.EEMTS_UI.escapeHtml;
 		ySel.innerHTML = (windowed
 			? `<option value="ALL">${esc(t('Since'))} ${esc(state.dataWindow.from.slice(0, 4))}</option>`
 			: `<option value="ALL">${t('All Years')}</option>`)
@@ -526,15 +540,15 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		const contNames = Object.keys(cmap).sort();
 		const isGlobal = !!(state.context && (state.context.isGlobal || state.context.isAdmin));
 
-		const filterCont = document.getElementById('filter-continent');
+		const filterCont = byId('filter-continent');
 		const contHtml = (isGlobal ? '<option value="ALL_GLOBAL">Global (All Continents)</option>' : '')
-			+ contNames.map((c) => `<option value="${window.EEMTS_UI.escapeHtml(c)}">${window.EEMTS_UI.escapeHtml(c)}</option>`).join('');
+			+ contNames.map((c) => `<option value="${win.EEMTS_UI.escapeHtml(c)}">${win.EEMTS_UI.escapeHtml(c)}</option>`).join('');
 
 		if (filterCont) filterCont.innerHTML = contHtml;
 
-		const syncRegions = (contVal, regSel, natSel) => {
+		const syncRegions = (contVal: string, regSel: any, natSel: any) => {
 			if (!regSel) return;
-			const regNames = [];
+			const regNames: string[] = [];
 			contNames.forEach((c) => {
 				if (contVal === 'ALL_GLOBAL' || contVal === c) {
 					Object.keys(cmap[c] || {}).forEach((r) => {
@@ -544,64 +558,64 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			});
 			const multiRegion = regNames.length > 1 || contVal === 'ALL_GLOBAL';
 			regSel.innerHTML = (multiRegion ? '<option value="ALL_CONTINENT">All Regions</option>' : '')
-				+ regNames.sort().map((r) => `<option value="${window.EEMTS_UI.escapeHtml(r)}">${window.EEMTS_UI.escapeHtml(r)}</option>`).join('');
+				+ regNames.sort().map((r) => `<option value="${win.EEMTS_UI.escapeHtml(r)}">${win.EEMTS_UI.escapeHtml(r)}</option>`).join('');
 			syncNations(contVal, regSel.value, natSel);
 		};
 
-		const syncNations = (contVal, regVal, natSel) => {
+		const syncNations = (contVal: string, regVal: string, natSel: any) => {
 			if (!natSel) return;
-			const natNames = [];
+			const natNames: string[] = [];
 			contNames.forEach((c) => {
 				if (contVal !== 'ALL_GLOBAL' && contVal !== c) return;
 				Object.keys(cmap[c] || {}).forEach((r) => {
 					if (regVal !== 'ALL_CONTINENT' && regVal !== r) return;
-					(cmap[c][r] || []).forEach((n) => {
+					(cmap[c][r] || []).forEach((n: string) => {
 						if (!natNames.includes(n)) natNames.push(n);
 					});
 				});
 			});
 			const multiNat = natNames.length > 1;
 			natSel.innerHTML = (multiNat ? '<option value="ALL_REGION">All Nations in Scope</option>' : '')
-				+ natNames.sort().map((n) => `<option value="${window.EEMTS_UI.escapeHtml(n)}">${window.EEMTS_UI.escapeHtml(window.EEMTS_UI.nationWithFlag(n))}</option>`).join('');
+				+ natNames.sort().map((n) => `<option value="${win.EEMTS_UI.escapeHtml(n)}">${win.EEMTS_UI.escapeHtml(win.EEMTS_UI.nationWithFlag(n))}</option>`).join('');
 		};
 
 		const syncGovHubToActiveScope = () => {
-			if (!window.EEMTS_GovernanceHub || typeof window.EEMTS_GovernanceHub.open !== 'function') return;
+			if (!win.EEMTS_GovernanceHub || typeof win.EEMTS_GovernanceHub.open !== 'function') return;
 			if (state.activeNation && state.activeNation !== 'ALL_REGION') {
-				window.EEMTS_GovernanceHub.open('nation', state.activeNation);
+				win.EEMTS_GovernanceHub.open('nation', state.activeNation);
 			} else if (state.activeRegion && state.activeRegion !== 'ALL_CONTINENT') {
-				window.EEMTS_GovernanceHub.open('region', state.activeRegion);
+				win.EEMTS_GovernanceHub.open('region', state.activeRegion);
 			} else if (state.activeContinent && state.activeContinent !== 'ALL_GLOBAL') {
-				window.EEMTS_GovernanceHub.open('continent', state.activeContinent);
+				win.EEMTS_GovernanceHub.open('continent', state.activeContinent);
 			} else if (state.activeContinent === 'ALL_GLOBAL') {
-				window.EEMTS_GovernanceHub.open('global', 'Global');
-			} else if (typeof window.EEMTS_GovernanceHub.init === 'function') {
-				window.EEMTS_GovernanceHub.init();
+				win.EEMTS_GovernanceHub.open('global', 'Global');
+			} else if (typeof win.EEMTS_GovernanceHub.init === 'function') {
+				win.EEMTS_GovernanceHub.init();
 			}
 		};
 
 		if (filterCont) {
 			filterCont.onchange = async () => {
 				state.activeContinent = filterCont.value;
-				syncRegions(state.activeContinent, document.getElementById('filter-region'), document.getElementById('filter-nation'));
-				state.activeRegion = document.getElementById('filter-region')?.value || 'ALL_CONTINENT';
-				state.activeNation = document.getElementById('filter-nation')?.value || 'ALL_REGION';
+				syncRegions(state.activeContinent, byId('filter-region'), byId('filter-nation'));
+				state.activeRegion = byId('filter-region')?.value || 'ALL_CONTINENT';
+				state.activeNation = byId('filter-nation')?.value || 'ALL_REGION';
 				saveActiveScopePreference();
 				await refreshWorkspace();
 				syncGovHubToActiveScope();
 			};
-			const fr = document.getElementById('filter-region');
+			const fr = byId('filter-region');
 			if (fr) {
 				fr.onchange = async () => {
 					state.activeRegion = fr.value;
-					syncNations(state.activeContinent, state.activeRegion, document.getElementById('filter-nation'));
-					state.activeNation = document.getElementById('filter-nation')?.value || 'ALL_REGION';
+					syncNations(state.activeContinent, state.activeRegion, byId('filter-nation'));
+					state.activeNation = byId('filter-nation')?.value || 'ALL_REGION';
 					saveActiveScopePreference();
 					await refreshWorkspace();
 					syncGovHubToActiveScope();
 				};
 			}
-			const fn = document.getElementById('filter-nation');
+			const fn = byId('filter-nation');
 			if (fn) {
 				fn.onchange = async () => {
 					state.activeNation = fn.value;
@@ -612,9 +626,9 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			}
 		}
 
-		const filterProg = document.getElementById('filter-program');
+		const filterProg = byId('filter-program');
 		const progOpts = '<option value="0">All EE Training Programs</option>'
-			+ state.programs.map((p) => `<option value="${Number(p.id)}">${window.EEMTS_UI.escapeHtml(p.name)} (${window.EEMTS_UI.escapeHtml(p.category)})</option>`).join('');
+			+ state.programs.map((p: any) => `<option value="${Number(p.id)}">${win.EEMTS_UI.escapeHtml(p.name)} (${win.EEMTS_UI.escapeHtml(p.category)})</option>`).join('');
 
 		if (filterProg) {
 			filterProg.innerHTML = progOpts;
@@ -625,10 +639,10 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			};
 		}
 
-		syncRegions(filterCont ? filterCont.value : 'ALL_GLOBAL', document.getElementById('filter-region'), document.getElementById('filter-nation'));
+		syncRegions(filterCont ? filterCont.value : 'ALL_GLOBAL', byId('filter-region'), byId('filter-nation'));
 	}
 
-	async function applyJurisdictionScope(scopeType, scopeKey, { syncGov = false } = {}) {
+	async function applyJurisdictionScope(scopeType: string, scopeKey: string, { syncGov = false }: { syncGov?: boolean } = {}) {
 		const cmap = (state.context && state.context.continentMap) || {};
 		const stype = String(scopeType || '').toLowerCase();
 		const skey = String(scopeKey || '').trim();
@@ -679,28 +693,28 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			programId: state.activeProgramId,
 		});
 
-		state.activeContinent = document.getElementById('filter-continent')?.value || targetCont;
-		state.activeRegion = document.getElementById('filter-region')?.value || targetReg;
-		state.activeNation = document.getElementById('filter-nation')?.value || targetNat;
+		state.activeContinent = byId('filter-continent')?.value || targetCont;
+		state.activeRegion = byId('filter-region')?.value || targetReg;
+		state.activeNation = byId('filter-nation')?.value || targetNat;
 		saveActiveScopePreference();
 		await refreshWorkspace();
 
-		if (syncGov && window.EEMTS_GovernanceHub && typeof window.EEMTS_GovernanceHub.open === 'function') {
+		if (syncGov && win.EEMTS_GovernanceHub && typeof win.EEMTS_GovernanceHub.open === 'function') {
 			if (state.activeNation && state.activeNation !== 'ALL_REGION') {
-				window.EEMTS_GovernanceHub.open('nation', state.activeNation);
+				win.EEMTS_GovernanceHub.open('nation', state.activeNation);
 			} else if (state.activeRegion && state.activeRegion !== 'ALL_CONTINENT') {
-				window.EEMTS_GovernanceHub.open('region', state.activeRegion);
+				win.EEMTS_GovernanceHub.open('region', state.activeRegion);
 			} else if (state.activeContinent && state.activeContinent !== 'ALL_GLOBAL') {
-				window.EEMTS_GovernanceHub.open('continent', state.activeContinent);
+				win.EEMTS_GovernanceHub.open('continent', state.activeContinent);
 			} else {
-				window.EEMTS_GovernanceHub.open('global', 'Global');
+				win.EEMTS_GovernanceHub.open('global', 'Global');
 			}
 		}
 	}
 
-	function drilldownToNation(nationName) {
-		if (!nationName) return;
-		applyJurisdictionScope('nation', nationName, { syncGov: true });
+	function drilldownToNation(nationName: string) {
+		if (!nationName) return Promise.resolve();
+		return applyJurisdictionScope('nation', nationName, { syncGov: true });
 	}
 
 	function applyProgramBranding() {
@@ -708,7 +722,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		const accent = (prog && prog.data_collection_config && prog.data_collection_config.brand_primary) || '#003595';
 		document.documentElement.style.setProperty('--ee-active-accent', accent);
 
-		const progChipLogo = document.getElementById('eemts-active-prog-chip-logo');
+		const progChipLogo = byId('eemts-active-prog-chip-logo');
 		if (progChipLogo) {
 			if (prog && prog.logo_url) {
 				progChipLogo.src = prog.logo_url;
@@ -729,93 +743,17 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 	function renderInventory() {}
 
-	function getClientTelemetryMeta() {
-		const info = detectDeviceAndBrowser();
-		const ua = navigator.userAgent || '';
-		let osName = 'Other';
-		if (info.isIOS) osName = 'iOS / iPadOS';
-		else if (info.isAndroid) osName = 'Android';
-		else if (/Windows/i.test(ua)) osName = 'Windows';
-		else if (/Mac/i.test(ua)) osName = 'macOS';
-		else if (/Linux/i.test(ua)) osName = 'Linux';
-
-		const deviceType = info.isMobile ? 'Mobile' : (info.isTablet ? 'Tablet' : 'Desktop');
-		const accessMode = (info.isStandalone || window.matchMedia('(display-mode: standalone)').matches) ? 'Installed PWA' : 'Web Browser';
-		const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-		const netType = !navigator.onLine ? 'Offline' : (conn && conn.effectiveType ? String(conn.effectiveType).toUpperCase() : 'Online');
-		let tz = '';
-		try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
-
-		let sid = '';
-		try {
-			sid = sessionStorage.getItem('eemts_tel_sid') || '';
-			if (!sid) {
-				sid = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-				sessionStorage.setItem('eemts_tel_sid', sid);
-			}
-		} catch (e) {}
-
-		return {
-			sessionId: sid,
-			deviceType,
-			osName,
-			browserName: info.browserLabel || 'Browser',
-			accessMode,
-			networkType: netType,
-			timezone: tz,
-			locale: (window.EEMTS_I18N && window.EEMTS_I18N.getLocale) ? window.EEMTS_I18N.getLocale() : 'en-GB',
-		};
-	}
-
-	const telemetryQueue = [];
-	let telemetryFlushTimer = null;
+	const telemetryDispatcher = createTelemetryDispatcher(
+		() => cfg,
+		() => detectDeviceAndBrowser(),
+	);
 
 	function flushTelemetryBatch(useBeacon = false) {
-		if (!telemetryQueue.length) return;
-		const batch = telemetryQueue.splice(0, 25);
-		const url = `${cfg.restUrl}/telemetry/batch`;
-		const bodyStr = JSON.stringify({ events: batch });
-
-		if (useBeacon && typeof navigator.sendBeacon === 'function') {
-			try {
-				const blob = new Blob([bodyStr], { type: 'application/json' });
-				if (navigator.sendBeacon(url, blob)) {
-					return;
-				}
-			} catch (e) {}
-		}
-
-		fetch(url, {
-			method: 'POST',
-			credentials: 'same-origin',
-			keepalive: true,
-			headers: {
-				'Content-Type': 'application/json',
-				'X-WP-Nonce': cfg.nonce || '',
-			},
-			body: bodyStr,
-		}).catch(() => {});
+		telemetryDispatcher.flush(useBeacon);
 	}
 
-	function sendTelemetryBeacon(eventType, eventTarget) {
-		try {
-			const meta = getClientTelemetryMeta();
-			telemetryQueue.push({
-				...meta,
-				eventType: eventType || 'tab_view',
-				eventTarget: eventTarget || 'Dashboard',
-			});
-			if (telemetryQueue.length >= 6) {
-				flushTelemetryBatch(false);
-				return;
-			}
-			if (!telemetryFlushTimer) {
-				telemetryFlushTimer = setTimeout(() => {
-					telemetryFlushTimer = null;
-					flushTelemetryBatch(false);
-				}, 20000);
-			}
-		} catch (e) {}
+	function sendTelemetryBeacon(eventType: string, eventTarget: string) {
+		telemetryDispatcher.enqueue(eventType, eventTarget);
 	}
 
 	if (!window.__eemtsTelemetryLifecycleBound) {
@@ -851,9 +789,9 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 	function syncGlobalFilterIndicators() {
 		let activeCount = 0;
-		const fc = document.getElementById('filter-continent');
-		const fr = document.getElementById('filter-region');
-		const fn = document.getElementById('filter-nation');
+		const fc = byId('filter-continent');
+		const fr = byId('filter-region');
+		const fn = byId('filter-nation');
 		if (fc && !fc.disabled && fc.value && fc.value !== 'ALL_GLOBAL') activeCount++;
 		if (fr && !fr.disabled && fr.value && fr.value !== 'ALL_CONTINENT') activeCount++;
 		if (fn && !fn.disabled && fn.value && fn.value !== 'ALL_REGION') activeCount++;
@@ -875,7 +813,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			: (state.activeRegion !== 'ALL_CONTINENT'
 				? state.activeRegion
 				: (state.activeContinent !== 'ALL_GLOBAL' ? state.activeContinent : 'Global'));
-		const progObj = (state.programs || []).find((p) => Number(p.id) === Number(state.activeProgramId || 0));
+		const progObj = (state.programs || []).find((p: any) => Number(p.id) === Number(state.activeProgramId || 0));
 		const progLabel = progObj ? progObj.name : 'All Programs';
 		let periodLabel = state.activeYear === 'ALL' ? allTimeLabel(state) : `Year ${state.activeYear}`;
 		if (state.dateFrom || state.dateTo) {
@@ -890,7 +828,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	}
 
 
-	function buildAnalyticsInput(wsTimed, implTimed) {
+	function buildAnalyticsInput(wsTimed: any[], implTimed: any[]) {
 		const scopeLabel = state.activeNation !== 'ALL_REGION'
 			? state.activeNation
 			: (state.activeRegion !== 'ALL_CONTINENT'
@@ -913,23 +851,23 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		};
 	}
 
-	function currentScopePair() {
+	function currentScopePair(): [string, string] {
 		if (state.activeNation && state.activeNation !== 'ALL_REGION') return ['nation', state.activeNation];
 		if (state.activeRegion && state.activeRegion !== 'ALL_CONTINENT') return ['region', state.activeRegion];
 		if (state.activeContinent && state.activeContinent !== 'ALL_GLOBAL') return ['continent', state.activeContinent];
 		return ['global', 'Global'];
 	}
 
-	function activateTabEl(tabEl) {
+	function activateTabEl(tabEl: any) {
 		if (!tabEl) return;
-		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.activateTab === 'function') {
-			window.EEMTS_ReactOverlays.activateTab(tabEl);
+		if (win.EEMTS_ReactOverlays && typeof win.EEMTS_ReactOverlays.activateTab === 'function') {
+			win.EEMTS_ReactOverlays.activateTab(tabEl);
 		}
 	}
 
-	function showTabAction(paneId) {
-		if (window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.showTab === 'function') {
-			if (window.EEMTS_ReactOverlays.showTab(paneId)) return;
+	function showTabAction(paneId: string) {
+		if (win.EEMTS_ReactOverlays && typeof win.EEMTS_ReactOverlays.showTab === 'function') {
+			if (win.EEMTS_ReactOverlays.showTab(paneId)) return;
 		}
 		activateTabEl(document.getElementById(`tab-btn-${paneId}`));
 	}
@@ -937,12 +875,12 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	function openStoriesViewAction(filterKind = 'all') {
 		showTabAction('stories');
 		const [stType, stKey] = currentScopePair();
-		if (window.EEMTS_GovernanceHub && typeof window.EEMTS_GovernanceHub.openStoriesView === 'function') {
-			window.EEMTS_GovernanceHub.openStoriesView(filterKind, stType, stKey);
+		if (win.EEMTS_GovernanceHub && typeof win.EEMTS_GovernanceHub.openStoriesView === 'function') {
+			win.EEMTS_GovernanceHub.openStoriesView(filterKind, stType, stKey);
 		}
 	}
 
-	function isReactOwnedPane(paneId) {
+	function isReactOwnedPane(paneId: string): boolean {
 		return Boolean(document.getElementById(`pane-${paneId}`)?.classList.contains('eemts-react-owned'));
 	}
 
@@ -951,8 +889,8 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		const implTimed = filterByTimeframe(state.implementations, 'startDate', 'distDate');
 
 		renderDashboardUpcomingEvents();
-		if (!isReactOwnedPane('calendar') && window.EEMTS_CalendarHub && typeof window.EEMTS_CalendarHub.refresh === 'function') {
-			window.EEMTS_CalendarHub.refresh();
+		if (!isReactOwnedPane('calendar') && win.EEMTS_CalendarHub && typeof win.EEMTS_CalendarHub.refresh === 'function') {
+			win.EEMTS_CalendarHub.refresh();
 		}
 		syncGlobalFilterIndicators();
 		renderStrategicPlanCard();
@@ -961,16 +899,16 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		renderRestocks();
 		emitLegacyEvent('eemts:data-updated', {});
 
-		if (!isReactOwnedPane('analytics') && window.EEMTS_Analytics && typeof window.EEMTS_Analytics.render === 'function') {
-			window.EEMTS_Analytics.render(buildAnalyticsInput(wsTimed, implTimed));
+		if (!isReactOwnedPane('analytics') && win.EEMTS_Analytics && typeof win.EEMTS_Analytics.render === 'function') {
+			win.EEMTS_Analytics.render(buildAnalyticsInput(wsTimed, implTimed));
 		}
-		if (window.EEMTS_I18N && window.EEMTS_I18N.translateDomTree) {
-			window.EEMTS_I18N.translateDomTree(document.body);
+		if (win.EEMTS_I18N && win.EEMTS_I18N.translateDomTree) {
+			win.EEMTS_I18N.translateDomTree(document.body);
 		}
 		syncPortalUrlAndTitle(state);
 	}
 
-	function renderTables() {}
+	function renderTables(..._args: any[]) {}
 	function renderRestocks() {}
 	function loadAdminConsole() {}
 	function loadSystemLogs() {}
@@ -978,7 +916,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	function installFrontendErrorCapture() {
 		if (window.__eemtsErrHooked) return;
 		window.__eemtsErrHooked = true;
-		const report = (message, source = '', line = 0) => {
+		const report = (message: string, source = '', line = 0) => {
 			if (!state.context || !navigator.onLine) return;
 			fetch(`${cfg.restUrl}/logs/client`, {
 				method: 'POST',
@@ -1033,8 +971,8 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		return { isIOS, isIPhone, isIPad, isAndroid, isTablet, isMobile, isDesktop, isSafari, isChrome, isEdge, isSamsung, isFirefox, isStandalone, deviceLabel, browserLabel };
 	}
 
-	function buildInstallInstructionsHtml(info) {
-		const renderSteps = (noteHtml, stepsArr) => `
+	function buildInstallInstructionsHtml(info: any) {
+		const renderSteps = (noteHtml: string, stepsArr: string[]) => `
 			${noteHtml ? `<div class="eemts-install-note">${noteHtml}</div>` : ''}
 			<ol class="eemts-install-steps">
 				${stepsArr.map((s, idx) => `<li><span class="eemts-install-step-num">${idx + 1}</span><div>${s}</div></li>`).join('')}
@@ -1141,7 +1079,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 	let pwaSwRegistered = false;
 
-	function logPwaDiagnostic(level, message) {
+	function logPwaDiagnostic(level: string, message: string) {
 		if (!state.context || !navigator.onLine) return;
 		fetch(`${cfg.restUrl}/logs/client`, {
 			method: 'POST',
@@ -1158,20 +1096,21 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 	async function initPwa() {
 		const info = detectDeviceAndBrowser();
-		if (!pwaSwRegistered && 'serviceWorker' in navigator && cfg.pwaSwUrl) {
+		const swUrl = typeof cfg.pwaSwUrl === 'string' ? cfg.pwaSwUrl : '';
+		if (!pwaSwRegistered && 'serviceWorker' in navigator && swUrl) {
 			pwaSwRegistered = true;
 			let swRefreshing = false;
 			navigator.serviceWorker.addEventListener('controllerchange', () => {
 				logPwaDiagnostic('INFO', 'Service Worker updated to v' + (cfg.version || 'latest'));
 			});
-			navigator.serviceWorker.register(cfg.pwaSwUrl, { scope: '/' })
+			navigator.serviceWorker.register(swUrl, { scope: '/' })
 				.then((r) => {
 					logPwaDiagnostic('INFO', `Service Worker active (scope: ${r.scope})`);
 					let swUpdatePrompted = false;
-					const promptSwUpdate = (worker) => {
+					const promptSwUpdate = (worker: any) => {
 						if (!worker || swUpdatePrompted) return;
 						swUpdatePrompted = true;
-						window.EEMTS_UI.toast('A newer version of EEMTS is ready.', 'primary', 20000, {
+						win.EEMTS_UI.toast('A newer version of EEMTS is ready.', 'primary', 20000, {
 							title: 'System Update',
 							dedupeKey: 'eemts-sw-update',
 							actionLabel: 'Refresh Now',
@@ -1214,11 +1153,11 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 						});
 					});
 				})
-				.catch((err) => {
+				.catch((err: any) => {
 					logPwaDiagnostic('CAUTION', `SW root-scope register failed (${err?.message || err}); retrying default scope`);
-					navigator.serviceWorker.register(cfg.pwaSwUrl)
+					navigator.serviceWorker.register(swUrl)
 						.then((r2) => logPwaDiagnostic('INFO', `Service Worker active (fallback scope: ${r2.scope})`))
-						.catch((err2) => logPwaDiagnostic('ERROR', `Service Worker registration failed: ${err2?.message || err2}`));
+						.catch((err2: any) => logPwaDiagnostic('ERROR', `Service Worker registration failed: ${err2?.message || err2}`));
 				});
 		}
 
@@ -1230,9 +1169,10 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			) {
 				return true;
 			}
-			if (typeof navigator.getInstalledRelatedApps === 'function') {
+			const navAny = navigator as any;
+			if (typeof navAny.getInstalledRelatedApps === 'function') {
 				try {
-					const apps = await navigator.getInstalledRelatedApps();
+					const apps = await navAny.getInstalledRelatedApps();
 					if (Array.isArray(apps) && apps.length > 0) {
 						return true;
 					}
@@ -1243,10 +1183,10 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 		if ('serviceWorker' in navigator && !window.__eemtsSwMsgBound) {
 			window.__eemtsSwMsgBound = true;
-			navigator.serviceWorker.addEventListener('message', (ev) => {
-				if (ev.data && ev.data.type === 'EEMTS_TRIGGER_SYNC' && window.EEMTS_Offline) {
-					window.EEMTS_Offline.flushQueue(
-						(endpoint, payload) => apiFetch(endpoint, { method: 'POST', body: JSON.stringify(payload) }),
+			navigator.serviceWorker.addEventListener('message', (ev: any) => {
+				if (ev.data && ev.data.type === 'EEMTS_TRIGGER_SYNC' && win.EEMTS_Offline) {
+					win.EEMTS_Offline.flushQueue(
+						(endpoint: string, payload: any) => apiFetch(endpoint, { method: 'POST', body: JSON.stringify(payload) }),
 						() => refreshWorkspace()
 					);
 				}
@@ -1278,7 +1218,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				const hb = document.getElementById('btn-hero-install-app');
 				if (hb) hb.style.setProperty('display', 'none', 'important');
 				logPwaDiagnostic('INFO', `App installed successfully on ${info.deviceLabel} (${info.browserLabel})`);
-				window.EEMTS_UI.toast('EEMTS App installed successfully!', 'success');
+				win.EEMTS_UI.toast('EEMTS App installed successfully!', 'success');
 			});
 		}
 
@@ -1290,13 +1230,13 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				try {
 					logPwaDiagnostic('INFO', `Install App selected -> invoking native prompt on ${info.deviceLabel} (${info.browserLabel}) | HTTPS:${isHttps} | SW:${swReady}`);
 					deferredPwaPrompt.prompt();
-					const choice = await deferredPwaPrompt.userChoice;
+					const choice = await (deferredPwaPrompt as any).userChoice;
 					logPwaDiagnostic('INFO', `Native install prompt outcome: ${choice?.outcome || 'dismissed'}`);
 					if (choice && choice.outcome === 'accepted') {
 						deferredPwaPrompt = null;
 						return;
 					}
-				} catch (err) {
+				} catch (err: any) {
 					logPwaDiagnostic('ERROR', `Native install prompt error: ${err?.message || err}`);
 				}
 			} else {
@@ -1342,9 +1282,9 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			copyBtn.addEventListener('click', async () => {
 				try {
 					await navigator.clipboard.writeText(window.location.href);
-					window.EEMTS_UI.toast('EEMTS portal link copied! Paste it into Chrome, Edge, or Safari.', 'success');
+					win.EEMTS_UI.toast('EEMTS portal link copied! Paste it into Chrome, Edge, or Safari.', 'success');
 				} catch (e) {
-					window.EEMTS_UI.toast('Copy the address from your browser bar to open EEMTS in Chrome, Edge, or Safari.', 'primary');
+					win.EEMTS_UI.toast('Copy the address from your browser bar to open EEMTS in Chrome, Edge, or Safari.', 'primary');
 				}
 			});
 		}
@@ -1352,8 +1292,8 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 	async function loadNotifications() {}
 
-	function applyAvatarToNavbar(profile) {
-		const imgEl = document.getElementById('eemts-avatar-img');
+	function applyAvatarToNavbar(profile: any) {
+		const imgEl = byId('eemts-avatar-img');
 		const initEl = document.getElementById('eemts-avatar-initials');
 		const badge = document.getElementById('eemts-user-badge');
 		const mn = document.getElementById('eemts-user-menu-name');
@@ -1393,9 +1333,9 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		}
 	}
 
-	const drawerLayerStack = [];
+	const drawerLayerStack: any[] = [];
 
-	function animateDrawerBodyTransition(bodyEl, direction = 'forward') {
+	function animateDrawerBodyTransition(bodyEl: any, direction = 'forward') {
 		if (!bodyEl) return;
 		bodyEl.scrollTop = 0;
 		bodyEl.classList.remove('eemts-drawer-anim-fwd', 'eemts-drawer-anim-back');
@@ -1422,26 +1362,26 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		}
 	}
 
-	function openRecordDetailDrawer(type, code, opts = {}) {
-		if (!opts.fromBack && window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openRecord === 'function') {
-			window.EEMTS_ReactOverlays.openRecord(type, code, opts);
+	function openRecordDetailDrawer(type: string, code: string, opts: Record<string, any> = {}) {
+		if (!opts.fromBack && win.EEMTS_ReactOverlays && typeof win.EEMTS_ReactOverlays.openRecord === 'function') {
+			win.EEMTS_ReactOverlays.openRecord(type, code, opts);
 		}
 	}
 
 	window.EEMTS_Drilldown = {
-		open(spec, opts = {}) {
-			if (!opts.fromBack && window.EEMTS_ReactOverlays && typeof window.EEMTS_ReactOverlays.openDrilldown === 'function') {
-				window.EEMTS_ReactOverlays.openDrilldown(spec);
+		open(spec: any, opts: Record<string, any> = {}) {
+			if (!opts.fromBack && win.EEMTS_ReactOverlays && typeof win.EEMTS_ReactOverlays.openDrilldown === 'function') {
+				win.EEMTS_ReactOverlays.openDrilldown(spec);
 			}
 		},
 	};
 	window.EEMTS_OpenRecordDrawer = openRecordDetailDrawer;
 
-	async function quickStatusAction(type, code, nextStatus) {
+	async function quickStatusAction(type: string, code: string, nextStatus: string) {
 		if (type === 'implementation' && nextStatus === 'Graduated') {
-			const implRow = state.implementations.find((i) => i.code === code);
+			const implRow = state.implementations.find((i: any) => i.code === code);
 			if (implRow) {
-				window.EEMTS_Modals.openImplementationModal(implRow, implRow.programId, implRow.nation, { forceStatus: 'Graduated' });
+				win.EEMTS_Modals.openImplementationModal(implRow, implRow.programId, implRow.nation, { forceStatus: 'Graduated' });
 				return;
 			}
 		}
@@ -1451,15 +1391,15 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				body: JSON.stringify({ code, status: nextStatus }),
 			});
 			if (res && res.requiresStory) {
-				window.EEMTS_UI.toast(res.message || 'Please add a field story & photo first.', 'warning');
-				const row = (type === 'workshop' ? state.workshops : state.implementations).find((r) => r.code === code) || {};
-				const progCfg = (state.programs.find((p) => Number(p.id) === Number(row.programId)) || {}).story_collection_config || {};
-				window.EEMTS_Stories.openStoryManager(
+				win.EEMTS_UI.toast(res.message || 'Please add a field story & photo first.', 'warning');
+				const row = (type === 'workshop' ? state.workshops : state.implementations).find((r: any) => r.code === code) || {};
+				const progCfg = (state.programs.find((p: any) => Number(p.id) === Number(row.programId)) || {}).story_collection_config || {};
+				win.EEMTS_Stories.openStoryManager(
 					type,
 					code,
-					(t, c) => apiFetch(`/stories/${t}/${encodeURIComponent(c)}`),
-					(mediaId) => apiFetch(`/stories/media/${mediaId}`, { method: 'DELETE' }),
-					async (t, c, bundles) => {
+					(t: string, c: string) => apiFetch(`/stories/${t}/${encodeURIComponent(c)}`),
+					(mediaId: number | string) => apiFetch(`/stories/media/${mediaId}`, { method: 'DELETE' }),
+					async (t: string, c: string, bundles: any) => {
 						await apiFetch(`/stories/${t}/${encodeURIComponent(c)}`, { method: 'POST', body: JSON.stringify({ stories: bundles }) });
 					},
 					() => refreshWorkspace(),
@@ -1467,26 +1407,26 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 					true
 				);
 			} else {
-				window.EEMTS_UI.toast(`${code} marked ${nextStatus}.`, 'success');
+				win.EEMTS_UI.toast(`${code} marked ${nextStatus}.`, 'success');
 				await refreshWorkspace();
 			}
-		} catch (err) {
-			window.EEMTS_UI.toast(err.message || 'Status update failed.', 'danger');
+		} catch (err: any) {
+			win.EEMTS_UI.toast(err.message || 'Status update failed.', 'danger');
 		}
 	}
 
-	function editWorkshopAction(code) {
-		const row = state.workshops.find((w) => w.code === code);
-		if (row) window.EEMTS_Modals.openWorkshopModal(row, row.programId, row.nation);
+	function editWorkshopAction(code: string) {
+		const row = state.workshops.find((w: any) => w.code === code);
+		if (row) win.EEMTS_Modals.openWorkshopModal(row, row.programId, row.nation);
 	}
 
-	function editImplementationAction(code) {
-		const row = state.implementations.find((i) => i.code === code);
-		if (row) window.EEMTS_Modals.openImplementationModal(row, row.programId, row.nation);
+	function editImplementationAction(code: string) {
+		const row = state.implementations.find((i: any) => i.code === code);
+		if (row) win.EEMTS_Modals.openImplementationModal(row, row.programId, row.nation);
 	}
 
-	function openStoriesAction(rType, rCode, progId) {
-		const row = (rType === 'workshop' ? state.workshops : state.implementations).find((r) => r.code === rCode) || {};
+	function openStoriesAction(rType: string, rCode: string, progId: number | string) {
+		const row = (rType === 'workshop' ? state.workshops : state.implementations).find((r: any) => r.code === rCode) || {};
 		const ctx = state.context || {};
 		const myEmail = String(ctx.email || '').toLowerCase().trim();
 		const editableNations = Array.isArray(ctx.editableNations) ? ctx.editableNations : [];
@@ -1496,67 +1436,67 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		const isNdOrContOrAdmin = Boolean(ctx.isAdmin || ctx.isContinentalCommsOrAdmin || ndNations.includes(row.nation));
 		const canEditStory = inEditableNation && Boolean(ctx.canEnterRecords || ctx.isAdmin) && (isNdOrContOrAdmin || isOwner);
 
-		window.EEMTS_Stories.openStoryManager(
+		win.EEMTS_Stories.openStoryManager(
 			rType,
 			rCode,
-			(type, code) => apiFetch(`/stories/${type}/${encodeURIComponent(code)}`),
-			(mediaId) => apiFetch(`/stories/media/${mediaId}`, { method: 'DELETE' }),
-			async (type, code, bundles) => {
+			(type: string, code: string) => apiFetch(`/stories/${type}/${encodeURIComponent(code)}`),
+			(mediaId: number | string) => apiFetch(`/stories/media/${mediaId}`, { method: 'DELETE' }),
+			async (type: string, code: string, bundles: any) => {
 				await apiFetch(`/stories/${type}/${encodeURIComponent(code)}`, {
 					method: 'POST',
 					body: JSON.stringify({ stories: bundles }),
 				});
 			},
 			() => refreshWorkspace(),
-			(state.programs.find((p) => Number(p.id) === Number(progId)) || {}).story_collection_config || {},
+			(state.programs.find((p: any) => Number(p.id) === Number(progId)) || {}).story_collection_config || {},
 			canEditStory
 		);
 	}
 
-	async function deleteRowAction(type, code, hasStory) {
+	async function deleteRowAction(type: string, code: string, hasStory: boolean) {
 		const warnTxt = hasStory
 			? `Warning: ${code} has submitted field stories attached. Permanently remove ${type} record ${code}? This action is logged.`
 			: `Remove ${type} record ${code}? This action is logged.`;
-		if (!(await window.EEMTS_UI.confirmDialog('Confirm Record Deletion', warnTxt, 'Delete Row', true))) return;
+		if (!(await win.EEMTS_UI.confirmDialog('Confirm Record Deletion', warnTxt, 'Delete Row', true))) return;
 		try {
 			await apiFetch(`/records/${type}/${encodeURIComponent(code)}`, { method: 'DELETE' });
-			window.EEMTS_UI.toast(`Deleted ${code}.`, 'success');
+			win.EEMTS_UI.toast(`Deleted ${code}.`, 'success');
 			await refreshWorkspace();
-		} catch (err) {
-			window.EEMTS_UI.toast(err.message || 'Deletion denied.', 'danger');
+		} catch (err: any) {
+			win.EEMTS_UI.toast(err.message || 'Deletion denied.', 'danger');
 		}
 	}
 
-	async function requestDeleteAction(type, code) {
-		if (!(await window.EEMTS_UI.confirmDialog('Request Deletion Approval', `Submit a deletion request for ${code}? Your National Director or National Communications Coordinator must approve it.`, 'Request Deletion'))) return;
+	async function requestDeleteAction(type: string, code: string) {
+		if (!(await win.EEMTS_UI.confirmDialog('Request Deletion Approval', `Submit a deletion request for ${code}? Your National Director or National Communications Coordinator must approve it.`, 'Request Deletion'))) return;
 		try {
 			const res = await apiFetch(`/records/${type}/${encodeURIComponent(code)}/delete-request`, { method: 'POST' });
-			window.EEMTS_UI.toast(res?.message || `Deletion requested for ${code}.`, 'primary');
+			win.EEMTS_UI.toast(res?.message || `Deletion requested for ${code}.`, 'primary');
 			await refreshWorkspace();
-		} catch (err) {
-			window.EEMTS_UI.toast(err.message || 'Unable to request deletion.', 'danger');
+		} catch (err: any) {
+			win.EEMTS_UI.toast(err.message || 'Unable to request deletion.', 'danger');
 		}
 	}
 
-	async function rejectDeleteAction(type, code) {
+	async function rejectDeleteAction(type: string, code: string) {
 		try {
 			await apiFetch(`/records/${type}/${encodeURIComponent(code)}/reject-delete`, { method: 'POST' });
-			window.EEMTS_UI.toast(`Declined deletion request for ${code}.`, 'success');
+			win.EEMTS_UI.toast(`Declined deletion request for ${code}.`, 'success');
 			await refreshWorkspace();
-		} catch (err) {
-			window.EEMTS_UI.toast(err.message || 'Unable to decline request.', 'danger');
+		} catch (err: any) {
+			win.EEMTS_UI.toast(err.message || 'Unable to decline request.', 'danger');
 		}
 	}
 
-	async function setApprovalAction(type, code, decision) {
+	async function setApprovalAction(type: string, code: string, decision: string) {
 		await apiFetch(`/records/${type}/approval`, {
 			method: 'POST',
 			body: JSON.stringify({ code, decision }),
 		});
-		window.EEMTS_UI.toast(`${code} marked as ${decision}.`, 'primary');
+		win.EEMTS_UI.toast(`${code} marked as ${decision}.`, 'primary');
 	}
 
-	async function setArchivedAction(kind, code, isArchived) {
+	async function setArchivedAction(kind: string, code: string, isArchived: boolean) {
 		await apiFetch('/stories/archive', {
 			method: 'POST',
 			body: JSON.stringify({ type: kind, code, isArchived }),
@@ -1571,32 +1511,24 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		exportCsv('eemts-workshops.csv', filterByTimeframe(state.workshops, 'startDate', 'endDate'), ['code', 'programName', 'nation', 'startDate', 'endDate', 'host', 'location', 'language', 'churches', 'participants', 'tbUsed', 'abUsed', 'abImpl', 'traineePaidBooks', 'status', 'approvalStatus']);
 	}
 
-	function exportCsv(filename, rows, headers) {
-		const lines = [headers.join(',')];
-		rows.forEach((r) => {
-			lines.push(headers.map((h) => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(','));
-		});
-		const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-		const a = document.createElement('a');
-		a.href = URL.createObjectURL(blob);
-		a.download = filename;
-		a.click();
+	function exportCsv(filename: string, rows: ReadonlyArray<CsvRow>, headers: ReadonlyArray<string>) {
+		downloadCsv(filename, rows, headers);
 	}
 
 	async function translateActiveRecords() {
-		const bag = [];
-		if (window.EEMTS_IdentityWall && window.EEMTS_IdentityWall.getAllTexts) {
-			bag.push(...window.EEMTS_IdentityWall.getAllTexts());
+		const bag: any[] = [];
+		if (win.EEMTS_IdentityWall && win.EEMTS_IdentityWall.getAllTexts) {
+			bag.push(...win.EEMTS_IdentityWall.getAllTexts());
 		}
 		// PRIVACY (6.9.5): only fixed vocabulary goes to machine translation (statuses, programme and
 		// material names). Hosts, churches, places and halt reasons are people's data and stay as entered.
-		state.workshops.forEach((w) => bag.push(w.status, w.approvalStatus, w.programName));
-		state.implementations.forEach((i) => bag.push(i.status, i.approvalStatus, i.programName));
-		(state.inventory.byProgram || []).forEach((p) => bag.push(p.programName, p.primaryMaterialName, p.secondaryMaterialName));
+		state.workshops.forEach((w: any) => bag.push(w.status, w.approvalStatus, w.programName));
+		state.implementations.forEach((i: any) => bag.push(i.status, i.approvalStatus, i.programName));
+		(state.inventory.byProgram || []).forEach((p: any) => bag.push(p.programName, p.primaryMaterialName, p.secondaryMaterialName));
 
-		await window.EEMTS_I18N.translateDynamic(bag);
-		if (window.EEMTS_IdentityWall && window.EEMTS_IdentityWall.renderSlide) {
-			window.EEMTS_IdentityWall.renderSlide();
+		await win.EEMTS_I18N.translateDynamic(bag);
+		if (win.EEMTS_IdentityWall && win.EEMTS_IdentityWall.renderSlide) {
+			win.EEMTS_IdentityWall.renderSlide();
 		}
 	}
 
@@ -1634,7 +1566,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			state.hasLoadedData = true;
 			state.loadError = '';
 
-			window.EEMTS_Offline.saveReadCache(cacheKey, {
+			win.EEMTS_Offline.saveReadCache(cacheKey, {
 				workshops: state.workshops,
 				implementations: state.implementations,
 				dataWindow: state.dataWindow,
@@ -1642,8 +1574,8 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				restocks: state.restocks,
 				strategicPlan: state.strategicPlan,
 			});
-		} catch (netErr) {
-			const cached = await window.EEMTS_Offline.loadReadCache(cacheKey);
+		} catch (netErr: any) {
+			const cached = await win.EEMTS_Offline.loadReadCache(cacheKey);
 			if (cached) {
 				state.workshops = cached.workshops || [];
 				state.implementations = cached.implementations || [];
@@ -1653,7 +1585,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				state.strategicPlan = cached.strategicPlan || null;
 				state.hasLoadedData = true;
 				state.loadError = '';
-				window.EEMTS_UI.toast('Loaded cached ministry data for offline viewing.', 'warning');
+				win.EEMTS_UI.toast('Loaded cached ministry data for offline viewing.', 'warning');
 			} else {
 				state.isLoading = false;
 				// React screens show this with a Retry button instead of an empty "no records" state.
@@ -1668,13 +1600,13 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		await translateActiveRecords();
 		renderCurrentViews();
 		loadNotifications();
-		if (window.EEMTS_I18N.getLocale() !== 'en-US') {
-			window.EEMTS_I18N.translateDomTree(document.getElementById('eemts-workspace'));
+		if (win.EEMTS_I18N.getLocale() !== 'en-US') {
+			win.EEMTS_I18N.translateDomTree(document.getElementById('eemts-workspace'));
 		}
 	}
 
 
-	function scopeStorageKey(email) {
+	function scopeStorageKey(email: string) {
 		return 'eemts_saved_scope_' + String(email || '').trim().toLowerCase();
 	}
 
@@ -1691,7 +1623,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		} catch (e) {}
 	}
 
-	function loadSavedScopePreference(email) {
+	function loadSavedScopePreference(email: string): any {
 		if (!email) return null;
 		try {
 			const raw = localStorage.getItem(scopeStorageKey(email));
@@ -1701,20 +1633,20 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		}
 	}
 
-	function applySavedScopeToFilters(saved) {
+	function applySavedScopeToFilters(saved: any) {
 		if (!saved) return;
-		const filterCont = document.getElementById('filter-continent');
-		const filterReg = document.getElementById('filter-region');
-		const filterNat = document.getElementById('filter-nation');
-		const filterProg = document.getElementById('filter-program');
+		const filterCont = byId('filter-continent');
+		const filterReg = byId('filter-region');
+		const filterNat = byId('filter-nation');
+		const filterProg = byId('filter-program');
 
-		if (filterCont && saved.continent && Array.from(filterCont.options).some((o) => o.value === saved.continent)) {
+		if (filterCont && saved.continent && Array.from(filterCont.options).some((o: any) => o.value === saved.continent)) {
 			filterCont.value = saved.continent;
 			// Sync dependent region/nation options without triggering network fetch yet
 
 			const cmap = (state.context && state.context.continentMap) || {};
 			const contNames = Object.keys(cmap).sort();
-			const regNames = [];
+			const regNames: string[] = [];
 			contNames.forEach((c) => {
 				if (saved.continent === 'ALL_GLOBAL' || saved.continent === c) {
 					Object.keys(cmap[c] || {}).forEach((r) => { if (!regNames.includes(r)) regNames.push(r); });
@@ -1723,30 +1655,30 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			if (filterReg) {
 				const multiR = regNames.length > 1 || saved.continent === 'ALL_GLOBAL';
 				filterReg.innerHTML = (multiR ? '<option value="ALL_CONTINENT">All Regions</option>' : '')
-					+ regNames.sort().map((r) => `<option value="${window.EEMTS_UI.escapeHtml(r)}">${window.EEMTS_UI.escapeHtml(r)}</option>`).join('');
-				if (saved.region && Array.from(filterReg.options).some((o) => o.value === saved.region)) {
+					+ regNames.sort().map((r) => `<option value="${win.EEMTS_UI.escapeHtml(r)}">${win.EEMTS_UI.escapeHtml(r)}</option>`).join('');
+				if (saved.region && Array.from(filterReg.options).some((o: any) => o.value === saved.region)) {
 					filterReg.value = saved.region;
 				}
 			}
 			const activeRegVal = filterReg ? filterReg.value : 'ALL_CONTINENT';
 			if (filterNat) {
-				const natNames = [];
+				const natNames: string[] = [];
 				contNames.forEach((c) => {
 					if (saved.continent !== 'ALL_GLOBAL' && saved.continent !== c) return;
 					Object.keys(cmap[c] || {}).forEach((r) => {
 						if (activeRegVal !== 'ALL_CONTINENT' && activeRegVal !== r) return;
-						(cmap[c][r] || []).forEach((n) => { if (!natNames.includes(n)) natNames.push(n); });
+						(cmap[c][r] || []).forEach((n: string) => { if (!natNames.includes(n)) natNames.push(n); });
 					});
 				});
 				const multiN = natNames.length > 1;
 				filterNat.innerHTML = (multiN ? '<option value="ALL_REGION">All Nations in Scope</option>' : '')
-					+ natNames.sort().map((n) => `<option value="${window.EEMTS_UI.escapeHtml(n)}">${window.EEMTS_UI.escapeHtml(window.EEMTS_UI.nationWithFlag(n))}</option>`).join('');
-				if (saved.nation && Array.from(filterNat.options).some((o) => o.value === saved.nation)) {
+					+ natNames.sort().map((n) => `<option value="${win.EEMTS_UI.escapeHtml(n)}">${win.EEMTS_UI.escapeHtml(win.EEMTS_UI.nationWithFlag(n))}</option>`).join('');
+				if (saved.nation && Array.from(filterNat.options).some((o: any) => o.value === saved.nation)) {
 					filterNat.value = saved.nation;
 				}
 			}
 		}
-		if (filterProg && saved.programId !== undefined && Array.from(filterProg.options).some((o) => Number(o.value) === Number(saved.programId))) {
+		if (filterProg && saved.programId !== undefined && Array.from(filterProg.options).some((o: any) => Number(o.value) === Number(saved.programId))) {
 			filterProg.value = String(saved.programId);
 		}
 	}
@@ -1757,8 +1689,8 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 	let lastActivityAt = Date.now();
 	let lastHeartbeatAt = Date.now();
-	let idleCheckTimer = null;
-	let idleCountdownTimer = null;
+	let idleCheckTimer: ReturnType<typeof setInterval> | null = null;
+	let idleCountdownTimer: ReturnType<typeof setInterval> | null = null;
 	let idlePromptOpen = false;
 	let idleMonitorBound = false;
 
@@ -1822,18 +1754,18 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 						idlePromptOpen = false;
 						lastActivityAt = Date.now();
 						lastHeartbeatAt = Date.now();
-						window.EEMTS_UI.toast('Session extended for another 30 minutes.', 'success');
-					} catch (err) {
+						win.EEMTS_UI.toast('Session extended for another 30 minutes.', 'success');
+					} catch (err: any) {
 						if (err && (err.status === 401 || err.status === 403)) {
 							performSignOut('Your session expired. Please sign in again.');
 						} else {
 							idlePromptOpen = false;
 							lastActivityAt = Date.now();
-							window.EEMTS_UI.toast('Connection slow — continuing session locally and will re-sync shortly.', 'warning');
+							win.EEMTS_UI.toast('Connection slow — continuing session locally and will re-sync shortly.', 'warning');
 						}
 					}
 				},
-				onSignOut: (reason) => {
+				onSignOut: (reason: any) => {
 					idlePromptOpen = false;
 					performSignOut(reason || '');
 				},
@@ -1847,10 +1779,10 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		if (fillEl) fillEl.style.width = '100%';
 
 
-		if (idleCountdownTimer) clearInterval(idleCountdownTimer);
+		if (idleCountdownTimer !== null) clearInterval(idleCountdownTimer);
 		idleCountdownTimer = setInterval(() => {
 			if (!idlePromptOpen) {
-				clearInterval(idleCountdownTimer);
+				if (idleCountdownTimer !== null) clearInterval(idleCountdownTimer);
 				idleCountdownTimer = null;
 				return;
 			}
@@ -1858,7 +1790,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			if (cdEl) cdEl.textContent = String(Math.max(0, remaining));
 			if (fillEl) fillEl.style.width = `${Math.max(0, (remaining / IDLE_COUNTDOWN_SEC) * 100)}%`;
 			if (remaining <= 0) {
-				clearInterval(idleCountdownTimer);
+				if (idleCountdownTimer !== null) clearInterval(idleCountdownTimer);
 				idleCountdownTimer = null;
 				performSignOut('You were signed out automatically after 30 minutes of inactivity.');
 			}
@@ -1899,8 +1831,8 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 			document.getElementById('eemts-idle-continue-btn')?.addEventListener('click', async () => {
 				// Immediately halt countdown so it can never expire while the heartbeat request is in flight
-				if (idleCountdownTimer) { clearInterval(idleCountdownTimer); idleCountdownTimer = null; }
-				const btn = document.getElementById('eemts-idle-continue-btn');
+				if (idleCountdownTimer !== null) { clearInterval(idleCountdownTimer); idleCountdownTimer = null; }
+				const btn = byId('eemts-idle-continue-btn');
 				if (btn) { btn.disabled = true; btn.textContent = 'Continuing...'; }
 				try {
 					const hbRes = await apiFetch('/auth/heartbeat', { method: 'POST' });
@@ -1908,15 +1840,15 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 					idlePromptOpen = false;
 					lastActivityAt = Date.now();
 					lastHeartbeatAt = Date.now();
-					window.EEMTS_UI.toast('Session extended for another 30 minutes.', 'success');
-				} catch (err) {
+					win.EEMTS_UI.toast('Session extended for another 30 minutes.', 'success');
+				} catch (err: any) {
 					if (err && (err.status === 401 || err.status === 403)) {
 						performSignOut('Your session expired. Please sign in again.');
 					} else {
 						// Transient network/offline error: keep user in portal and retry heartbeat automatically
 						idlePromptOpen = false;
 						lastActivityAt = Date.now();
-						window.EEMTS_UI.toast('Connection slow — continuing session locally and will re-sync shortly.', 'warning');
+						win.EEMTS_UI.toast('Connection slow — continuing session locally and will re-sync shortly.', 'warning');
 					}
 				} finally {
 					if (btn) { btn.disabled = false; btn.textContent = 'Continue Session'; }
@@ -1942,13 +1874,14 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		}, 15000);
 	}
 
-	function enterPortal(ctx, { advanceWallSlide = false } = {}) {
+	function enterPortal(ctx: any, { advanceWallSlide = false }: { advanceWallSlide?: boolean } = {}) {
 		state.context = ctx;
 		emitLegacyEvent('eemts:context-ready', { context: ctx });
 		bumpClientSessionExpiry();
 		state.profile = ctx.profile || null;
 		applyAvatarToNavbar(state.profile);
-		document.getElementById('eemts-auth-screen').style.display = 'none';
+		const authScr = document.getElementById('eemts-auth-screen');
+		if (authScr) authScr.style.display = 'none';
 		const topNavEl = document.getElementById('eemts-top-navbar');
 		if (topNavEl) {
 			topNavEl.style.display = 'block';
@@ -1958,23 +1891,25 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				window.__eemtsTopbarRo.observe(topNavEl);
 			}
 		}
-		document.getElementById('eemts-workspace').style.display = 'block';
-		document.getElementById('eemts-portal-footer').style.display = 'block';
+		const wsScr = document.getElementById('eemts-workspace');
+		if (wsScr) wsScr.style.display = 'block';
+		const ftScr = document.getElementById('eemts-portal-footer');
+		if (ftScr) ftScr.style.display = 'block';
 		const mbn = document.getElementById('eemts-mobile-bottom-nav');
 		if (mbn) mbn.style.display = '';
 
-		if (window.EEMTS_IdentityWall && typeof window.EEMTS_IdentityWall.init === 'function') {
-			window.EEMTS_IdentityWall.init(8500, { advanceSlide: Boolean(advanceWallSlide) });
+		if (win.EEMTS_IdentityWall && typeof win.EEMTS_IdentityWall.init === 'function') {
+			win.EEMTS_IdentityWall.init(8500, { advanceSlide: Boolean(advanceWallSlide) });
 		}
-		if (window.EEMTS_StoryCoach && window.EEMTS_StoryCoach.init) {
-			window.EEMTS_StoryCoach.init({ advanceSlide: Boolean(advanceWallSlide) });
+		if (win.EEMTS_StoryCoach && win.EEMTS_StoryCoach.init) {
+			win.EEMTS_StoryCoach.init({ advanceSlide: Boolean(advanceWallSlide) });
 		}
-		if (window.EEMTS_GovernanceHub && window.EEMTS_GovernanceHub.init) {
-			window.EEMTS_GovernanceHub.init();
+		if (win.EEMTS_GovernanceHub && win.EEMTS_GovernanceHub.init) {
+			win.EEMTS_GovernanceHub.init();
 		}
 		if (!window.__eemtsScopeBridgeBound) {
 			window.__eemtsScopeBridgeBound = true;
-			window.addEventListener('eemts:scope-changed', (ev) => {
+			window.addEventListener('eemts:scope-changed', (ev: any) => {
 				const d = (ev && ev.detail) || {};
 				if (d.source === 'governance' && d.scopeType) {
 					applyJurisdictionScope(d.scopeType, d.scopeKey || '', { syncGov: false });
@@ -1991,7 +1926,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			});
 		}
 		document.querySelectorAll('#eemtsMainTabs button[role="tab"]').forEach((tabEl) => {
-			tabEl.addEventListener('eemts:tab-shown', (ev) => {
+			tabEl.addEventListener('eemts:tab-shown', (ev: any) => {
 				const tabId = ev.target ? ev.target.id : '';
 				const isDashboardTab = (tabId === 'tab-btn-analytics');
 				const isGovTab = (tabId === 'tab-btn-restocks');
@@ -2003,11 +1938,11 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				if (topUpEl) topUpEl.style.display = isDashboardTab ? '' : 'none';
 				const filtEl = document.getElementById('eemts-main-filter-bar-wrap');
 				if (filtEl) filtEl.style.display = (isGovTab || isStoriesTab || isCalTab) ? 'none' : '';
-				if ((isGovTab || isStoriesTab) && window.EEMTS_GovernanceHub && typeof window.EEMTS_GovernanceHub.setProgramFilter === 'function') {
-					window.EEMTS_GovernanceHub.setProgramFilter(state.activeProgramId);
+				if ((isGovTab || isStoriesTab) && win.EEMTS_GovernanceHub && typeof win.EEMTS_GovernanceHub.setProgramFilter === 'function') {
+					win.EEMTS_GovernanceHub.setProgramFilter(state.activeProgramId);
 				}
 				syncMobileNav(tabId);
-				if (window.EEMTS_UI && typeof window.EEMTS_UI.haptic === 'function') window.EEMTS_UI.haptic('tap');
+				if (win.EEMTS_UI && typeof win.EEMTS_UI.haptic === 'function') win.EEMTS_UI.haptic('tap');
 				const targetName = ev.target ? (ev.target.textContent || '').trim() : 'Dashboard';
 				sendTelemetryBeacon('tab_view', targetName);
 			});
@@ -2035,16 +1970,16 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				const urlScope = initUrl.searchParams.get('scope');
 				const urlKey = initUrl.searchParams.get('key');
 				const urlAction = initUrl.searchParams.get('action');
-				if (urlScope && urlKey && window.EEMTS_GovernanceHub && typeof window.EEMTS_GovernanceHub.open === 'function') {
-					window.EEMTS_GovernanceHub.open(urlScope, urlKey);
+				if (urlScope && urlKey && win.EEMTS_GovernanceHub && typeof win.EEMTS_GovernanceHub.open === 'function') {
+					win.EEMTS_GovernanceHub.open(urlScope, urlKey);
 				}
 				if (urlTab) {
 					activateTabEl(document.getElementById(`tab-btn-${urlTab}`));
 				}
-				if (urlAction === 'new-ws' && window.EEMTS_Modals) {
-					setTimeout(() => window.EEMTS_Modals.openWorkshopModal(null, state.activeProgramId, state.activeNation), 300);
-				} else if (urlAction === 'new-impl' && window.EEMTS_Modals) {
-					setTimeout(() => window.EEMTS_Modals.openImplementationModal(null, state.activeProgramId, state.activeNation), 300);
+				if (urlAction === 'new-ws' && win.EEMTS_Modals) {
+					setTimeout(() => win.EEMTS_Modals.openWorkshopModal(null, state.activeProgramId, state.activeNation), 300);
+				} else if (urlAction === 'new-impl' && win.EEMTS_Modals) {
+					setTimeout(() => win.EEMTS_Modals.openImplementationModal(null, state.activeProgramId, state.activeNation), 300);
 				}
 			}
 		} catch (e) {}
@@ -2067,9 +2002,9 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		sendTelemetryBeacon('session_start', 'Dashboard');
 		initInactivityMonitor();
 		initPwa();
-		if (window.EEMTS_Analytics && typeof window.EEMTS_Analytics.wireStaticControls === 'function') {
-			window.EEMTS_Analytics.wireStaticControls({
-				onNationDrilldown: (nationName) => drilldownToNation(nationName),
+		if (win.EEMTS_Analytics && typeof win.EEMTS_Analytics.wireStaticControls === 'function') {
+			win.EEMTS_Analytics.wireStaticControls({
+				onNationDrilldown: (nationName: string) => drilldownToNation(nationName),
 			});
 		}
 
@@ -2116,7 +2051,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		const canEnter = Boolean(ctx.canEnterRecords || ctx.isAdmin);
 		const canBooks = Boolean(ctx.canRequestBooks || ctx.isAdmin);
 		const canHfk = Boolean(ctx.canRequestHfkRestock || ctx.isAdmin);
-		const setElVis = (el, visible) => {
+		const setElVis = (el: HTMLElement | null, visible: boolean) => {
 			if (el) el.style.setProperty('display', visible ? '' : 'none', visible ? '' : 'important');
 		};
 		setElVis(document.getElementById('btn-hero-new-record-wrap'), canEnter);
@@ -2127,17 +2062,17 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		const mbnQuick = document.getElementById('mbn-btn-quick');
 		if (mbnQuick) mbnQuick.style.display = (canEnter || canBooks || canHfk) ? '' : 'none';
 
-		state.activeContinent = document.getElementById('filter-continent')?.value || 'ALL_GLOBAL';
-		state.activeRegion = document.getElementById('filter-region')?.value || 'ALL_CONTINENT';
-		state.activeNation = document.getElementById('filter-nation')?.value || 'ALL_REGION';
-		state.activeProgramId = Number(document.getElementById('filter-program')?.value || 0);
+		state.activeContinent = byId('filter-continent')?.value || 'ALL_GLOBAL';
+		state.activeRegion = byId('filter-region')?.value || 'ALL_CONTINENT';
+		state.activeNation = byId('filter-nation')?.value || 'ALL_REGION';
+		state.activeProgramId = Number(byId('filter-program')?.value || 0);
 
 		// Global Year & Custom Date Range Filter bindings
-		document.getElementById('filter-year')?.addEventListener('change', (e) => {
+		document.getElementById('filter-year')?.addEventListener('change', (e: any) => {
 			const picked = e.target.value;
 			const loadOlder = needsOlderYears(state, picked, '');
 			state.activeYear = picked === 'ALL_HISTORY' ? 'ALL' : picked;
-			if (window.EEMTS_CalendarHub && typeof window.EEMTS_CalendarHub.jumpToDate === 'function') window.EEMTS_CalendarHub.jumpToDate(state.activeYear);
+			if (win.EEMTS_CalendarHub && typeof win.EEMTS_CalendarHub.jumpToDate === 'function') win.EEMTS_CalendarHub.jumpToDate(state.activeYear);
 			emitLegacyEvent('eemts:calendar-jump', { target: state.activeYear });
 			if (loadOlder) {
 				state.loadAllYears = true;
@@ -2146,15 +2081,15 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			}
 			renderCurrentViews();
 		});
-		document.getElementById('filter-date-from')?.addEventListener('change', (e) => {
+		document.getElementById('filter-date-from')?.addEventListener('change', (e: any) => {
 			state.dateFrom = e.target.value;
-			const dtEl = document.getElementById('filter-date-to');
+			const dtEl = byId('filter-date-to');
 			if (state.dateFrom && state.dateTo && state.dateFrom > state.dateTo) {
 				state.dateTo = state.dateFrom;
 				if (dtEl) dtEl.value = state.dateTo;
-				window.EEMTS_UI?.toast('Adjusted end date to match start date.', 'info');
+				win.EEMTS_UI?.toast('Adjusted end date to match start date.', 'info');
 			}
-			if (window.EEMTS_CalendarHub && typeof window.EEMTS_CalendarHub.jumpToDate === 'function') window.EEMTS_CalendarHub.jumpToDate(state.dateFrom);
+			if (win.EEMTS_CalendarHub && typeof win.EEMTS_CalendarHub.jumpToDate === 'function') win.EEMTS_CalendarHub.jumpToDate(state.dateFrom);
 			emitLegacyEvent('eemts:calendar-jump', { target: state.dateFrom });
 			if (needsOlderYears(state, '', state.dateFrom)) {
 				state.loadAllYears = true;
@@ -2163,13 +2098,13 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			}
 			renderCurrentViews();
 		});
-		document.getElementById('filter-date-to')?.addEventListener('change', (e) => {
+		document.getElementById('filter-date-to')?.addEventListener('change', (e: any) => {
 			state.dateTo = e.target.value;
-			const dfEl = document.getElementById('filter-date-from');
+			const dfEl = byId('filter-date-from');
 			if (state.dateFrom && state.dateTo && state.dateTo < state.dateFrom) {
 				state.dateFrom = state.dateTo;
 				if (dfEl) dfEl.value = state.dateFrom;
-				window.EEMTS_UI?.toast('Adjusted start date to match end date.', 'info');
+				win.EEMTS_UI?.toast('Adjusted start date to match end date.', 'info');
 			}
 			renderCurrentViews();
 		});
@@ -2178,25 +2113,25 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			state.dateFrom = '';
 			state.dateTo = '';
 			state.activeProgramId = 0;
-			const fy = document.getElementById('filter-year');
-			const df = document.getElementById('filter-date-from');
-			const dt = document.getElementById('filter-date-to');
-			const fp = document.getElementById('filter-program');
+			const fy = byId('filter-year');
+			const df = byId('filter-date-from');
+			const dt = byId('filter-date-to');
+			const fp = byId('filter-program');
 			if (fy) fy.value = 'ALL';
 			if (df) df.value = '';
 			if (dt) dt.value = '';
 			if (fp) fp.value = '0';
 
-			const fc = document.getElementById('filter-continent');
-			const fr = document.getElementById('filter-region');
-			const fn = document.getElementById('filter-nation');
-			if (fc && !fc.disabled && Array.from(fc.options).some((o) => o.value === 'ALL_GLOBAL')) {
+			const fc = byId('filter-continent');
+			const fr = byId('filter-region');
+			const fn = byId('filter-nation');
+			if (fc && !fc.disabled && Array.from(fc.options).some((o: any) => o.value === 'ALL_GLOBAL')) {
 				fc.value = 'ALL_GLOBAL';
 				fc.dispatchEvent(new Event('change'));
-			} else if (fr && !fr.disabled && Array.from(fr.options).some((o) => o.value === 'ALL_CONTINENT')) {
+			} else if (fr && !fr.disabled && Array.from(fr.options).some((o: any) => o.value === 'ALL_CONTINENT')) {
 				fr.value = 'ALL_CONTINENT';
 				fr.dispatchEvent(new Event('change'));
-			} else if (fn && !fn.disabled && Array.from(fn.options).some((o) => o.value === 'ALL_REGION')) {
+			} else if (fn && !fn.disabled && Array.from(fn.options).some((o: any) => o.value === 'ALL_REGION')) {
 				fn.value = 'ALL_REGION';
 				fn.dispatchEvent(new Event('change'));
 			} else {
@@ -2204,15 +2139,15 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			}
 		});
 
-		document.getElementById('btn-reset-dates')?.addEventListener('click', (ev) => {
+		document.getElementById('btn-reset-dates')?.addEventListener('click', (ev: any) => {
 			const rBtn = ev.currentTarget;
 			if (rBtn) { rBtn.classList.remove('is-spinning'); void rBtn.offsetWidth; rBtn.classList.add('is-spinning'); }
 			state.activeYear = 'ALL';
 			state.dateFrom = '';
 			state.dateTo = '';
-			const fy = document.getElementById('filter-year');
-			const df = document.getElementById('filter-date-from');
-			const dt = document.getElementById('filter-date-to');
+			const fy = byId('filter-year');
+			const df = byId('filter-date-from');
+			const dt = byId('filter-date-to');
 			if (fy) fy.value = 'ALL';
 			if (df) df.value = '';
 			if (dt) dt.value = '';
@@ -2221,27 +2156,27 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 		document.getElementById('tab-btn-analytics')?.addEventListener('eemts:tab-shown', () => { if (!isReactOwnedPane('analytics')) renderCurrentViews(); });
 
-		window.EEMTS_Modals.init({
+		win.EEMTS_Modals.init({
 			getPrograms: () => state.programs,
 			getEditableNations: () => (state.context && state.context.editableNations) || [],
 			getContext: () => state.context || {},
-			getCategoryLabels: (cat) => getCategoryLabels(cat),
+			getCategoryLabels: (cat: any) => getCategoryLabels(cat),
 			getInventory: () => state.inventory,
 			apiFetch,
-			onSaved: async (meta) => {
+			onSaved: async (meta: any) => {
 				await refreshWorkspace();
 				// Automatically launch the 3-Step Guided Story Builder when a Workshop is marked Completed without a story
 				if (meta && meta.type === 'workshop' && meta.status === 'Completed' && meta.code) {
-					const wsRow = state.workshops.find((w) => w.code === meta.code);
+					const wsRow = state.workshops.find((w: any) => w.code === meta.code);
 					if (wsRow && Number(wsRow.storyCount) === 0) {
-						const pCfg = (state.programs.find((p) => Number(p.id) === Number(meta.programId)) || {}).story_collection_config || {};
-						window.EEMTS_UI.toast('Workshop completed! Please share a story with photos using the Guided Story Builder.', 'primary');
-						window.EEMTS_Stories.openStoryManager(
+						const pCfg = (state.programs.find((p: any) => Number(p.id) === Number(meta.programId)) || {}).story_collection_config || {};
+						win.EEMTS_UI.toast('Workshop completed! Please share a story with photos using the Guided Story Builder.', 'primary');
+						win.EEMTS_Stories.openStoryManager(
 							'workshop',
 							meta.code,
-							(type, code) => apiFetch(`/stories/${type}/${encodeURIComponent(code)}`),
-							(mediaId) => apiFetch(`/stories/media/${mediaId}`, { method: 'DELETE' }),
-							async (type, code, bundles) => {
+							(type: string, code: string) => apiFetch(`/stories/${type}/${encodeURIComponent(code)}`),
+							(mediaId: number | string) => apiFetch(`/stories/media/${mediaId}`, { method: 'DELETE' }),
+							async (type: string, code: string, bundles: any) => {
 								await apiFetch(`/stories/${type}/${encodeURIComponent(code)}`, {
 									method: 'POST',
 									body: JSON.stringify({ stories: bundles }),
@@ -2258,11 +2193,11 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		document.getElementById('eemts-open-profile-btn')?.addEventListener('click', openProfileModal);
 		document.getElementById('btn-open-strategic-plan')?.addEventListener('click', openStrategicPlanModal);
 		document.getElementById('btn-manage-nation-programs')?.addEventListener('click', openManageProgramsModal);
-		document.getElementById('btn-sp-add-books')?.addEventListener('click', () => window.EEMTS_Modals.openAddBooksModal(state.activeProgramId, state.activeNation));
+		document.getElementById('btn-sp-add-books')?.addEventListener('click', () => win.EEMTS_Modals.openAddBooksModal(state.activeProgramId, state.activeNation));
 		// Sync Mobile Bottom Navigation Bar with Bootstrap Tabs
 		document.querySelectorAll('.eemts-mbn-item[data-tab-target]').forEach((btn) => {
 			btn.addEventListener('click', () => {
-				const targetId = btn.getAttribute('data-tab-target');
+				const targetId = btn.getAttribute('data-tab-target') || '';
 				activateTabEl(document.getElementById(targetId));
 				syncMobileNav(targetId);
 				window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2271,27 +2206,27 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		bindMobileNavSheets();
 
 		// Manual Sync Now click delegation for Low-Connectivity Banner
-		document.addEventListener('click', (ev) => {
+		document.addEventListener('click', (ev: any) => {
 			if (ev.target && ev.target.closest?.('#btn-manual-sync-now')) {
-				window.EEMTS_Offline.flushQueue(
-					(endpoint, payload) => apiFetch(endpoint, { method: 'POST', body: JSON.stringify(payload) }),
+				win.EEMTS_Offline.flushQueue(
+					(endpoint: string, payload: any) => apiFetch(endpoint, { method: 'POST', body: JSON.stringify(payload) }),
 					() => refreshWorkspace()
 				);
 			}
 		});
 
-		document.getElementById('btn-tab-add-books')?.addEventListener('click', () => window.EEMTS_Modals.openAddBooksModal(state.activeProgramId, state.activeNation));
+		document.getElementById('btn-tab-add-books')?.addEventListener('click', () => win.EEMTS_Modals.openAddBooksModal(state.activeProgramId, state.activeNation));
 		document.getElementById('btn-open-restock-tab')?.addEventListener('click', () =>
-			window.EEMTS_Modals.openRestockModal(state.activeProgramId, state.activeNation)
+			win.EEMTS_Modals.openRestockModal(state.activeProgramId, state.activeNation)
 		);
 		document.getElementById('btn-jump-workshops')?.addEventListener('click', () => showTabAction('workshops'));
 		document.getElementById('eemts-story-ws-box')?.addEventListener('click', () => openStoriesViewAction('workshop'));
 		document.getElementById('eemts-story-impl-box')?.addEventListener('click', () => openStoriesViewAction('implementation'));
 		document.getElementById('btn-hero-add-ws')?.addEventListener('click', () =>
-			window.EEMTS_Modals.openWorkshopModal(null, state.activeProgramId, state.activeNation)
+			win.EEMTS_Modals.openWorkshopModal(null, state.activeProgramId, state.activeNation)
 		);
 		document.getElementById('btn-hero-add-impl')?.addEventListener('click', () =>
-			window.EEMTS_Modals.openImplementationModal(null, state.activeProgramId, state.activeNation)
+			win.EEMTS_Modals.openImplementationModal(null, state.activeProgramId, state.activeNation)
 		);
 
 		document.getElementById('ws-search')?.addEventListener('input', () => { state.wsPage = 1; renderCurrentViews(); });
@@ -2307,12 +2242,12 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	}
 
 
-	function startNdSetupWizard(ctx) {
+	function startNdSetupWizard(ctx: any) {
 		emitLegacyEvent('eemts:auth-state', { mode: 'nd-wizard', context: ctx });
 		if (document.getElementById('eemts-auth-screen')?.classList.contains('eemts-react-owned')) return;
 	}
 
-	function showIfwPendingGate(ctx) {
+	function showIfwPendingGate(ctx: any) {
 		emitLegacyEvent('eemts:auth-state', { mode: 'ifw-pending', context: ctx });
 		if (document.getElementById('eemts-auth-screen')?.classList.contains('eemts-react-owned')) return;
 	}
@@ -2320,10 +2255,10 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	/* Reference data (nation hierarchy, world nations used for flags, programs, pinned events) is only
 	   returned by /bootstrap to signed-in visitors. After an in-page sign-in it is reloaded before the
 	   workspace opens, so flags, filters and program lists work without a page refresh. */
-	function applyBootReferenceData(boot) {
+	function applyBootReferenceData(boot: any) {
 		if (!boot || typeof boot !== 'object') return;
 		state.hierarchy = boot.hierarchy || { continents: [] };
-		window.EEMTS_UI.setWorldNations(boot.worldNations || []);
+		win.EEMTS_UI.setWorldNations(boot.worldNations || []);
 		state.programs = boot.programs || [];
 		state.allPrograms = boot.allPrograms || boot.programs || [];
 		state.customFields = boot.customFields || [];
@@ -2340,7 +2275,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		} catch (e) {}
 	}
 
-	function routeContextEntry(ctx, { advanceWallSlide = false } = {}) {
+	function routeContextEntry(ctx: any, { advanceWallSlide = false }: { advanceWallSlide?: boolean } = {}) {
 		state.context = ctx;
 		if (ctx.requiresNdSetup) {
 			startNdSetupWizard(ctx);
@@ -2364,12 +2299,12 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	/* React migration bridge. React screens (frontend/, built to assets/react/) read legacy state and
 	   use the legacy apiFetch; lifecycle events tell them when to re-render. Legacy stays the owner of
 	   session, filters and data until the last screen is migrated. See frontend/README.md. */
-	function emitLegacyEvent(name, detail) {
+	function emitLegacyEvent(name: string, detail?: any) {
 		try { window.dispatchEvent(new CustomEvent(name, { detail })); } catch (e) {}
 	}
 
-	const legacyBridge = {
-		getState: () => state,
+	const legacyBridge: LegacyBridge = {
+		getState: (): LegacyState => state,
 		apiFetch: (path, options) => apiFetch(path, options || {}),
 		refreshWorkspace: () => refreshWorkspace(),
 		renderCurrentViews: () => renderCurrentViews(),
@@ -2383,15 +2318,15 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		actions: {
 			inspectRecord: (type, code) => openRecordDetailDrawer(type, code),
 			addWorkshop: (startDate) => {
-				window.EEMTS_Modals.openWorkshopModal(null, state.activeProgramId, state.activeNation, startDate ? { startDate } : {});
+				win.EEMTS_Modals.openWorkshopModal(null, state.activeProgramId, state.activeNation, startDate ? { startDate } : {});
 			},
 			addImplementation: (startDate) => {
-				window.EEMTS_Modals.openImplementationModal(null, state.activeProgramId, state.activeNation, startDate ? { startDate } : {});
+				win.EEMTS_Modals.openImplementationModal(null, state.activeProgramId, state.activeNation, startDate ? { startDate } : {});
 			},
-			togglePin: (code) => window.EEMTS_togglePinnedRecord(code),
+			togglePin: (code) => win.EEMTS_togglePinnedRecord(code),
 			openRecordInTab: (type, code) => {
 				activateTabEl(document.getElementById(type === 'workshop' ? 'tab-btn-workshops' : 'tab-btn-implementations'));
-				const searchEl = document.getElementById(type === 'workshop' ? 'ws-search' : 'impl-search');
+				const searchEl = byId(type === 'workshop' ? 'ws-search' : 'impl-search');
 				if (searchEl) { searchEl.value = code; searchEl.dispatchEvent(new Event('input')); }
 			},
 			editImplementation: (code) => editImplementationAction(code),
@@ -2406,16 +2341,16 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			exportWorkshopsCsv: () => exportWorkshopsCsv(),
 			exportImplementationsCsv: () => exportImplementationsCsv(),
 			drilldown: (spec) => {
-				if (window.EEMTS_Drilldown && typeof window.EEMTS_Drilldown.open === 'function') window.EEMTS_Drilldown.open(spec);
+				if (win.EEMTS_Drilldown && typeof win.EEMTS_Drilldown.open === 'function') win.EEMTS_Drilldown.open(spec);
 			},
 			drillNation: (nationName) => drilldownToNation(nationName),
 			showTab: (paneId) => showTabAction(paneId),
 			openStoriesView: (filterKind) => openStoriesViewAction(filterKind || 'all'),
 		},
 		auth: {
-			completeSession: async (res, opts = {}) => {
+			completeSession: async (res: any, opts = {}) => {
 				if (res && res.sessionToken) {
-					setStoredSessionToken(res.sessionToken, res);
+					setStoredSessionToken(String(res.sessionToken), res);
 					await reloadBootReferenceData();
 				}
 				if (res && res.context) {
@@ -2426,13 +2361,13 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 					}
 				}
 			},
-			routeContext: (ctx) => {
+			routeContext: (ctx: any) => {
 				if (!ctx) return;
 				state.context = ctx;
 				sessionStorage.setItem('eemts_wall_advanced', '1');
 				routeContextEntry(ctx, { advanceWallSlide: true });
 			},
-			completeNationSetup: (res) => {
+			completeNationSetup: (res: any) => {
 				if (res && res.context) state.context = res.context;
 				if (res && Array.isArray(res.programs)) state.programs = res.programs;
 				if (res && Array.isArray(res.allPrograms)) state.allPrograms = res.allPrograms;
@@ -2451,36 +2386,36 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	if (force || !window.EEMTS_Legacy) window.EEMTS_Legacy = legacyBridge;
 
 	async function init() {
-		if (navigator.onLine && window.EEMTS_Offline && typeof window.EEMTS_Offline.clearReadCache === 'function') {
-			window.EEMTS_Offline.clearReadCache();
+		if (navigator.onLine && win.EEMTS_Offline && typeof win.EEMTS_Offline.clearReadCache === 'function') {
+			win.EEMTS_Offline.clearReadCache();
 		}
 		startClock();
 		initThemeToggle();
-		if (window.EEMTS_UI && window.EEMTS_UI.setLowDataMode) {
-			window.EEMTS_UI.setLowDataMode(window.EEMTS_UI.isLowDataMode());
+		if (win.EEMTS_UI && win.EEMTS_UI.setLowDataMode) {
+			win.EEMTS_UI.setLowDataMode(win.EEMTS_UI.isLowDataMode());
 			document.getElementById('eemts-low-data-toggle-btn')?.addEventListener('click', () => {
-				window.EEMTS_UI.toggleLowDataMode();
+				win.EEMTS_UI.toggleLowDataMode();
 				// Re-render the loaded governance scope so its media follows the new mode (never a first load).
-				const hub = window.EEMTS_GovernanceHub;
+				const hub = win.EEMTS_GovernanceHub;
 				if (hub && typeof hub.reload === 'function' && typeof hub.getCurrent === 'function' && hub.getCurrent()) hub.reload();
 			});
 		}
 		initPwa();
-		if (window.EEMTS_Offline && typeof window.EEMTS_Offline.setPoster === 'function') {
-			window.EEMTS_Offline.setPoster(
-				(endpoint, payload) => apiFetch(endpoint, { method: 'POST', body: JSON.stringify(payload) }),
+		if (win.EEMTS_Offline && typeof win.EEMTS_Offline.setPoster === 'function') {
+			win.EEMTS_Offline.setPoster(
+				(endpoint: string, payload: any) => apiFetch(endpoint, { method: 'POST', body: JSON.stringify(payload) }),
 				() => refreshWorkspace()
 			);
 		}
 		window.addEventListener('online', () => {
-			window.EEMTS_Offline.flushQueue(
-				(endpoint, payload) => apiFetch(endpoint, { method: 'POST', body: JSON.stringify(payload) }),
+			win.EEMTS_Offline.flushQueue(
+				(endpoint: string, payload: any) => apiFetch(endpoint, { method: 'POST', body: JSON.stringify(payload) }),
 				() => refreshWorkspace()
 			);
 		});
-		window.addEventListener('offline', () => window.EEMTS_Offline.renderStatus());
-		if (window.EEMTS_Offline && typeof window.EEMTS_Offline.renderStatus === 'function') {
-			window.EEMTS_Offline.renderStatus().catch(() => {});
+		window.addEventListener('offline', () => win.EEMTS_Offline.renderStatus());
+		if (win.EEMTS_Offline && typeof win.EEMTS_Offline.renderStatus === 'function') {
+			win.EEMTS_Offline.renderStatus().catch(() => {});
 		}
 
 		// Instant 0ms session awareness: if already logged in within safe window, stay in workspace without flashing login screen
@@ -2506,7 +2441,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				if (preAcct && preAcct.email && preAcct.hasPin) {
 					const ld = document.getElementById('eemts-auth-loader');
 					const ob = document.getElementById('eemts-otp-box');
-					const emIn = document.getElementById('eemts-otp-email');
+					const emIn = byId('eemts-otp-email');
 					const pStep = document.getElementById('eemts-login-step-pin');
 					const eStep = document.getElementById('eemts-otp-step-email');
 					const chipW = document.getElementById('eemts-pin-active-email-wrap');
@@ -2525,10 +2460,10 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 		const bootAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
 		const bootTimer = bootAbort ? setTimeout(() => bootAbort.abort(), 8000) : null;
-		let boot = {};
+		let boot: any = {};
 		try {
 			boot = await apiFetch('/bootstrap', { cache: 'no-store', ...(bootAbort ? { signal: bootAbort.signal } : {}) });
-		} catch (bootErr) {
+		} catch (bootErr: any) {
 			const isAuthRejected = Boolean(bootErr && (bootErr.status === 401 || bootErr.status === 403));
 			boot = { authenticated: false, _transientError: !isAuthRejected };
 		} finally {
@@ -2542,12 +2477,12 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		if (boot && boot.restNonce) cfg.nonce = boot.restNonce;
 		applyBootReferenceData(boot);
 
-	window.EEMTS_isRecordPinned = function (code) {
+	window.EEMTS_isRecordPinned = function (code: string) {
 		const up = String(code || '').trim().toUpperCase();
 		return Boolean(up) && Array.isArray(state.pinnedRecordCodes) && state.pinnedRecordCodes.indexOf(up) !== -1;
 	};
 
-	window.EEMTS_togglePinnedRecord = async function (code) {
+	window.EEMTS_togglePinnedRecord = async function (code: string) {
 		const up = String(code || '').trim().toUpperCase();
 		if (!up) return false;
 		try {
@@ -2557,35 +2492,35 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			});
 			if (res && Array.isArray(res.pinnedRecordCodes)) {
 				state.pinnedRecordCodes = res.pinnedRecordCodes;
-			} else if (window.EEMTS_isRecordPinned(up)) {
-				state.pinnedRecordCodes = state.pinnedRecordCodes.filter((c) => c !== up);
+			} else if (win.EEMTS_isRecordPinned(up)) {
+				state.pinnedRecordCodes = state.pinnedRecordCodes.filter((c: string) => c !== up);
 			} else {
 				state.pinnedRecordCodes = state.pinnedRecordCodes.concat([up]);
 			}
-			if (window.EEMTS_UI && window.EEMTS_UI.haptic) window.EEMTS_UI.haptic('tap');
-			if (window.EEMTS_CalendarHub && typeof window.EEMTS_CalendarHub.refresh === 'function') {
-				window.EEMTS_CalendarHub.refresh();
+			if (win.EEMTS_UI && win.EEMTS_UI.haptic) win.EEMTS_UI.haptic('tap');
+			if (win.EEMTS_CalendarHub && typeof win.EEMTS_CalendarHub.refresh === 'function') {
+				win.EEMTS_CalendarHub.refresh();
 			}
-			emitLegacyEvent('eemts:pins-changed', { code: up, pinned: window.EEMTS_isRecordPinned(up) });
-			return window.EEMTS_isRecordPinned(up);
-		} catch (err) {
-			if (window.EEMTS_UI && window.EEMTS_UI.toast) {
-				window.EEMTS_UI.toast(err.message || 'Could not update pinned status.', 'danger');
+			emitLegacyEvent('eemts:pins-changed', { code: up, pinned: win.EEMTS_isRecordPinned(up) });
+			return win.EEMTS_isRecordPinned(up);
+		} catch (err: any) {
+			if (win.EEMTS_UI && win.EEMTS_UI.toast) {
+				win.EEMTS_UI.toast(err.message || 'Could not update pinned status.', 'danger');
 			}
-			return window.EEMTS_isRecordPinned(up);
+			return win.EEMTS_isRecordPinned(up);
 		}
 	};
 
 
-		window.EEMTS_I18N.init(boot.locales || {}, boot.translations || {}, {
+		win.EEMTS_I18N.init(boot.locales || {}, boot.translations || {}, {
 			dynamicTranslateReady: !!boot.dynamicTranslateReady,
-			translateEndpoint: (locale, texts) =>
+			translateEndpoint: (locale: string, texts: string[]) =>
 				apiFetch('/translate', { method: 'POST', body: JSON.stringify({ locale, texts }) }),
 			onLocaleChanged: async () => {
 				if (state.context) {
 					await translateActiveRecords();
 					renderCurrentViews();
-					if (window.EEMTS_StoryCoach && window.EEMTS_StoryCoach.renderCard) window.EEMTS_StoryCoach.renderCard();
+					if (win.EEMTS_StoryCoach && win.EEMTS_StoryCoach.renderCard) win.EEMTS_StoryCoach.renderCard();
 				}
 			},
 		});
@@ -2630,7 +2565,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 					let acctNow = null;
 					try { acctNow = JSON.parse(localStorage.getItem('eemts_account_configured') || 'null'); } catch (e) {}
 					if (acctNow && acctNow.email && acctNow.hasPin) {
-						const eEl = document.getElementById('eemts-otp-email');
+						const eEl = byId('eemts-otp-email');
 						if (eEl) eEl.value = acctNow.email;
 						updateLoginGreeting({ mode: 'returning', firstName: acctNow.firstName || '' });
 						if (authShowLoginStep) authShowLoginStep('pin');
@@ -2651,7 +2586,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 	let __eemtsAuthControlsWired = false;
 	/* wireAuthControls() publishes its step switcher here for the boot code's pageshow handler. */
-	let authShowLoginStep = null;
+	let authShowLoginStep: ((step: string) => void) | null = null;
 	function wireAuthControls() {
 		if (__eemtsAuthControlsWired) return;
 		if (document.getElementById('eemts-auth-screen')?.classList.contains('eemts-react-owned')) return;

@@ -3,7 +3,7 @@ declare( strict_types=1 );
 
 namespace EEMTS\Tests\Unit\Admin;
 
-use EEMTS\Admin\AdminMenu;
+use EEMTS\Admin\SmartImporter;
 use EEMTS\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -21,7 +21,7 @@ final class ImportSanitizerTest extends TestCase {
 	}
 
 	private static function call( string $method, ...$args ) {
-		return self::callPrivate( AdminMenu::class, $method, ...$args );
+		return self::callPrivate( SmartImporter::class, $method, ...$args );
 	}
 
 	public function test_import_text_strips_control_characters_and_collapses_whitespace(): void {

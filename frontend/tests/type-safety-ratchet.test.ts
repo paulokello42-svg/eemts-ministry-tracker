@@ -4,11 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Audit P2-10: @ts-nocheck leaves runtime/state.ts in stages. Until it is gone, no other file may
- * opt out of type checking, and state.ts may only shrink: move code out into typed modules (as
- * 6.9.6 did with runtime/multipart.ts and runtime/dataWindow.ts) and lower STATE_MAX_LINES.
+ * Audit P2-10: @ts-nocheck is completely removed from runtime/state.ts (6.12.0).
+ * No file under frontend/src may opt out of type checking, and state.ts may only shrink.
  */
-const STATE_MAX_LINES = 2707;
+const STATE_MAX_LINES = 2625;
 
 const src = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
 const files = (d: string): string[] =>
@@ -18,11 +17,11 @@ const files = (d: string): string[] =>
 	});
 
 describe('type-safety ratchet', () => {
-	it('only runtime/state.ts still opts out of type checking', () => {
+	it('no source files opt out of type checking', () => {
 		const optedOut = files(src)
 			.filter((f) => /^\s*\/\/\s*@ts-nocheck/m.test(readFileSync(f, 'utf8')))
 			.map((f) => relative(src, f).replace(/\\/g, '/'));
-		expect(optedOut).toEqual(['runtime/state.ts']);
+		expect(optedOut).toEqual([]);
 	});
 
 	it('runtime/state.ts does not grow', () => {

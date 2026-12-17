@@ -131,7 +131,7 @@ class AdminMenu {
 	];
 
 	/** Prints an inline Lucide icon (see icon()). */
-	private static function the_icon( string $name, string $class = '' ): void {
+	public static function the_icon( string $name, string $class = '' ): void {
 		echo self::icon( $name, $class ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static markup from self::ICONS; the class attribute is escaped in icon().
 	}
 	/** An inline Lucide icon; an unknown name renders nothing. Internal names only, never user input. */
@@ -211,7 +211,7 @@ class AdminMenu {
 			$sub_slug = 'overview' === $slug ? 'eemts-dashboard' : 'eemts-dashboard&tab=' . $slug;
 			add_submenu_page(
 				'eemts-dashboard',
-				$label . ' — EEMTS',
+				$label . ' Ã¢â‚¬â€ EEMTS',
 				$label,
 				'manage_options',
 				$sub_slug,
@@ -947,111 +947,8 @@ class AdminMenu {
 						</script>
 
 					<?php elseif ( 'branding' === $active_tab ) :
-						$b_title   = (string) get_option( 'eemts_brand_portal_title', 'EE Ministry Tracking System' );
-						$b_org     = (string) get_option( 'eemts_brand_org_name', 'Evangelism Explosion International' );
-						$b_color   = (string) get_option( 'eemts_brand_logo_color', '' );
-						$b_white   = (string) get_option( 'eemts_brand_logo_white', '' );
-						$b_favicon  = (string) get_option( 'eemts_brand_favicon', '' );
-						$b_app_icon = (string) get_option( 'eemts_brand_app_icon', '' );
+						Tabs\BrandingTab::render();
 					?>
-						<div class="eemts-adm-page-head">
-							<div>
-								<h2 class="eemts-adm-page-title">Branding &amp; Logos</h2>
-								<p class="eemts-adm-page-desc">Customize your organization identity across the Login Screen, Executive Portal, Welcome &amp; System emails, and browser tab icon.</p>
-							</div>
-						</div>
-
-						<div class="eemts-adm-card">
-							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-								<input type="hidden" name="action" value="eemts_save_branding">
-								<?php wp_nonce_field( 'eemts_save_branding_nonce' ); ?>
-
-								<div class="eemts-adm-grid-2" style="margin-bottom:18px;">
-									<div class="eemts-adm-field">
-										<label class="eemts-adm-label" for="b_portal_title">Portal Name</label>
-										<input type="text" id="b_portal_title" name="brand_portal_title" class="eemts-adm-input" value="<?php echo esc_attr( $b_title ); ?>" required>
-									</div>
-									<div class="eemts-adm-field">
-										<label class="eemts-adm-label" for="b_org_name">Organization Name</label>
-										<input type="text" id="b_org_name" name="brand_org_name" class="eemts-adm-input" value="<?php echo esc_attr( $b_org ); ?>" required>
-									</div>
-								</div>
-
-								<?php
-								$bundled_logo_light = is_readable( EEMTS_PLUGIN_DIR . 'assets/icons/ee-logo-light.png' ) ? EEMTS_PLUGIN_URL . 'assets/icons/ee-logo-light.png?ver=' . rawurlencode( EEMTS_VERSION ) : '';
-								$bundled_logo_dark  = is_readable( EEMTS_PLUGIN_DIR . 'assets/icons/ee-logo-dark.png' ) ? EEMTS_PLUGIN_URL . 'assets/icons/ee-logo-dark.png?ver=' . rawurlencode( EEMTS_VERSION ) : '';
-								$bundled_favicon    = is_readable( EEMTS_PLUGIN_DIR . 'assets/icons/ee-badge.png' ) ? EEMTS_PLUGIN_URL . 'assets/icons/ee-badge.png?ver=' . rawurlencode( EEMTS_VERSION ) : '';
-								$bundled_app_icon   = is_readable( EEMTS_PLUGIN_DIR . 'assets/icons/eemts-icon-192.png' ) ? EEMTS_PLUGIN_URL . 'assets/icons/eemts-icon-192.png?ver=' . rawurlencode( EEMTS_VERSION ) : '';
-								?>
-								<div class="eemts-adm-field">
-									<label class="eemts-adm-label" for="b_logo_color">Ministry Logo (Color / Blue &mdash; Login Screen, Portal Header &amp; System Emails)</label>
-									<div class="eemts-adm-input-row">
-										<input type="url" id="b_logo_color" name="brand_logo_color" class="eemts-adm-input" style="flex:1;" value="<?php echo esc_attr( $b_color ); ?>" placeholder="Leave blank to use bundled assets/icons/ee-logo-light.png">
-										<button type="button" class="eemts-adm-btn eemts-adm-btn-outline eemts-media-pick" data-target="b_logo_color" data-preview="prev_logo_color">Upload / Select Logo</button>
-									</div>
-									<p class="eemts-adm-help">Bundled default: <code>assets/icons/ee-logo-light.png</code>. Leave blank to load directly from the plugin folder.</p>
-									<div id="prev_logo_color" class="eemts-adm-preview-box">
-										<?php if ( $b_color || $bundled_logo_light ) : ?><img src="<?php echo esc_url( $b_color ?: $bundled_logo_light ); ?>" alt="Color Logo"><?php endif; ?>
-									</div>
-								</div>
-
-								<div class="eemts-adm-field">
-									<label class="eemts-adm-label" for="b_logo_white">Alternate White / Light Logo (Dark Mode &amp; Dark Email Surfaces)</label>
-									<div class="eemts-adm-input-row">
-										<input type="url" id="b_logo_white" name="brand_logo_white" class="eemts-adm-input" style="flex:1;" value="<?php echo esc_attr( $b_white ); ?>" placeholder="Leave blank to use bundled assets/icons/ee-logo-dark.png">
-										<button type="button" class="eemts-adm-btn eemts-adm-btn-outline eemts-media-pick" data-target="b_logo_white" data-preview="prev_logo_white">Upload / Select Logo</button>
-									</div>
-									<p class="eemts-adm-help">Bundled default: <code>assets/icons/ee-logo-dark.png</code>.</p>
-									<div id="prev_logo_white" class="eemts-adm-preview-box is-dark">
-										<?php if ( $b_white || $bundled_logo_dark ) : ?><img src="<?php echo esc_url( $b_white ?: $bundled_logo_dark ); ?>" alt="White Logo"><?php endif; ?>
-									</div>
-								</div>
-
-								<div class="eemts-adm-field">
-									<label class="eemts-adm-label" for="b_favicon">Browser Favicon &amp; WP Admin Sidebar Menu Icon (32&times;32 or 64&times;64 PNG/SVG/ICO)</label>
-									<div class="eemts-adm-input-row">
-										<input type="url" id="b_favicon" name="brand_favicon" class="eemts-adm-input" style="flex:1;" value="<?php echo esc_attr( $b_favicon ); ?>" placeholder="Leave blank to use bundled assets/icons/ee-badge.png">
-										<button type="button" class="eemts-adm-btn eemts-adm-btn-outline eemts-media-pick" data-target="b_favicon" data-preview="prev_favicon">Upload / Select Favicon</button>
-									</div>
-									<p class="eemts-adm-help">Bundled default: <code>assets/icons/ee-badge.png</code>.</p>
-									<div id="prev_favicon" class="eemts-adm-preview-box">
-										<?php if ( $b_favicon || $bundled_favicon ) : ?><img src="<?php echo esc_url( $b_favicon ?: $bundled_favicon ); ?>" style="height:32px;width:32px;" alt="Favicon"><?php endif; ?>
-									</div>
-								</div>
-
-								<div class="eemts-adm-field">
-									<label class="eemts-adm-label" for="b_app_icon">Mobile &amp; Desktop App Icon (512&times;512 PNG &mdash; Android, iOS Home Screen &amp; Desktop PWA)</label>
-									<div class="eemts-adm-input-row">
-										<input type="url" id="b_app_icon" name="brand_app_icon" class="eemts-adm-input" style="flex:1;" value="<?php echo esc_attr( $b_app_icon ); ?>" placeholder="Leave blank to use bundled assets/icons/eemts-icon-192.png &amp; 512.png">
-										<button type="button" class="eemts-adm-btn eemts-adm-btn-outline eemts-media-pick" data-target="b_app_icon" data-preview="prev_app_icon">Upload / Select App Icon</button>
-									</div>
-									<p class="eemts-adm-help">Bundled defaults: <code>assets/icons/eemts-icon-192.png</code> &amp; <code>assets/icons/eemts-icon-512.png</code>. Leave blank to load directly from the plugin folder.</p>
-									<div id="prev_app_icon" class="eemts-adm-preview-box">
-										<?php if ( $b_app_icon || $bundled_app_icon ) : ?><img src="<?php echo esc_url( $b_app_icon ?: $bundled_app_icon ); ?>" style="height:56px;width:56px;border-radius:12px;" alt="App Icon"><?php endif; ?>
-									</div>
-								</div>
-
-								<?php
-								$gw_client_id = trim( (string) get_option( 'eemts_google_workspace_client_id', '' ) );
-								$gw_enabled   = '' !== $gw_client_id && SessionManager::is_valid_google_client_id( $gw_client_id );
-								$gw_origin    = ReactScreens::url_origin( \EEMTS\Pwa\PwaHandler::get_portal_url() );
-								?>
-								<div class="eemts-adm-field" style="margin-top:18px;padding-top:18px;border-top:1px solid #e4e8ec;">
-									<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-										<label class="eemts-adm-label" for="b_gw_client_id" style="margin-bottom:0;">Google Workspace (@eeworks.org) OAuth 2.0 Client ID (Optional Direct Sign-In)</label>
-										<span class="eemts-adm-badge <?php echo $gw_enabled ? 'eemts-adm-badge-ok' : 'eemts-adm-badge-muted'; ?>">
-											<?php echo $gw_enabled ? 'Enabled (@eeworks.org)' : 'Not Configured'; ?>
-										</span>
-									</div>
-									<input type="text" id="b_gw_client_id" name="google_workspace_client_id" class="eemts-adm-input" value="<?php echo esc_attr( $gw_client_id ); ?>" placeholder="1234567890-abc.apps.googleusercontent.com" pattern="[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com" title="Must end with .apps.googleusercontent.com (leave blank to disable)">
-									<p class="eemts-adm-help">Enables direct <strong>Continue with Google Workspace</strong> sign-in exclusively for verified <code>@eeworks.org</code> accounts alongside 4-digit PIN and Fingerprint login. In Google Cloud Console &rarr; APIs &amp; Services &rarr; Credentials &rarr; OAuth 2.0 Web Client ID, authorize JavaScript origin: <code><?php echo esc_html( $gw_origin ); ?></code>.</p>
-								</div>
-
-								<div style="margin-top:22px;">
-									<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary">Save Branding &amp; Logos</button>
-								</div>
-							</form>
-						</div>
 
 					<?php elseif ( 'programs' === $active_tab ) :
 						$edit_prog_id = isset( $_GET['edit_program'] ) ? (int) $_GET['edit_program'] : 0;
@@ -1085,7 +982,7 @@ class AdminMenu {
 								<div class="eemts-adm-grid-3" style="margin-bottom:16px;">
 									<div class="eemts-adm-field">
 										<label class="eemts-adm-label" for="prog_name">Program Name *</label>
-										<input type="text" id="prog_name" name="name" class="eemts-adm-input" placeholder="e.g. Hope for Kids, Classic EE, XEE®" value="<?php echo esc_attr( $edit_prog ? (string) $edit_prog->name : '' ); ?>" required>
+										<input type="text" id="prog_name" name="name" class="eemts-adm-input" placeholder="e.g. Hope for Kids, Classic EE, XEEÃ‚Â®" value="<?php echo esc_attr( $edit_prog ? (string) $edit_prog->name : '' ); ?>" required>
 									</div>
 									<div class="eemts-adm-field">
 										<label class="eemts-adm-label" for="prog_prefix">Code Prefix *</label>
@@ -1135,7 +1032,7 @@ class AdminMenu {
 									<div class="eemts-adm-field" style="grid-column:1 / -1;">
 										<label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
 											<input type="checkbox" id="ep_single_book" name="single_book_only" value="1" <?php checked( ! empty( $ep_data['single_book_only'] ) || ( isset( $ep_data['secondary_per_trainee'] ) && (float) $ep_data['secondary_per_trainee'] <= 0.0 ) ); ?>>
-											<span><strong>Single-Book Program</strong> (uses only one book—e.g. <em>Share Your Faith</em>—instead of separate teacher &amp; student books)</span>
+											<span><strong>Single-Book Program</strong> (uses only one bookÃ¢â‚¬â€e.g. <em>Share Your Faith</em>Ã¢â‚¬â€instead of separate teacher &amp; student books)</span>
 										</label>
 										<script>
 										(function(){
@@ -1301,7 +1198,7 @@ class AdminMenu {
 											<select id="eemts-adm-f-region_id" name="region_id" class="eemts-adm-select">
 												<option value="0">&mdash; General &mdash;</option>
 												<?php foreach ( $flat_regions as $r ) : ?>
-													<option value="<?php echo esc_attr( (string) $r['id'] ); ?>" <?php selected( $edit_nat ? (int) $edit_nat->region_id : 0, (int) $r['id'] ); ?>><?php echo esc_html( $r['continent_name'] . ' › ' . $r['name'] ); ?></option>
+													<option value="<?php echo esc_attr( (string) $r['id'] ); ?>" <?php selected( $edit_nat ? (int) $edit_nat->region_id : 0, (int) $r['id'] ); ?>><?php echo esc_html( $r['continent_name'] . ' Ã¢â‚¬Âº ' . $r['name'] ); ?></option>
 												<?php endforeach; ?>
 											</select>
 										</div>
@@ -1354,8 +1251,8 @@ class AdminMenu {
 												<td><?php echo esc_html( $fn['region_name'] ); ?></td>
 												<td><strong><?php echo esc_html( $fn['flag'] . ' ' . $fn['name'] ); ?></strong></td>
 												<td><span class="eemts-adm-pill eemts-adm-pill-neutral"><?php echo esc_html( $fn['iso_code'] ); ?></span></td>
-												<td><?php echo esc_html( $fn['nd_name'] ?: '—' ); ?><div style="font-size:11.5px;color:#7b858b;"><?php echo esc_html( $fn['nd_email'] ); ?></div></td>
-												<td><?php echo esc_html( $fn['coord_name'] ?: '—' ); ?><div style="font-size:11.5px;color:#7b858b;"><?php echo esc_html( $fn['coord_email'] ); ?></div></td>
+												<td><?php echo esc_html( $fn['nd_name'] ?: 'Ã¢â‚¬â€' ); ?><div style="font-size:11.5px;color:#7b858b;"><?php echo esc_html( $fn['nd_email'] ); ?></div></td>
+												<td><?php echo esc_html( $fn['coord_name'] ?: 'Ã¢â‚¬â€' ); ?><div style="font-size:11.5px;color:#7b858b;"><?php echo esc_html( $fn['coord_email'] ); ?></div></td>
 												<td style="white-space:nowrap;">
 													<a class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=geography&edit_nation=' . (int) $fn['id'] ) ); ?>">Edit</a>
 													<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;margin:0;">
@@ -1498,7 +1395,7 @@ class AdminMenu {
 													<option value="<?php echo esc_attr( $fn['name'] ); ?>">[Nation] <?php echo esc_html( $fn['flag'] . ' ' . $fn['name'] ); ?></option>
 												<?php endforeach; ?>
 												<?php foreach ( $flat_churches as $fc ) : ?>
-													<option value="<?php echo esc_attr( 'church:' . (int) $fc['id'] ); ?>">[Church] <?php echo esc_html( $fc['nation_name'] . ' › ' . $fc['name'] ); ?></option>
+													<option value="<?php echo esc_attr( 'church:' . (int) $fc['id'] ); ?>">[Church] <?php echo esc_html( $fc['nation_name'] . ' Ã¢â‚¬Âº ' . $fc['name'] ); ?></option>
 												<?php endforeach; ?>
 											</select>
 											<p class="eemts-adm-help">Hold Ctrl/Cmd to select multiple.</p>
@@ -1879,7 +1776,7 @@ class AdminMenu {
 						<div class="eemts-adm-page-head">
 							<div>
 								<h2 class="eemts-adm-page-title">Universal Global &amp; Hope for Kids Data Importer</h2>
-								<p class="eemts-adm-page-desc">Import any EEMTS dataset from Google Sheets or CSV—including wide Hope for Kids <code>Inventory_Master</code> matrices, Workshops, Implementations, Strategic Plans, Restocks, Stories/Drive Media, Users, Board/Staff, and 4-Tier Geography.</p>
+								<p class="eemts-adm-page-desc">Import any EEMTS dataset from Google Sheets or CSVÃ¢â‚¬â€including wide Hope for Kids <code>Inventory_Master</code> matrices, Workshops, Implementations, Strategic Plans, Restocks, Stories/Drive Media, Users, Board/Staff, and 4-Tier Geography.</p>
 							</div>
 							<div style="display:flex;gap:8px;flex-wrap:wrap;">
 								<button type="button" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm" id="imp-dl-template-btn">
@@ -2127,7 +2024,7 @@ class AdminMenu {
 										</div>
 										<div>
 											<label for="eemts-adm-f-smtp_password" class="eemts-adm-label">SMTP Password / App Password</label>
-											<input id="eemts-adm-f-smtp_password" type="password" name="smtp_password" class="eemts-adm-input" value="" placeholder="<?php echo ! empty( $mail_cfg['password'] ) ? '•••••••••••• (Stored Encrypted — leave blank to keep)' : 'Enter SMTP password'; ?>" autocomplete="new-password">
+											<input id="eemts-adm-f-smtp_password" type="password" name="smtp_password" class="eemts-adm-input" value="" placeholder="<?php echo ! empty( $mail_cfg['password'] ) ? 'Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢ (Stored Encrypted Ã¢â‚¬â€ leave blank to keep)' : 'Enter SMTP password'; ?>" autocomplete="new-password">
 										</div>
 									</div>
 
@@ -2173,7 +2070,7 @@ class AdminMenu {
 											</div>
 											<div>
 												<label for="eemts-adm-f-failover_pass" class="eemts-adm-label">Backup Password</label>
-												<input id="eemts-adm-f-failover_pass" type="password" name="failover_pass" class="eemts-adm-input" value="" placeholder="<?php echo ! empty( $mail_cfg['failover_pass'] ) ? '•••••••••••• (Encrypted — leave blank to keep)' : 'Optional'; ?>" autocomplete="new-password">
+												<input id="eemts-adm-f-failover_pass" type="password" name="failover_pass" class="eemts-adm-input" value="" placeholder="<?php echo ! empty( $mail_cfg['failover_pass'] ) ? 'Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢ (Encrypted Ã¢â‚¬â€ leave blank to keep)' : 'Optional'; ?>" autocomplete="new-password">
 											</div>
 										</div>
 										<label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#231f20;cursor:pointer;">
@@ -2324,7 +2221,7 @@ class AdminMenu {
 											<?php foreach ( $tpl_catalog as $tk => $tmeta ) :
 												$is_cust = isset( $saved_tpls[ $tk ] ) && ! empty( $saved_tpls[ $tk ] );
 											?>
-												<option value="<?php echo esc_attr( $tk ); ?>" <?php selected( $sel_tpl_key, $tk ); ?>><?php echo esc_html( $tmeta['label'] . ' [' . $tmeta['category'] . '] ' . ( $is_cust ? '★ Customized' : '(Default)' ) ); ?></option>
+												<option value="<?php echo esc_attr( $tk ); ?>" <?php selected( $sel_tpl_key, $tk ); ?>><?php echo esc_html( $tmeta['label'] . ' [' . $tmeta['category'] . '] ' . ( $is_cust ? 'Ã¢Ëœâ€¦ Customized' : '(Default)' ) ); ?></option>
 											<?php endforeach; ?>
 										</select>
 									</div>
@@ -2443,7 +2340,7 @@ class AdminMenu {
 											'{{nation_name}}': 'Uganda',
 											'{{nd_name}}': <?php echo wp_json_encode( (string) ( $current_user->display_name ?: 'Paul Okello' ) ); ?>,
 											'{{year}}': <?php echo wp_json_encode( (string) gmdate( 'Y' ) ); ?>,
-											'{{programs_list}}': 'Hope for Kids, Classic EE, XEE®',
+											'{{programs_list}}': 'Hope for Kids, Classic EE, XEEÃ‚Â®',
 											'{{req_code}}': 'HFK-84A2C1',
 											'{{program_name}}': 'Hope for Kids',
 											'{{requester_name}}': 'Sarah Namukasa',
@@ -2702,270 +2599,10 @@ class AdminMenu {
 						</div>
 
 					<?php elseif ( 'translation' === $active_tab ) :
-						$cur_provider     = (string) get_option( Translator::OPTION_PROVIDER, 'gemini' );
-						$cur_gem_model    = (string) get_option( Translator::OPTION_GEMINI_MODEL, Translator::DEFAULT_GEMINI_MODEL );
-						if ( '' === trim( $cur_gem_model ) ) {
-							$cur_gem_model = Translator::DEFAULT_GEMINI_MODEL;
-						}
-						$cur_ollama_url   = (string) get_option( Translator::OPTION_OLLAMA_URL, '' );
-						$cur_ollama_mod   = (string) get_option( Translator::OPTION_OLLAMA_MODEL, 'qwen3:14b' );
-						$cur_glossary     = (string) get_option( Translator::OPTION_GLOSSARY, Translator::get_default_glossary() );
-						$cur_sys_prompt   = (string) get_option( Translator::OPTION_SYSTEM_PROMPT, Translator::get_default_system_prompt() );
-						$cache_count      = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}eemts_translation_cache" );
-						$official_entries = Translator::get_official_glossary_entries();
+						Tabs\TranslationTab::render( self::secret_placeholder( Crypto::get_secret_option( Translator::OPTION_API_KEY, 'EEMTS_TRANSLATE_API_KEY' ), 'AIza... (encrypted at rest)' ) );
+					elseif ( 'backup' === $active_tab ) :
+						Tabs\BackupTab::render( self::service_json_placeholder( Crypto::get_secret_option( DriveBackupWorker::OPTION_SERVICE_JSON, 'EEMTS_DRIVE_SERVICE_JSON' ) ) );
 					?>
-						<div class="eemts-adm-page-head">
-							<div>
-								<h2 class="eemts-adm-page-title">LLM Translation &amp; EE Glossary</h2>
-								<p class="eemts-adm-page-desc">Real-time 9-language translation backed by permanent MySQL caching (<strong><?php echo esc_html( number_format_i18n( $cache_count ) ); ?></strong> cached entries) and <strong><?php echo esc_html( (string) count( $official_entries ) ); ?></strong> official EEI Glossary terms.</p>
-							</div>
-							<div style="display:flex;gap:8px;flex-wrap:wrap;">
-								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0;">
-									<input type="hidden" name="action" value="eemts_test_translation">
-									<?php wp_nonce_field( 'eemts_test_translation_nonce' ); ?>
-									<button type="submit" class="eemts-adm-btn eemts-adm-btn-soft eemts-adm-btn-sm">Test Live Translation</button>
-								</form>
-								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0;">
-									<input type="hidden" name="action" value="eemts_reset_glossary">
-									<?php wp_nonce_field( 'eemts_reset_glossary_nonce' ); ?>
-									<button type="submit" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm" onclick="return confirm('Reset EE Protected Glossary to the latest official EEI Reference (<?php echo esc_attr( (string) count( $official_entries ) ); ?> terms)?');">Reset Glossary to EEI Reference</button>
-								</form>
-								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0;">
-									<input type="hidden" name="action" value="eemts_clear_trans_cache">
-									<?php wp_nonce_field( 'eemts_clear_trans_cache_nonce' ); ?>
-									<button type="submit" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm" onclick="return confirm('Flush all cached translations?');">Flush Cache (<?php echo esc_html( (string) $cache_count ); ?>)</button>
-								</form>
-							</div>
-						</div>
-
-						<div class="eemts-adm-card">
-							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-								<input type="hidden" name="action" value="eemts_save_translation">
-								<?php wp_nonce_field( 'eemts_save_translation_nonce' ); ?>
-
-								<div class="eemts-adm-grid-2" style="margin-bottom:16px;">
-									<div>
-										<label for="eemts-adm-f-translate_provider" class="eemts-adm-label">Translation Engine</label>
-										<select id="eemts-adm-f-translate_provider" name="translate_provider" class="eemts-adm-select">
-											<option value="gemini" <?php selected( $cur_provider, 'gemini' ); ?>>Gemini LLM (Google AI Studio — Recommended)</option>
-											<option value="google_v2" <?php selected( $cur_provider, 'google_v2' ); ?>>Google Cloud Translation API v2</option>
-											<option value="ollama" <?php selected( $cur_provider, 'ollama' ); ?>>Self-Hosted Ollama / OpenAI-Compatible Endpoint</option>
-										</select>
-									</div>
-									<div>
-										<label for="eemts-adm-f-translate_api_key" class="eemts-adm-label">API Key (Gemini or Google Cloud)</label>
-										<input id="eemts-adm-f-translate_api_key" type="password" name="translate_api_key" class="eemts-adm-input" value="" autocomplete="new-password" placeholder="<?php echo esc_attr( self::secret_placeholder( Crypto::get_secret_option( Translator::OPTION_API_KEY, 'EEMTS_TRANSLATE_API_KEY' ), 'AIza... (encrypted at rest)' ) ); ?>">
-										<label style="display:block;margin-top:6px;font-size:12.5px;"><input type="checkbox" name="translate_api_key_clear" value="1"> Clear saved value</label>
-									</div>
-								</div>
-
-								<div class="eemts-adm-grid-3" style="margin-bottom:16px;">
-									<div>
-										<label for="eemts-adm-f-gemini_model" class="eemts-adm-label">Gemini Model</label>
-										<input id="eemts-adm-f-gemini_model" type="text" name="gemini_model" class="eemts-adm-input" value="<?php echo esc_attr( $cur_gem_model ); ?>">
-									</div>
-									<div>
-										<label for="eemts-adm-f-ollama_url" class="eemts-adm-label">Ollama Endpoint URL</label>
-										<input id="eemts-adm-f-ollama_url" type="url" name="ollama_url" class="eemts-adm-input" value="<?php echo esc_attr( $cur_ollama_url ); ?>" placeholder="http://your-vps:11434/v1/chat/completions">
-									</div>
-									<div>
-										<label for="eemts-adm-f-ollama_model" class="eemts-adm-label">Ollama Model</label>
-										<input id="eemts-adm-f-ollama_model" type="text" name="ollama_model" class="eemts-adm-input" value="<?php echo esc_attr( $cur_ollama_mod ); ?>" placeholder="qwen3:14b">
-									</div>
-								</div>
-
-								<div class="eemts-adm-field">
-									<label for="eemts-adm-f-ee_glossary" class="eemts-adm-label">EE Protected Terminology Glossary (<?php echo esc_html( (string) count( $official_entries ) ); ?> Official EEI Rules Active)</label>
-									<textarea id="eemts-adm-f-ee_glossary" name="ee_glossary" rows="8" class="eemts-adm-textarea is-code"><?php echo esc_textarea( $cur_glossary ); ?></textarea>
-									<p class="eemts-adm-help">Enforces official EEI terminology across all 9 portal languages (e.g., <code>Dr. D. James Kennedy</code>, <code>1962</code> / <code>1972</code>, <code>OJT</code>, <code>Clinic</code>, <code>XEE®</code>, <code>HFK</code>, <code>DC</code>, <code>SYF</code>, <code>EE4G</code>, <code>DR Congo-East</code> / <code>DR Congo-West</code>).</p>
-								</div>
-
-								<div class="eemts-adm-field">
-									<label for="eemts-adm-f-ee_system_prompt" class="eemts-adm-label">EE LLM System Prompt</label>
-									<textarea id="eemts-adm-f-ee_system_prompt" name="ee_system_prompt" rows="5" class="eemts-adm-textarea is-code"><?php echo esc_textarea( $cur_sys_prompt ); ?></textarea>
-								</div>
-
-								<div style="margin-top:18px;">
-									<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary">Save Translation &amp; Glossary Settings</button>
-								</div>
-							</form>
-						</div>
-
-						<!-- Searchable Official EEI Translation Glossary Reference -->
-						<div class="eemts-adm-card" style="margin-top:20px;">
-							<div class="eemts-adm-card-head" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-								<div>
-									<h3 class="eemts-adm-card-title">Official EEI Translation Glossary Reference (<?php echo esc_html( (string) count( $official_entries ) ); ?> Terms)</h3>
-									<p class="eemts-adm-card-sub">Authoritative English reference for translators, reviewers, and LLM translation prompts.</p>
-								</div>
-								<div style="display:flex;gap:8px;flex-wrap:wrap;">
-									<input type="search" id="eemts_gloss_search" class="eemts-adm-input" style="min-width:220px;" placeholder="Search EE term, acronym, or guidance...">
-									<select id="eemts_gloss_cat_filter" class="eemts-adm-select" style="width:auto;">
-										<option value="">All Categories</option>
-										<?php
-										$g_cats = array_values( array_unique( array_map( static fn( $e ) => $e['category'], $official_entries ) ) );
-										foreach ( $g_cats as $gc ) :
-										?>
-											<option value="<?php echo esc_attr( strtolower( $gc ) ); ?>"><?php echo esc_html( $gc ); ?></option>
-										<?php endforeach; ?>
-									</select>
-								</div>
-							</div>
-							<div class="eemts-adm-table-wrap" style="max-height:420px;overflow-y:auto;">
-								<table class="eemts-adm-table" id="eemts_gloss_ref_table">
-									<thead><tr><th>English Term</th><th>Short Form</th><th>Category</th><th>Meaning &amp; Translation Guidance</th></tr></thead>
-									<tbody>
-										<?php foreach ( $official_entries as $ge ) : ?>
-											<tr class="eemts-gloss-row"
-												data-search="<?php echo esc_attr( strtolower( $ge['term'] . ' ' . $ge['short'] . ' ' . $ge['category'] . ' ' . $ge['guidance'] ) ); ?>"
-												data-cat="<?php echo esc_attr( strtolower( $ge['category'] ) ); ?>">
-												<td><strong><?php echo esc_html( $ge['term'] ); ?></strong></td>
-												<td><?php echo '—' !== $ge['short'] && '' !== $ge['short'] ? '<span class="eemts-adm-pill eemts-adm-pill-blue">' . esc_html( $ge['short'] ) . '</span>' : '<span style="color:#7b858b;">&mdash;</span>'; ?></td>
-												<td style="font-size:12px;color:#7b858b;white-space:nowrap;"><?php echo esc_html( $ge['category'] ); ?></td>
-												<td style="font-size:12.5px;line-height:1.5;"><?php echo esc_html( $ge['guidance'] ); ?></td>
-											</tr>
-										<?php endforeach; ?>
-									</tbody>
-								</table>
-							</div>
-						</div>
-
-						<script>
-						(function(){
-							var gSearch = document.getElementById('eemts_gloss_search');
-							var gCat = document.getElementById('eemts_gloss_cat_filter');
-							function filterGlossary(){
-								var q = (gSearch ? gSearch.value : '').toLowerCase().trim();
-								var c = (gCat ? gCat.value : '').toLowerCase().trim();
-								document.querySelectorAll('#eemts_gloss_ref_table tbody .eemts-gloss-row').forEach(function(tr){
-									var hay = tr.getAttribute('data-search') || '';
-									var cat = tr.getAttribute('data-cat') || '';
-									tr.style.display = ((!q || hay.indexOf(q) !== -1) && (!c || cat === c)) ? '' : 'none';
-								});
-							}
-							if (gSearch) gSearch.addEventListener('input', filterGlossary);
-							if (gCat) gCat.addEventListener('change', filterGlossary);
-						})();
-						</script>
-
-					<?php elseif ( 'backup' === $active_tab ) :
-						$bk_stats = DriveBackupWorker::get_backup_status_summary();
-					?>
-						<div class="eemts-adm-page-head" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-							<div>
-								<h2 class="eemts-adm-page-title">Cloud Backup &amp; Active Google Drive Archive</h2>
-								<p class="eemts-adm-page-desc">Connected bidirectionally to your active Google Drive story archive so retrieved folders, locations, and media files are reused without duplication.</p>
-							</div>
-							<span class="eemts-adm-pill <?php echo $bk_stats['connected'] ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-warn'; ?>">
-								<?php echo $bk_stats['connected'] ? 'Connected to Active Drive' : 'Service Account Needed'; ?>
-							</span>
-						</div>
-
-						<div class="eemts-adm-grid-4" style="margin-bottom:20px;">
-							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'folder-check', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill eemts-adm-pill-blue">Deduplicated</span></div>
-								<div class="eemts-adm-kpi-val"><?php echo esc_html( number_format_i18n( $bk_stats['linkedStories'] ) ); ?></div>
-								<div class="eemts-adm-kpi-lbl">Linked Drive Story Folders</div>
-							</div>
-							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'image', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill eemts-adm-pill-ok">Synced</span></div>
-								<div class="eemts-adm-kpi-val"><?php echo esc_html( number_format_i18n( $bk_stats['syncedMedia'] ) ); ?></div>
-								<div class="eemts-adm-kpi-lbl">Mirrored Photos &amp; Videos</div>
-							</div>
-							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'clock', 'eemts-adm-icon-md' ); ?></div>
-								<div class="eemts-adm-kpi-val"><?php echo esc_html( number_format_i18n( $bk_stats['pendingMedia'] ) ); ?></div>
-								<div class="eemts-adm-kpi-lbl">Pending Local Media</div>
-							</div>
-							<div class="eemts-adm-kpi">
-								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'hard-drive', 'eemts-adm-icon-md' ); ?></div>
-								<div class="eemts-adm-kpi-val" style="font-size:0.95rem;word-break:break-all;"><?php echo esc_html( $bk_stats['masterFolderId'] ?: 'Not Set' ); ?></div>
-								<div class="eemts-adm-kpi-lbl">Connected Master Folder ID</div>
-							</div>
-						</div>
-
-						<div class="eemts-adm-card">
-							<div class="eemts-adm-card-head" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-								<div>
-									<h3 class="eemts-adm-card-title">Google Drive Archive Connection &amp; Deduplication Controls</h3>
-									<p class="eemts-adm-card-sub">
-										<?php if ( '' !== $bk_stats['serviceEmail'] ) : ?>
-											Service Account: <code><?php echo esc_html( $bk_stats['serviceEmail'] ); ?></code> (share your Master Drive Folder with Editor access).
-										<?php else : ?>
-											Paste your Google Service Account JSON below to enable bidirectional zero-duplicate mirroring.
-										<?php endif; ?>
-									</p>
-								</div>
-								<div style="display:flex;gap:8px;flex-wrap:wrap;">
-									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0;">
-										<input type="hidden" name="action" value="eemts_drive_test_hierarchy">
-										<?php wp_nonce_field( 'eemts_drive_test_hierarchy_nonce' ); ?>
-										<button type="submit" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm">
-											<?php self::the_icon( 'shield-check', 'eemts-adm-icon-xs' ); ?>
-											<span>Verify Drive Connection &amp; Hierarchy</span>
-										</button>
-									</form>
-									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0;">
-										<input type="hidden" name="action" value="eemts_drive_backfill_authors">
-										<?php wp_nonce_field( 'eemts_drive_backfill_authors_nonce' ); ?>
-										<button type="submit" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm">
-											<?php self::the_icon( 'user-check', 'eemts-adm-icon-xs' ); ?>
-											<span>Map Story Authors from Text Files</span>
-										</button>
-									</form>
-									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0;">
-										<input type="hidden" name="action" value="eemts_drive_discover">
-										<?php wp_nonce_field( 'eemts_drive_discover_nonce' ); ?>
-										<button type="submit" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm">
-											<?php self::the_icon( 'link', 'eemts-adm-icon-xs' ); ?>
-											<span>Connect &amp; Deduplicate Existing Archive</span>
-										</button>
-									</form>
-									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0;">
-										<input type="hidden" name="action" value="eemts_drive_sync_now">
-										<?php wp_nonce_field( 'eemts_drive_sync_now_nonce' ); ?>
-										<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm">
-											<?php self::the_icon( 'refresh-cw', 'eemts-adm-icon-xs' ); ?>
-											<span>Sync Pending Stories Now</span>
-										</button>
-									</form>
-								</div>
-							</div>
-
-							<div style="background:#f8fafd;border:1px solid #e4e8ec;border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:12.5px;">
-								<div style="font-weight:700;color:#003595;margin-bottom:4px;">Universal Google Drive Story Storage Hierarchy (Active)</div>
-								<code>Master Folder &rarr; Continent &rarr; Region (where applicable) &rarr; Nation &rarr; Training Program &rarr; {EVENT_CODE} - {YYYY-MM-DD}</code>
-							</div>
-
-							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-								<input type="hidden" name="action" value="eemts_save_drive">
-								<?php wp_nonce_field( 'eemts_save_drive_nonce' ); ?>
-
-								<div class="eemts-adm-field">
-									<label style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;cursor:pointer;">
-										<input type="checkbox" name="drive_enabled" value="1" <?php checked( $bk_stats['enabled'] ); ?>>
-										<span>Enable background Google Drive mirroring (reuses existing story &amp; event folders without duplicating locations)</span>
-									</label>
-								</div>
-
-								<div class="eemts-adm-field">
-									<label for="eemts-adm-f-master_folder_id" class="eemts-adm-label">Master Google Drive Folder ID (Active Story Archive)</label>
-									<input id="eemts-adm-f-master_folder_id" type="text" name="master_folder_id" class="eemts-adm-input" value="<?php echo esc_attr( $bk_stats['masterFolderId'] ); ?>">
-								</div>
-
-								<div class="eemts-adm-field">
-									<label for="eemts-adm-f-service_json" class="eemts-adm-label">Google Service Account JSON</label>
-									<?php $sa_json_saved = Crypto::get_secret_option( DriveBackupWorker::OPTION_SERVICE_JSON, 'EEMTS_DRIVE_SERVICE_JSON' ); ?>
-									<textarea id="eemts-adm-f-service_json" name="service_json" rows="6" class="eemts-adm-textarea is-code" placeholder="<?php echo esc_attr( self::service_json_placeholder( $sa_json_saved ) ); ?>"></textarea>
-										<label style="display:block;margin-top:6px;font-size:12.5px;"><input type="checkbox" name="service_json_clear" value="1"> Clear saved value</label>
-									<p class="eemts-adm-help">Encrypted at rest (AES-256-CBC). Optionally set <code>EEMTS_DRIVE_SERVICE_JSON</code> in <code>wp-config.php</code>.</p>
-								</div>
-
-								<div style="margin-top:18px;">
-									<button type="submit" class="eemts-adm-btn eemts-adm-btn-primary">Save Cloud Backup Settings</button>
-								</div>
-							</form>
-						</div>
 
 					<?php elseif ( 'logs' === $active_tab ) :
 						$log_level    = isset( $_GET['log_level'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_GET['log_level'] ) ) ) : '';
@@ -3179,7 +2816,7 @@ class AdminMenu {
 							<div class="eemts-adm-kpi">
 								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'server', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill eemts-adm-pill-ok">Compatible</span></div>
 								<div class="eemts-adm-kpi-val">PHP <?php echo esc_html( PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION ); ?></div>
-								<div class="eemts-adm-kpi-lbl"><?php echo esc_html( PHP_VERSION . ' • ' . ini_get( 'memory_limit' ) ); ?></div>
+								<div class="eemts-adm-kpi-lbl"><?php echo esc_html( PHP_VERSION . ' Ã¢â‚¬Â¢ ' . ini_get( 'memory_limit' ) ); ?></div>
 							</div>
 							<div class="eemts-adm-kpi">
 								<div class="eemts-adm-kpi-top"><?php self::the_icon( 'lock', 'eemts-adm-icon-md' ); ?><span class="eemts-adm-pill <?php echo function_exists( 'openssl_sign' ) ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-err'; ?>"><?php echo function_exists( 'openssl_sign' ) ? 'Active' : 'Missing'; ?></span></div>
@@ -3260,7 +2897,7 @@ class AdminMenu {
 													$ret_days  = \EEMTS\Database\Installer::log_retention_days( $ret_key );
 													$ret_txt[] = $ret_lbl . ': ' . ( $ret_days > 0 ? $ret_days . ' days' : 'kept forever' );
 												}
-												echo esc_html( implode( ' • ', $ret_txt ) . ' • System logs: 30 days' );
+												echo esc_html( implode( ' Ã¢â‚¬Â¢ ', $ret_txt ) . ' Ã¢â‚¬Â¢ System logs: 30 days' );
 											?></td>
 										</tr>
 										<?php
@@ -3788,7 +3425,7 @@ class AdminMenu {
 					var samples = [];
 					for (var r = 0; r < dataRows.length && samples.length < 5; r++) {
 						var v = (dataRows[r] && dataRows[r][colIdx] != null) ? String(dataRows[r][colIdx]).trim() : '';
-						if (v !== '' && !/^(true|false|n\/a|-|—)$/i.test(v)) samples.push(v);
+						if (v !== '' && !/^(true|false|n\/a|-|Ã¢â‚¬â€)$/i.test(v)) samples.push(v);
 					}
 					var prof = {
 						hasSamples: samples.length > 0,
@@ -4049,7 +3686,7 @@ class AdminMenu {
 					var chipsHtml = fields.map(function (f) {
 						var isDone = Boolean(mappedKeys[f.key]);
 						var cls = isDone ? 'eemts-adm-pill-ok' : (f.req ? 'eemts-adm-pill-warn' : 'eemts-adm-pill-neutral');
-						var prefix = isDone ? '✓ ' : (f.req ? '* ' : '');
+						var prefix = isDone ? 'Ã¢Å“â€œ ' : (f.req ? '* ' : '');
 						return '<span class="eemts-adm-pill ' + cls + '" style="font-size:11.5px;">'
 							+ prefix + f.label.replace(/\s*\[.*\]$/, '') + ' <code style="font-size:10.5px;background:rgba(0,0,0,0.06);padding:1px 4px;border-radius:4px;">' + f.dbCol + '</code>'
 							+ '</span>';
@@ -4058,7 +3695,7 @@ class AdminMenu {
 					guideEl.innerHTML = ''
 						+ '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">'
 						+ '  <span style="font-size:12.5px;font-weight:700;color:#003595;">Target EEMTS Database Table: <code style="background:#ebf0f9;padding:2px 7px;border-radius:6px;">' + tableLabel + '</code> &nbsp;<span class="eemts-adm-pill eemts-adm-pill-blue">' + mappedCount + ' Column(s) Matched</span></span>'
-						+ '  <span style="font-size:11.5px;color:var(--ee-muted);"><strong>✓</strong> Mapped &nbsp;&bull;&nbsp; <strong>*</strong> Recommended &nbsp;&bull;&nbsp; Select any dropdown below to override</span>'
+						+ '  <span style="font-size:11.5px;color:var(--ee-muted);"><strong>Ã¢Å“â€œ</strong> Mapped &nbsp;&bull;&nbsp; <strong>*</strong> Recommended &nbsp;&bull;&nbsp; Select any dropdown below to override</span>'
 						+ '</div>'
 						+ '<div style="display:flex;flex-wrap:wrap;gap:6px;">' + chipsHtml + '</div>';
 				}
@@ -4208,7 +3845,7 @@ class AdminMenu {
 							};
 							var badgeLbl = activeLangList.length
 								? ('Import Initial: ' + activeLangList.map(escLang).join(', '))
-								: 'Skip (0 Stock — Add at Setup)';
+								: 'Skip (0 Stock Ã¢â‚¬â€ Add at Setup)';
 							return { cells: r, statusBadge: '<span class="eemts-adm-pill ' + (activeLangList.length ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-neutral') + '">' + badgeLbl + '</span>' };
 						}
 						if (dsKey === 'users') {
@@ -4250,12 +3887,12 @@ class AdminMenu {
 
 					var headCells = '<th>Validation</th>' + headers.map(function (h, i) {
 						var mk = mapByIdx[i] || 'ignored';
-						return '<th>' + escPreview(h || ('Col ' + (i + 1))) + '<div style="font-size:10px;color:#003595;">→ ' + escPreview(mk) + '</div></th>';
+						return '<th>' + escPreview(h || ('Col ' + (i + 1))) + '<div style="font-size:10px;color:#003595;">Ã¢â€ â€™ ' + escPreview(mk) + '</div></th>';
 					}).join('');
 
 					var bodyRows = evaluatedRows.slice(0, 12).map(function (ev) {
 						return '<tr><td>' + ev.statusBadge + '</td>' + headers.map(function (_, i) {
-							return '<td>' + (ev.cells[i] ? escPreview(ev.cells[i]) : '<span class="eemts-adm-muted">—</span>') + '</td>';
+							return '<td>' + (ev.cells[i] ? escPreview(ev.cells[i]) : '<span class="eemts-adm-muted">Ã¢â‚¬â€</span>') + '</td>';
 						}).join('') + '</tr>';
 					}).join('');
 
@@ -5093,731 +4730,12 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 	}
 
 
-	private static function parse_csv_rows_php( string $raw ): array {
-		if ( strncmp( $raw, "\xFF\xFE", 2 ) === 0 || strncmp( $raw, "\xFE\xFF", 2 ) === 0 ) {
-			if ( function_exists( 'mb_convert_encoding' ) ) {
-				$raw = (string) mb_convert_encoding( $raw, 'UTF-8', 'UTF-16' );
-			}
-		}
-		$raw = (string) preg_replace( '/^\xEF\xBB\xBF/', '', $raw );
-		if ( function_exists( 'seems_utf8' ) && ! seems_utf8( $raw ) ) {
-			if ( function_exists( 'mb_convert_encoding' ) ) {
-				$raw = (string) mb_convert_encoding( $raw, 'UTF-8', 'Windows-1252' );
-			} elseif ( function_exists( 'iconv' ) ) {
-				$conv = @iconv( 'Windows-1252', 'UTF-8//IGNORE', $raw );
-				if ( is_string( $conv ) ) {
-					$raw = $conv;
-				}
-			}
-		}
-		$raw = trim( $raw );
-		if ( '' === $raw ) {
-			return [];
-		}
-
-		$first_line = strtok( $raw, "\r\n" ) ?: '';
-		$delim      = ( strpos( $first_line, "\t" ) !== false && strpos( $first_line, ',' ) === false ) ? "\t" : ',';
-
-		$fp = fopen( 'php://temp', 'r+' );
-		if ( false === $fp ) {
-			return [];
-		}
-		fwrite( $fp, $raw );
-		rewind( $fp );
-
-		$rows = [];
-		while ( ( $parsed = fgetcsv( $fp, 0, $delim, '"', '\\' ) ) !== false ) {
-			if ( ! is_array( $parsed ) ) {
-				continue;
-			}
-			$clean_row = array_map(
-				static function ( $v ): string {
-					$s = (string) $v;
-					if ( function_exists( 'wp_check_invalid_utf8' ) ) {
-						$s = wp_check_invalid_utf8( $s, true );
-					}
-					return trim( $s );
-				},
-				$parsed
-			);
-			if ( ! empty( array_filter( $clean_row, static fn( $v ) => '' !== $v ) ) ) {
-				$rows[] = $clean_row;
-			}
-		}
-		fclose( $fp );
-		return $rows;
-	}
-
-	private static function extract_headers_and_data_php( array $rows ): array {
-		$best_idx   = 0;
-		$best_score = -1;
-		$limit      = min( 15, count( $rows ) );
-
-		for ( $r = 0; $r < $limit; $r++ ) {
-			$cand = $rows[ $r ];
-			$non_empty = array_filter( $cand, static fn( $v ) => '' !== trim( (string) $v ) );
-			if ( count( $non_empty ) < 2 ) {
-				continue;
-			}
-			$score = 0;
-			foreach ( $cand as $cell ) {
-				$c = strtolower( trim( (string) $cell ) );
-				if ( '' === $c ) {
-					continue;
-				}
-				if ( preg_match( '/^(event code|impl\.?\s*code|implementation code|nation|country|start date|end date|host church|church name|location|#\s*churches|#\s*participants|material language|status|tb used|ab used|init\s+|full name|email)/i', $c ) ) {
-					$score += 4;
-				} elseif ( null !== self::parse_matrix_stock_header_php( (string) $cell ) ) {
-					$score += 3;
-				}
-			}
-			if ( $score > $best_score ) {
-				$best_score = $score;
-				$best_idx   = $r;
-			}
-		}
-
-		if ( $best_score <= 0 ) {
-			$best_idx = 0;
-		}
-
-		return [
-			'headerIdx' => $best_idx,
-			'headers'   => $rows[ $best_idx ] ?? [],
-			'dataRows'  => array_slice( $rows, $best_idx + 1 ),
-		];
-	}
-
-	private static function server_guess_column_map_php( array $headers, string $dataset, array $sample_rows = [] ): array {
-		$map  = [];
-		$used = [];
-		$synonyms = [
-			'code'                         => [ 'event code', 'workshop code', 'impl code', 'implementation code', 'record code', 'code', 'ref' ],
-			'req_code'                     => [ 'request code', 'req code', 'restock code', 'code' ],
-			'program'                      => [ 'training program', 'program', 'course', 'curriculum' ],
-			'nation'                       => [ 'nation (auto)', 'nation auto', 'nation', 'country', 'nation name', 'country name', 'scope key' ],
-			'continent'                    => [ 'continent', 'continent name' ],
-			'region'                       => [ 'region', 'region name', 'subregion' ],
-			'iso_code'                     => [ 'iso', 'iso code', 'iso3', 'country code' ],
-			'start_date'                   => [ 'start dates', 'start date', 'startdate', 'date started', 'event date', 'start' ],
-			'end_date'                     => [ 'end dates', 'end date', 'enddate', 'date ended', 'completion date', 'finish date', 'end' ],
-			'grad_date'                    => [ 'expected / actual graduation date', 'graduation date', 'grad dates', 'grad date', 'dist date', 'distribution date' ],
-			'host'                         => [ 'host church / org', 'host church', 'host', 'leader', 'facilitator', 'trainer' ],
-			'church'                       => [ 'host church / org', 'host church', 'church name', 'class name', 'church', 'host' ],
-			'location'                     => [ 'location / venue / city', 'location / city', 'location', 'venue', 'city', 'town', 'district', 'address' ],
-			'churches'                     => [ 'churches (# churches)', '# churches', 'no of churches', 'no. of churches', 'number of churches', 'churches trained', 'churches', 'church count' ],
-			'participants'                 => [ 'trainees (# participants)', '# participants (trainees)', 'participants (trainees)', '# participants', '# trainees', 'participants', 'trainees', 'teachers trained', 'trained' ],
-			'target'                       => [ 'target children', 'target youth', 'target participants', 'target' ],
-			'enrolled'                     => [ 'actual enrolled', 'current enrolled', 'enrolled participants', 'enrolled' ],
-			'graduated'                    => [ 'graduated children', 'graduated participants', 'graduated', 'grads' ],
-			'materials_issued'             => [ 'abs issued', 'ab issued', 'materials issued', 'books issued', 'issued' ],
-			'materials_used'               => [ 'abs used', 'materials used', 'books used' ],
-			'continuing'                   => [ 'continuing (yes/no)', 'continuing next semester', 'continuing', 'continue', 'next semester' ],
-			'reason_text'                  => [ 'halt / no-continue reason', 'halt reason', 'non-continue reason', 'reason', 'notes' ],
-			'cancel_reason'                => [ 'notes / cancellation reason', 'cancellation reason', 'cancel reason', 'notes', 'reason' ],
-			'semester'                     => [ 'current semester', 'semester', 'sem', 'term' ],
-			'status'                       => [ 'semester status', 'workshop status', 'implementation status', 'status', 'state', 'stage' ],
-			'tb_used'                      => [ 'tbs used', 'tb used', 'primary book', 'teacher book', 'teachers book' ],
-			'ab_used'                      => [ 'abs used', 'ab used', 'secondary book', 'activity book', 'workbook' ],
-			'ab_impl'                      => [ 'ab implementation', 'ab impl.', 'ab impl', 'ab to impl' ],
-			'trainee_paid_books'           => [ 'books paid by trainee', 'trainee paid books', 'paid by trainee' ],
-			'materials_issued_by_national' => [ 'issued by national ministry', 'issued by national', 'materials issued by national', 'national issued' ],
-			'init_qty'                     => [ 'init qty', 'initial opening stock', 'initial stock', 'opening stock', 'quantity', 'qty', 'stock' ],
-			'quantity'                     => [ 'quantity requested', 'quantity', 'qty', 'books requested', 'amount' ],
-			'language'                     => [ 'material language', 'language', 'lang' ],
-			'material_type'                => [ 'material type', 'material', 'book type' ],
-			'plan_year'                    => [ 'plan year', 'target year', 'year' ],
-			'target_events'                => [ 'target events', 'planned events', 'annual target', 'events target' ],
-			'record_code'                  => [ 'linked workshop / impl code', 'record code', 'event code', 'workshop code', 'impl code', 'code' ],
-			'record_type'                  => [ 'record type', 'entity type', 'type' ],
-			'story_title'                  => [ 'story title', 'title', 'headline' ],
-			'story_type'                   => [ 'story category', 'story type' ],
-			'subject_role'                 => [ 'subject role', 'person role' ],
-			'story_caption'                => [ 'story / testimony text', 'story caption', 'testimony', 'caption', 'narrative', 'summary' ],
-			'direct_quote'                 => [ 'direct quote', 'quote' ],
-			'multiplication_depth'         => [ 'multiplication depth', 'generations', 'depth' ],
-			'consent_status'               => [ 'consent status', 'consent', 'safeguarding' ],
-			'drive_url'                    => [ 'google drive story folder / link', 'drive folder link', 'stories?', 'stories', 'story folder', 'drive link', 'drive url', 'google drive', 'folder', 'drive' ],
-			'full_name'                    => [ 'member full name', 'full name', 'name', 'leader name', 'member name' ],
-			'first_name'                   => [ 'first name', 'given name' ],
-			'last_name'                    => [ 'last name', 'surname', 'family name' ],
-			'email'                        => [ 'email address', 'email', 'user email' ],
-			'role'                         => [ 'leadership / ministry role', 'user role', 'role', 'position' ],
-			'phone_country_code'           => [ 'phone dial code', 'phone code', 'dial code' ],
-			'phone_number'                 => [ 'phone number', 'phone', 'mobile', 'whatsapp' ],
-			'jurisdiction_scope'           => [ 'jurisdiction scope', 'jurisdiction', 'scope' ],
-			'programs'                     => [ 'restricted programs', 'allowed programs', 'programs' ],
-			'is_comms'                     => [ 'communications role', 'is comms', 'comms' ],
-			'group_type'                   => [ 'group type', 'group', 'board or staff' ],
-			'role_title'                   => [ 'board / staff title', 'role title', 'board role', 'staff title', 'title' ],
-			'year_joined'                  => [ 'year joined', 'joined', 'start year' ],
-			'expertise_area'               => [ 'expertise area', 'expertise', 'specialty' ],
-			'member_status'                => [ 'member status', 'active status' ],
-			'year_left'                    => [ 'year left', 'left year' ],
-			'affiliation'                  => [ 'church / org affiliation', 'affiliation', 'organization', 'home church' ],
-			'city'                         => [ 'office city', 'city', 'town' ],
-			'bio'                          => [ 'short bio', 'biography', 'bio' ],
-			'nd_name'                      => [ 'national director name', 'national director', 'nd name' ],
-			'nd_email'                     => [ 'national director email', 'nd email' ],
-			'coord_name'                   => [ 'teacher / coordinator name', 'coordinator name', 'coordinator', 'coord name' ],
-			'coord_phone'                  => [ 'coordinator phone number', 'coordinator phone', 'coord phone' ],
-			'coord_email'                  => [ 'coordinator email address', 'coordinator email', 'coord email' ],
-			'ee_started_year'              => [ 'ee started year', 'ee started', 'founded year' ],
-			'multiplying_status'           => [ 'multiplying status', 'nation status' ],
-			'multiplying_year'             => [ 'multiplying year' ],
-			'gov_reg_status'               => [ 'gov registration status', 'gov reg status', 'registration status' ],
-			'gov_reg_year'                 => [ 'gov registration year', 'gov reg year', 'registration year' ],
-			'gov_reg_number'               => [ 'gov registration number', 'gov reg number', 'registration number' ],
-			'office_city'                  => [ 'national office city', 'office city', 'headquarters' ],
-			'about_summary'                => [ 'about ministry summary', 'about summary', 'about' ],
-			'prayer_focus'                 => [ 'prayer focus', 'prayer' ],
-			'requester_name'               => [ 'requester name', 'requested by' ],
-			'requester_email'              => [ 'requester email' ],
-			'tracking_info'                => [ 'waybill / tracking info', 'tracking info', 'tracking', 'waybill' ],
-			'approver_email'               => [ 'approver email', 'approver' ],
-			'notes'                        => [ 'notes', 'remarks', 'comments' ],
-		];
-
-		$dataset_allowed = [
-			'workshops'          => [ 'code', 'program', 'nation', 'start_date', 'end_date', 'host', 'location', 'churches', 'participants', 'language', 'status', 'tb_used', 'ab_used', 'ab_impl', 'trainee_paid_books', 'cancel_reason', 'story_caption', 'direct_quote', 'drive_url' ],
-			'implementations'    => [ 'code', 'program', 'nation', 'church', 'location', 'coord_name', 'coord_phone', 'coord_email', 'start_date', 'end_date', 'grad_date', 'semester', 'language', 'churches', 'participants', 'target', 'enrolled', 'graduated', 'materials_issued', 'materials_issued_by_national', 'materials_used', 'continuing', 'reason_text', 'status', 'story_caption', 'direct_quote', 'drive_url' ],
-			'inventory'          => [ 'matrix_stock', 'nation', 'program', 'language', 'material_type', 'init_qty' ],
-			'restocks'           => [ 'req_code', 'nation', 'program', 'requester_name', 'requester_email', 'material_type', 'language', 'quantity', 'status', 'tracking_info', 'approver_email', 'notes' ],
-			'strategic_plans'    => [ 'nation', 'program', 'plan_year', 'target_events', 'notes' ],
-			'stories'            => [ 'record_code', 'record_type', 'program', 'nation', 'story_title', 'story_type', 'subject_role', 'story_caption', 'direct_quote', 'multiplication_depth', 'consent_status', 'drive_url' ],
-			'users'              => [ 'full_name', 'first_name', 'last_name', 'email', 'role', 'nation', 'phone_country_code', 'phone_number', 'jurisdiction_scope', 'programs', 'is_comms' ],
-			'team'               => [ 'nation', 'scope_type', 'group_type', 'full_name', 'role_title', 'phone_number', 'year_joined', 'expertise_area', 'member_status', 'year_left', 'affiliation', 'city', 'bio' ],
-			'profiles_geography' => [ 'continent', 'region', 'nation', 'iso_code', 'nd_name', 'nd_email', 'coord_name', 'coord_email', 'ee_started_year', 'multiplying_status', 'multiplying_year', 'gov_reg_status', 'gov_reg_year', 'gov_reg_number', 'office_city', 'about_summary', 'prayer_focus' ],
-		];
-		$allowed = $dataset_allowed[ $dataset ] ?? $dataset_allowed['workshops'];
-
-		foreach ( $headers as $idx => $raw_h ) {
-			$map[ $idx ] = '';
-			$h = strtolower( trim( (string) preg_replace( '/\s+/', ' ', (string) preg_replace( '/[_\/\\\\-]+/', ' ', (string) preg_replace( '/\[[^\]]+\]/', ' ', (string) $raw_h ) ) ) ) );
-			if ( '' === $h || in_array( $h, [ 'tb total', 'ab total', 'month', 'quarter', 'year', 'total curr tb', 'total curr ab' ], true ) ) {
-				continue;
-			}
-			if ( 'inventory' === $dataset && null !== self::parse_matrix_stock_header_php( (string) $raw_h ) ) {
-				$map[ $idx ] = 'matrix_stock';
-				continue;
-			}
-
-			// Collect up to 3 sample values for data-type verification
-			$s_vals = [];
-			foreach ( array_slice( $sample_rows, 0, 5 ) as $sr ) {
-				$sv = isset( $sr[ $idx ] ) ? trim( (string) $sr[ $idx ] ) : '';
-				if ( '' !== $sv ) {
-					$s_vals[] = $sv;
-				}
-			}
-			$has_email = ! empty( $s_vals ) && false !== strpos( $s_vals[0], '@' );
-			$has_date  = ! empty( $s_vals ) && (bool) preg_match( '/^(?:\d{4}[-\/]\d{1,2}[-\/]\d{1,2}|\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4}|\d{1,2}-[A-Za-z]{3}-\d{2,4})$/', $s_vals[0] );
-
-			$best_key   = '';
-			$best_score = 0;
-			foreach ( $allowed as $fkey ) {
-				if ( isset( $used[ $fkey ] ) || ! isset( $synonyms[ $fkey ] ) ) {
-					continue;
-				}
-				$sc = 0;
-				foreach ( $synonyms[ $fkey ] as $cand ) {
-					if ( $h === $cand ) {
-						$sc = max( $sc, 100 );
-					} elseif ( strlen( $cand ) >= 4 && substr( $h, -strlen( $cand ) ) === $cand ) {
-						$sc = max( $sc, 85 );
-					} elseif ( strlen( $cand ) >= 4 && strpos( $h, $cand ) !== false ) {
-						$sc = max( $sc, 68 + min( 12, (int) floor( strlen( $cand ) / 2 ) ) );
-					}
-				}
-				if ( $has_email && in_array( $fkey, [ 'email', 'coord_email', 'nd_email', 'requester_email', 'approver_email' ], true ) ) {
-					$sc += 25;
-				} elseif ( $has_email && in_array( $fkey, [ 'coord_name', 'coord_phone', 'full_name', 'host', 'church' ], true ) ) {
-					$sc -= 35;
-				}
-				if ( $has_date && in_array( $fkey, [ 'start_date', 'end_date', 'grad_date' ], true ) ) {
-					$sc += 20;
-				}
-				if ( $sc > $best_score ) {
-					$best_score = $sc;
-					$best_key   = $fkey;
-				}
-			}
-			if ( $best_score >= 60 && '' !== $best_key ) {
-				$map[ $idx ]       = $best_key;
-				$used[ $best_key ] = true;
-			}
-		}
-		return $map;
-	}
-
-	private static function sanitize_import_text_php( string $raw, int $max_len = 255 ): string {
-		$s = trim( $raw );
-		if ( '' === $s ) {
-			return '';
-		}
-		if ( function_exists( 'seems_utf8' ) && ! seems_utf8( $s ) && function_exists( 'mb_convert_encoding' ) ) {
-			$s = (string) mb_convert_encoding( $s, 'UTF-8', 'Windows-1252' );
-		}
-		if ( function_exists( 'wp_check_invalid_utf8' ) ) {
-			$s = wp_check_invalid_utf8( $s, true );
-		}
-		$s = (string) preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $s );
-		$s = (string) preg_replace( '/\s+/u', ' ', $s );
-		$s = trim( $s );
-		if ( $max_len > 0 ) {
-			$s = function_exists( 'mb_substr' ) ? mb_substr( $s, 0, $max_len, 'UTF-8' ) : substr( $s, 0, $max_len );
-		}
-		return $s;
-	}
-
-	private static function normalize_import_code_php( string $raw ): string {
-		$s = self::sanitize_import_text_php( $raw, 60 );
-		$s = (string) preg_replace( '/\s+/', '-', $s );
-		return strtoupper( trim( $s, '-' ) );
-	}
-
-	private static function parse_import_date_php( string $raw, string $fallback = '' ): ?string {
-		$val = self::sanitize_import_text_php( $raw, 40 );
-		if ( '' === $val ) {
-			return '' !== $fallback ? $fallback : null;
-		}
-		$max_year   = (int) gmdate( 'Y' ) + 5;
-		$valid_date = static function ( string $iso ) use ( $max_year ): ?string {
-			if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $iso, $m ) ) {
-				return null;
-			}
-			$y = (int) $m[1];
-			if ( $y < 1960 || $y > $max_year || ! checkdate( (int) $m[2], (int) $m[3], $y ) ) {
-				return null;
-			}
-			return $iso;
-		};
-		if ( preg_match( '/^\d{5}(?:\.\d+)?$/', $val ) ) {
-			$serial = (int) floor( (float) $val );
-			if ( $serial > 20000 && $serial < 80000 ) {
-				$unix = ( $serial - 25569 ) * 86400;
-				$iso  = $valid_date( gmdate( 'Y-m-d', $unix ) );
-				if ( null !== $iso ) {
-					return $iso;
-				}
-			}
-		}
-		if ( preg_match( '/^\d{4}-\d{2}-\d{2}/', $val ) ) {
-			$iso = $valid_date( substr( $val, 0, 10 ) );
-			if ( null !== $iso ) {
-				return $iso;
-			}
-			return '' !== $fallback ? $fallback : null;
-		}
-		$formats = [
-			'd-M-Y', 'j-M-Y', 'd/m/Y', 'm/d/Y', 'd-m-Y', 'm-d-Y', 'M d, Y', 'F d, Y', 'Y/m/d', 'd.m.Y',
-			'd-M-y', 'j-M-y', 'd/m/y', 'm/d/y', 'd-m-y', 'm-d-y', 'd.m.y',
-		];
-		foreach ( $formats as $fmt ) {
-			$dt = \DateTimeImmutable::createFromFormat( '!' . $fmt, $val );
-			// Reject overflowed dates (e.g. "02/13/2025" as d/m/Y rolling into 2026-01-02, or 31 Feb)
-			// and reject 2-digit years matched by 'Y' (which PHP parses as year 0025 AD).
-			$errs = \DateTimeImmutable::getLastErrors();
-			if ( is_array( $errs ) && ( $errs['warning_count'] > 0 || $errs['error_count'] > 0 ) ) {
-				continue;
-			}
-			if ( $dt instanceof \DateTimeImmutable ) {
-				$iso = $valid_date( $dt->format( 'Y-m-d' ) );
-				if ( null !== $iso ) {
-					return $iso;
-				}
-			}
-		}
-		$ts = strtotime( $val );
-		if ( false !== $ts ) {
-			$iso = $valid_date( gmdate( 'Y-m-d', $ts ) );
-			if ( null !== $iso ) {
-				return $iso;
-			}
-		}
-		return '' !== $fallback ? $fallback : null;
-	}
-
-	private static function normalize_material_code_php( string $raw ): string {
-		$clean = strtolower( self::sanitize_import_text_php( $raw, 60 ) );
-		if ( '' === $clean ) {
-			return 'TB';
-		}
-		if ( 'ab' === $clean || strpos( $clean, 'activity' ) !== false || strpos( $clean, 'secondary' ) !== false || strpos( $clean, 'workbook' ) !== false ) {
-			return 'AB';
-		}
-		return 'TB';
-	}
-
-	private static function normalize_import_language_php( string $raw ): string {
-		$clean = self::sanitize_import_text_php( $raw, 120 );
-		$clean = trim( (string) preg_replace( '/^(?:init(?:ial)?|curr(?:ent)?|opening)\s+/i', '', $clean ) );
-		if ( '' === $clean ) {
-			return 'English (US)';
-		}
-		if ( mb_strlen( $clean, 'UTF-8' ) > 35 && preg_match( '/[,;\/|]/', $clean ) ) {
-			$parts = preg_split( '/[,;\/|]/', $clean );
-			if ( ! empty( $parts[0] ) && '' !== trim( (string) $parts[0] ) ) {
-				$clean = trim( (string) $parts[0] );
-			}
-		}
-
-		$map = [
-			'english'         => 'English (US)',
-			'english us'      => 'English (US)',
-			'english (us)'    => 'English (US)',
-			'english uk'      => 'English (UK)',
-			'english (uk)'    => 'English (UK)',
-			'en'              => 'English (US)',
-			'en-us'           => 'English (US)',
-			'en-gb'           => 'English (UK)',
-			'anglais'         => 'English (US)',
-			'french'          => 'French',
-			'français'        => 'French',
-			'francais'        => 'French',
-			'fr'              => 'French',
-			'african french'  => 'African French',
-			'fr-af'           => 'African French',
-			'swahili'         => 'Swahili',
-			'kiswahili'       => 'Swahili',
-			'sw'              => 'Swahili',
-			'kiswahili-congo' => 'Kiswahili-Congo',
-			'congo swahili'   => 'Kiswahili-Congo',
-			'portuguese'      => 'Portuguese',
-			'português'       => 'Portuguese',
-			'portugues'       => 'Portuguese',
-			'pt'              => 'Portuguese',
-			'spanish'         => 'Spanish',
-			'español'         => 'Spanish',
-			'espanol'         => 'Spanish',
-			'es'              => 'Spanish',
-			'arabic'          => 'Arabic',
-			'ar'              => 'Arabic',
-			'mandarin'        => 'Mandarin',
-			'chinese'         => 'Mandarin',
-			'zh'              => 'Mandarin',
-			'amharic'         => 'Amharic',
-			'oromo'           => 'Oromo',
-			'tigrinya'        => 'Tigrinya',
-			'somali'          => 'Somali',
-			'kirundi'         => 'Kirundi',
-			'kinyarwanda'     => 'Kinyarwanda',
-			'luganda'         => 'Luganda',
-			'chichewa'        => 'Chichewa',
-			'afrikaans'       => 'Afrikaans',
-			'mooré'           => 'Moore',
-			'moore'           => 'Moore',
-			'moré'            => 'Moore',
-			'bambara'         => 'Bambara',
-			'wolof'           => 'Wolof',
-			'lingala'         => 'Lingala',
-			'hausa'           => 'Hausa',
-			'yoruba'          => 'Yoruba',
-			'igbo'            => 'Igbo',
-			'twi'             => 'Twi',
-			'ewe'             => 'Ewe',
-			'shona'           => 'Shona',
-			'zulu'            => 'Zulu',
-			'xhosa'           => 'Xhosa',
-			'sesotho'         => 'Sesotho',
-			'setswana'        => 'Setswana',
-			'malagasy'        => 'Malagasy',
-		];
-
-		$lc = function_exists( 'mb_strtolower' ) ? mb_strtolower( $clean, 'UTF-8' ) : strtolower( $clean );
-		if ( isset( $map[ $lc ] ) ) {
-			return $map[ $lc ];
-		}
-
-		foreach ( \EEMTS\I18n\Translator::get_all_ministry_languages() as $lang_list ) {
-			foreach ( $lang_list as $canon ) {
-				if ( strcasecmp( $canon, $clean ) === 0 ) {
-					return $canon;
-				}
-			}
-		}
-
-		return self::sanitize_import_text_php( $clean, 60 ) ?: 'English (US)';
-	}
-
-	private static function parse_matrix_stock_header_php( string $header, bool $allow_total_fallback = false ): ?array {
-		$h = trim( $header );
-		if ( '' === $h || preg_match( '/curr|used|remaining/i', $h ) ) {
-			return null;
-		}
-		if ( preg_match( '/^total\s+init(?:ial)?\s+(tb|ab|teacher\'?s?\s*books?|activity\s*books?)$/i', $h, $tm ) ) {
-			if ( ! $allow_total_fallback ) {
-				return null;
-			}
-			return [
-				'language'      => 'English (US)',
-				'material_type' => self::normalize_material_code_php( (string) $tm[1] ),
-			];
-		}
-		if ( preg_match( '/^total\s+/i', $h ) ) {
-			return null;
-		}
-		if ( preg_match( '/^(?:init(?:ial)?|opening)\s+(tb|ab|teacher\'?s?\s*books?|activity\s*books?)$/i', $h, $sm ) ) {
-			return [
-				'language'      => 'English (US)',
-				'material_type' => self::normalize_material_code_php( (string) $sm[1] ),
-			];
-		}
-		if ( preg_match( '/^(?:init(?:ial)?|opening)?\s*(tb|ab)\s*[\(\-\s]+([A-Za-z\(\)\-\s]+)[\)]?$/i', $h, $pm ) ) {
-			return [
-				'language'      => self::normalize_import_language_php( (string) $pm[2] ),
-				'material_type' => self::normalize_material_code_php( (string) $pm[1] ),
-			];
-		}
-		if ( preg_match( '/^(?:init(?:ial)?|opening)?\s*([A-Za-z\(\)\-\s]+?)\s+(tb|ab|teacher\'?s?\s*books?|activity\s*books?)$/i', $h, $m ) ) {
-			return [
-				'language'      => self::normalize_import_language_php( (string) $m[1] ),
-				'material_type' => self::normalize_material_code_php( (string) $m[2] ),
-			];
-		}
-		return null;
-	}
-
-	private static function resolve_nation_id_for_import( string $nation_raw, string $fallback_nation ): int {
-		global $wpdb;
-		$t_nat = $wpdb->prefix . 'eemts_nations';
-		$cand  = trim( $nation_raw ) !== '' ? trim( $nation_raw ) : trim( $fallback_nation );
-		if ( '' === $cand ) {
-			return 0;
-		}
-		$nid = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t_nat} WHERE LOWER(name) = %s LIMIT 1", strtolower( $cand ) ) );
-		if ( $nid > 0 ) {
-			return $nid;
-		}
-		$wn = \EEMTS\Geography\WorldNations::find_by_name( $cand );
-		if ( $wn ) {
-			$nid = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t_nat} WHERE LOWER(name) = %s LIMIT 1", strtolower( (string) $wn['name'] ) ) );
-		}
-		return $nid;
-	}
-
-	private static function upsert_inventory_row_php( int $nid, int $pid, string $lang, string $mtyp, int $qty, string $inv_mode, int &$inserted, int &$deduped ): void {
-		// 6.9.6: one atomic upsert on the uniq_stock_line key (audit P2-4).
-		$affected = \EEMTS\Api\RestRoutes::upsert_stock_line( $nid, $pid, $lang, $mtyp, $qty, 'add' === $inv_mode, true );
-		if ( 1 === $affected ) {
-			$inserted++;
-		} else {
-			$deduped++;
-		}
-	}
-
-	private static function normalize_drive_url_php( string $raw ): string {
-		$val = trim( $raw );
-		if ( '' === $val || in_array( strtoupper( $val ), [ 'TRUE', 'FALSE', 'YES', 'NO', '0', '1', '-' ], true ) ) {
-			return '';
-		}
-		if ( strpos( $val, '/folders/' ) === 0 || strpos( $val, '/file/' ) === 0 ) {
-			$val = 'https://drive.google.com/drive' . $val;
-		} elseif ( strpos( $val, 'folders/' ) === 0 ) {
-			$val = 'https://drive.google.com/drive/' . $val;
-		} elseif ( strpos( $val, 'drive.google.com/' ) === 0 ) {
-			$val = 'https://' . $val;
-		} elseif ( preg_match( '/^[a-zA-Z0-9_-]{20,}$/', $val ) ) {
-			$val = 'https://drive.google.com/drive/folders/' . $val;
-		}
-		return esc_url_raw( $val );
-	}
-
-	private static function attach_drive_story_if_present( string $record_type, string $record_code, int $program_id, string $title, string $caption, string $quote, string $drive_url, string $drive_mode, array $extra = [] ): void {
-		global $wpdb;
-		$clean_url = self::normalize_drive_url_php( $drive_url );
-		if ( 'skip' === $drive_mode || ( '' === $clean_url && '' === trim( $caption ) ) ) {
-			return;
-		}
-		$t_stories = $wpdb->prefix . 'eemts_stories';
-		$t_media   = $wpdb->prefix . 'eemts_story_media';
-		$actor     = self::actor_meta();
-
-		$existing_id = (int) $wpdb->get_var(
-			$wpdb->prepare( "SELECT id FROM {$t_stories} WHERE record_type = %s AND record_code = %s ORDER BY id ASC LIMIT 1", $record_type, $record_code )
-		);
-
-		$final_caption = '' !== trim( $caption )
-			? trim( $caption )
-			: 'Imported field testimony from Google Drive archive: ' . ( '' !== trim( $title ) ? trim( $title ) : $record_code );
-
-		$drive_id = '';
-		if ( '' !== $clean_url && preg_match( '#/d/([a-zA-Z0-9_-]+)|/folders/([a-zA-Z0-9_-]+)|[?&]id=([a-zA-Z0-9_-]+)#', $clean_url, $m ) ) {
-			$drive_id = sanitize_text_field( (string) ( $m[1] ?: ( $m[2] ?: ( $m[3] ?? '' ) ) ) );
-		}
-		$is_folder_link    = '' !== $clean_url && strpos( $clean_url, '/folders/' ) !== false;
-		$display_media_url = ( '' !== $drive_id && ! $is_folder_link )
-			? 'https://drive.google.com/thumbnail?id=' . rawurlencode( $drive_id ) . '&sz=w1200'
-			: $clean_url;
-
-		$s_type   = sanitize_key( (string) ( $extra['story_type'] ?? '' ) ) ?: ( 'implementation' === $record_type ? 'church_transformation' : 'changed_life' );
-		$s_role   = sanitize_key( (string) ( $extra['subject_role'] ?? '' ) ) ?: ( 'implementation' === $record_type ? 'child_student' : 'trained_leader' );
-		$m_depth  = max( 0, min( 10, (int) ( $extra['multiplication_depth'] ?? 0 ) ) );
-		$c_stat   = in_array( strtolower( (string) ( $extra['consent_status'] ?? 'yes' ) ), [ 'yes', 'conditional', 'no' ], true )
-			? strtolower( (string) $extra['consent_status'] )
-			: 'yes';
-
-		if ( $existing_id > 0 ) {
-			$story_id = $existing_id;
-			if ( '' !== $clean_url ) {
-				$wpdb->update(
-					$t_stories,
-					[
-						'drive_folder_url' => $clean_url,
-						'drive_folder_id'  => $drive_id ?: null,
-						'backup_status'    => 'backed_up',
-					],
-					[ 'id' => $story_id ]
-				);
-			}
-		} else {
-			$wpdb->insert(
-				$t_stories,
-				[
-					'record_type'            => $record_type,
-					'record_code'            => $record_code,
-					'program_id'             => $program_id,
-					'story_number'           => 1,
-					'story_type'             => $s_type,
-					'subject_role'           => $s_role,
-					'story_title'            => substr( sanitize_text_field( $title ?: ( $record_code . ' Story' ) ), 0, 255 ),
-					'direct_quote'           => sanitize_textarea_field( $quote ),
-					'multiplication_depth'   => $m_depth,
-					'structured_beats_json'  => wp_json_encode( [ 'driveUrl' => $clean_url ] ),
-					'caption_text'           => sanitize_textarea_field( $final_caption ),
-					'checklist_json'         => '[]',
-					'drive_folder_id'        => $drive_id ?: null,
-					'drive_folder_url'       => $clean_url ?: null,
-					'backup_status'          => '' !== $clean_url ? 'backed_up' : 'pending',
-					'consent_status'         => $c_stat,
-					'consent_notes'          => '',
-					'safeguarding_confirmed' => 1,
-					'created_by_email'       => $actor['email'],
-					'created_at'             => current_time( 'mysql' ),
-				]
-			);
-			$story_id = (int) $wpdb->insert_id;
-		}
-
-		if ( $story_id > 0 && $is_folder_link && class_exists( '\EEMTS\Storage\DriveBackupWorker' ) ) {
-			static $sync_ingest_count = 0;
-			if ( $sync_ingest_count < 8 ) {
-				$sync_ingest_count++;
-				\EEMTS\Storage\DriveBackupWorker::ingest_story_folder( $story_id );
-			} else {
-				\EEMTS\Storage\DriveBackupWorker::enqueue_folder_ingest( $story_id );
-			}
-		}
-
-		if ( $story_id > 0 && '' !== $display_media_url && ! $is_folder_link ) {
-			$already_m = (int) $wpdb->get_var(
-				$wpdb->prepare( "SELECT COUNT(*) FROM {$t_media} WHERE story_id = %d AND (local_url = %s OR drive_file_id = %s)", $story_id, $display_media_url, $drive_id )
-			);
-			if ( 0 === $already_m ) {
-				$wpdb->insert(
-					$t_media,
-					[
-						'story_id'      => $story_id,
-						'file_name'     => 'gdrive-' . sanitize_file_name( $drive_id ?: $record_code ) . '.jpg',
-						'local_path'    => '',
-						'local_url'     => $display_media_url,
-						'mime_type'     => 'image/jpeg',
-						'file_size'     => 0,
-						'photo_caption' => substr( sanitize_text_field( $title ?: $record_code ), 0, 255 ),
-						'is_cover'      => 1,
-						'drive_file_id' => $drive_id ?: null,
-						'backup_status' => 'backed_up',
-						'created_at'    => current_time( 'mysql' ),
-					]
-				);
-			}
-		}
-	}
-
-	private static function cleanup_inventory_ledger_php( int $filter_nid = 0, int $filter_pid = 0 ): int {
-		global $wpdb;
-		$t_inv   = $wpdb->prefix . 'eemts_inventory';
-		$removed = 0;
-
-		$where  = 'WHERE 1=1';
-		$params = [];
-		if ( $filter_nid > 0 ) {
-			$where   .= ' AND nation_id = %d';
-			$params[] = $filter_nid;
-		}
-		if ( $filter_pid > 0 ) {
-			$where   .= ' AND program_id = %d';
-			$params[] = $filter_pid;
-		}
-
-		$sql  = "SELECT * FROM {$t_inv} {$where} ORDER BY id ASC";
-		$rows = ! empty( $params ) ? $wpdb->get_results( $wpdb->prepare( $sql, ...$params ) ) : $wpdb->get_results( $sql );
-
-		foreach ( (array) $rows as $row ) {
-			$rid      = (int) $row->id;
-			$nid      = (int) $row->nation_id;
-			$pid      = (int) $row->program_id;
-			$raw_lang = trim( (string) $row->language );
-			$mtyp     = strtoupper( trim( (string) $row->material_type ) );
-			$qty      = (int) $row->init_qty;
-
-			// 1. Delete any row from a CURR / Current column (Current stock is calculated dynamically, not stored as Initial stock)
-			if ( preg_match( '/^curr(?:ent)?\s+/i', $raw_lang ) ) {
-				$removed += (int) $wpdb->delete( $t_inv, [ 'id' => $rid ], [ '%d' ] );
-				continue;
-			}
-
-			// 2. Delete any zero-stock row so non-applicable languages and zero-stock nations are removed entirely
-			if ( $qty <= 0 ) {
-				$removed += (int) $wpdb->delete( $t_inv, [ 'id' => $rid ], [ '%d' ] );
-				continue;
-			}
-
-			// 3. Normalize INIT-prefixed or raw language names (e.g. "INIT English" -> "English (US)", "Kiswahili" -> "Swahili")
-			$norm_lang = self::normalize_import_language_php( $raw_lang );
-			if ( $norm_lang !== $raw_lang ) {
-				$dup_row = $wpdb->get_row(
-					$wpdb->prepare(
-						"SELECT id, init_qty FROM {$t_inv} WHERE nation_id = %d AND program_id = %d AND LOWER(language) = %s AND UPPER(material_type) = %s AND id <> %d LIMIT 1",
-						$nid,
-						$pid,
-						strtolower( $norm_lang ),
-						$mtyp,
-						$rid
-					)
-				);
-				if ( $dup_row ) {
-					$wpdb->update(
-						$t_inv,
-						[ 'init_qty' => max( (int) $dup_row->init_qty, $qty ) ],
-						[ 'id' => (int) $dup_row->id ],
-						[ '%d' ],
-						[ '%d' ]
-					);
-					$removed += (int) $wpdb->delete( $t_inv, [ 'id' => $rid ], [ '%d' ] );
-				} else {
-					$wpdb->update(
-						$t_inv,
-						[ 'language' => $norm_lang ],
-						[ 'id' => $rid ],
-						[ '%s' ],
-						[ '%d' ]
-					);
-				}
-			}
-		}
-
-		return $removed;
-	}
-
 	public static function post_cleanup_zero_inventory(): void {
 		check_admin_referer( 'eemts_cleanup_zero_inventory_nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( 'Unauthorized' );
 		}
-		$removed = self::cleanup_inventory_ledger_php( 0, 0 );
-		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=inventory&updated=1&purged=' . $removed ) );
-		exit;
+		SmartImporter::post_cleanup_zero_inventory();
 	}
 
 	public static function post_run_data_import(): void {
@@ -5825,670 +4743,7 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( 'Unauthorized' );
 		}
-		global $wpdb;
-
-		$dataset    = sanitize_key( wp_unslash( $_POST['target_dataset'] ?? 'workshops' ) );
-		$def_prog   = max( 1, (int) ( $_POST['default_program_id'] ?? 0 ) );
-		$def_nation = sanitize_text_field( wp_unslash( $_POST['default_nation'] ?? '' ) );
-		$inv_mode   = sanitize_key( wp_unslash( $_POST['inventory_import_mode'] ?? 'replace' ) );
-		$drive_mode = sanitize_key( wp_unslash( $_POST['drive_story_mode'] ?? 'link_and_record' ) );
-		$raw_csv    = (string) wp_unslash( $_POST['raw_csv_data'] ?? '' );
-		$col_map    = isset( $_POST['col_map'] ) && is_array( $_POST['col_map'] ) ? array_map( 'sanitize_key', $_POST['col_map'] ) : [];
-
-		if ( ! empty( $_FILES['csv_file']['tmp_name'] ) && is_uploaded_file( $_FILES['csv_file']['tmp_name'] ) ) {
-			$uploaded_txt = file_get_contents( (string) $_FILES['csv_file']['tmp_name'] );
-			if ( is_string( $uploaded_txt ) && '' !== trim( $uploaded_txt ) ) {
-				$raw_csv = $uploaded_txt;
-			}
-		}
-
-		$raw_rows = self::parse_csv_rows_php( $raw_csv );
-		$extracted = self::extract_headers_and_data_php( $raw_rows );
-		$headers   = $extracted['headers'];
-		$rows      = $extracted['dataRows'];
-
-		if ( empty( $headers ) || empty( $rows ) ) {
-			wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=importer&import_res=fail&import_msg=' . rawurlencode( 'Provide a header row and at least one data row.' ) ) );
-			exit;
-		}
-
-		// Server-side auto-mapping fallback if col_map was empty or unsubmitted
-		$non_empty_maps = array_filter( $col_map, static fn( $v ) => '' !== trim( (string) $v ) );
-		if ( empty( $non_empty_maps ) ) {
-			$col_map = self::server_guess_column_map_php( $headers, $dataset, $rows );
-		}
-
-		$t_prog   = $wpdb->prefix . 'eemts_programs';
-		$t_nat    = $wpdb->prefix . 'eemts_nations';
-		$t_ws     = $wpdb->prefix . 'eemts_workshops';
-		$t_impl   = $wpdb->prefix . 'eemts_implementations';
-		$t_rs     = $wpdb->prefix . 'eemts_restock_requests';
-		$t_plans  = $wpdb->prefix . 'eemts_strategic_plans';
-		$t_users  = $wpdb->prefix . 'eemts_users';
-		$t_team   = $wpdb->prefix . 'eemts_scope_team';
-		$t_prof   = $wpdb->prefix . 'eemts_scope_profiles';
-		$actor    = self::actor_meta();
-		$inserted = 0;
-		$deduped  = 0;
-		$skipped  = 0;
-
-		$all_progs   = $wpdb->get_results( "SELECT id, name, code_prefix FROM {$t_prog} WHERE is_active = 1" ) ?: [];
-		$prog_by_key = [];
-		foreach ( $all_progs as $ap ) {
-			$prog_by_key[ strtolower( trim( (string) $ap->name ) ) ]        = (int) $ap->id;
-			$prog_by_key[ strtolower( trim( (string) $ap->code_prefix ) ) ] = (int) $ap->id;
-		}
-
-		// Pre-check if Inventory sheet has per-language INIT columns; only fall back to TOTAL INIT if no per-language columns exist
-		$has_lang_matrix_cols = false;
-		if ( 'inventory' === $dataset ) {
-			foreach ( $headers as $h_lbl ) {
-				if ( null !== self::parse_matrix_stock_header_php( (string) $h_lbl, false ) ) {
-					$has_lang_matrix_cols = true;
-					break;
-				}
-			}
-		}
-
-		$wpdb->query( 'START TRANSACTION' );
-		try {
-			foreach ( $rows as $r ) {
-				$mapped = [];
-				foreach ( $col_map as $idx => $field_key ) {
-					$i = (int) $idx;
-					if ( '' !== $field_key && isset( $r[ $i ] ) ) {
-						$mapped[ $field_key ] = $r[ $i ];
-					}
-				}
-
-				$pid = $def_prog;
-				if ( ! empty( $mapped['program'] ) ) {
-					$pk = strtolower( trim( (string) $mapped['program'] ) );
-					if ( isset( $prog_by_key[ $pk ] ) ) {
-						$pid = $prog_by_key[ $pk ];
-					}
-				}
-
-				$drive_url = self::normalize_drive_url_php( (string) ( $mapped['drive_url'] ?? '' ) );
-				$caption   = (string) ( $mapped['story_caption'] ?? '' );
-				$quote     = (string) ( $mapped['direct_quote'] ?? '' );
-
-				if ( 'workshops' === $dataset ) {
-					$nid = self::resolve_nation_id_for_import( (string) ( $mapped['nation'] ?? '' ), $def_nation );
-					if ( $nid <= 0 ) {
-						$skipped++;
-						continue;
-					}
-					$code   = self::normalize_import_code_php( (string) ( $mapped['code'] ?? '' ) );
-					if ( '' === $code && '' === trim( (string) ( $mapped['host'] ?? '' ) ) && '' === trim( (string) ( $mapped['location'] ?? '' ) ) && '' === trim( (string) ( $mapped['start_date'] ?? '' ) ) ) {
-						$skipped++;
-						continue;
-					}
-					$s_date = self::parse_import_date_php( (string) ( $mapped['start_date'] ?? '' ), current_time( 'Y-m-d' ) );
-					$e_date = self::parse_import_date_php( (string) ( $mapped['end_date'] ?? '' ), (string) $s_date );
-					$host   = sanitize_text_field( (string) ( $mapped['host'] ?? '' ) );
-					$loc    = sanitize_text_field( (string) ( $mapped['location'] ?? '' ) );
-					$ch_cnt = max( 0, (int) preg_replace( '/\D/', '', (string) ( $mapped['churches'] ?? 0 ) ) );
-					$tr_cnt = max( 0, (int) preg_replace( '/\D/', '', (string) ( $mapped['participants'] ?? 0 ) ) );
-					$st_raw = sanitize_text_field( (string) ( $mapped['status'] ?? 'Scheduled' ) );
-					$status = in_array( $st_raw, [ 'Scheduled', 'Completed', 'Cancelled' ], true ) ? $st_raw : 'Scheduled';
-
-					$existing_ws = 0;
-					if ( '' !== $code ) {
-						$existing_ws = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t_ws} WHERE code = %s LIMIT 1", $code ) );
-					}
-					if ( 0 === $existing_ws && '' !== $host ) {
-						$existing_ws = (int) $wpdb->get_var(
-							$wpdb->prepare(
-								"SELECT id FROM {$t_ws} WHERE nation_id = %d AND program_id = %d AND start_date = %s AND LOWER(host) = %s LIMIT 1",
-								$nid,
-								$pid,
-								$s_date,
-								strtolower( $host )
-							)
-						);
-						if ( $existing_ws > 0 && '' === $code ) {
-							$code = (string) $wpdb->get_var( $wpdb->prepare( "SELECT code FROM {$t_ws} WHERE id = %d", $existing_ws ) );
-						}
-					}
-					if ( '' === $code ) {
-						$p_pref = (string) $wpdb->get_var( $wpdb->prepare( "SELECT code_prefix FROM {$t_prog} WHERE id = %d", $pid ) ) ?: 'WS';
-						$cg_out = \EEMTS\Database\CodeGenerator::next_code( 'workshop', $nid, $p_pref, false );
-						$code   = (string) ( $cg_out['code'] ?? ( strtoupper( $p_pref ) . '-' . $nid . '-' . time() ) );
-					}
-
-					$imp_ws_zone_id   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$wpdb->prefix}eemts_zones WHERE nation_id = %d AND is_active = 1 ORDER BY sort_order ASC, id ASC LIMIT 1", $nid ) );
-					$imp_ws_church_id = \EEMTS\Geography\JurisdictionManager::ensure_church_for_record( $nid, $imp_ws_zone_id, $host, $loc, [], $code );
-
-					$notes_val = sanitize_textarea_field( (string) ( $mapped['cancel_reason'] ?? ( $mapped['notes'] ?? '' ) ) );
-					$ws_data = [
-						'code'               => $code,
-						'program_id'         => $pid,
-						'nation_id'          => $nid,
-						'zone_id'            => $imp_ws_zone_id,
-						'church_id'          => $imp_ws_church_id,
-						'start_date'         => $s_date,
-						'end_date'           => $e_date,
-						'host'               => self::sanitize_import_text_php( $host, 180 ),
-						'location'           => self::sanitize_import_text_php( $loc, 180 ),
-						'churches'           => $ch_cnt,
-						'participants_count' => $tr_cnt,
-						'language'           => self::normalize_import_language_php( (string) ( $mapped['language'] ?? 'English (US)' ) ),
-						'status'             => $status,
-						'tb_used'            => max( 0, (int) preg_replace( '/\D/', '', (string) ( $mapped['tb_used'] ?? 0 ) ) ),
-						'ab_used'            => max( 0, (int) preg_replace( '/\D/', '', (string) ( $mapped['ab_used'] ?? 0 ) ) ),
-						'ab_impl'            => max( 0, (int) preg_replace( '/\D/', '', (string) ( $mapped['ab_impl'] ?? 0 ) ) ),
-						'cancel_reason'      => $notes_val,
-						'custom_data_json'   => wp_json_encode( [ 'trainee_paid_books' => max( 0, (int) preg_replace( '/\D/', '', (string) ( $mapped['trainee_paid_books'] ?? 0 ) ) ) ] ),
-						'created_by_email'   => $actor['email'],
-					];
-					if ( $existing_ws > 0 ) {
-						$u_ok = $wpdb->update( $t_ws, $ws_data, [ 'id' => $existing_ws ] );
-						if ( false === $u_ok ) {
-							throw new \RuntimeException( 'Workshop update failed for ' . $code . ': ' . ( $wpdb->last_error ?: 'Database error' ) );
-						}
-						$deduped++;
-					} else {
-						$i_ok = $wpdb->insert( $t_ws, $ws_data );
-						if ( false === $i_ok ) {
-							throw new \RuntimeException( 'Workshop insert failed for ' . $code . ': ' . ( $wpdb->last_error ?: 'Database error' ) );
-						}
-						$inserted++;
-					}
-					self::attach_drive_story_if_present( 'workshop', $code, $pid, $host ?: $code, $caption, $quote, $drive_url, $drive_mode );
-				} elseif ( 'implementations' === $dataset ) {
-					$nid = self::resolve_nation_id_for_import( (string) ( $mapped['nation'] ?? '' ), $def_nation );
-					if ( $nid <= 0 ) {
-						$skipped++;
-						continue;
-					}
-					$code   = self::normalize_import_code_php( (string) ( $mapped['code'] ?? '' ) );
-					if ( '' === $code && '' === trim( (string) ( $mapped['church'] ?? '' ) ) && '' === trim( (string) ( $mapped['location'] ?? '' ) ) && '' === trim( (string) ( $mapped['start_date'] ?? '' ) ) ) {
-						$skipped++;
-						continue;
-					}
-					$church = sanitize_text_field( (string) ( $mapped['church'] ?? '' ) );
-					$loc    = sanitize_text_field( (string) ( $mapped['location'] ?? '' ) );
-					$s_date = self::parse_import_date_php( (string) ( $mapped['start_date'] ?? '' ), current_time( 'Y-m-d' ) );
-					$raw_gd = '' !== trim( (string) ( $mapped['grad_date'] ?? '' ) )
-						? (string) $mapped['grad_date']
-						: (string) ( $mapped['end_date'] ?? '' );
-					$g_date = self::parse_import_date_php( $raw_gd, '' );
-					$st_raw = sanitize_text_field( (string) ( $mapped['status'] ?? 'Currently Ongoing' ) );
-					if ( in_array( strtolower( $st_raw ), [ 'ongoing', 'active', 'confirmed' ], true ) ) {
-						$st_raw = 'Currently Ongoing';
-					} elseif ( 'pending' === strtolower( $st_raw ) ) {
-						$st_raw = 'Scheduled';
-					}
-					$status = in_array( $st_raw, [ 'Scheduled', 'Currently Ongoing', 'Graduated', 'Halted' ], true ) ? $st_raw : 'Currently Ongoing';
-
-					$existing_im = 0;
-					if ( '' !== $code ) {
-						$existing_im = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t_impl} WHERE code = %s LIMIT 1", $code ) );
-					}
-					if ( 0 === $existing_im && '' !== $church ) {
-						$existing_im = (int) $wpdb->get_var(
-							$wpdb->prepare(
-								"SELECT id FROM {$t_impl} WHERE nation_id = %d AND program_id = %d AND start_date = %s AND LOWER(church) = %s LIMIT 1",
-								$nid,
-								$pid,
-								$s_date,
-								strtolower( $church )
-							)
-						);
-						if ( $existing_im > 0 && '' === $code ) {
-							$code = (string) $wpdb->get_var( $wpdb->prepare( "SELECT code FROM {$t_impl} WHERE id = %d", $existing_im ) );
-						}
-					}
-					if ( '' === $code ) {
-						$p_pref = (string) $wpdb->get_var( $wpdb->prepare( "SELECT code_prefix FROM {$t_prog} WHERE id = %d", $pid ) ) ?: 'IM';
-						$cg_out = \EEMTS\Database\CodeGenerator::next_code( 'implementation', $nid, $p_pref, false );
-						$code   = (string) ( $cg_out['code'] ?? ( 'IMP-' . strtoupper( $p_pref ) . '-' . $nid . '-' . time() ) );
-					}
-
-					$cont_raw = strtolower( trim( (string) ( $mapped['continuing'] ?? '' ) ) );
-					$cont_val = in_array( $cont_raw, [ 'yes', 'y', '1', 'true' ], true ) ? 'Yes' : ( in_array( $cont_raw, [ 'no', 'n', '0', 'false' ], true ) ? 'No' : null );
-
-					$imp_im_zone_id   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$wpdb->prefix}eemts_zones WHERE nation_id = %d AND is_active = 1 ORDER BY sort_order ASC, id ASC LIMIT 1", $nid ) );
-					$imp_im_coord_nm  = self::sanitize_import_text_php( (string) ( $mapped['coord_name'] ?? '' ), 140 );
-					$imp_im_coord_ph  = self::sanitize_import_text_php( (string) ( $mapped['coord_phone'] ?? '' ), 60 );
-					$imp_im_coord_em  = self::sanitize_import_text_php( sanitize_email( (string) ( $mapped['coord_email'] ?? '' ) ), 160 );
-					$imp_im_church_id = \EEMTS\Geography\JurisdictionManager::ensure_church_for_record(
-						$nid,
-						$imp_im_zone_id,
-						$church,
-						$loc,
-						[
-							'coord_name'  => $imp_im_coord_nm,
-							'coord_phone' => $imp_im_coord_ph,
-							'coord_email' => $imp_im_coord_em,
-						]
-					);
-
-					$im_data = [
-						'code'                  => $code,
-						'program_id'            => $pid,
-						'nation_id'             => $nid,
-						'zone_id'               => $imp_im_zone_id,
-						'church_id'             => $imp_im_church_id,
-						'church'                => self::sanitize_import_text_php( $church, 180 ),
-						'location'              => self::sanitize_import_text_php( $loc, 180 ),
-						'coord_name'            => self::sanitize_import_text_php( (string) ( $mapped['coord_name'] ?? '' ), 140 ),
-						'coord_phone'           => self::sanitize_import_text_php( (string) ( $mapped['coord_phone'] ?? '' ), 60 ),
-						'coord_email'           => self::sanitize_import_text_php( sanitize_email( (string) ( $mapped['coord_email'] ?? '' ) ), 160 ),
-						'semester'              => self::sanitize_import_text_php( (string) ( $mapped['semester'] ?? '1' ), 30 ) ?: '1',
-						'language'              => self::normalize_import_language_php( (string) ( $mapped['language'] ?? 'English (US)' ) ),
-						'status'                => $status,
-						'start_date'            => $s_date,
-						'grad_date'             => $g_date,
-						'target_participants'   => max( 0, (int) preg_replace( '/\D/', '', (string) ( $mapped['target'] ?? ( $mapped['participants'] ?? 0 ) ) ) ),
-						'enrolled_participants' => max( 0, (int) preg_replace( '/\D/', '', (string) ( $mapped['enrolled'] ?? ( $mapped['participants'] ?? 0 ) ) ) ),
-						'grad_participants'     => in_array( $status, [ 'Scheduled', 'Currently Ongoing' ], true ) ? 0 : max( 0, (int) preg_replace( '/\D/', '', (string) ( $mapped['graduated'] ?? ( 'Graduated' === $status ? ( $mapped['participants'] ?? 0 ) : 0 ) ) ) ),
-						'materials_issued'      => max( 0, (int) preg_replace( '/\D/', '', (string) ( $mapped['materials_issued'] ?? 0 ) ) ),
-						'materials_used'        => max( 0, (int) preg_replace( '/\D/', '', (string) ( $mapped['materials_used'] ?? 0 ) ) ),
-						'continuing'            => $cont_val,
-						'reason_text'           => sanitize_textarea_field( (string) ( $mapped['reason_text'] ?? ( $mapped['notes'] ?? '' ) ) ),
-						'custom_data_json'      => wp_json_encode( [ 'materials_issued_by_national' => ( in_array( strtolower( trim( (string) ( $mapped['materials_issued_by_national'] ?? '' ) ) ), [ 'yes', 'y', '1', 'true' ], true ) || max( 0, (int) preg_replace( '/\D/', '', (string) ( $mapped['materials_issued'] ?? 0 ) ) ) > 0 ) ? 'Yes' : 'No' ] ),
-						'created_by_email'      => $actor['email'],
-					];
-					if ( $existing_im > 0 ) {
-						$prev_im_row = $wpdb->get_row( $wpdb->prepare( "SELECT materials_issued, materials_used FROM {$t_impl} WHERE id = %d", $existing_im ) );
-						$u_ok = $wpdb->update( $t_impl, $im_data, [ 'id' => $existing_im ] );
-						if ( false === $u_ok ) {
-							throw new \RuntimeException( 'Implementation update failed for ' . $code . ': ' . ( $wpdb->last_error ?: 'Database error' ) );
-						}
-						$deduped++;
-						$d_iss = (int) $im_data['materials_issued'] - (int) ( $prev_im_row->materials_issued ?? 0 );
-						$d_usd = (int) $im_data['materials_used'] - (int) ( $prev_im_row->materials_used ?? 0 );
-						if ( $imp_im_church_id > 0 && ( 0 !== $d_iss || 0 !== $d_usd ) ) {
-							$cust_tbl = $wpdb->prefix . 'eemts_church_custody';
-							$ex_cust  = $wpdb->get_row( $wpdb->prepare( "SELECT id, books_issued, books_used FROM {$cust_tbl} WHERE church_id = %d AND program_id = %d AND language = %s AND material_type = 'AB' LIMIT 1", $imp_im_church_id, $pid, $im_data['language'] ) );
-							if ( $ex_cust ) {
-								$n_iss = max( 0, (int) $ex_cust->books_issued + $d_iss );
-								$n_usd = max( 0, (int) $ex_cust->books_used + $d_usd );
-								$wpdb->update( $cust_tbl, [ 'books_issued' => $n_iss, 'books_used' => $n_usd, 'books_remaining' => max( 0, $n_iss - $n_usd ) ], [ 'id' => (int) $ex_cust->id ], [ '%d', '%d', '%d' ], [ '%d' ] );
-							}
-						}
-					} else {
-						$i_ok = $wpdb->insert( $t_impl, $im_data );
-						if ( false === $i_ok ) {
-							throw new \RuntimeException( 'Implementation insert failed for ' . $code . ': ' . ( $wpdb->last_error ?: 'Database error' ) );
-						}
-						$inserted++;
-						if ( $imp_im_church_id > 0 && ( $im_data['materials_issued'] > 0 || $im_data['materials_used'] > 0 ) ) {
-							$cust_tbl = $wpdb->prefix . 'eemts_church_custody';
-							$ex_cust  = $wpdb->get_row( $wpdb->prepare( "SELECT id, books_issued, books_used FROM {$cust_tbl} WHERE church_id = %d AND program_id = %d AND language = %s AND material_type = 'AB' LIMIT 1", $imp_im_church_id, $pid, $im_data['language'] ) );
-							if ( $ex_cust ) {
-								$n_iss = max( 0, (int) $ex_cust->books_issued + (int) $im_data['materials_issued'] );
-								$n_usd = max( 0, (int) $ex_cust->books_used + (int) $im_data['materials_used'] );
-								$wpdb->update( $cust_tbl, [ 'books_issued' => $n_iss, 'books_used' => $n_usd, 'books_remaining' => max( 0, $n_iss - $n_usd ) ], [ 'id' => (int) $ex_cust->id ], [ '%d', '%d', '%d' ], [ '%d' ] );
-							} else {
-								$n_iss = max( 0, (int) $im_data['materials_issued'] );
-								$n_usd = max( 0, (int) $im_data['materials_used'] );
-								$wpdb->insert( $cust_tbl, [ 'church_id' => $imp_im_church_id, 'nation_id' => $nid, 'program_id' => $pid, 'language' => $im_data['language'], 'material_type' => 'AB', 'books_issued' => $n_iss, 'books_used' => $n_usd, 'books_remaining' => max( 0, $n_iss - $n_usd ) ], [ '%d', '%d', '%d', '%s', '%s', '%d', '%d', '%d' ] );
-							}
-						}
-					}
-					self::attach_drive_story_if_present( 'implementation', $code, $pid, $church ?: $code, $caption, $quote, $drive_url, $drive_mode );
-				} elseif ( 'inventory' === $dataset ) {
-					$nid = self::resolve_nation_id_for_import( (string) ( $mapped['nation'] ?? '' ), $def_nation );
-					if ( $nid <= 0 ) {
-						$skipped++;
-						continue;
-					}
-
-					$purge_zero_langs = ! empty( $_POST['purge_zero_stock_languages'] );
-
-					// Group wide matrix columns by normalized language so TB and AB are evaluated together
-					$lang_buckets    = [];
-					$has_matrix_cols = false;
-					foreach ( $headers as $h_idx => $h_label ) {
-						$map_choice = (string) ( $col_map[ $h_idx ] ?? '' );
-						if ( 'matrix_stock' !== $map_choice && '' !== $map_choice ) {
-							continue;
-						}
-						$parsed_m = self::parse_matrix_stock_header_php( (string) $h_label, ! $has_lang_matrix_cols );
-						if ( null !== $parsed_m ) {
-							$has_matrix_cols = true;
-							$lang            = ! empty( $mapped['language'] )
-								? self::normalize_import_language_php( (string) $mapped['language'] )
-								: $parsed_m['language'];
-							if ( ! isset( $lang_buckets[ $lang ] ) ) {
-								$lang_buckets[ $lang ] = [ 'TB' => null, 'AB' => null ];
-							}
-							$raw_cell = isset( $r[ $h_idx ] ) ? trim( (string) $r[ $h_idx ] ) : '';
-							$qty      = '' !== $raw_cell ? max( 0, (int) preg_replace( '/\D/', '', $raw_cell ) ) : 0;
-							$mtype    = strtoupper( $parsed_m['material_type'] );
-							$lang_buckets[ $lang ][ $mtype ] = (int) ( $lang_buckets[ $lang ][ $mtype ] ?? 0 ) + $qty;
-						}
-					}
-
-					if ( $has_matrix_cols ) {
-						$imported_any_for_nation = false;
-						foreach ( $lang_buckets as $lang => $pair ) {
-							$tb_q = (int) ( $pair['TB'] ?? 0 );
-							$ab_q = (int) ( $pair['AB'] ?? 0 );
-							if ( $tb_q > 0 || $ab_q > 0 ) {
-								if ( $tb_q > 0 ) {
-									self::upsert_inventory_row_php( $nid, $pid, $lang, 'TB', $tb_q, $inv_mode, $inserted, $deduped );
-								}
-								if ( $ab_q > 0 ) {
-									self::upsert_inventory_row_php( $nid, $pid, $lang, 'AB', $ab_q, $inv_mode, $inserted, $deduped );
-								}
-								$imported_any_for_nation = true;
-							} else {
-								$skipped++;
-							}
-						}
-						if ( ! $imported_any_for_nation ) {
-							$skipped++;
-						}
-						if ( $purge_zero_langs ) {
-							self::cleanup_inventory_ledger_php( $nid, $pid );
-						}
-					} else {
-						// Normalized single-row format (Nation, Program, Language, Material Type, Initial Stock)
-						$lang = self::normalize_import_language_php( (string) ( $mapped['language'] ?? 'English (US)' ) );
-						$mtyp = self::normalize_material_code_php( (string) ( $mapped['material_type'] ?? 'TB' ) );
-						$qty  = max( 0, (int) preg_replace( '/\D/', '', (string) ( $mapped['init_qty'] ?? 0 ) ) );
-
-						if ( $qty > 0 ) {
-							self::upsert_inventory_row_php( $nid, $pid, $lang, $mtyp, $qty, $inv_mode, $inserted, $deduped );
-						} else {
-							$skipped++;
-						}
-						if ( $purge_zero_langs ) {
-							self::cleanup_inventory_ledger_php( $nid, $pid );
-						}
-					}
-				} elseif ( 'restocks' === $dataset ) {
-					$nid = self::resolve_nation_id_for_import( (string) ( $mapped['nation'] ?? '' ), $def_nation );
-					if ( $nid <= 0 ) {
-						$skipped++;
-						continue;
-					}
-					$rcode = sanitize_text_field( (string) ( $mapped['req_code'] ?? '' ) );
-					if ( '' === $rcode ) {
-						$rcode = 'RSK-IMP-' . $nid . '-' . strtoupper( substr( md5( wp_generate_uuid4() ), 0, 5 ) );
-					}
-					$mtyp   = self::normalize_material_code_php( (string) ( $mapped['material_type'] ?? 'AB' ) );
-					$lang   = self::normalize_import_language_php( (string) ( $mapped['language'] ?? 'English (US)' ) );
-					$qty    = max( 0, (int) preg_replace( '/\D/', '', (string) ( $mapped['quantity'] ?? 0 ) ) );
-					$status = sanitize_text_field( (string) ( $mapped['status'] ?? 'Pending Review' ) ) ?: 'Pending Review';
-
-					$existing_rs = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t_rs} WHERE req_code = %s LIMIT 1", $rcode ) );
-					$rs_data = [
-						'req_code'        => $rcode,
-						'nation_id'       => $nid,
-						'program_id'      => $pid,
-						'requester_name'  => sanitize_text_field( (string) ( $mapped['requester_name'] ?? $actor['name'] ) ),
-						'requester_email' => sanitize_email( (string) ( $mapped['requester_email'] ?? $actor['email'] ) ),
-						'material_type'   => $mtyp,
-						'language'        => $lang,
-						'quantity'        => $qty,
-						'notes'           => sanitize_textarea_field( (string) ( $mapped['notes'] ?? '' ) ),
-						'status'          => $status,
-						'tracking_info'   => sanitize_textarea_field( (string) ( $mapped['tracking_info'] ?? '' ) ),
-						'approver_email'  => sanitize_email( (string) ( $mapped['approver_email'] ?? '' ) ),
-					];
-					if ( $existing_rs > 0 ) {
-						$wpdb->update( $t_rs, $rs_data, [ 'id' => $existing_rs ] );
-						$deduped++;
-					} else {
-						$wpdb->insert( $t_rs, $rs_data );
-						$inserted++;
-					}
-				} elseif ( 'strategic_plans' === $dataset ) {
-					$nid = self::resolve_nation_id_for_import( (string) ( $mapped['nation'] ?? '' ), $def_nation );
-					if ( $nid <= 0 ) {
-						$skipped++;
-						continue;
-					}
-					$yr    = max( 2020, min( 2099, (int) preg_replace( '/\D/', '', (string) ( $mapped['plan_year'] ?? gmdate( 'Y' ) ) ) ) );
-					$notes = sanitize_textarea_field( (string) ( $mapped['notes'] ?? '' ) );
-
-					$plan_matrix_hits = 0;
-					foreach ( $headers as $h_idx => $h_label ) {
-						$map_choice = (string) ( $col_map[ $h_idx ] ?? '' );
-						$hk         = strtolower( trim( (string) $h_label ) );
-						if ( ( 'matrix_program' === $map_choice || '' === $map_choice ) && isset( $prog_by_key[ $hk ] ) ) {
-							$mpid = $prog_by_key[ $hk ];
-							$tgt  = max( 0, (int) preg_replace( '/\D/', '', (string) ( $r[ $h_idx ] ?? 0 ) ) );
-							$ex_p = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t_plans} WHERE nation_id = %d AND program_id = %d AND plan_year = %d LIMIT 1", $nid, $mpid, $yr ) );
-							if ( $ex_p > 0 ) {
-								$wpdb->update( $t_plans, [ 'target_events' => $tgt, 'updated_by_email' => $actor['email'] ], [ 'id' => $ex_p ] );
-								$deduped++;
-							} else {
-								$wpdb->insert( $t_plans, [ 'nation_id' => $nid, 'program_id' => $mpid, 'plan_year' => $yr, 'target_events' => $tgt, 'notes' => $notes, 'updated_by_email' => $actor['email'] ] );
-								$inserted++;
-							}
-							$plan_matrix_hits++;
-						}
-					}
-
-					if ( 0 === $plan_matrix_hits ) {
-						$tgt  = max( 0, (int) preg_replace( '/\D/', '', (string) ( $mapped['target_events'] ?? 0 ) ) );
-						$ex_p = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t_plans} WHERE nation_id = %d AND program_id = %d AND plan_year = %d LIMIT 1", $nid, $pid, $yr ) );
-						if ( $ex_p > 0 ) {
-							$wpdb->update( $t_plans, [ 'target_events' => $tgt, 'notes' => $notes, 'updated_by_email' => $actor['email'] ], [ 'id' => $ex_p ] );
-							$deduped++;
-						} else {
-							$wpdb->insert( $t_plans, [ 'nation_id' => $nid, 'program_id' => $pid, 'plan_year' => $yr, 'target_events' => $tgt, 'notes' => $notes, 'updated_by_email' => $actor['email'] ] );
-							$inserted++;
-						}
-					}
-				} elseif ( 'stories' === $dataset ) {
-					$rcode = sanitize_text_field( (string) ( $mapped['record_code'] ?? '' ) );
-					if ( '' !== $rcode ) {
-						$stitle = sanitize_text_field( (string) ( $mapped['story_title'] ?? $rcode ) );
-						$rtype  = sanitize_key( (string) ( $mapped['record_type'] ?? '' ) );
-						if ( ! in_array( $rtype, [ 'workshop', 'implementation' ], true ) ) {
-							$rtype = stripos( $rcode, 'IMP-' ) === 0 ? 'implementation' : 'workshop';
-						}
-						self::attach_drive_story_if_present(
-							$rtype,
-							$rcode,
-							$pid,
-							$stitle,
-							$caption,
-							$quote,
-							$drive_url,
-							$drive_mode,
-							[
-								'story_type'           => $mapped['story_type'] ?? '',
-								'subject_role'         => $mapped['subject_role'] ?? '',
-								'multiplication_depth' => $mapped['multiplication_depth'] ?? 0,
-								'consent_status'       => $mapped['consent_status'] ?? 'yes',
-							]
-						);
-						$inserted++;
-					} else {
-						$skipped++;
-					}
-				} elseif ( 'users' === $dataset ) {
-					$u_email = strtolower( sanitize_email( (string) ( $mapped['email'] ?? '' ) ) );
-					if ( ! is_email( $u_email ) ) {
-						$skipped++;
-						continue;
-					}
-					$u_name  = sanitize_text_field( (string) ( $mapped['full_name'] ?? '' ) );
-					$u_first = sanitize_text_field( (string) ( $mapped['first_name'] ?? '' ) );
-					$u_last  = sanitize_text_field( (string) ( $mapped['last_name'] ?? '' ) );
-					if ( '' === $u_name ) {
-						$u_name = trim( $u_first . ' ' . $u_last ) ?: $u_email;
-					}
-					$u_role  = sanitize_text_field( (string) ( $mapped['role'] ?? 'Implementation Fieldworker (IFW)' ) ) ?: 'Implementation Fieldworker (IFW)';
-					$u_nat   = sanitize_text_field( (string) ( $mapped['nation'] ?? $def_nation ) );
-					$u_scope = sanitize_text_field( (string) ( $mapped['jurisdiction_scope'] ?? $u_nat ) );
-					$is_c    = in_array( strtolower( trim( (string) ( $mapped['is_comms'] ?? '' ) ) ), [ '1', 'yes', 'true' ], true ) || stripos( $u_role, 'communications' ) !== false ? 1 : 0;
-
-					$ex_u = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t_users} WHERE email = %s LIMIT 1", $u_email ) );
-					$u_data = [
-						'full_name'          => $u_name,
-						'first_name'         => $u_first,
-						'last_name'          => $u_last,
-						'email'              => $u_email,
-						'nation'             => $u_nat,
-						'phone_country_code' => sanitize_text_field( (string) ( $mapped['phone_country_code'] ?? '' ) ),
-						'phone_number'       => sanitize_text_field( (string) ( $mapped['phone_number'] ?? '' ) ),
-						'role'               => $u_role,
-						'jurisdiction_scope' => $u_scope,
-						'is_comms'           => $is_c,
-						'is_active'          => 1,
-					];
-					if ( $ex_u > 0 ) {
-						$wpdb->update( $t_users, $u_data, [ 'id' => $ex_u ] );
-						$deduped++;
-					} else {
-						$wpdb->insert( $t_users, $u_data );
-						$inserted++;
-					}
-
-					if ( '' !== $u_nat ) {
-						if ( stripos( $u_role, 'national director' ) !== false ) {
-							$wpdb->query( $wpdb->prepare( "UPDATE {$t_nat} SET nd_name = %s, nd_email = %s WHERE LOWER(name) = %s", $u_name, $u_email, strtolower( $u_nat ) ) );
-						} elseif ( stripos( $u_role, 'national communications' ) !== false ) {
-							$wpdb->query( $wpdb->prepare( "UPDATE {$t_nat} SET coord_name = %s, coord_email = %s WHERE LOWER(name) = %s", $u_name, $u_email, strtolower( $u_nat ) ) );
-						}
-					}
-				} elseif ( 'team' === $dataset ) {
-					$s_key  = sanitize_text_field( (string) ( $mapped['nation'] ?? $def_nation ) );
-					$s_type = sanitize_key( (string) ( $mapped['scope_type'] ?? 'nation' ) );
-					if ( ! in_array( $s_type, [ 'nation', 'region', 'continent', 'global' ], true ) ) {
-						$s_type = 'nation';
-					}
-					$m_name  = sanitize_text_field( (string) ( $mapped['full_name'] ?? '' ) );
-					$m_title = sanitize_text_field( (string) ( $mapped['role_title'] ?? '' ) );
-					if ( '' === $s_key || '' === $m_name || '' === $m_title ) {
-						$skipped++;
-						continue;
-					}
-					$grp = strtolower( trim( (string) ( $mapped['group_type'] ?? 'board' ) ) ) === 'staff' ? 'staff' : 'board';
-					$mst = strtolower( trim( (string) ( $mapped['member_status'] ?? 'current' ) ) ) === 'left' ? 'Left' : 'Current';
-
-					$ex_tm = (int) $wpdb->get_var(
-						$wpdb->prepare(
-							"SELECT id FROM {$t_team} WHERE scope_type = %s AND LOWER(scope_key) = %s AND group_type = %s AND LOWER(full_name) = %s LIMIT 1",
-							$s_type,
-							strtolower( $s_key ),
-							$grp,
-							strtolower( $m_name )
-						)
-					);
-					$tm_data = [
-						'scope_type'     => $s_type,
-						'scope_key'      => $s_key,
-						'group_type'     => $grp,
-						'full_name'      => $m_name,
-						'role_title'     => $m_title,
-						'phone_number'   => sanitize_text_field( (string) ( $mapped['phone_number'] ?? '' ) ),
-						'year_joined'    => ! empty( $mapped['year_joined'] ) ? (int) $mapped['year_joined'] : null,
-						'expertise_area' => sanitize_text_field( (string) ( $mapped['expertise_area'] ?? '' ) ),
-						'member_status'  => $mst,
-						'year_left'      => ( 'Left' === $mst && ! empty( $mapped['year_left'] ) ) ? (int) $mapped['year_left'] : null,
-						'affiliation'    => sanitize_text_field( (string) ( $mapped['affiliation'] ?? '' ) ),
-						'city'           => sanitize_text_field( (string) ( $mapped['city'] ?? '' ) ),
-						'bio'            => sanitize_textarea_field( (string) ( $mapped['bio'] ?? '' ) ),
-						'is_active'      => 1,
-						'updated_at'     => current_time( 'mysql' ),
-					];
-					if ( $ex_tm > 0 ) {
-						$wpdb->update( $t_team, $tm_data, [ 'id' => $ex_tm ] );
-						$deduped++;
-					} else {
-						$wpdb->insert( $t_team, $tm_data );
-						$inserted++;
-					}
-				} elseif ( 'profiles_geography' === $dataset ) {
-					$n_name = sanitize_text_field( (string) ( $mapped['nation'] ?? $def_nation ) );
-					if ( '' === $n_name ) {
-						$skipped++;
-						continue;
-					}
-					$c_name = sanitize_text_field( (string) ( $mapped['continent'] ?? '' ) );
-					$r_name = sanitize_text_field( (string) ( $mapped['region'] ?? '' ) );
-					if ( '' === $c_name ) {
-						$wn     = \EEMTS\Geography\WorldNations::find_by_name( $n_name );
-						$c_name = $wn ? (string) $wn['continent'] : 'Africa';
-						if ( '' === $r_name && $wn && ! empty( $wn['region'] ) ) {
-							$r_name = (string) $wn['region'];
-						}
-					}
-
-					$rid = 0;
-					if ( '' !== $r_name ) {
-						$reg_res = \EEMTS\Geography\JurisdictionManager::upsert_region( [
-							'continent_name' => $c_name,
-							'name'           => $r_name,
-						] );
-						$rid = (int) ( $reg_res['id'] ?? 0 );
-					}
-
-					$nat_res = \EEMTS\Geography\JurisdictionManager::upsert_nation( [
-						'continent_name' => $c_name,
-						'region_id'      => $rid,
-						'name'           => $n_name,
-						'iso_code'       => sanitize_text_field( (string) ( $mapped['iso_code'] ?? '' ) ),
-						'nd_name'        => sanitize_text_field( (string) ( $mapped['nd_name'] ?? '' ) ),
-						'nd_email'       => sanitize_email( (string) ( $mapped['nd_email'] ?? '' ) ),
-						'coord_name'     => sanitize_text_field( (string) ( $mapped['coord_name'] ?? '' ) ),
-						'coord_email'    => sanitize_email( (string) ( $mapped['coord_email'] ?? '' ) ),
-					] );
-					if ( isset( $nat_res['error'] ) ) {
-						$skipped++;
-						continue;
-					}
-
-					$ex_pr = (int) $wpdb->get_var(
-						$wpdb->prepare( "SELECT id FROM {$t_prof} WHERE scope_type = 'nation' AND LOWER(scope_key) = %s LIMIT 1", strtolower( $n_name ) )
-					);
-					$allowed_m = [ 'Associate Nation', 'Guardian Nation', 'Emerging Nation', 'Growing Nation', 'Multiplying Nation' ];
-					$m_stat    = sanitize_text_field( (string) ( $mapped['multiplying_status'] ?? 'Emerging Nation' ) );
-					if ( ! in_array( $m_stat, $allowed_m, true ) ) {
-						$m_stat = 'Emerging Nation';
-					}
-					$prof_data = [
-						'scope_type'         => 'nation',
-						'scope_key'          => $n_name,
-						'ee_started_year'    => ! empty( $mapped['ee_started_year'] ) ? (int) $mapped['ee_started_year'] : null,
-						'multiplying_status' => $m_stat,
-						'multiplying_year'   => ! empty( $mapped['multiplying_year'] ) ? (int) $mapped['multiplying_year'] : null,
-						'gov_reg_status'     => sanitize_text_field( (string) ( $mapped['gov_reg_status'] ?? 'Registered NGO / FBO' ) ) ?: 'Registered NGO / FBO',
-						'gov_reg_year'       => ! empty( $mapped['gov_reg_year'] ) ? (int) $mapped['gov_reg_year'] : null,
-						'gov_reg_number'     => sanitize_text_field( (string) ( $mapped['gov_reg_number'] ?? '' ) ),
-						'office_city'        => sanitize_text_field( (string) ( $mapped['office_city'] ?? '' ) ),
-						'about_summary'      => sanitize_textarea_field( (string) ( $mapped['about_summary'] ?? '' ) ),
-						'prayer_focus'       => sanitize_textarea_field( (string) ( $mapped['prayer_focus'] ?? '' ) ),
-						'updated_at'         => current_time( 'mysql' ),
-					];
-					if ( $ex_pr > 0 ) {
-						$wpdb->update( $t_prof, $prof_data, [ 'id' => $ex_pr ] );
-						$deduped++;
-					} else {
-						$wpdb->insert( $t_prof, $prof_data );
-						$inserted++;
-					}
-				}
-			}
-			$wpdb->query( 'COMMIT' );
-		} catch ( \Throwable $e ) {
-			$wpdb->query( 'ROLLBACK' );
-			SystemLogger::error( 'importer', 'Transactional batch import rolled back: ' . $e->getMessage() );
-			wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=importer&import_res=fail&import_msg=' . rawurlencode( 'Import rolled back: ' . $e->getMessage() ) ) );
-			exit;
-		}
-
-		\EEMTS\Auth\RbacGuard::log_audit(
-			$actor['email'],
-			$actor['name'],
-			$actor['role'],
-			'DATA_IMPORT',
-			"Imported {$dataset}: {$inserted} added, {$deduped} deduplicated/updated, {$skipped} skipped."
-		);
-
-		$summary = sprintf( '%d added, %d deduplicated/updated, %d skipped.', $inserted, $deduped, $skipped );
-		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=importer&import_res=ok&import_msg=' . rawurlencode( $summary ) ) );
-		exit;
+		SmartImporter::post_run_data_import();
 	}
 
 	public static function post_test_translation(): void {
@@ -6623,8 +4878,8 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		if ( '' === $saved ) {
 			return $empty_hint;
 		}
-		$tail = strlen( $saved ) >= 12 ? ' (ends …' . substr( $saved, -4 ) . ')' : '';
-		return '•••••••• Stored encrypted' . $tail . ' — leave blank to keep';
+		$tail = strlen( $saved ) >= 12 ? ' (ends Ã¢â‚¬Â¦' . substr( $saved, -4 ) . ')' : '';
+		return 'Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢ Stored encrypted' . $tail . ' Ã¢â‚¬â€ leave blank to keep';
 	}
 
 	/** Placeholder for the Drive service-account JSON: names the (public) service account, never the key. */
@@ -6634,7 +4889,7 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		}
 		$data  = json_decode( $saved, true );
 		$email = is_array( $data ) && ! empty( $data['client_email'] ) ? ' for ' . sanitize_email( (string) $data['client_email'] ) : '';
-		return 'Service account key stored encrypted' . $email . ' — leave blank to keep, or paste a new JSON key to replace it.';
+		return 'Service account key stored encrypted' . $email . ' Ã¢â‚¬â€ leave blank to keep, or paste a new JSON key to replace it.';
 	}
 
 	public static function post_save_bi_webhooks(): void {
@@ -6673,7 +4928,7 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		exit;
 	}
 
-	private static function actor_meta(): array {
+	public static function actor_meta(): array {
 		$user = wp_get_current_user();
 		return [
 			'email' => ( $user && ! empty( $user->user_email ) ) ? (string) $user->user_email : 'wp-admin',

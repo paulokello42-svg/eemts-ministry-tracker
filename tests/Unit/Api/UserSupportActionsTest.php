@@ -18,7 +18,7 @@ final class UserSupportActionsTest extends TestCase {
 	}
 
 	private static function handler_body(): string {
-		$src   = self::source();
+		$src   = (string) file_get_contents( dirname( __DIR__, 3 ) . '/eemts-ministry-tracker/includes/Api/Controllers/AdminApiController.php' );
 		$start = strpos( $src, 'public static function handle_user_support(' );
 		self::assertNotFalse( $start );
 		$end = strpos( $src, 'public static function', $start + 10 );

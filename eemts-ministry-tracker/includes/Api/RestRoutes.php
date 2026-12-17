@@ -1,11 +1,17 @@
 <?php
 namespace EEMTS\Api;
 
+use EEMTS\Api\Controllers\AdminApiController;
+use EEMTS\Api\Controllers\AuthController;
+use EEMTS\Api\Controllers\ProfileController;
+use EEMTS\Api\Controllers\ScaleReadController;
+use EEMTS\Api\Controllers\TelemetrySupportController;
 use EEMTS\Auth\RbacGuard;
 use EEMTS\Auth\SessionManager;
 use EEMTS\Auth\UserManager;
 use EEMTS\CustomFields\CustomFieldRegistry;
 use EEMTS\Database\CodeGenerator;
+use EEMTS\Database\RollupEngine;
 use EEMTS\Geography\JurisdictionManager;
 use EEMTS\Geography\WorldNations;
 use EEMTS\I18n\Translator;
@@ -275,7 +281,7 @@ class RestRoutes {
 
 				register_rest_route( $ns, '/translate', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_translate_batch' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ TelemetrySupportController::class, 'handle_translate_batch' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
@@ -287,7 +293,7 @@ class RestRoutes {
 
 		register_rest_route( $ns, '/health', [
 			'methods'             => 'GET',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_health_check' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ TelemetrySupportController::class, 'handle_health_check' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
@@ -309,140 +315,140 @@ class RestRoutes {
 
 		register_rest_route( $ns, '/auth/login/initiate', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_login_initiate' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_login_initiate' ], $req ); },
 			'permission_callback' => '__return_true',
 		] );
 
 		register_rest_route( $ns, '/auth/pin/verify', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_pin_verify' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_pin_verify' ], $req ); },
 			'permission_callback' => '__return_true',
 		] );
 
 		register_rest_route( $ns, '/auth/pin/setup', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_pin_setup' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_pin_setup' ], $req ); },
 			'permission_callback' => '__return_true',
 		] );
 
 		register_rest_route( $ns, '/auth/pin/forgot', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_pin_forgot' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_pin_forgot' ], $req ); },
 			'permission_callback' => '__return_true',
 		] );
 
 		register_rest_route( $ns, '/auth/pin/reset-complete', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_pin_reset_complete' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_pin_reset_complete' ], $req ); },
 			'permission_callback' => '__return_true',
 		] );
 
 		register_rest_route( $ns, '/auth/passkey/challenge', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_passkey_challenge' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_passkey_challenge' ], $req ); },
 			'permission_callback' => '__return_true',
 		] );
 
 		register_rest_route( $ns, '/auth/passkey/register', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_passkey_register' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_passkey_register' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/auth/passkey/verify', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_passkey_verify' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_passkey_verify' ], $req ); },
 			'permission_callback' => '__return_true',
 		] );
 
 		register_rest_route( $ns, '/auth/totp/setup', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_totp_setup' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_totp_setup' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/auth/totp/enable', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_totp_enable' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_totp_enable' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/auth/totp/disable', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_totp_disable' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_totp_disable' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/auth/totp/verify', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_totp_verify' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_totp_verify' ], $req ); },
 			'permission_callback' => '__return_true',
 		] );
 
 		register_rest_route( $ns, '/auth/first-setup/verify', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_first_setup_verify' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_first_setup_verify' ], $req ); },
 			'permission_callback' => '__return_true',
 		] );
 
 		register_rest_route( $ns, '/auth/pin/change', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_pin_change' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_pin_change' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/auth/passkey/list', [
 			'methods'             => 'GET',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_passkey_list' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_passkey_list' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/auth/passkey/revoke', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_passkey_revoke' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_passkey_revoke' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/user/preferences', [
 			[
 				'methods'             => 'GET',
-				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_get_user_prefs' ], $req ); },
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_get_user_prefs' ], $req ); },
 				'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 			],
 			[
 				'methods'             => 'POST',
-				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_save_user_prefs' ], $req ); },
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_save_user_prefs' ], $req ); },
 				'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 			],
 		] );
 
 		register_rest_route( $ns, '/auth/google', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_google_sso' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_google_sso' ], $req ); },
 			'permission_callback' => '__return_true',
 		] );
 
 				register_rest_route( $ns, '/auth/heartbeat', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_session_heartbeat' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_session_heartbeat' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/auth/logout', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_logout' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AuthController::class, 'handle_logout' ], $req ); },
 			'permission_callback' => '__return_true',
 		] );
 
 				register_rest_route( $ns, '/profile', [
 			[
 				'methods'             => 'GET',
-				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_get_profile' ], $req ); },
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ ProfileController::class, 'handle_get_profile' ], $req ); },
 				'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 			],
 			[
 				'methods'             => 'POST',
-				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_save_profile' ], $req ); },
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ ProfileController::class, 'handle_save_profile' ], $req ); },
 				'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 			],
 		] );
@@ -704,112 +710,112 @@ class RestRoutes {
 		register_rest_route( $ns, '/admin/users', [
 			[
 				'methods'             => 'GET',
-				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_list_users' ], $req ); },
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_list_users' ], $req ); },
 				'permission_callback' => [ __CLASS__, 'require_user_manager' ],
 			],
 			[
 				'methods'             => 'POST',
-				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_save_user' ], $req ); },
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_save_user' ], $req ); },
 				'permission_callback' => [ __CLASS__, 'require_user_manager' ],
 			],
 		] );
 
 		register_rest_route( $ns, '/admin/users/(?P<id>\d+)', [
 			'methods'             => 'DELETE',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_delete_user' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_delete_user' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_user_manager' ],
 		] );
 
 		register_rest_route( $ns, '/admin/users/(?P<id>\d+)/support', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_user_support' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_user_support' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_user_manager' ],
 		] );
 
 		register_rest_route( $ns, '/admin/roles', [
 			[
 				'methods'             => 'GET',
-				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_list_roles' ], $req ); },
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_list_roles' ], $req ); },
 				'permission_callback' => [ __CLASS__, 'require_user_manager' ],
 			],
 			[
 				'methods'             => 'POST',
-				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_create_role' ], $req ); },
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_create_role' ], $req ); },
 				'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
 			],
 		] );
 
 				register_rest_route( $ns, '/logs/client', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_log_client_event' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ TelemetrySupportController::class, 'handle_log_client_event' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/telemetry/track', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_track_telemetry' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ TelemetrySupportController::class, 'handle_track_telemetry' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/telemetry/batch', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_track_telemetry_batch' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ TelemetrySupportController::class, 'handle_track_telemetry_batch' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/support/bug-report', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_report_bug' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ TelemetrySupportController::class, 'handle_report_bug' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
 		register_rest_route( $ns, '/admin/system-logs', [
 			'methods'             => 'GET',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_get_system_logs' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ TelemetrySupportController::class, 'handle_get_system_logs' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
 		] );
 
 		register_rest_route( $ns, '/admin/google-sso', [
 			[
 				'methods'             => 'GET',
-				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_get_google_sso_config' ], $req ); },
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_get_google_sso_config' ], $req ); },
 				'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
 			],
 			[
 				'methods'             => 'POST',
-				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_save_google_sso_config' ], $req ); },
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_save_google_sso_config' ], $req ); },
 				'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
 			],
 		] );
 
 		register_rest_route( $ns, '/admin/audit-logs', [
 			'methods'             => 'GET',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_audit_logs' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_audit_logs' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_user_manager' ],
 		] );
 
 		register_rest_route( $ns, '/admin/fetch-gsheet', [
 			'methods'             => 'POST',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_fetch_gsheet' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_fetch_gsheet' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
 		] );
 
 		register_rest_route( $ns, '/admin/custom-fields', [
 			[
 				'methods'             => 'GET',
-				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_list_custom_fields' ], $req ); },
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_list_custom_fields' ], $req ); },
 				'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
 			],
 			[
 				'methods'             => 'POST',
-				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_save_custom_field' ], $req ); },
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_save_custom_field' ], $req ); },
 				'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
 			],
 		] );
 
 		register_rest_route( $ns, '/admin/custom-fields/(?P<id>\d+)', [
 			'methods'             => 'DELETE',
-			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_toggle_custom_field' ], $req ); },
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_toggle_custom_field' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
 		] );
 
@@ -817,6 +823,37 @@ class RestRoutes {
 			'methods'             => 'GET',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_bi_summary' ], $req ); },
 			'permission_callback' => '__return_true',
+		] );
+
+		// v2 High-scale keyset pagination & pre-aggregated rollup endpoints.
+		register_rest_route( $ns, '/v2/rollups/summary', [
+			'methods'             => 'GET',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ ScaleReadController::class, 'handle_rollup_summary' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
+
+		register_rest_route( $ns, '/v2/workshops', [
+			'methods'             => 'GET',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ ScaleReadController::class, 'handle_paged_workshops' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
+
+		register_rest_route( $ns, '/v2/implementations', [
+			'methods'             => 'GET',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ ScaleReadController::class, 'handle_paged_implementations' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
+
+		register_rest_route( $ns, '/v2/stories', [
+			'methods'             => 'GET',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ ScaleReadController::class, 'handle_paged_stories' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
+
+		register_rest_route( $ns, '/v2/churches', [
+			'methods'             => 'GET',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ ScaleReadController::class, 'handle_paged_churches' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 	}
 
@@ -896,114 +933,6 @@ class RestRoutes {
 		return self::require_user_manager( $request );
 	}
 
-	public static function handle_fetch_gsheet( \WP_REST_Request $request ): \WP_REST_Response {
-		$params   = $request->get_json_params() ?: $request->get_params();
-		$raw_url  = trim( (string) ( $params['sheetUrl'] ?? '' ) );
-		$tab_name = sanitize_text_field( trim( (string) ( $params['tabName'] ?? '' ) ) );
-
-		if ( '' === $raw_url ) {
-			return new \WP_REST_Response( [ 'error' => 'Please enter a Google Sheets URL or Sheet ID.' ], 400 );
-		}
-
-		$sheet_id = $raw_url;
-		if ( preg_match( '#/spreadsheets/d/([a-zA-Z0-9-_]+)#', $raw_url, $m ) ) {
-			$sheet_id = $m[1];
-		}
-		$sheet_id = preg_replace( '/[^a-zA-Z0-9-_]/', '', $sheet_id );
-		if ( '' === $sheet_id ) {
-			return new \WP_REST_Response( [ 'error' => 'Invalid Google Sheet ID.' ], 400 );
-		}
-
-		$export_url = 'https://docs.google.com/spreadsheets/d/' . rawurlencode( $sheet_id ) . '/gviz/tq?tqx=out:csv&headers=1';
-		if ( '' !== $tab_name ) {
-			$export_url .= '&sheet=' . rawurlencode( $tab_name );
-		} elseif ( preg_match( '/[#&?]gid=(\d+)/', $raw_url, $gm ) ) {
-			$export_url .= '&gid=' . rawurlencode( $gm[1] );
-		}
-
-		$headers = [];
-		if ( class_exists( '\EEMTS\Storage\DriveBackupWorker' ) ) {
-			$tok = \EEMTS\Storage\DriveBackupWorker::get_access_token();
-			if ( is_string( $tok ) && '' !== $tok ) {
-				$headers['Authorization'] = 'Bearer ' . $tok;
-			}
-		}
-
-		$resp = wp_remote_get( $export_url, [ 'headers' => $headers, 'timeout' => 20 ] );
-		if ( is_wp_error( $resp ) ) {
-			return new \WP_REST_Response( [ 'error' => 'Google Sheets connection error: ' . $resp->get_error_message() ], 502 );
-		}
-
-		$code = (int) wp_remote_retrieve_response_code( $resp );
-		$body = (string) wp_remote_retrieve_body( $resp );
-		if ( $code < 200 || $code >= 300 || '' === trim( $body ) || stripos( ltrim( $body ), '<!DOCTYPE html' ) === 0 ) {
-			return new \WP_REST_Response( [ 'error' => "Could not read Google Sheet (HTTP {$code}). Ensure the sheet is shared with 'Anyone with the link' or your Google Service Account email." ], 400 );
-		}
-
-		return new \WP_REST_Response( [ 'success' => true, 'csv' => $body ], 200 );
-	}
-
-	public static function handle_list_custom_fields( \WP_REST_Request $request ): \WP_REST_Response {
-		$entity = sanitize_key( (string) ( $request->get_param( 'entity' ) ?? '' ) );
-		return new \WP_REST_Response( [
-			'success' => true,
-			'fields'  => CustomFieldRegistry::list_fields( '' !== $entity ? $entity : null, false ),
-		], 200 );
-	}
-
-	public static function handle_save_custom_field( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-		$input = $request->get_json_params();
-		if ( ! is_array( $input ) || empty( $input ) ) {
-			$input = $request->get_params();
-		}
-		$res = CustomFieldRegistry::save_field( is_array( $input ) ? $input : [], (string) ( $ctx['email'] ?? '' ) );
-		if ( isset( $res['error'] ) ) {
-			return new \WP_REST_Response( [ 'error' => $res['error'] ], (int) ( $res['status'] ?? 400 ) );
-		}
-		$f = $res['field'] ?? [];
-		RbacGuard::log_audit(
-			(string) $ctx['email'],
-			(string) $ctx['name'],
-			(string) $ctx['role'],
-			'SAVE_CUSTOM_FIELD',
-			'Saved custom field ' . (string) ( $f['fieldKey'] ?? '' ) . ' (' . (string) ( $f['entityType'] ?? '' ) . ').'
-		);
-		return new \WP_REST_Response( [
-			'success' => true,
-			'field'   => $f,
-			'fields'  => CustomFieldRegistry::list_fields( null, false ),
-		], 200 );
-	}
-
-	public static function handle_toggle_custom_field( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-		$id     = (int) $request->get_param( 'id' );
-		$active = (bool) ( $request->get_param( 'restore' ) ?? false );
-		$res    = CustomFieldRegistry::set_active( $id, $active );
-		if ( isset( $res['error'] ) ) {
-			return new \WP_REST_Response( [ 'error' => $res['error'] ], (int) ( $res['status'] ?? 404 ) );
-		}
-		$f = $res['field'] ?? [];
-		RbacGuard::log_audit(
-			(string) $ctx['email'],
-			(string) $ctx['name'],
-			(string) $ctx['role'],
-			$active ? 'RESTORE_CUSTOM_FIELD' : 'ARCHIVE_CUSTOM_FIELD',
-			( $active ? 'Restored' : 'Archived' ) . ' custom field ' . (string) ( $f['fieldKey'] ?? '' ) . '.'
-		);
-		return new \WP_REST_Response( [
-			'success' => true,
-			'field'   => $f,
-			'fields'  => CustomFieldRegistry::list_fields( null, false ),
-		], 200 );
-	}
 
 	public static function require_user_manager( \WP_REST_Request $request ): bool {
 		$email = SessionManager::get_current_email();
@@ -1022,32 +951,6 @@ class RestRoutes {
 		return RbacGuard::build_context_for_email( $email );
 	}
 
-	public static function handle_translate_batch( \WP_REST_Request $request ): \WP_REST_Response {
-		$locale = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: 'en-US' ) );
-		$texts  = $request->get_param( 'texts' );
-		if ( ! is_array( $texts ) ) {
-			return new \WP_REST_Response( [ 'translations' => [] ], 200 );
-		}
-		$clean_texts = array_slice( array_map( 'strval', $texts ), 0, 150 );
-		$map         = Translator::translate_dynamic_batch( $clean_texts, $locale );
-		return new \WP_REST_Response( [ 'translations' => $map ], 200 );
-	}
-
-	public static function handle_health_check( \WP_REST_Request $request ): \WP_REST_Response {
-		global $wpdb;
-		$t0     = microtime( true );
-		$db_ok  = (int) $wpdb->get_var( 'SELECT 1' ) === 1;
-		$db_ms  = round( ( microtime( true ) - $t0 ) * 1000, 2 );
-		$status = $db_ok ? 'healthy' : 'degraded';
-		$resp   = new \WP_REST_Response( [
-			'status'    => $status,
-			'database'  => $db_ok ? 'ok' : 'error',
-			'dbLatency' => $db_ms,
-			'timestamp' => gmdate( 'c' ),
-		], $db_ok ? 200 : 503 );
-		$resp->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0, private' );
-		return $resp;
-	}
 
 	public static function handle_bootstrap( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
@@ -1118,7 +1021,7 @@ class RestRoutes {
 				$payload['dynamicTranslateReady'] = Translator::is_server_translator_configured();
 				$raw_pins = get_option( 'eemts_pinned_record_codes', [] );
 				$payload['pinnedRecordCodes'] = is_array( $raw_pins ) ? array_values( array_unique( array_filter( array_map( 'strval', $raw_pins ) ) ) ) : [];
-				self::record_bootstrap_telemetry( $ctx );
+				TelemetrySupportController::record_bootstrap_telemetry( $ctx );
 
 				// Filter visible programs if user is restricted to specific program IDs
 				if ( is_array( $ctx['allowedPrograms'] ?? null ) && ! empty( $ctx['allowedPrograms'] ) ) {
@@ -1182,236 +1085,6 @@ class RestRoutes {
 		], 200 );
 	}
 
-	public static function handle_login_initiate( \WP_REST_Request $request ): \WP_REST_Response {
-		$email = (string) $request->get_param( 'email' );
-		$res   = SessionManager::initiate_login( $email );
-		$code  = isset( $res['error'] ) ? ( ! empty( $res['securityAlert'] ) ? 403 : 400 ) : 200;
-		return new \WP_REST_Response( $res, $code );
-	}
-
-	public static function handle_pin_verify( \WP_REST_Request $request ): \WP_REST_Response {
-		$email = (string) $request->get_param( 'email' );
-		$pin   = (string) $request->get_param( 'pin' );
-		$res   = SessionManager::login_with_pin( $email, $pin );
-		return new \WP_REST_Response( $res, isset( $res['error'] ) ? 401 : 200 );
-	}
-
-	public static function handle_pin_setup( \WP_REST_Request $request ): \WP_REST_Response {
-		$setup_tok = (string) $request->get_param( 'pinSetupToken' );
-		$pin       = (string) $request->get_param( 'pin' );
-		if ( '' !== trim( $setup_tok ) ) {
-			$res = SessionManager::complete_initial_pin_setup( $setup_tok, $pin );
-			return new \WP_REST_Response( $res, isset( $res['error'] ) ? 400 : 200 );
-		}
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-		$res = SessionManager::save_authenticated_pin( (string) $ctx['email'], $pin );
-		return new \WP_REST_Response( $res, isset( $res['error'] ) ? 400 : 200 );
-	}
-
-	public static function handle_pin_forgot( \WP_REST_Request $request ): \WP_REST_Response {
-		$email = (string) $request->get_param( 'email' );
-		$res   = SessionManager::request_pin_reset_public( $email );
-		return new \WP_REST_Response( $res, isset( $res['error'] ) ? 400 : 200 );
-	}
-
-	public static function handle_pin_reset_complete( \WP_REST_Request $request ): \WP_REST_Response {
-		$token = (string) $request->get_param( 'token' );
-		$pin   = (string) $request->get_param( 'pin' );
-		$res   = SessionManager::complete_pin_reset( $token, $pin );
-		return new \WP_REST_Response( $res, isset( $res['error'] ) ? 400 : 200 );
-	}
-
-	public static function handle_passkey_challenge( \WP_REST_Request $request ): \WP_REST_Response {
-		$email = (string) $request->get_param( 'email' );
-		return new \WP_REST_Response( SessionManager::issue_webauthn_challenge( $email ), 200 );
-	}
-
-	public static function handle_passkey_register( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-		$cred_id = sanitize_text_field( (string) $request->get_param( 'credentialId' ) );
-		$label   = sanitize_text_field( (string) ( $request->get_param( 'deviceLabel' ) ?: 'Fingerprint / Touch ID' ) );
-		if ( '' === $cred_id ) {
-			return new \WP_REST_Response( [ 'error' => 'Missing credential ID.' ], 400 );
-		}
-		$reg = SessionManager::verify_webauthn_registration(
-			(string) $ctx['email'],
-			$cred_id,
-			(string) $request->get_param( 'clientDataJSON' ),
-			(string) $request->get_param( 'authenticatorData' ),
-			(string) $request->get_param( 'publicKey' ),
-			(int) $request->get_param( 'publicKeyAlgorithm' )
-		);
-		if ( isset( $reg['error'] ) ) {
-			return new \WP_REST_Response( $reg, 400 );
-		}
-		$ok = UserManager::save_user_passkey( (string) $ctx['email'], $cred_id, (string) $reg['publicKeyPem'], (int) $reg['alg'], (int) $reg['signCount'], $label );
-		if ( $ok ) {
-			RbacGuard::log_audit( (string) $ctx['email'], (string) $ctx['name'], (string) $ctx['role'], 'PASSKEY_REGISTERED', 'Enrolled a verified Fingerprint / Face ID passkey (' . $label . ').' );
-		}
-		return new \WP_REST_Response( $ok ? [ 'success' => true ] : [ 'error' => 'Unable to save this biometric credential.' ], $ok ? 200 : 400 );
-	}
-
-	public static function handle_passkey_verify( \WP_REST_Request $request ): \WP_REST_Response {
-		$cred_id   = sanitize_text_field( (string) $request->get_param( 'credentialId' ) );
-		$client_b  = (string) $request->get_param( 'clientDataJSON' );
-		$auth_b    = (string) $request->get_param( 'authenticatorData' );
-		$sig_b     = (string) $request->get_param( 'signature' );
-		$exp_email = (string) $request->get_param( 'email' );
-		$res       = SessionManager::verify_webauthn_assertion( $cred_id, $client_b, $exp_email, $auth_b, $sig_b );
-		return new \WP_REST_Response( $res, isset( $res['error'] ) ? 401 : 200 );
-	}
-
-	public static function handle_totp_setup( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-		$email  = (string) $ctx['email'];
-		$secret = UserManager::generate_totp_secret( 20 );
-		set_transient( 'eemts_totp_pending_' . hash( 'sha256', $email ), $secret, 600 );
-		$issuer  = rawurlencode( 'EEMTS' );
-		$account = rawurlencode( $email );
-		$uri     = "otpauth://totp/{$issuer}:{$account}?secret={$secret}&issuer={$issuer}&algorithm=SHA1&digits=6&period=30";
-		return new \WP_REST_Response( [
-			'success'    => true,
-			'secret'     => $secret,
-			'otpauthUri' => $uri,
-		], 200 );
-	}
-
-	public static function handle_totp_enable( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-		$email   = (string) $ctx['email'];
-		$code    = (string) $request->get_param( 'code' );
-		$pending = (string) get_transient( 'eemts_totp_pending_' . hash( 'sha256', $email ) );
-		if ( '' === $pending || ! UserManager::verify_totp_code( $pending, $code, 1 ) ) {
-			return new \WP_REST_Response( [ 'error' => 'Invalid 6-digit code from your Authenticator App. Please verify your device time and try again.' ], 400 );
-		}
-		delete_transient( 'eemts_totp_pending_' . hash( 'sha256', $email ) );
-		$totp_res = UserManager::set_user_totp( $email, $pending, true );
-		if ( empty( $totp_res['success'] ) ) {
-			return new \WP_REST_Response( [ 'error' => 'Your Authenticator App could not be saved. Please try again.' ], 500 );
-		}
-		SessionManager::clear_mfa_pending_for_current_session();
-		RbacGuard::log_audit( $email, (string) $ctx['name'], (string) $ctx['role'], 'TOTP_2FA_ENABLED', 'Enabled Authenticator App 2FA.' );
-		return new \WP_REST_Response( [
-			'success'     => true,
-			'backupCodes' => $totp_res['backupCodes'] ?? [],
-		], 200 );
-	}
-
-	public static function handle_totp_disable( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-		$email = (string) $ctx['email'];
-		if ( ! empty( $ctx['requiresMfa'] ) ) {
-			return new \WP_REST_Response( [ 'error' => 'Your role requires two-step verification, so it cannot be turned off. To move it to a new phone, set up the Authenticator App again; if you have lost your phone, ask a System Administrator to reset it.' ], 403 );
-		}
-		$pin   = (string) $request->get_param( 'pin' );
-		if ( ! UserManager::verify_user_pin( $email, $pin ) ) {
-			return new \WP_REST_Response( [ 'error' => 'Please enter your current 4-digit Login PIN to disable Authenticator App 2FA.' ], 400 );
-		}
-		UserManager::set_user_totp( $email, '', false );
-		RbacGuard::log_audit( $email, (string) $ctx['name'], (string) $ctx['role'], 'TOTP_2FA_DISABLED', 'Disabled Authenticator App 2FA.' );
-		return new \WP_REST_Response( [ 'success' => true ], 200 );
-	}
-
-	public static function handle_totp_verify( \WP_REST_Request $request ): \WP_REST_Response {
-		$tok  = (string) $request->get_param( 'totpToken' );
-		$code = (string) $request->get_param( 'code' );
-		$res  = SessionManager::verify_totp_step( $tok, $code );
-		return new \WP_REST_Response( $res, isset( $res['error'] ) ? 401 : 200 );
-	}
-
-	public static function handle_first_setup_verify( \WP_REST_Request $request ): \WP_REST_Response {
-		$token = (string) $request->get_param( 'token' );
-		$res   = SessionManager::verify_first_time_setup_token( $token );
-		return new \WP_REST_Response( $res, isset( $res['error'] ) ? 400 : 200 );
-	}
-
-	public static function handle_pin_change( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-		$cur_pin = (string) $request->get_param( 'currentPin' );
-		$new_pin = (string) $request->get_param( 'newPin' );
-		$res     = SessionManager::change_authenticated_pin( (string) $ctx['email'], $cur_pin, $new_pin );
-		return new \WP_REST_Response( $res, isset( $res['error'] ) ? 400 : 200 );
-	}
-
-	public static function handle_passkey_list( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-		$email = (string) $ctx['email'];
-		$prof  = UserManager::get_auth_profile( $email );
-		return new \WP_REST_Response( [
-			'passkeys'    => UserManager::list_user_passkeys( $email ),
-			'totpEnabled' => ! empty( $prof['totpEnabled'] ),
-		], 200 );
-	}
-
-	public static function handle_passkey_revoke( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-		$pk_id = (int) $request->get_param( 'passkeyId' );
-		$ok    = $pk_id > 0 && UserManager::revoke_user_passkey( (string) $ctx['email'], $pk_id );
-		return new \WP_REST_Response( [ 'success' => $ok ], $ok ? 200 : 400 );
-	}
-
-	public static function handle_get_user_prefs( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-		return new \WP_REST_Response( [ 'preferences' => UserManager::get_user_preferences( (string) $ctx['email'] ) ], 200 );
-	}
-
-	public static function handle_save_user_prefs( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-		$prefs = $request->get_json_params() ?: $request->get_params();
-		$saved = UserManager::save_user_preferences( (string) $ctx['email'], is_array( $prefs ) ? $prefs : [] );
-		return new \WP_REST_Response( [ 'success' => true, 'preferences' => $saved ], 200 );
-	}
-
-	public static function handle_google_sso( \WP_REST_Request $request ): \WP_REST_Response {
-		$id_token = (string) $request->get_param( 'idToken' );
-		$res      = SessionManager::login_with_google_workspace( $id_token );
-		return new \WP_REST_Response( $res, isset( $res['error'] ) ? 401 : 200 );
-	}
-
-
-	public static function handle_session_heartbeat(): \WP_REST_Response {
-		$res = SessionManager::refresh_session();
-		if ( ! isset( $res['error'] ) ) {
-			$res['restNonce'] = wp_create_nonce( 'wp_rest' );
-			$res['csrfToken'] = SessionManager::get_csrf_token();
-		}
-		return new \WP_REST_Response( $res, isset( $res['error'] ) ? 401 : 200 );
-	}
-
-	public static function handle_logout( \WP_REST_Request $request ): \WP_REST_Response {
-		SessionManager::clear_session();
-		return new \WP_REST_Response( [ 'success' => true ], 200 );
-	}
 
 	private static function check_idempotency_key( \WP_REST_Request $request, string $bucket ): ?\WP_REST_Response {
 		$raw_key = trim( (string) $request->get_param( 'idempotencyKey' ) );
@@ -2946,7 +2619,7 @@ class RestRoutes {
 			if ( ! empty( $nd_list ) ) {
 				$z_nm   = (string) $wpdb->get_var( $wpdb->prepare( "SELECT name FROM {$wpdb->prefix}eemts_zones WHERE id = %d", $ws_zone_id ) );
 				$q_ex   = is_array( $stories ) && ! empty( $stories[0]['direct_quote'] ) ? (string) $stories[0]['direct_quote'] : '';
-				$tpl_ms = EmailTemplate::build_milestone_story_email( $code, (string) $prog_row->name, (string) $row_data['host'], $z_nm, $nation_name, "{$participants} Trainees Equipped · {$row_data['churches']} Churches", $q_ex, PwaHandler::get_portal_url() );
+				$tpl_ms = EmailTemplate::build_milestone_story_email( $code, (string) $prog_row->name, (string) $row_data['host'], $z_nm, $nation_name, "{$participants} Trainees Equipped Â· {$row_data['churches']} Churches", $q_ex, PwaHandler::get_portal_url() );
 				foreach ( $nd_list as $nd_em ) {
 					try {
 						try {
@@ -2956,6 +2629,12 @@ class RestRoutes {
 				}
 			}
 		}
+		RollupEngine::refresh_bucket(
+			RollupEngine::month_key( (string) ( $row_data['start_date'] ?? '' ) ),
+			(int) $nation_row->id,
+			$ws_zone_id,
+			(int) $prog_row->id
+		);
 		$ws_out_payload = [ 'success' => true, 'code' => $code ];
 		self::store_idempotency_response( $request, 'workshop', $ws_out_payload );
 		return new \WP_REST_Response( $ws_out_payload, 200 );
@@ -3244,6 +2923,20 @@ class RestRoutes {
 				SmtpMailer::send( $nd_em, $tpl_ms['subject'], $tpl_ms['html'], false, 'milestone_story', $tpl_ms['text'] );
 			}
 		}
+		RollupEngine::refresh_bucket(
+			RollupEngine::month_key( (string) ( $row_data['start_date'] ?? '' ) ),
+			(int) $nation_row->id,
+			$im_zone_id,
+			(int) $prog_row->id
+		);
+		if ( '' !== $created_next_code ) {
+			RollupEngine::refresh_bucket(
+				RollupEngine::month_key( $next_start ?? null ),
+				(int) $nation_row->id,
+				$im_zone_id,
+				(int) $prog_row->id
+			);
+		}
 		$im_out_payload = [
 			'success'          => true,
 			'code'             => $code,
@@ -3376,7 +3069,7 @@ class RestRoutes {
 		$code  = sanitize_text_field( (string) $request->get_param( 'code' ) );
 		$table = $wpdb->prefix . ( 'workshop' === $type ? 'eemts_workshops' : 'eemts_implementations' );
 
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, nation_id, zone_id, church_id, %i AS place, created_by_email, custom_data_json FROM {$table} WHERE code = %s", 'workshop' === $type ? 'host' : 'church', $code ) );
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, nation_id, zone_id, church_id, program_id, start_date, %i AS place, created_by_email, custom_data_json FROM {$table} WHERE code = %s", 'workshop' === $type ? 'host' : 'church', $code ) );
 		if ( ! $row ) {
 			return new \WP_REST_Response( [ 'error' => 'Record not found.' ], 404 );
 		}
@@ -3448,6 +3141,12 @@ class RestRoutes {
 		}
 
 		RbacGuard::log_audit( $ctx['email'], $ctx['name'], $ctx['role'], 'DELETE_' . strtoupper( $type ), "Deleted {$type} row {$code} ({$nation_name})." );
+		RollupEngine::refresh_bucket(
+			RollupEngine::month_key( (string) ( $row->start_date ?? '' ) ),
+			(int) $row->nation_id,
+			(int) ( $row->zone_id ?? 0 ),
+			(int) ( $row->program_id ?? 0 )
+		);
 		if ( '' !== $req_by && is_email( $req_by ) && $req_by !== strtolower( (string) $ctx['email'] ) ) {
 			$tpl_del = EmailTemplate::build_record_deletion_email( $type, $code, (string) ( $row->place ?? '' ), $nation_name, (string) $ctx['name'], 'Approved & Deleted', '', PwaHandler::get_portal_url() );
 			SmtpMailer::send( $req_by, $tpl_del['subject'], $tpl_del['html'], false, 'record_deletion', $tpl_del['text'] );
@@ -3467,7 +3166,7 @@ class RestRoutes {
 		$code  = sanitize_text_field( (string) $request->get_param( 'code' ) );
 		$table = $wpdb->prefix . ( 'workshop' === $type ? 'eemts_workshops' : 'eemts_implementations' );
 
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, nation_id, zone_id, church_id, %i AS place, created_by_email, custom_data_json FROM {$table} WHERE code = %s", 'workshop' === $type ? 'host' : 'church', $code ) );
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, nation_id, zone_id, church_id, program_id, start_date, %i AS place, created_by_email, custom_data_json FROM {$table} WHERE code = %s", 'workshop' === $type ? 'host' : 'church', $code ) );
 		if ( ! $row ) {
 			return new \WP_REST_Response( [ 'error' => 'Record not found.' ], 404 );
 		}
@@ -3494,7 +3193,7 @@ class RestRoutes {
 		$meta['deletion_requested_at'] = current_time( 'mysql' );
 
 		$wpdb->update( $table, [ 'custom_data_json' => wp_json_encode( $meta ) ], [ 'id' => (int) $row->id ] );
-		RbacGuard::log_audit( $ctx['email'], $ctx['name'], $ctx['role'], 'REQUEST_DELETE_' . strtoupper( $type ), "Requested deletion of {$type} {$code} ({$nation_name}) — awaiting approval." );
+		RbacGuard::log_audit( $ctx['email'], $ctx['name'], $ctx['role'], 'REQUEST_DELETE_' . strtoupper( $type ), "Requested deletion of {$type} {$code} ({$nation_name}) â€” awaiting approval." );
 		$nd_em = sanitize_email( (string) $wpdb->get_var( $wpdb->prepare( "SELECT nd_email FROM {$wpdb->prefix}eemts_nations WHERE id = %d", (int) $row->nation_id ) ) );
 		if ( is_email( $nd_em ) && strtolower( $nd_em ) !== strtolower( (string) $ctx['email'] ) ) {
 			$tpl_del = EmailTemplate::build_record_deletion_email( $type, $code, (string) ( $row->place ?? '' ), $nation_name, (string) $ctx['name'], 'Pending Approval', '', PwaHandler::get_portal_url() );
@@ -3688,7 +3387,7 @@ class RestRoutes {
 		} elseif ( $existing_total > 0 ) {
 			$msg = sprintf( 'All Drive files are already synced (%d media file(s) in story).', $existing_total );
 		} else {
-			$msg = 'Drive folder checked — no new image, video, or text files were found.';
+			$msg = 'Drive folder checked â€” no new image, video, or text files were found.';
 		}
 
 		return new \WP_REST_Response( [
@@ -3781,7 +3480,7 @@ class RestRoutes {
 			}
 		}
 
-		// 6.11: editors see Drive and Sync; the national team sees comments (STORIES_MAGAZINE_SPEC §4.2, §5.1).
+		// 6.11: editors see Drive and Sync; the national team sees comments (STORIES_MAGAZINE_SPEC Â§4.2, Â§5.1).
 		$can_edit_nation = RbacGuard::can_edit_nation( $ctx, $nation_name );
 		$covered_nations = self::collect_allowed_nations( $ctx );
 		$open_by_story   = StoryComments::open_counts( array_map( static fn( $s ): int => (int) $s->id, (array) $stories ) );
@@ -4187,713 +3886,11 @@ class RestRoutes {
 		return new \WP_REST_Response( [ 'success' => true, 'commsArchived' => (bool) $is_archived ], 200 );
 	}
 
-	/**
-	 * Highest tier the acting (non-admin) user manager holds: 4 global, 3 continent, 2 region, 1 nation.
-	 */
-	private static function actor_scope_rank( array $ctx ): int {
-		if ( ! empty( $ctx['isAdmin'] ) || ! empty( $ctx['isGlobal'] ) ) {
-			return 4;
-		}
-		if ( ! empty( $ctx['authContinents'] ) || ! empty( $ctx['isContinentalCommsOrAdmin'] ) ) {
-			return 3;
-		}
-		if ( ! empty( $ctx['authRegions'] ) ) {
-			return 2;
-		}
-		return 1;
-	}
-
-	/**
-	 * Lower-cased nations + continents a non-admin user manager may grant or manage.
-	 *
-	 * @return array<int, string>
-	 */
-	/**
-	 * Scope names (lowercase) a non-admin user manager may grant. continentMap also contains the
-	 * parent region and continent of every authorised nation, so those keys must never be offered
-	 * wholesale: a nation-level manager would otherwise be able to grant a continent-wide scope.
-	 * Regions and continents are only grantable at or below the actor's own authorised tier.
-	 */
-	private static function manageable_scope_names( array $ctx ): array {
-		$rank  = self::actor_scope_rank( $ctx );
-		$cmap  = is_array( $ctx['continentMap'] ?? null ) ? $ctx['continentMap'] : [];
-		$names = self::collect_allowed_nations( $ctx );
-		if ( $rank >= 4 ) {
-			foreach ( $cmap as $c_name => $regions ) {
-				$names[] = (string) $c_name;
-				$names   = array_merge( $names, array_map( 'strval', array_keys( is_array( $regions ) ? $regions : [] ) ) );
-			}
-		} else {
-			if ( $rank >= 3 ) {
-				foreach ( (array) ( $ctx['authContinents'] ?? [] ) as $c_name ) {
-					$names[] = (string) $c_name;
-					$regions = $cmap[ $c_name ] ?? [];
-					$names   = array_merge( $names, array_map( 'strval', array_keys( is_array( $regions ) ? $regions : [] ) ) );
-				}
-			}
-			if ( $rank >= 2 ) {
-				$names = array_merge( $names, array_map( 'strval', (array) ( $ctx['authRegions'] ?? [] ) ) );
-			}
-		}
-		$names = array_filter( array_map( 'trim', $names ), static fn( $n ) => '' !== $n );
-		return array_values( array_unique( array_map( 'strtolower', $names ) ) );
-	}
-
-	/**
-	 * Checks that a role list (array or comma string) is grantable by a non-admin actor:
-	 * every role must exist, sit strictly below the actor's tier, and carry neither
-	 * user-management nor system-configuration powers.
-	 */
-	private static function roles_within_ceiling( $roles, array $ctx ): ?string {
-		$list = is_array( $roles )
-			? array_values( array_filter( array_map( 'trim', array_map( 'strval', $roles ) ) ) )
-			: array_values( array_filter( array_map( 'trim', explode( ',', (string) $roles ) ) ) );
-		if ( empty( $list ) ) {
-			return 'At least one role is required.';
-		}
-		$actor_rank = self::actor_scope_rank( $ctx );
-		foreach ( $list as $r_name ) {
-			$r_def = UserManager::get_role_by_name( $r_name );
-			if ( ! $r_def ) {
-				return "Unknown role '{$r_name}'.";
-			}
-			if ( RbacGuard::role_grants_user_management( $r_def ) ) {
-				return "Only a System Administrator can assign the '{$r_def['name']}' role.";
-			}
-			// No granting above yourself. Same-tier roles are lateral (e.g. a Continental VP appointed by a
-			// continental leader) and stay confined by scopes_within_ceiling() to the actor's own jurisdiction.
-			if ( RbacGuard::scope_rank( (string) ( $r_def['scope_level'] ?? 'nation' ) ) > $actor_rank ) {
-				return "You cannot assign the '{$r_def['name']}' role above your own leadership tier.";
-			}
-		}
-		return null;
-	}
-
-	/**
-	 * Checks that every scope entry is inside the actor's jurisdiction (never All / Global).
-	 */
-	private static function scopes_within_ceiling( $scopes, array $ctx ): ?string {
-		$list = is_array( $scopes )
-			? array_values( array_filter( array_map( 'trim', array_map( 'strval', $scopes ) ) ) )
-			: array_values( array_filter( array_map( 'trim', explode( ',', (string) $scopes ) ) ) );
-		if ( empty( $list ) ) {
-			return 'Please specify a nation or continent within your jurisdiction.';
-		}
-		$allowed = self::manageable_scope_names( $ctx );
-		foreach ( $list as $sc ) {
-			$sc_l = strtolower( $sc );
-			if ( in_array( $sc_l, [ 'all', 'global', 'all continents', 'all global' ], true ) || ! in_array( $sc_l, $allowed, true ) ) {
-				return "Scope '{$sc}' is outside your jurisdiction.";
-			}
-		}
-		return null;
-	}
-
-	/**
-	 * A non-admin manager may only touch an EXISTING user whose current roles and scopes
-	 * are themselves within the manager's ceiling (prevents overwriting higher leaders).
-	 */
-	private static function existing_user_within_ceiling( ?object $target, array $ctx ): ?string {
-		if ( ! $target ) {
-			return null;
-		}
-		if ( strtolower( (string) $target->email ) === strtolower( (string) ( $ctx['email'] ?? '' ) ) ) {
-			return 'You cannot change your own access level. Ask a System Administrator.';
-		}
-		$role_err = self::roles_within_ceiling( (string) $target->role, $ctx );
-		if ( null !== $role_err ) {
-			return 'This user holds a role outside your management authority.';
-		}
-		$scope_err = self::scopes_within_ceiling( (string) $target->jurisdiction_scope, $ctx );
-		if ( null !== $scope_err ) {
-			return 'This user is outside your jurisdiction.';
-		}
-		return null;
-	}
-
-	public static function handle_list_users( \WP_REST_Request $request ): \WP_REST_Response {
-		global $wpdb;
-		$ctx  = self::current_context();
-		$rows = $wpdb->get_results( "SELECT id, full_name, email, role, jurisdiction_scope, program_ids, is_comms, is_active, last_login_at, totp_enabled FROM {$wpdb->prefix}eemts_users WHERE is_active = 1 ORDER BY id DESC" );
-
-		if ( empty( $ctx['isAdmin'] ) ) {
-			$allowed = self::manageable_scope_names( $ctx );
-			$rows    = array_values( array_filter( (array) $rows, static function ( $u ) use ( $allowed ): bool {
-				$scopes = array_filter( array_map( 'trim', explode( ',', strtolower( (string) $u->jurisdiction_scope ) ) ) );
-				foreach ( $scopes as $sc ) {
-					if ( in_array( $sc, $allowed, true ) ) {
-						return true;
-					}
-				}
-				return false;
-			} ) );
-		}
-
-		return new \WP_REST_Response( [ 'users' => $rows ?: [] ], 200 );
-	}
-
-	public static function handle_save_user( \WP_REST_Request $request ): \WP_REST_Response {
-		global $wpdb;
-		$ctx    = self::current_context();
-		$params = $request->get_json_params() ?: $request->get_params();
-		if ( ! is_array( $params ) ) {
-			$params = [];
-		}
-
-		if ( empty( $ctx['isAdmin'] ) ) {
-			$roles_in = $params['roles'] ?? ( $params['role'] ?? '' );
-			$err      = self::roles_within_ceiling( $roles_in, $ctx )
-				?? self::scopes_within_ceiling( $params['jurisdiction_scope'] ?? '', $ctx );
-			if ( null === $err ) {
-				$target_email = strtolower( sanitize_email( (string) ( $params['email'] ?? '' ) ) );
-				$target       = '' !== $target_email
-					? $wpdb->get_row( $wpdb->prepare( "SELECT email, role, jurisdiction_scope FROM {$wpdb->prefix}eemts_users WHERE email = %s LIMIT 1", $target_email ) )
-					: null;
-				$err = self::existing_user_within_ceiling( $target ?: null, $ctx );
-			}
-			if ( null !== $err ) {
-				RbacGuard::log_audit( (string) $ctx['email'], (string) $ctx['name'], (string) $ctx['role'], 'USER_GRANT_DENIED', $err );
-				return new \WP_REST_Response( [ 'error' => $err ], 403 );
-			}
-			// Comms flag is derived from the granted role for non-admin managers.
-			unset( $params['is_comms'] );
-		}
-
-		$res = UserManager::upsert_user( $params, $ctx );
-		if ( isset( $res['error'] ) ) {
-			return new \WP_REST_Response( $res, 400 );
-		}
-		$list_resp = self::handle_list_users( $request );
-		$payload   = (array) $list_resp->get_data();
-		$payload['welcomeEmailSent']  = ! empty( $res['welcome_email_sent'] );
-		$payload['welcomeEmailError'] = (string) ( $res['welcome_email_error'] ?? '' );
-		return new \WP_REST_Response( $payload, 200 );
-	}
-
-	public static function handle_delete_user( \WP_REST_Request $request ): \WP_REST_Response {
-		global $wpdb;
-		$ctx = self::current_context();
-		$id  = (int) $request->get_param( 'id' );
-
-		$target_u = $wpdb->get_row( $wpdb->prepare( "SELECT email, role, jurisdiction_scope FROM {$wpdb->prefix}eemts_users WHERE id = %d", $id ) );
-		if ( ! $target_u ) {
-			return new \WP_REST_Response( [ 'error' => 'User not found.' ], 404 );
-		}
-		if ( empty( $ctx['isAdmin'] ) ) {
-			$err = self::existing_user_within_ceiling( $target_u, $ctx );
-			if ( null !== $err ) {
-				return new \WP_REST_Response( [ 'error' => $err ], 403 );
-			}
-		} elseif ( strtolower( (string) $target_u->email ) === strtolower( (string) ( $ctx['email'] ?? '' ) ) ) {
-			return new \WP_REST_Response( [ 'error' => 'You cannot revoke your own administrator access.' ], 400 );
-		}
-
-		UserManager::deactivate_user( $id, $ctx );
-		return self::handle_list_users( $request );
-	}
-
-	/**
-	 * Per-user support from the portal Admin tab (6.11.1): resend the welcome email with a new
-	 * setup link, send a PIN reset link, or reset Authenticator 2FA. The same jurisdiction ceiling
-	 * as revoking applies, and every action is written to the audit log.
-	 */
+	/** Backward-compatible delegator for tests calling RestRoutes::handle_user_support(). */
 	public static function handle_user_support( \WP_REST_Request $request ): \WP_REST_Response {
-		global $wpdb;
-		$ctx    = self::current_context();
-		$id     = (int) $request->get_param( 'id' );
-		$params = $request->get_json_params() ?: $request->get_params();
-		$action = is_array( $params ) ? sanitize_key( (string) ( $params['action'] ?? '' ) ) : '';
-		if ( ! in_array( $action, [ 'resend_welcome', 'reset_pin', 'reset_2fa' ], true ) ) {
-			return new \WP_REST_Response( [ 'error' => 'Unknown support action.' ], 400 );
-		}
-
-		$target = $wpdb->get_row( $wpdb->prepare( "SELECT id, email, full_name, role, jurisdiction_scope FROM {$wpdb->prefix}eemts_users WHERE id = %d AND is_active = 1", $id ) );
-		if ( ! $target ) {
-			return new \WP_REST_Response( [ 'error' => 'User not found.' ], 404 );
-		}
-		if ( empty( $ctx['isAdmin'] ) ) {
-			$err = self::existing_user_within_ceiling( $target, $ctx );
-			if ( null !== $err ) {
-				return new \WP_REST_Response( [ 'error' => $err ], 403 );
-			}
-		}
-
-		$email = (string) $target->email;
-		$who   = "{$email} ({$target->full_name})";
-		if ( 'reset_2fa' === $action ) {
-			$res = UserManager::admin_reset_user_totp( $id, $ctx );
-			if ( isset( $res['error'] ) ) {
-				return new \WP_REST_Response( [ 'error' => (string) $res['error'] ], 400 );
-			}
-			return new \WP_REST_Response( [ 'success' => true, 'message' => 'Authenticator 2FA was reset. They can set it up again at their next sign-in.' ], 200 );
-		}
-
-		if ( 'reset_pin' === $action ) {
-			$res = SessionManager::send_pin_reset_link( $email, true );
-			if ( empty( $res['success'] ) ) {
-				return new \WP_REST_Response( [ 'error' => (string) ( $res['error'] ?? 'Could not send the PIN reset link.' ) ], 400 );
-			}
-			RbacGuard::log_audit( (string) ( $ctx['email'] ?? '' ), (string) ( $ctx['name'] ?? '' ), (string) ( $ctx['role'] ?? '' ), 'ADMIN_SEND_PIN_RESET', "Sent a PIN reset link to {$who}." );
-			return new \WP_REST_Response( [ 'success' => true, 'message' => (string) ( $res['message'] ?? 'PIN reset link sent.' ) ], 200 );
-		}
-
-		$tctx      = RbacGuard::build_context_for_email( $email );
-		$scope_lbl = ! empty( $tctx['userNation'] )
-			? (string) $tctx['userNation']
-			: ( ! empty( $tctx['authRegions'] ) ? (string) $tctx['authRegions'][0] : ( ! empty( $tctx['authContinents'] ) ? (string) $tctx['authContinents'][0] : 'Global' ) );
-		$cont_lbl  = ! empty( $tctx['authContinents'] ) ? (string) $tctx['authContinents'][0] : 'Global';
-		$setup_url = SessionManager::issue_first_time_setup_link( $email );
-		$tpl       = EmailTemplate::build_welcome_email( (string) $target->full_name, (string) $target->role, $scope_lbl, $cont_lbl, $setup_url );
-		$res       = SmtpMailer::send( $email, $tpl['subject'], $tpl['html'], false, 'welcome', $tpl['text'] );
-		if ( empty( $res['sent'] ) ) {
-			return new \WP_REST_Response( [ 'error' => (string) ( $res['error'] ?? 'Could not send the welcome email.' ) ], 400 );
-		}
-		RbacGuard::log_audit( (string) ( $ctx['email'] ?? '' ), (string) ( $ctx['name'] ?? '' ), (string) ( $ctx['role'] ?? '' ), 'ADMIN_RESEND_WELCOME', "Resent the welcome email with a new setup link to {$who}." );
-		return new \WP_REST_Response( [ 'success' => true, 'message' => 'Welcome email with a new setup link sent.' ], 200 );
+		return AdminApiController::handle_user_support( $request );
 	}
 
-	public static function handle_list_roles( \WP_REST_Request $request ): \WP_REST_Response {
-		return new \WP_REST_Response( [ 'roles' => UserManager::get_roles() ], 200 );
-	}
-
-	public static function handle_create_role( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		$res = UserManager::create_custom_role( $request->get_json_params() ?: $request->get_params(), $ctx );
-		if ( isset( $res['error'] ) ) {
-			return new \WP_REST_Response( $res, 400 );
-		}
-		return new \WP_REST_Response( [ 'success' => true, 'id' => $res['id'], 'roles' => UserManager::get_roles() ], 200 );
-	}
-
-
-	private static function resolve_telemetry_geo( array $ctx, string $client_tz = '' ): array {
-		$edge_cc   = '';
-		$edge_city = '';
-		foreach ( [ 'HTTP_CF_IPCOUNTRY', 'HTTP_X_VERCEL_IP_COUNTRY', 'HTTP_X_APPENGINE_COUNTRY', 'HTTP_X_COUNTRY_CODE', 'HTTP_GEOIP_COUNTRY_CODE' ] as $hk ) {
-			if ( ! empty( $_SERVER[ $hk ] ) ) {
-				$cand = strtoupper( trim( sanitize_text_field( wp_unslash( $_SERVER[ $hk ] ) ) ) );
-				if ( preg_match( '/^[A-Z]{2}$/', $cand ) && 'XX' !== $cand && 'T1' !== $cand ) {
-					$edge_cc = $cand;
-					break;
-				}
-			}
-		}
-		foreach ( [ 'HTTP_CF_IPCITY', 'HTTP_X_VERCEL_IP_CITY', 'HTTP_X_APPENGINE_CITY', 'HTTP_GEOIP_CITY' ] as $ck ) {
-			if ( ! empty( $_SERVER[ $ck ] ) ) {
-				$edge_city = sanitize_text_field( rawurldecode( wp_unslash( $_SERVER[ $ck ] ) ) );
-				break;
-			}
-		}
-
-		$geo_country = '';
-		$geo_cc      = $edge_cc;
-		$geo_region  = '';
-		$geo_city    = $edge_city;
-
-		// 1. Edge CDN ISO-2 Country Header
-		if ( '' !== $edge_cc ) {
-			foreach ( \EEMTS\Geography\WorldNations::all() as $wn ) {
-				if ( strtoupper( (string) ( $wn['iso2'] ?? '' ) ) === $edge_cc ) {
-					$geo_country = (string) $wn['name'];
-					$geo_region  = (string) ( $wn['continent'] ?? '' );
-					break;
-				}
-			}
-		}
-
-		// 2. Client Browser IANA Timezone -> Country & City (works without Cloudflare edge headers)
-		if ( '' === $geo_country && '' !== trim( $client_tz ) ) {
-			$tz_hit = \EEMTS\Geography\WorldNations::get_country_for_timezone( $client_tz );
-			if ( is_array( $tz_hit ) && ! empty( $tz_hit['country'] ) ) {
-				$geo_country = (string) $tz_hit['country'];
-				$geo_cc      = (string) ( $tz_hit['iso2'] ?? '' );
-				$geo_region  = (string) ( $tz_hit['continent'] ?? '' );
-				if ( '' === $geo_city && ! empty( $tz_hit['city'] ) ) {
-					$geo_city = (string) $tz_hit['city'];
-				}
-			}
-		}
-
-		// 3. Authenticated Leader's Assigned Nation / ND Nation
-		$cand_nation = trim( (string) ( $ctx['userNation'] ?? '' ) );
-		if ( '' === $cand_nation && ! empty( $ctx['ndNations'][0] ) ) {
-			$cand_nation = trim( (string) $ctx['ndNations'][0] );
-		}
-		if ( '' === $geo_country && '' !== $cand_nation && 'all' !== strtolower( $cand_nation ) ) {
-			$geo_country = $cand_nation;
-			foreach ( \EEMTS\Geography\WorldNations::all() as $wn ) {
-				if ( strcasecmp( (string) ( $wn['name'] ?? '' ), $cand_nation ) === 0 ) {
-					$geo_cc     = strtoupper( (string) ( $wn['iso2'] ?? '' ) );
-					$geo_region = (string) ( $wn['continent'] ?? '' );
-					break;
-				}
-			}
-		}
-
-		if ( '' === $geo_country ) {
-			$geo_country = 'Global / Unspecified';
-		}
-
-		return [
-			'country' => $geo_country,
-			'cc'      => $geo_cc,
-			'region'  => $geo_region,
-			'city'    => $geo_city,
-		];
-	}
-
-	private static function record_bootstrap_telemetry( array $ctx ): void {
-		$email = (string) ( $ctx['email'] ?? '' );
-		if ( '' === $email ) {
-			return;
-		}
-		$dedup_key = 'eemts_bt_tel_' . hash( 'sha256', $email );
-		if ( get_transient( $dedup_key ) ) {
-			return;
-		}
-		set_transient( $dedup_key, 1, 900 );
-
-		$ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';
-		$device_type = 'Desktop';
-		if ( preg_match( '/iPad|Tablet|Android(?!.*Mobile)/i', $ua ) ) {
-			$device_type = 'Tablet';
-		} elseif ( preg_match( '/Mobile|iPhone|iPod|Android/i', $ua ) ) {
-			$device_type = 'Mobile';
-		}
-
-		$os_name = 'Other';
-		if ( preg_match( '/iPhone|iPad|iPod/i', $ua ) ) {
-			$os_name = 'iOS / iPadOS';
-		} elseif ( preg_match( '/Android/i', $ua ) ) {
-			$os_name = 'Android';
-		} elseif ( preg_match( '/Windows/i', $ua ) ) {
-			$os_name = 'Windows';
-		} elseif ( preg_match( '/Macintosh|Mac OS/i', $ua ) ) {
-			$os_name = 'macOS';
-		} elseif ( preg_match( '/Linux/i', $ua ) ) {
-			$os_name = 'Linux';
-		}
-
-		$browser_name = 'Browser';
-		if ( preg_match( '/Edg\//i', $ua ) ) {
-			$browser_name = 'Microsoft Edge';
-		} elseif ( preg_match( '/SamsungBrowser/i', $ua ) ) {
-			$browser_name = 'Samsung Internet';
-		} elseif ( preg_match( '/Chrome|CriOS/i', $ua ) ) {
-			$browser_name = 'Google Chrome';
-		} elseif ( preg_match( '/Safari/i', $ua ) ) {
-			$browser_name = 'Safari';
-		} elseif ( preg_match( '/Firefox|FxiOS/i', $ua ) ) {
-			$browser_name = 'Firefox';
-		}
-
-		$geo = self::resolve_telemetry_geo( $ctx, '' );
-
-		SystemLogger::record_telemetry( [
-			'sessionHash'    => hash( 'sha256', $email . '|' . gmdate( 'Y-m-d-H' ) ),
-			'userEmail'      => $email,
-			'userRole'       => (string) ( $ctx['role'] ?? '' ),
-			'eventType'      => 'portal_load',
-			'eventTarget'    => 'Portal Entry',
-			'geoCountry'     => $geo['country'],
-			'geoCountryCode' => $geo['cc'],
-			'geoRegion'      => $geo['region'],
-			'geoCity'        => $geo['city'],
-			'deviceType'     => $device_type,
-			'osName'         => $os_name,
-			'browserName'    => $browser_name,
-			'accessMode'     => 'Web Browser',
-		] );
-	}
-
-	public static function handle_track_telemetry( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-
-		$email  = (string) ( $ctx['email'] ?? '' );
-		$rl_key = 'eemts_tel_rl_' . hash( 'sha256', $email );
-		$hits   = (int) get_transient( $rl_key );
-		if ( $hits >= 90 ) {
-			return new \WP_REST_Response( [ 'success' => false, 'throttled' => true ], 429 );
-		}
-		set_transient( $rl_key, $hits + 1, 60 );
-
-		$params   = $request->get_json_params() ?: $request->get_params();
-		$tz_str   = sanitize_text_field( (string) ( $params['timezone'] ?? '' ) );
-		$geo      = self::resolve_telemetry_geo( $ctx, $tz_str );
-		$raw_sid  = sanitize_text_field( (string) ( $params['sessionId'] ?? '' ) );
-		$sid_hash = '' !== $raw_sid ? hash( 'sha256', $email . '|' . $raw_sid ) : hash( 'sha256', $email . '|' . gmdate( 'Y-m-d' ) );
-
-		SystemLogger::record_telemetry( [
-			'sessionHash'    => $sid_hash,
-			'userEmail'      => $email,
-			'userRole'       => (string) ( $ctx['role'] ?? '' ),
-			'eventType'      => (string) ( $params['eventType'] ?? 'tab_view' ),
-			'eventTarget'    => (string) ( $params['eventTarget'] ?? '' ),
-			'geoCountry'     => $geo['country'],
-			'geoCountryCode' => $geo['cc'],
-			'geoRegion'      => $geo['region'],
-			'geoCity'        => $geo['city'],
-			'geoTimezone'    => $tz_str,
-			'deviceType'     => (string) ( $params['deviceType'] ?? 'Desktop' ),
-			'osName'         => (string) ( $params['osName'] ?? '' ),
-			'browserName'    => (string) ( $params['browserName'] ?? '' ),
-			'accessMode'     => (string) ( $params['accessMode'] ?? 'Web Browser' ),
-			'networkType'    => (string) ( $params['networkType'] ?? '' ),
-			'localeCode'     => (string) ( $params['locale'] ?? 'en-GB' ),
-		] );
-
-		return new \WP_REST_Response( [ 'tracked' => true ], 200 );
-	}
-
-	public static function handle_track_telemetry_batch( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-
-		$email  = (string) ( $ctx['email'] ?? '' );
-		$rl_key = 'eemts_tel_rl_' . hash( 'sha256', $email );
-		$hits   = (int) get_transient( $rl_key );
-		if ( $hits >= 90 ) {
-			return new \WP_REST_Response( [ 'success' => false, 'throttled' => true ], 429 );
-		}
-		set_transient( $rl_key, $hits + 1, 60 );
-
-		$params = $request->get_json_params();
-		if ( ! is_array( $params ) ) {
-			$raw_body = (string) $request->get_body();
-			$decoded  = json_decode( $raw_body, true );
-			$params   = is_array( $decoded ) ? $decoded : (array) $request->get_params();
-		}
-
-		$events = isset( $params['events'] ) && is_array( $params['events'] ) ? array_slice( $params['events'], 0, 25 ) : [];
-		if ( empty( $events ) ) {
-			return new \WP_REST_Response( [ 'tracked' => 0 ], 200 );
-		}
-
-		$geo_by_tz = [];
-		$recorded  = 0;
-		foreach ( $events as $ev ) {
-			if ( ! is_array( $ev ) ) {
-				continue;
-			}
-			$ev_tz = sanitize_text_field( (string) ( $ev['timezone'] ?? '' ) );
-			if ( ! isset( $geo_by_tz[ $ev_tz ] ) ) {
-				$geo_by_tz[ $ev_tz ] = self::resolve_telemetry_geo( $ctx, $ev_tz );
-			}
-			$geo      = $geo_by_tz[ $ev_tz ];
-			$raw_sid  = sanitize_text_field( (string) ( $ev['sessionId'] ?? '' ) );
-			$sid_hash = '' !== $raw_sid ? hash( 'sha256', $email . '|' . $raw_sid ) : hash( 'sha256', $email . '|' . gmdate( 'Y-m-d' ) );
-
-			SystemLogger::record_telemetry( [
-				'sessionHash'    => $sid_hash,
-				'userEmail'      => $email,
-				'userRole'       => (string) ( $ctx['role'] ?? '' ),
-				'eventType'      => (string) ( $ev['eventType'] ?? 'tab_view' ),
-				'eventTarget'    => (string) ( $ev['eventTarget'] ?? '' ),
-				'geoCountry'     => $geo['country'],
-				'geoCountryCode' => $geo['cc'],
-				'geoRegion'      => $geo['region'],
-				'geoCity'        => $geo['city'],
-				'geoTimezone'    => $ev_tz,
-				'deviceType'     => (string) ( $ev['deviceType'] ?? 'Desktop' ),
-				'osName'         => (string) ( $ev['osName'] ?? '' ),
-				'browserName'    => (string) ( $ev['browserName'] ?? '' ),
-				'accessMode'     => (string) ( $ev['accessMode'] ?? 'Web Browser' ),
-				'networkType'    => (string) ( $ev['networkType'] ?? '' ),
-				'localeCode'     => (string) ( $ev['locale'] ?? 'en-GB' ),
-			] );
-			$recorded++;
-		}
-
-		return new \WP_REST_Response( [ 'tracked' => $recorded ], 200 );
-	}
-
-	public static function handle_report_bug( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-
-		$params   = $request->get_json_params() ?: $request->get_params();
-		$area     = sanitize_text_field( (string) ( $params['area'] ?? 'General Portal' ) );
-		$severity = sanitize_text_field( (string) ( $params['severity'] ?? 'Medium' ) );
-		$desc     = sanitize_textarea_field( (string) ( $params['description'] ?? '' ) );
-		$page_url = esc_url_raw( (string) ( $params['pageUrl'] ?? '' ) );
-		$ua_info  = sanitize_text_field( (string) ( $params['userAgent'] ?? '' ) );
-
-		if ( '' === trim( $desc ) ) {
-			return new \WP_REST_Response( [ 'error' => 'Please describe the issue before submitting.' ], 400 );
-		}
-
-		$ref_id    = 'BUG-' . gmdate( 'Ymd' ) . '-' . strtoupper( substr( md5( wp_generate_uuid4() ), 0, 4 ) );
-		$user_name = (string) ( $ctx['name'] ?? 'EEMTS User' );
-		$user_mail = (string) ( $ctx['email'] ?? '' );
-		$user_role = (string) ( $ctx['role'] ?? '' );
-
-		SystemLogger::error(
-			'bug_report',
-			"[{$ref_id}] ({$severity}) {$area}: {$desc}",
-			[
-				'refId'     => $ref_id,
-				'area'      => $area,
-				'severity'  => $severity,
-				'userName'  => $user_name,
-				'userEmail' => $user_mail,
-				'userRole'  => $user_role,
-				'pageUrl'   => $page_url,
-				'userAgent' => $ua_info,
-				'version'   => EEMTS_VERSION,
-			]
-		);
-
-		RbacGuard::log_audit( $user_mail, $user_name, $user_role, 'BUG_REPORT', "Submitted bug report {$ref_id} ({$area} / {$severity})." );
-
-		return new \WP_REST_Response( [
-			'success' => true,
-			'refId'   => $ref_id,
-			'message' => "Bug report {$ref_id} submitted. Thank you for helping improve EEMTS!",
-		], 200 );
-	}
-
-	public static function handle_log_client_event( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-		$email = (string) ( $ctx['email'] ?? '' );
-
-		// Light rate limit: max 20 client errors per minute per user
-		$rl_key = 'eemts_cl_rl_' . hash( 'sha256', $email );
-		$hits   = (int) get_transient( $rl_key );
-		if ( $hits >= 20 ) {
-			return new \WP_REST_Response( [ 'success' => false, 'throttled' => true ], 429 );
-		}
-		set_transient( $rl_key, $hits + 1, 60 );
-
-		$level   = strtoupper( sanitize_text_field( (string) ( $request->get_param( 'level' ) ?: 'ERROR' ) ) );
-		$message = sanitize_text_field( (string) ( $request->get_param( 'message' ) ?: 'Frontend runtime error' ) );
-		$source  = sanitize_text_field( (string) ( $request->get_param( 'source' ) ?: '' ) );
-		$line    = (int) ( $request->get_param( 'line' ) ?: 0 );
-		$dur_ms  = max( 0, (int) ( $request->get_param( 'durationMs' ) ?: 0 ) );
-
-		SystemLogger::log(
-			$level,
-			'frontend',
-			$message,
-			[
-				'source' => $source,
-				'line'   => $line,
-			],
-			$dur_ms,
-			$email
-		);
-
-		return new \WP_REST_Response( [ 'success' => true ], 200 );
-	}
-
-	public static function handle_get_system_logs( \WP_REST_Request $request ): \WP_REST_Response {
-		$level    = sanitize_text_field( (string) ( $request->get_param( 'level' ) ?: '' ) );
-		$category = sanitize_text_field( (string) ( $request->get_param( 'category' ) ?: '' ) );
-		$search   = sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) );
-
-		$stats = SystemLogger::get_summary_stats();
-		$rows  = SystemLogger::query_logs( [
-			'level'    => $level,
-			'category' => $category,
-			'search'   => $search,
-			'limit'    => 150,
-		] );
-
-		return new \WP_REST_Response( [
-			'stats' => $stats,
-			'logs'  => $rows,
-		], 200 );
-	}
-
-	public static function handle_get_google_sso_config( \WP_REST_Request $request ): \WP_REST_Response {
-		$client_id = trim( (string) get_option( 'eemts_google_workspace_client_id', '' ) );
-		return new \WP_REST_Response( [
-			'clientId'      => $client_id,
-			'enabled'       => '' !== $client_id && SessionManager::is_valid_google_client_id( $client_id ),
-			'allowedDomain' => 'eeworks.org',
-			'origin'        => \EEMTS\Frontend\ReactScreens::url_origin( PwaHandler::get_portal_url() ),
-		], 200 );
-	}
-
-	public static function handle_save_google_sso_config( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-		$client_id = trim( sanitize_text_field( (string) $request->get_param( 'clientId' ) ) );
-		if ( '' !== $client_id && ! SessionManager::is_valid_google_client_id( $client_id ) ) {
-			return new \WP_REST_Response(
-				[ 'error' => 'Invalid Google OAuth 2.0 Client ID. It must end with .apps.googleusercontent.com (for example: 1234567890-abc.apps.googleusercontent.com).' ],
-				400
-			);
-		}
-		update_option( 'eemts_google_workspace_client_id', $client_id );
-		RbacGuard::log_audit(
-			(string) $ctx['email'],
-			(string) $ctx['name'],
-			(string) $ctx['role'],
-			'UPDATE_GOOGLE_SSO',
-			'' !== $client_id ? 'Updated Google Workspace (@eeworks.org) OAuth 2.0 Client ID.' : 'Disabled Google Workspace (@eeworks.org) OAuth 2.0 SSO.'
-		);
-		return new \WP_REST_Response( [
-			'success'       => true,
-			'clientId'      => $client_id,
-			'enabled'       => '' !== $client_id,
-			'allowedDomain' => 'eeworks.org',
-			'origin'        => \EEMTS\Frontend\ReactScreens::url_origin( PwaHandler::get_portal_url() ),
-		], 200 );
-	}
-
-	public static function handle_audit_logs( \WP_REST_Request $request ): \WP_REST_Response {
-		global $wpdb;
-		$logs = $wpdb->get_results( "SELECT * FROM {$wpdb->prefix}eemts_audit_logs ORDER BY id DESC LIMIT 300" );
-		return new \WP_REST_Response( [ 'logs' => $logs ?: [] ], 200 );
-	}
-
-
-	public static function handle_get_profile( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-		$profile = UserManager::get_profile( (string) $ctx['email'], $ctx );
-		return new \WP_REST_Response( [ 'success' => true, 'profile' => $profile ], 200 );
-	}
-
-	public static function handle_save_profile( \WP_REST_Request $request ): \WP_REST_Response {
-		$ctx = self::current_context();
-		if ( isset( $ctx['error'] ) ) {
-			return new \WP_REST_Response( $ctx, 401 );
-		}
-		$params = $request->get_json_params() ?: $request->get_params();
-
-		if ( ! empty( $params['avatarBase64'] ) ) {
-			$saved_av = LocalMediaStore::save_user_avatar(
-				(string) $ctx['email'],
-				(string) $params['avatarBase64'],
-				(string) ( $params['avatarFilename'] ?? 'avatar.jpg' )
-			);
-			if ( isset( $saved_av['error'] ) ) {
-				return new \WP_REST_Response( $saved_av, 400 );
-			}
-			$params['avatarUrl'] = $saved_av['url'];
-		}
-
-		$res = UserManager::save_profile( (string) $ctx['email'], $params, $ctx );
-		if ( isset( $res['error'] ) ) {
-			return new \WP_REST_Response( $res, 400 );
-		}
-		return new \WP_REST_Response( [ 'success' => true, 'profile' => $res ], 200 );
-	}
 
 	/**
 	 * Strategic Plan Live Progress Tracker across all 4 tiers (Nation -> Region -> Continent -> Global).
@@ -4957,7 +3954,7 @@ class RestRoutes {
 					'type'     => 'hfk_restock',
 					'severity' => 'caution',
 					'title'    => "HFK Restock Approval: {$hp->nation_name} ({$hp->req_code})",
-					'body'     => "{$hp->quantity} {$hp->material_type} ({$hp->language}) approved by ND — issue approval & next-steps guidance.",
+					'body'     => "{$hp->quantity} {$hp->material_type} ({$hp->language}) approved by ND â€” issue approval & next-steps guidance.",
 					'target'   => 'restocks',
 				];
 			}
@@ -4988,8 +3985,8 @@ class RestRoutes {
 						? "Approve HFK Restock ({$nr->req_code})"
 						: "Approve Local Book Addition ({$nr->req_code})",
 					'body'     => $is_hfk_nd
-						? "{$nr->nation_name} • {$nr->requester_name} requested {$nr->quantity} {$nr->material_type}. Approve to forward to Continental HFK Manager."
-						: "{$nr->nation_name} • {$nr->requester_name} requested adding {$nr->quantity} {$nr->material_type} to inventory.",
+						? "{$nr->nation_name} â€¢ {$nr->requester_name} requested {$nr->quantity} {$nr->material_type}. Approve to forward to Continental HFK Manager."
+						: "{$nr->nation_name} â€¢ {$nr->requester_name} requested adding {$nr->quantity} {$nr->material_type} to inventory.",
 					'target'   => 'restocks',
 				];
 			}
@@ -5017,7 +4014,7 @@ class RestRoutes {
 						'type'     => 'delete_approval',
 						'severity' => 'error',
 						'title'    => "Approve Deletion: Workshop {$pw->code}",
-						'body'     => "{$pw->nation_name} • Requested by {$req_by}. Review on Workshops tab.",
+						'body'     => "{$pw->nation_name} â€¢ Requested by {$req_by}. Review on Workshops tab.",
 						'target'   => 'workshops',
 					];
 				} elseif ( $is_leader && ( $meta['approval_status'] ?? '' ) === 'Pending Review' ) {
@@ -5031,7 +4028,7 @@ class RestRoutes {
 					'type'     => 'approval',
 					'severity' => 'caution',
 					'title'    => "Equipping Workshop Verification: {$pw->code}",
-					'body'     => "{$pw->nation_name} • {$pw->host} ({$pw->status}) is awaiting leadership verification.",
+					'body'     => "{$pw->nation_name} â€¢ {$pw->host} ({$pw->status}) is awaiting leadership verification.",
 					'target'   => 'workshops',
 				];
 			} elseif ( count( $ws_pending_rev ) > 1 ) {
@@ -5065,7 +4062,7 @@ class RestRoutes {
 						'type'     => 'delete_approval',
 						'severity' => 'error',
 						'title'    => "Approve Deletion: Implementation {$pi->code}",
-						'body'     => "{$pi->nation_name} • Requested by {$req_by}. Review on Implementations tab.",
+						'body'     => "{$pi->nation_name} â€¢ Requested by {$req_by}. Review on Implementations tab.",
 						'target'   => 'implementations',
 					];
 				} elseif ( $is_leader && ( $meta['approval_status'] ?? '' ) === 'Pending Review' ) {
@@ -5079,7 +4076,7 @@ class RestRoutes {
 					'type'     => 'approval',
 					'severity' => 'caution',
 					'title'    => "Local Church Implementation Review: {$pi->code}",
-					'body'     => "{$pi->nation_name} • {$pi->church} ({$pi->status}) is ready for leadership confirmation.",
+					'body'     => "{$pi->nation_name} â€¢ {$pi->church} ({$pi->status}) is ready for leadership confirmation.",
 					'target'   => 'implementations',
 				];
 			} elseif ( count( $impl_pending_rev ) > 1 ) {
@@ -5990,7 +4987,7 @@ class RestRoutes {
 			if ( '' !== $sdate ) {
 				$edate      = (string) ( $w['end_date'] ?? $sdate );
 				$detail_met = ( $ch_cnt > 0 || $tr_cnt > 0 )
-					? number_format( $ch_cnt ) . ' Church' . ( 1 === $ch_cnt ? '' : 'es' ) . ' · ' . number_format( $tr_cnt ) . ' Trainees'
+					? number_format( $ch_cnt ) . ' Church' . ( 1 === $ch_cnt ? '' : 'es' ) . ' Â· ' . number_format( $tr_cnt ) . ' Trainees'
 					: ( (string) ( $w['language'] ?? '' ) ?: 'Training Session' );
 				$upcoming[] = [
 					'eventKind'    => 'workshop',
@@ -6060,7 +5057,7 @@ class RestRoutes {
 				$sem_num     = (string) ( $im['semester'] ?? '1' );
 				$tgt_num     = max( (int) ( $im['target_participants'] ?? 0 ), $reached );
 				$detail_met  = $tgt_num > 0
-					? 'Sem ' . $sem_num . ' · ' . number_format( $tgt_num ) . ' Participants'
+					? 'Sem ' . $sem_num . ' Â· ' . number_format( $tgt_num ) . ' Participants'
 					: 'Semester ' . $sem_num;
 				$upcoming[] = [
 					'eventKind'    => 'implementation',
@@ -6198,7 +5195,7 @@ class RestRoutes {
 					}
 				}
 			}
-			// 6.11: comment counts only travel to people who may comment (STORIES_MAGAZINE_SPEC §5.1); the cover
+			// 6.11: comment counts only travel to people who may comment (STORIES_MAGAZINE_SPEC Â§5.1); the cover
 			// pick uses them for everyone but never reveals them.
 			$open_by_story   = StoryComments::open_counts( $s_ids );
 			$covered_nations = self::collect_allowed_nations( $ctx );
@@ -6694,7 +5691,7 @@ class RestRoutes {
 	public const COVER_FRESH_DAYS = 90;
 
 	/**
-	 * The Stories tab's cover story (STORIES_MAGAZINE_SPEC §3.2). Worked out here because it uses
+	 * The Stories tab's cover story (STORIES_MAGAZINE_SPEC Â§3.2). Worked out here because it uses
 	 * comment state that read-only users never receive.
 	 *
 	 * Candidates must be showable (never "Internal only") and have no open comments. Among them: Featured

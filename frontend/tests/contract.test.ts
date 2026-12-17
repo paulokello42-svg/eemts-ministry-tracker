@@ -106,7 +106,7 @@ describe('React ↔ PHP ↔ legacy contract', () => {
 		const actionNames = [...block![1]!.matchAll(/^\t([a-zA-Z]+)\(/gm)].map((m) => m[1]!);
 		expect(actionNames.length).toBeGreaterThanOrEqual(11);
 		const js = runtime('state.ts');
-		const at = js.search(/const legacyBridge\s*=\s*\{/);
+		const at = js.search(/const legacyBridge(?::\s*LegacyBridge)?\s*=\s*\{/);
 		expect(at).toBeGreaterThan(-1);
 		const bridge = js.slice(at);
 		for (const name of ['getState', 'apiFetch', 'refreshWorkspace', 'renderCurrentViews', 'filterByTimeframe', 'isHfkRecord', 'getCategoryLabels', 'getAnalyticsInput', 'actions', ...actionNames]) {
@@ -194,7 +194,12 @@ describe('UI audit P1 regression guards (auth and Story Studio)', () => {
 
 describe('UI audit P1 regression guards (admin console and service worker)', () => {
 	it('AdminMenu never prints a stored secret back into the page and shows err / drive_err / authors_mapped notices', () => {
-		const php = plugin('includes/Admin/AdminMenu.php');
+		const php = [
+			plugin('includes/Admin/AdminMenu.php'),
+			plugin('includes/Admin/Tabs/BrandingTab.php'),
+			plugin('includes/Admin/Tabs/TranslationTab.php'),
+			plugin('includes/Admin/Tabs/BackupTab.php'),
+		].join('\n');
 		for (const field of ['webhook_secret', 'bi_api_key', 'translate_api_key']) {
 			expect(php, field).not.toMatch(new RegExp(`name="${field}"[^>]*value="<\\?php echo esc_attr\\( Crypto::get_secret_option`));
 			expect(php, field).toContain(`self::save_secret_field( `);
@@ -263,8 +268,8 @@ describe('UI audit P1-14 accessibility guards (portal shell and WP Admin)', () =
 			expect(shellIds.has(removedId)).toBe(false);
 			expect(js, `state.ts unguarded #${removedId}`).not.toMatch(new RegExp(`getElementById\\(["']${removedId}["']\\)\\.`));
 		}
-		expect(js, 'state.ts startNdSetupWizard guard').toMatch(/function startNdSetupWizard\(ctx\)\s*\{[\s\S]{0,180}eemts-react-owned/);
-		expect(js, 'state.ts showIfwPendingGate guard').toMatch(/function showIfwPendingGate\(ctx\)\s*\{[\s\S]{0,180}eemts-react-owned/);
+		expect(js, 'state.ts startNdSetupWizard guard').toMatch(/function startNdSetupWizard\(ctx(?::[^)]*)?\)\s*\{[\s\S]{0,180}eemts-react-owned/);
+		expect(js, 'state.ts showIfwPendingGate guard').toMatch(/function showIfwPendingGate\(ctx(?::[^)]*)?\)\s*\{[\s\S]{0,180}eemts-react-owned/);
 	});
 
 	it('dark mode gives filled blue badges dark ink', () => {

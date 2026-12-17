@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Installer {
 
 	private const DB_VERSION_OPTION = 'eemts_db_version';
-	private const DB_VERSION        = '6.11.4';
+	private const DB_VERSION        = '6.12.0';
 
 	public static function activate(): void {
 		self::migrate_integrity_6_9_6(); // idempotent; also lets "Verify & Repair Schema" finish a manual user merge
@@ -423,6 +423,9 @@ class Installer {
 				\EEMTS\Auth\SessionManager::purge_expired_sessions();
 			}
 			self::prune_retained_logs();
+			if ( class_exists( '\EEMTS\Database\RollupEngine' ) ) {
+				\EEMTS\Database\RollupEngine::reconcile_recent( 12, 500 );
+			}
 			$overdue_cnt = (int) $wpdb->get_var(
 				$wpdb->prepare(
 					"SELECT COUNT(id) FROM {$p}eemts_implementations WHERE status = 'Currently Ongoing' AND grad_date IS NOT NULL AND grad_date < %s",
@@ -676,7 +679,10 @@ class Installer {
 			KEY status (status),
 			KEY church_id (church_id),
 			KEY idx_nat_prog_status (nation_id, program_id, status),
-			KEY idx_nat_start (nation_id, start_date)
+			KEY idx_nat_start (nation_id, start_date),
+			KEY idx_cursor_nat_date (nation_id, start_date, id),
+			KEY idx_prog_start (program_id, start_date),
+			KEY idx_updated (updated_at)
 		) {$charset};";
 
 		$sql[] = "CREATE TABLE {$p}eemts_implementations (
@@ -719,7 +725,10 @@ class Installer {
 			KEY status (status),
 			KEY church_id (church_id),
 			KEY idx_nat_prog_status (nation_id, program_id, status),
-			KEY idx_nat_start (nation_id, start_date)
+			KEY idx_nat_start (nation_id, start_date),
+			KEY idx_cursor_nat_date (nation_id, start_date, id),
+			KEY idx_prog_start (program_id, start_date),
+			KEY idx_updated (updated_at)
 		) {$charset};";
 
 		$sql[] = "CREATE TABLE {$p}eemts_stories (
@@ -763,7 +772,8 @@ class Installer {
 			KEY backup_status (backup_status),
 			KEY idx_prog_created (program_id, created_at),
 			KEY idx_nation_created (nation_id, created_at),
-			KEY idx_type_nation_status (record_type, nation_id, status)
+			KEY idx_type_nation_status (record_type, nation_id, status),
+			KEY idx_cursor_nat_created (nation_id, created_at, id)
 		) {$charset};";
 
 		$sql[] = "CREATE TABLE {$p}eemts_story_media (
@@ -855,7 +865,8 @@ class Installer {
 			PRIMARY KEY  (id),
 			KEY action_type (action_type),
 			KEY idx_logged_at (logged_at),
-			KEY idx_user_email (user_email)
+			KEY idx_user_email (user_email),
+			KEY idx_cursor_logged (logged_at, id)
 		) {$charset};";
 
 
@@ -955,7 +966,8 @@ class Installer {
 			KEY event_type (event_type),
 			KEY geo_country (geo_country),
 			KEY geo_country_date (geo_country, event_at),
-			KEY device_type (device_type)
+			KEY device_type (device_type),
+			KEY idx_cursor_event (event_at, id)
 		) {$charset};";
 
 		$sql[] = "CREATE TABLE {$p}eemts_system_logs (
@@ -1008,7 +1020,8 @@ class Installer {
 			PRIMARY KEY  (id),
 			KEY nation_id (nation_id),
 			KEY zone_id (zone_id),
-			KEY idx_nation_church (nation_id, zone_id, is_active)
+			KEY idx_nation_church (nation_id, zone_id, is_active),
+			KEY idx_nat_name (nation_id, name(100), id)
 		) {$charset};";
 
 		$sql[] = "CREATE TABLE {$p}eemts_program_levels (
@@ -1136,6 +1149,37 @@ class Installer {
 			PRIMARY KEY  (id),
 			UNIQUE KEY field_key (field_key),
 			KEY idx_entity_active (entity_type, is_active, sort_order)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_rollup_monthly (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			year_month CHAR(7) NOT NULL,
+			nation_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			zone_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			program_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			ws_total INT UNSIGNED NOT NULL DEFAULT 0,
+			ws_completed INT UNSIGNED NOT NULL DEFAULT 0,
+			ws_cancelled INT UNSIGNED NOT NULL DEFAULT 0,
+			ws_churches INT UNSIGNED NOT NULL DEFAULT 0,
+			ws_participants INT UNSIGNED NOT NULL DEFAULT 0,
+			ws_tb_used INT UNSIGNED NOT NULL DEFAULT 0,
+			ws_ab_used INT UNSIGNED NOT NULL DEFAULT 0,
+			impl_total INT UNSIGNED NOT NULL DEFAULT 0,
+			impl_ongoing INT UNSIGNED NOT NULL DEFAULT 0,
+			impl_graduated INT UNSIGNED NOT NULL DEFAULT 0,
+			impl_halted INT UNSIGNED NOT NULL DEFAULT 0,
+			impl_enrolled INT UNSIGNED NOT NULL DEFAULT 0,
+			impl_graduated_pax INT UNSIGNED NOT NULL DEFAULT 0,
+			impl_materials_issued INT UNSIGNED NOT NULL DEFAULT 0,
+			impl_materials_used INT UNSIGNED NOT NULL DEFAULT 0,
+			stories_total INT UNSIGNED NOT NULL DEFAULT 0,
+			standalone_stories INT UNSIGNED NOT NULL DEFAULT 0,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			UNIQUE KEY uniq_bucket (year_month, nation_id, zone_id, program_id),
+			KEY idx_ym_nat (year_month, nation_id),
+			KEY idx_nat_prog (nation_id, program_id, year_month),
+			KEY idx_ym_prog (year_month, program_id)
 		) {$charset};";
 
 		foreach ( $sql as $query ) {
