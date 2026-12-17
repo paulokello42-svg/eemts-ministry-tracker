@@ -4939,4 +4939,43 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-profile-toggle-row {
 	}
 }
 
+.eemts-portal-body .eemts-gis-canvas-wrap {
+	background: var(--ee-surface);
+	border: 1px solid var(--ee-border);
+	border-radius: 12px;
+	overflow: hidden;
+	width: 100%;
+}
+.eemts-portal-body .eemts-gis-svg {
+	display: block;
+	width: 100%;
+	height: auto;
+	max-height: 360px;
+}
+.eemts-portal-body .eemts-gis-node {
+	cursor: pointer;
+	outline: none;
+	-webkit-tap-highlight-color: transparent;
+}
+.eemts-portal-body .eemts-gis-node circle {
+	transition: r 150ms cubic-bezier(0.2, 0, 0, 1), stroke-width 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+.eemts-portal-body .eemts-gis-node:focus-visible circle {
+	stroke: var(--ee-blue);
+	stroke-width: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+	.eemts-portal-body .eemts-gis-node circle {
+		transition: none;
+	}
+}
+.eemts-portal-body .eemts-gis-swatch {
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	border-radius: 3px;
+	border: 1px solid var(--ee-border);
+	flex-shrink: 0;
+}
+
 @tailwind utilities;

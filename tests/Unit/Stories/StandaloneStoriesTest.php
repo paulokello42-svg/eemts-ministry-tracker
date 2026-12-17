@@ -89,4 +89,52 @@ final class StandaloneStoriesTest extends TestCase {
 		$this->assertSame( 4, $row['zone_id'] );
 		$this->assertSame( 19, $row['church_id'] );
 	}
+
+	public function test_handle_update_rejects_cross_church_subscope_tampering(): void {
+		$email = 'churchleader@example.org';
+		$token = 'standalone-tok-subscope';
+		$_SERVER['HTTP_X_EEMTS_SESSION'] = $token;
+		self::setPrivateStatic( SessionManager::class, 'email_memo', [ hash( 'sha256', $token ) => $email ] );
+		self::setPrivateStatic(
+			RbacGuard::class,
+			'context_cache',
+			[
+				$email => [
+					'email'            => $email,
+					'name'             => 'Church Leader',
+					'role'             => 'Local Church Coordinator',
+					'isChurchScoped'   => true,
+					'allowedChurchIds' => [ 5 ],
+				],
+			]
+		);
+
+		$this->wpdb->on(
+			'get_row',
+			'/eemts_stories/i',
+			[
+				'id'               => 88,
+				'record_type'      => 'standalone',
+				'record_code'      => 'ST-KEN-0001',
+				'nation_id'        => 12,
+				'nation_name'      => 'Kenya',
+				'zone_id'          => 0,
+				'church_id'        => 5,
+				'program_id'       => 0,
+				'status'           => 'draft',
+				'caption_text'     => 'Draft text.',
+				'story_title'      => 'Draft',
+				'created_by_email' => $email,
+			]
+		);
+		$this->wpdb->on( 'get_var', '/eemts_churches/i', 99 );
+
+		$req = new \WP_REST_Request( 'POST', '/eemts/v1/stories/standalone/ST-KEN-0001' );
+		$req->set_param( 'code', 'ST-KEN-0001' );
+		$req->set_param( 'churchId', 99 );
+		$req->set_param( 'status', 'draft' );
+
+		$res = StandaloneStories::handle_update( $req );
+		$this->assertSame( 403, $res->get_status() );
+	}
 }

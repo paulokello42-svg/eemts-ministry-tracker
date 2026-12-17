@@ -3,6 +3,7 @@ namespace EEMTS\Api;
 
 use EEMTS\Api\Controllers\AdminApiController;
 use EEMTS\Api\Controllers\AuthController;
+use EEMTS\Api\Controllers\GisController;
 use EEMTS\Api\Controllers\ProfileController;
 use EEMTS\Api\Controllers\ScaleReadController;
 use EEMTS\Api\Controllers\TelemetrySupportController;
@@ -18,7 +19,9 @@ use EEMTS\I18n\Translator;
 use EEMTS\Logging\SystemLogger;
 use EEMTS\Mail\EmailTemplate;
 use EEMTS\Mail\SmtpMailer;
+use EEMTS\Notifications\PushNotificationService;
 use EEMTS\Pwa\PwaHandler;
+use EEMTS\Quality\DataQualityEngine;
 use EEMTS\Storage\LocalMediaStore;
 use EEMTS\Stories\StandaloneStories;
 use EEMTS\Stories\StoryComments;
@@ -855,6 +858,49 @@ class RestRoutes {
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ ScaleReadController::class, 'handle_paged_churches' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
+
+		// Wave D (v6.12.0): Web Push notifications, Automated Data Quality Scorecard & Gamified GIS Saturation Map.
+		register_rest_route( $ns, '/push/vapid-public-key', [
+			'methods'             => 'GET',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ PushNotificationService::class, 'handle_vapid_key' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
+
+		register_rest_route( $ns, '/push/subscribe', [
+			'methods'             => 'POST',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ PushNotificationService::class, 'handle_subscribe' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
+
+		register_rest_route( $ns, '/push/unsubscribe', [
+			'methods'             => 'POST',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ PushNotificationService::class, 'handle_unsubscribe' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
+
+		register_rest_route( $ns, '/push/test', [
+			'methods'             => 'POST',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ PushNotificationService::class, 'handle_send_test' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
+
+		register_rest_route( $ns, '/quality/scorecard', [
+			'methods'             => 'GET',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ DataQualityEngine::class, 'handle_get_scorecard' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
+
+		register_rest_route( $ns, '/quality/anomalies/(?P<id>\d+)/status', [
+			'methods'             => 'POST',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ DataQualityEngine::class, 'handle_update_anomaly_status' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
+
+		register_rest_route( $ns, '/v2/gis/saturation', [
+			'methods'             => 'GET',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ GisController::class, 'handle_saturation_map' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
 	}
 
 	/**
@@ -1276,6 +1322,10 @@ class RestRoutes {
 		if ( $nid <= 0 ) {
 			return new \WP_REST_Response( [ 'error' => 'Invalid nation.' ], 400 );
 		}
+		$coords = GisController::parse_optional_coords( $request->get_param( 'latitude' ), $request->get_param( 'longitude' ) );
+		if ( ! empty( $coords['error'] ) ) {
+			return new \WP_REST_Response( [ 'error' => $coords['error'] ], 400 );
+		}
 		$res = \EEMTS\Geography\JurisdictionManager::upsert_church( [
 			'id'           => (int) $request->get_param( 'id' ),
 			'nation_id'    => $nid,
@@ -1283,6 +1333,8 @@ class RestRoutes {
 			'name'         => (string) $request->get_param( 'name' ),
 			'denomination' => (string) $request->get_param( 'denomination' ),
 			'city_town'    => (string) $request->get_param( 'cityTown' ),
+			'latitude'     => $coords['lat'],
+			'longitude'    => $coords['lng'],
 			'pastor_name'  => (string) $request->get_param( 'pastorName' ),
 			'pastor_phone' => (string) $request->get_param( 'pastorPhone' ),
 			'coord_name'   => (string) $request->get_param( 'coordName' ),
@@ -1494,7 +1546,7 @@ class RestRoutes {
 			$limit    = sprintf( ' LIMIT %d OFFSET %d', $per_page, ( $page - 1 ) * $per_page );
 		}
 
-		$w_cols = 'w.code, w.program_id, w.zone_id, w.church_id, w.start_date, w.end_date, w.host, w.location, w.churches,
+		$w_cols = 'w.code, w.program_id, w.zone_id, w.church_id, w.start_date, w.end_date, w.host, w.location, w.latitude, w.longitude, w.churches,
 				   w.participants_count, w.language, w.status, w.tb_used, w.ab_used, w.ab_impl, w.cancel_reason,
 				   w.custom_data_json, w.comms_archived, w.created_by_email';
 		$i_cols = 'i.code, i.program_id, i.zone_id, i.church_id, i.church, i.location, i.coord_name, i.coord_phone, i.coord_email,
@@ -1577,6 +1629,8 @@ class RestRoutes {
 				'endDate'             => (string) $r->end_date,
 				'host'                => (string) $r->host,
 				'location'            => (string) $r->location,
+				'latitude'            => isset( $r->latitude ) && '' !== (string) $r->latitude ? (float) $r->latitude : null,
+				'longitude'           => isset( $r->longitude ) && '' !== (string) $r->longitude ? (float) $r->longitude : null,
 				'churches'            => (int) $r->churches,
 				'participants'        => (int) $r->participants_count,
 				'language'            => (string) $r->language,
@@ -2509,6 +2563,11 @@ class RestRoutes {
 			return new \WP_REST_Response( [ 'error' => 'Permission denied: You can only record workshops within your assigned Local Church.' ], 403 );
 		}
 
+		$ws_coords = GisController::parse_optional_coords( $request->get_param( 'latitude' ), $request->get_param( 'longitude' ) );
+		if ( ! empty( $ws_coords['error'] ) ) {
+			return new \WP_REST_Response( [ 'error' => $ws_coords['error'] ], 400 );
+		}
+
 		$row_data = [
 			'program_id'         => (int) $prog_row->id,
 			'nation_id'          => (int) $nation_row->id,
@@ -2518,6 +2577,8 @@ class RestRoutes {
 			'end_date'           => $end_date,
 			'host'               => sanitize_text_field( (string) $request->get_param( 'host' ) ),
 			'location'           => sanitize_text_field( (string) $request->get_param( 'location' ) ),
+			'latitude'           => $ws_coords['lat'],
+			'longitude'          => $ws_coords['lng'],
 			'churches'           => max( 0, (int) $request->get_param( 'churches' ) ),
 			'participants_count' => $participants,
 			'language'           => sanitize_text_field( (string) ( $request->get_param( 'language' ) ?: 'English (US)' ) ),
@@ -2622,10 +2683,17 @@ class RestRoutes {
 				$tpl_ms = EmailTemplate::build_milestone_story_email( $code, (string) $prog_row->name, (string) $row_data['host'], $z_nm, $nation_name, "{$participants} Trainees Equipped Â· {$row_data['churches']} Churches", $q_ex, PwaHandler::get_portal_url() );
 				foreach ( $nd_list as $nd_em ) {
 					try {
-						try {
-					SmtpMailer::send( $nd_em, $tpl_ms['subject'], $tpl_ms['html'], false, 'milestone_story', $tpl_ms['text'] );
-				} catch ( \Throwable $mail_err ) {}
+						SmtpMailer::send( $nd_em, $tpl_ms['subject'], $tpl_ms['html'], false, 'milestone_story', $tpl_ms['text'] );
 					} catch ( \Throwable $mail_err ) {}
+					try {
+						PushNotificationService::notify_user(
+							$nd_em,
+							"Workshop Completed ({$nation_name})",
+							"{$code}: {$participants} trainees equipped across {$row_data['churches']} churches.",
+							PwaHandler::get_portal_url(),
+							'eemts-ws-' . strtolower( $code )
+						);
+					} catch ( \Throwable $push_err ) {}
 				}
 			}
 		}

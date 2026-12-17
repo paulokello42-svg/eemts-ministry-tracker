@@ -38,6 +38,13 @@ class Installer {
 			self::migrate_integrity_6_9_6();
 			self::create_tables();
 			self::seed_defaults();
+			if ( class_exists( '\EEMTS\Database\RollupEngine' ) ) {
+				try {
+					\EEMTS\Database\RollupEngine::reconcile_recent( 24, 500 );
+				} catch ( \Throwable $e ) {
+					// Non-fatal on upgrade; daily maintenance cron also reconciles.
+				}
+			}
 			self::write_security_shields();
 			if ( did_action( 'init' ) ) {
 				self::ensure_portal_page();
@@ -426,6 +433,11 @@ class Installer {
 			if ( class_exists( '\EEMTS\Database\RollupEngine' ) ) {
 				\EEMTS\Database\RollupEngine::reconcile_recent( 12, 500 );
 			}
+			if ( class_exists( '\EEMTS\Quality\DataQualityEngine' ) ) {
+				try {
+					\EEMTS\Quality\DataQualityEngine::scan_recent( 500 );
+				} catch ( \Throwable $dq_err ) {}
+			}
 			$overdue_cnt = (int) $wpdb->get_var(
 				$wpdb->prepare(
 					"SELECT COUNT(id) FROM {$p}eemts_implementations WHERE status = 'Currently Ongoing' AND grad_date IS NOT NULL AND grad_date < %s",
@@ -659,6 +671,8 @@ class Installer {
 			end_date DATE NULL,
 			host VARCHAR(200) NOT NULL DEFAULT '',
 			location VARCHAR(200) NOT NULL DEFAULT '',
+			latitude DECIMAL(9,6) NULL,
+			longitude DECIMAL(9,6) NULL,
 			churches INT NOT NULL DEFAULT 0,
 			participants_count INT NOT NULL DEFAULT 0,
 			language VARCHAR(60) NOT NULL DEFAULT 'English (US)',
@@ -1008,6 +1022,8 @@ class Installer {
 			name VARCHAR(200) NOT NULL,
 			denomination VARCHAR(120) NOT NULL DEFAULT '',
 			city_town VARCHAR(160) NOT NULL DEFAULT '',
+			latitude DECIMAL(9,6) NULL,
+			longitude DECIMAL(9,6) NULL,
 			pastor_name VARCHAR(150) NOT NULL DEFAULT '',
 			pastor_phone VARCHAR(60) NOT NULL DEFAULT '',
 			coord_name VARCHAR(150) NOT NULL DEFAULT '',
@@ -1180,6 +1196,45 @@ class Installer {
 			KEY idx_ym_nat (year_month, nation_id),
 			KEY idx_nat_prog (nation_id, program_id, year_month),
 			KEY idx_ym_prog (year_month, program_id)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_push_subscriptions (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			user_email VARCHAR(190) NOT NULL,
+			endpoint_hash CHAR(64) NOT NULL,
+			endpoint TEXT NOT NULL,
+			p256dh VARCHAR(255) NOT NULL DEFAULT '',
+			auth_secret VARCHAR(120) NOT NULL DEFAULT '',
+			device_label VARCHAR(120) NOT NULL DEFAULT '',
+			user_agent VARCHAR(255) NOT NULL DEFAULT '',
+			is_active TINYINT(1) NOT NULL DEFAULT 1,
+			fail_count INT NOT NULL DEFAULT 0,
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			last_sent_at DATETIME NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY idx_endpoint_hash (endpoint_hash),
+			KEY idx_email_active (user_email, is_active)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_dq_anomalies (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			fingerprint CHAR(40) NOT NULL,
+			nation_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			zone_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			entity_type VARCHAR(30) NOT NULL,
+			entity_ref VARCHAR(80) NOT NULL,
+			rule_code VARCHAR(50) NOT NULL,
+			severity VARCHAR(16) NOT NULL DEFAULT 'medium',
+			title VARCHAR(200) NOT NULL,
+			details_json LONGTEXT NULL,
+			status VARCHAR(20) NOT NULL DEFAULT 'open',
+			resolved_by VARCHAR(190) NOT NULL DEFAULT '',
+			resolved_at DATETIME NULL,
+			detected_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			UNIQUE KEY idx_fp (fingerprint),
+			KEY idx_nat_status (nation_id, status, severity)
 		) {$charset};";
 
 		foreach ( $sql as $query ) {

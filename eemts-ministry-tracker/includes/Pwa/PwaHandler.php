@@ -222,6 +222,24 @@ self.addEventListener('sync', (event) => {
 	}
 });
 
+self.addEventListener('push', (event) => {
+	let payload = {};
+	try {
+		payload = event.data ? event.data.json() : {};
+	} catch (e) {
+		try { payload = { body: event.data ? event.data.text() : '' }; } catch (e2) {}
+	}
+	const title = payload.title || 'EEMTS Ministry Alert';
+	const options = {
+		body: payload.body || 'New ministry activity update available.',
+		icon: SHELL_URLS[1] || '',
+		badge: SHELL_URLS[1] || '',
+		tag: payload.tag || 'eemts-alert',
+		data: { url: payload.url || PORTAL_URL },
+	};
+	event.waitUntil(self.registration.showNotification(title, options));
+});
+
 self.addEventListener('notificationclick', (event) => {
 	event.notification.close();
 	const targetUrl = (event.notification && event.notification.data && event.notification.data.url) ? event.notification.data.url : PORTAL_URL;
@@ -261,7 +279,7 @@ self.addEventListener('fetch', (event) => {
 	// 1. Network-First with offline cache fallback for read-only ministry data API endpoints (strictly session-scoped)
 	if (url.pathname.includes('/wp-json/eemts/v1/')) {
 		if (/\/wp-json\/eemts\/v1\/(?:auth|profile|user|logs)(?:\/|$)/.test(url.pathname)) return;
-		const isCacheableFeed = /\/wp-json\/eemts\/v1\/(?:data|inventory|strategic-plan|governance)(?:\/|$)/.test(url.pathname);
+		const isCacheableFeed = /\/wp-json\/eemts\/v1\/(?:data|inventory|strategic-plan|governance|v2\/gis\/saturation|quality\/scorecard)(?:\/|$)/.test(url.pathname);
 		if (!isCacheableFeed) return;
 
 		const scopedReq = buildSessionScopedKey(req);

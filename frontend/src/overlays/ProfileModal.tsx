@@ -7,6 +7,14 @@ import { useCallback, useEffect, useId, useMemo, useState, type ChangeEvent, typ
 import { Icon } from '../components/Icon';
 import { tr } from '../i18n';
 import { apiFetch, apiPost, getLegacy } from '../legacy';
+import {
+	fetchVapidStatus,
+	getCurrentSubscription,
+	isPushSupported,
+	sendTestPush,
+	subscribeDevicePush,
+	unsubscribeDevicePush,
+} from '../runtime/push';
 import { Alert, Button, FieldError, Label, Modal, Segmented, controlClass } from '../ui';
 import { useLegacyState } from '../useLegacyState';
 
@@ -131,6 +139,12 @@ export function ProfileModal({
 	const [notifyDigest, setNotifyDigest] = useState(true);
 	const [savingPrefs, setSavingPrefs] = useState(false);
 	const [syncingQueue, setSyncingQueue] = useState(false);
+	const [pushSupported] = useState(() => isPushSupported());
+	const [pushAvailable, setPushAvailable] = useState(false);
+	const [pushSubscribed, setPushSubscribed] = useState(false);
+	const [pushSubCount, setPushSubCount] = useState(0);
+	const [pushBusy, setPushBusy] = useState(false);
+	const [pushError, setPushError] = useState('');
 
 	const ids = {
 		avatar: useId(),
@@ -168,6 +182,17 @@ export function ProfileModal({
 			setLandingScopeMode(pr.landingScopeMode || 'remember');
 			setNotifyMilestones(Boolean(pr.notifyMilestones));
 			setNotifyDigest(Boolean(pr.notifyDigest));
+		}
+		if (isPushSupported()) {
+			const [vapidRes, browserSub] = await Promise.all([
+				fetchVapidStatus().catch(() => null),
+				getCurrentSubscription().catch(() => null),
+			]);
+			if (vapidRes) {
+				setPushAvailable(Boolean(vapidRes.available));
+				setPushSubCount(Number(vapidRes.subscriptionCount || 0));
+			}
+			setPushSubscribed(Boolean(browserSub));
 		}
 	}, []);
 
@@ -470,6 +495,49 @@ export function ProfileModal({
 			window.EEMTS_UI?.toast(err instanceof Error ? err.message : 'Failed to save preferences.', 'danger');
 		} finally {
 			setSavingPrefs(false);
+		}
+	};
+
+	const handleEnablePush = async () => {
+		setPushBusy(true);
+		setPushError('');
+		try {
+			const res = await subscribeDevicePush(navigator.platform || 'Browser Device');
+			setPushSubscribed(true);
+			setPushSubCount(Number(res.subscriptionCount || 1));
+			window.EEMTS_UI?.toast('Browser push alerts enabled on this device.', 'success');
+		} catch (err) {
+			setPushError(err instanceof Error ? err.message : 'Unable to enable push notifications.');
+		} finally {
+			setPushBusy(false);
+		}
+	};
+
+	const handleDisablePush = async () => {
+		setPushBusy(true);
+		setPushError('');
+		try {
+			const res = await unsubscribeDevicePush();
+			setPushSubscribed(false);
+			setPushSubCount(Number(res.subscriptionCount || 0));
+			window.EEMTS_UI?.toast('Browser push alerts disabled on this device.', 'primary');
+		} catch (err) {
+			setPushError(err instanceof Error ? err.message : 'Unable to disable push notifications.');
+		} finally {
+			setPushBusy(false);
+		}
+	};
+
+	const handleSendTestPush = async () => {
+		setPushBusy(true);
+		setPushError('');
+		try {
+			await sendTestPush();
+			window.EEMTS_UI?.toast('Test push notification dispatched.', 'success');
+		} catch (err) {
+			setPushError(err instanceof Error ? err.message : 'Failed to send test alert.');
+		} finally {
+			setPushBusy(false);
 		}
 	};
 
@@ -1014,6 +1082,45 @@ export function ProfileModal({
 								/>
 								<span>Receive Monday Weekly Operational Briefing</span>
 							</label>
+						</div>
+						<div className="tw-pt-3 tw-mb-4 tw-border-0 tw-border-t tw-border-solid tw-border-eemts-border">
+							<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-2">
+								<div>
+									<div className="tw-font-semibold tw-text-eemts-text">{tr('Browser Push Alerts')}</div>
+									<div className="eemts-ui-small tw-text-eemts-muted-text">
+										{!pushSupported
+											? tr('Push alerts are not supported in this browser.')
+											: !pushAvailable
+												? tr('Push server keys unavailable on this host.')
+												: pushSubscribed
+													? `${tr('Active on this device')} (${pushSubCount} ${tr('registered')})`
+													: tr('Receive instant milestone & story alerts when offline or in another tab.')}
+									</div>
+								</div>
+								<div className="tw-flex tw-flex-wrap tw-gap-2">
+									{pushSupported && pushAvailable ? (
+										pushSubscribed ? (
+											<>
+												<Button variant="outline" size="sm" disabled={pushBusy} onClick={() => void handleSendTestPush()}>
+													{tr('Send Test Alert')}
+												</Button>
+												<Button variant="outline" size="sm" disabled={pushBusy} onClick={() => void handleDisablePush()}>
+													{tr('Disable Push')}
+												</Button>
+											</>
+										) : (
+											<Button variant="primary" size="sm" disabled={pushBusy} onClick={() => void handleEnablePush()}>
+												{pushBusy ? tr('Enabling...') : tr('Enable Browser Push')}
+											</Button>
+										)
+									) : null}
+								</div>
+							</div>
+							{pushError ? (
+								<div className="eemts-ui-alert eemts-ui-alert-danger tw-py-2 tw-px-3 eemts-ui-small" role="alert">
+									{pushError}
+								</div>
+							) : null}
 						</div>
 						<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-pt-3 tw-border-0 tw-border-t tw-border-solid tw-border-eemts-border">
 							<Button variant="primary" size="sm" disabled={savingPrefs} onClick={() => void handleSavePreferences()}>

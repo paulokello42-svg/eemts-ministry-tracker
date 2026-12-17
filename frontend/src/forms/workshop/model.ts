@@ -26,6 +26,8 @@ export interface WorkshopValues {
 	endDate: string;
 	host: string;
 	location: string;
+	latitude: string;
+	longitude: string;
 	churches: string;
 	participants: string;
 	language: string;
@@ -69,6 +71,8 @@ export function initialWorkshopValues(row: Record<string, unknown> | null, defau
 		endDate: row ? str(row.endDate) : '',
 		host: row ? str(row.host) : '',
 		location: row ? str(row.location) : '',
+		latitude: row && row.latitude != null ? String(row.latitude) : '',
+		longitude: row && row.longitude != null ? String(row.longitude) : '',
 		churches: row ? num(row.churches) : '1',
 		participants: row ? num(row.participants) : '0',
 		language: (row ? str(row.language) : '') || 'English (US)',
@@ -170,6 +174,19 @@ export function validateWorkshop(v: WorkshopValues): WorkshopErrors {
 	}
 	if (!errors.startDate && !errors.endDate && v.endDate < v.startDate) errors.endDate = 'End date cannot be earlier than the start date.';
 	if (v.status === 'Cancelled' && !v.cancelReason.trim()) errors.cancelReason = 'Please provide a cancellation reason.';
+	const latRaw = v.latitude.trim();
+	const lngRaw = v.longitude.trim();
+	if (latRaw || lngRaw) {
+		if (!latRaw || !lngRaw) {
+			if (!latRaw) errors.latitude = 'Enter Latitude alongside Longitude.';
+			if (!lngRaw) errors.longitude = 'Enter Longitude alongside Latitude.';
+		} else {
+			const latN = Number(latRaw);
+			const lngN = Number(lngRaw);
+			if (!Number.isFinite(latN) || latN < -90 || latN > 90) errors.latitude = 'Latitude must be between -90 and 90.';
+			if (!Number.isFinite(lngN) || lngN < -180 || lngN > 180) errors.longitude = 'Longitude must be between -180 and 180.';
+		}
+	}
 	return errors;
 }
 
@@ -197,6 +214,8 @@ export function workshopPayload(v: WorkshopValues, stories: Array<Record<string,
 		endDate: v.endDate,
 		host: v.host.trim(),
 		location: v.location.trim(),
+		latitude: v.latitude.trim() || null,
+		longitude: v.longitude.trim() || null,
 		churches: Number(v.churches || 0),
 		participants: Number(v.participants || 0),
 		language: v.language.trim(),

@@ -10,6 +10,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } f
 import { CustomFieldsSection } from './customFields/CustomFieldsSection';
 import { fieldsForEntity, initialCustomFieldValues, readBootstrapCustomFields, validateCustomFields, type CustomFieldErrors, type CustomFieldValues } from './customFields/model';
 import { DateField, FieldError, Modal } from '../ui';
+import { tr } from '../i18n';
 import { getLegacy } from '../legacy';
 import { LanguageOptions, afterSave, confirmAsk as confirm, WHOLE_NUMBER, editableNations, focusFirstInvalid, statusHint } from './common';
 import { defaultStoryPicks, storyArchetype, StoryFields } from './story/StoryFields';
@@ -62,6 +63,7 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 	const activeCustomFields = fieldsForEntity(readBootstrapCustomFields(), 'workshop', { programId: values.programId, nation: values.nation });
 	const [storyErrors, setStoryErrors] = useState<StoryErrors>({});
 	const [formError, setFormError] = useState('');
+	const [gpsNote, setGpsNote] = useState('');
 	const [busy, setBusy] = useState<string | null>(null);
 	const dirty = useRef(false);
 	const asking = useRef(false);
@@ -354,6 +356,50 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 							</label>
 							<input type="text" {...ctl('location')} />
 							{err('location')}
+						</div>
+						<div className="tw-col-span-6 md:tw-col-span-4">
+							<label className="eemts-ui-label" htmlFor={id('latitude')}>
+								{tr('Latitude (optional)')}
+							</label>
+							<input type="text" inputMode="decimal" placeholder="e.g. 0.3476" {...ctl('latitude')} />
+							{err('latitude')}
+						</div>
+						<div className="tw-col-span-6 md:tw-col-span-4">
+							<label className="eemts-ui-label" htmlFor={id('longitude')}>
+								{tr('Longitude (optional)')}
+							</label>
+							<input type="text" inputMode="decimal" placeholder="e.g. 32.5825" {...ctl('longitude')} />
+							{err('longitude')}
+						</div>
+						<div className="tw-col-span-12 md:tw-col-span-4 tw-flex tw-flex-col tw-justify-end">
+							<button
+								type="button"
+								className="eemts-ui-btn eemts-btn-outline tw-w-full"
+								onClick={() => {
+									setGpsNote('');
+									if (typeof navigator === 'undefined' || !navigator.geolocation) {
+										setGpsNote(tr('Device GPS unavailable; coordinates remain optional.'));
+										return;
+									}
+									setGpsNote(tr('Detecting location...'));
+									navigator.geolocation.getCurrentPosition(
+										(pos) => {
+											dirty.current = true;
+											setValues((p) => ({
+												...p,
+												latitude: pos.coords.latitude.toFixed(6),
+												longitude: pos.coords.longitude.toFixed(6),
+											}));
+											setGpsNote(tr('GPS coordinates captured.'));
+										},
+										() => setGpsNote(tr('Unable to read device GPS; you can enter coordinates manually or leave blank.')),
+										{ timeout: 6000 },
+									);
+								}}
+							>
+								{tr('Use Current GPS')}
+							</button>
+							{gpsNote ? <div className="eemts-ui-small tw-text-eemts-muted-text tw-mt-1">{gpsNote}</div> : null}
 						</div>
 						{zones.length > 0 ? (
 							<div className="tw-col-span-12 md:tw-col-span-6">

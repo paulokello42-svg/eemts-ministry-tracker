@@ -6,6 +6,8 @@ use EEMTS\Auth\RbacGuard;
 use EEMTS\CustomFields\CustomFieldRegistry;
 use EEMTS\Database\CodeGenerator;
 use EEMTS\Database\RollupEngine;
+use EEMTS\Notifications\PushNotificationService;
+use EEMTS\Pwa\PwaHandler;
 use EEMTS\Storage\LocalMediaStore;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -189,6 +191,26 @@ class StandaloneStories {
 			$program_id
 		);
 
+		if ( 'published' === $status ) {
+			$nd_raw = (string) $wpdb->get_var( $wpdb->prepare( "SELECT nd_email FROM {$wpdb->prefix}eemts_nations WHERE id = %d", $nation_id ) );
+			if ( '' !== $nd_raw ) {
+				foreach ( array_filter( array_map( 'trim', preg_split( '/[,;\s]+/', $nd_raw ) ?: [] ), 'is_email' ) as $nd_em ) {
+					if ( strtolower( $nd_em ) === strtolower( (string) $ctx['email'] ) ) {
+						continue;
+					}
+					try {
+						PushNotificationService::notify_user(
+							$nd_em,
+							"New Story Shared ({$nation_name})",
+							"{$ctx['name']} published field story {$code}.",
+							PwaHandler::get_portal_url(),
+							'eemts-story-' . strtolower( $code )
+						);
+					} catch ( \Throwable $push_err ) {}
+				}
+			}
+		}
+
 		RbacGuard::log_audit(
 			$ctx['email'],
 			$ctx['name'],
@@ -298,12 +320,31 @@ class StandaloneStories {
 			$existing_meta['custom_fields'] = $cf_res['values'];
 		}
 
+		$nid = (int) ( $row['nation_id'] ?? 0 );
+		$zone_id = null !== $request->get_param( 'zoneId' ) ? max( 0, (int) $request->get_param( 'zoneId' ) ) : (int) ( $row['zone_id'] ?? 0 );
+		if ( $zone_id > 0 ) {
+			$zone_ok = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$wpdb->prefix}eemts_zones WHERE id = %d AND nation_id = %d LIMIT 1", $zone_id, $nid ) );
+			if ( $zone_ok <= 0 ) {
+				$zone_id = 0;
+			}
+		}
+		$church_id = null !== $request->get_param( 'churchId' ) ? max( 0, (int) $request->get_param( 'churchId' ) ) : (int) ( $row['church_id'] ?? 0 );
+		if ( $church_id > 0 ) {
+			$church_ok = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$wpdb->prefix}eemts_churches WHERE id = %d AND nation_id = %d LIMIT 1", $church_id, $nid ) );
+			if ( $church_ok <= 0 ) {
+				$church_id = 0;
+			}
+		}
+		if ( ! RbacGuard::can_access_subscope( $ctx, $zone_id, $church_id ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Permission denied: You can only update stories within your assigned Local Church or Zone.' ], 403 );
+		}
+
 		$st['story_id'] = (int) $row['id'];
 		$files          = is_array( $st['files'] ?? null ) ? $st['files'] : [];
 		$meta           = RestRoutes::build_story_meta( $st, $nation_name, $program_nm, $location_label, $location_label, $ctx );
-		$meta['nation_id']        = (int) ( $row['nation_id'] ?? 0 );
-		$meta['zone_id']          = null !== $request->get_param( 'zoneId' ) ? max( 0, (int) $request->get_param( 'zoneId' ) ) : (int) ( $row['zone_id'] ?? 0 );
-		$meta['church_id']        = null !== $request->get_param( 'churchId' ) ? max( 0, (int) $request->get_param( 'churchId' ) ) : (int) ( $row['church_id'] ?? 0 );
+		$meta['nation_id']        = $nid;
+		$meta['zone_id']          = $zone_id;
+		$meta['church_id']        = $church_id;
 		$meta['story_date']       = $story_date ?: null;
 		$meta['location_label']   = $location_label;
 		$meta['story_category']   = $category;

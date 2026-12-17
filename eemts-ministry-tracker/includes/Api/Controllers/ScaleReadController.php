@@ -63,6 +63,32 @@ class ScaleReadController {
 	}
 
 	/**
+	 * Builds a sub-scope SQL WHERE fragment for zone- or local-church-scoped sessions.
+	 *
+	 * @param array<string, mixed> $ctx
+	 * @return array{sql: string, params: int[]}
+	 */
+	public static function subscope_sql_clause( array $ctx, string $zone_col = 'zone_id', string $church_col = 'church_id' ): array {
+		if ( ! empty( $ctx['isChurchScoped'] ) || ! empty( $ctx['isLocalChurchScoped'] ) ) {
+			$cids = array_values( array_filter( array_map( 'intval', (array) ( $ctx['allowedChurchIds'] ?? [] ) ), static fn ( int $v ): bool => $v > 0 ) );
+			if ( empty( $cids ) ) {
+				return [ 'sql' => '1 = 0', 'params' => [] ];
+			}
+			$ph = implode( ',', array_fill( 0, count( $cids ), '%d' ) );
+			return [ 'sql' => "{$church_col} IN ({$ph})", 'params' => $cids ];
+		}
+		if ( ! empty( $ctx['isZoneScoped'] ) ) {
+			$zids = array_values( array_filter( array_map( 'intval', (array) ( $ctx['allowedZoneIds'] ?? [] ) ), static fn ( int $v ): bool => $v > 0 ) );
+			if ( empty( $zids ) ) {
+				return [ 'sql' => '1 = 0', 'params' => [] ];
+			}
+			$ph = implode( ',', array_fill( 0, count( $zids ), '%d' ) );
+			return [ 'sql' => "{$zone_col} IN ({$ph})", 'params' => $zids ];
+		}
+		return [ 'sql' => '', 'params' => [] ];
+	}
+
+	/**
 	 * GET /v2/rollups/summary
 	 */
 	public static function handle_rollup_summary( \WP_REST_Request $request ): \WP_REST_Response {
@@ -129,6 +155,11 @@ class ScaleReadController {
 		$id_ph  = implode( ',', array_fill( 0, count( $nids ), '%d' ) );
 		$where  = [ "r.nation_id IN ({$id_ph})" ];
 		$params = $nids;
+		$sub    = self::subscope_sql_clause( $ctx, 'r.zone_id', 'r.church_id' );
+		if ( '' !== $sub['sql'] ) {
+			$where[] = $sub['sql'];
+			$params  = array_merge( $params, $sub['params'] );
+		}
 
 		$pid = max( 0, (int) $request->get_param( 'programId' ) );
 		if ( $pid > 0 ) {
@@ -231,6 +262,11 @@ class ScaleReadController {
 			"(s.status = 'published' OR s.status = '' OR (s.status = 'draft' AND LOWER(s.created_by_email) = %s))",
 		];
 		$params = array_merge( $nids, [ $viewer ] );
+		$sub    = self::subscope_sql_clause( $ctx, 's.zone_id', 's.church_id' );
+		if ( '' !== $sub['sql'] ) {
+			$where[] = $sub['sql'];
+			$params  = array_merge( $params, $sub['params'] );
+		}
 
 		$rtype = sanitize_key( (string) ( $request->get_param( 'recordType' ) ?? '' ) );
 		if ( in_array( $rtype, [ 'workshop', 'implementation', 'standalone' ], true ) ) {
@@ -303,6 +339,11 @@ class ScaleReadController {
 		$id_ph  = implode( ',', array_fill( 0, count( $nids ), '%d' ) );
 		$where  = [ "c.nation_id IN ({$id_ph})", 'c.is_active = 1' ];
 		$params = $nids;
+		$sub    = self::subscope_sql_clause( $ctx, 'c.zone_id', 'c.id' );
+		if ( '' !== $sub['sql'] ) {
+			$where[] = $sub['sql'];
+			$params  = array_merge( $params, $sub['params'] );
+		}
 
 		$q = trim( sanitize_text_field( (string) ( $request->get_param( 'q' ) ?? '' ) ) );
 		if ( '' !== $q ) {

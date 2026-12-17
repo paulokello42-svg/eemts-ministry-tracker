@@ -4,7 +4,7 @@ Tags: evangelism explosion, ministry tracking, analytics, leaderboard, strategic
 Requires at least: 6.2
 Tested up to: 6.7
 Requires PHP: 8.1
-Stable tag: 6.11.2
+Stable tag: 6.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -21,6 +21,6 @@ Full documentation included inside the plugin package:
 * `LICENSE.txt` & `THIRD-PARTY-NOTICES.md` — GPLv2 License & Open-Source Attributions
 
 == Installation ==
-1. Upload `eemts-ministry-tracker-v6.11.2.zip` via WordPress Admin -> Plugins -> Add New -> Upload Plugin.
-2. Activate the plugin. Activation creates all 29 custom database tables, seeds 7 continents, Africa regions, 202 world nations with flags, 14 EE training programs, 12 official EE leadership roles + System Administrator, and creates `/eemts-portal/`.
+1. Upload `eemts-ministry-tracker-v6.12.0.zip` via WordPress Admin -> Plugins -> Add New -> Upload Plugin.
+2. Activate the plugin. Activation creates all 32 custom database tables, seeds 7 continents, Africa regions, 202 world nations with flags, 14 EE training programs, 12 official EE leadership roles + System Administrator, and creates `/eemts-portal/`.
 3. Open WordPress Admin -> EEMTS Portal to upload your logos, favicon, and 512x512 App Icon, configure Authenticated SMTP, verify LLM Translation, and manually authorize affiliated EE leaders.

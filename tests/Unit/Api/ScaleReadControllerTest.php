@@ -81,4 +81,29 @@ final class ScaleReadControllerTest extends TestCase {
 		$cached = ScaleReadController::handle_rollup_summary( $req304 );
 		$this->assertSame( 304, $cached->get_status() );
 	}
+
+	public function test_subscope_sql_clause_enforces_church_and_zone_restrictions(): void {
+		$unscoped = ScaleReadController::subscope_sql_clause( [] );
+		$this->assertSame( '', $unscoped['sql'] );
+		$this->assertSame( [], $unscoped['params'] );
+
+		$church_scoped = ScaleReadController::subscope_sql_clause(
+			[ 'isChurchScoped' => true, 'allowedChurchIds' => [ 7, 11 ] ],
+			'r.zone_id',
+			'r.church_id'
+		);
+		$this->assertSame( 'r.church_id IN (%d,%d)', $church_scoped['sql'] );
+		$this->assertSame( [ 7, 11 ], $church_scoped['params'] );
+
+		$zone_scoped = ScaleReadController::subscope_sql_clause(
+			[ 'isZoneScoped' => true, 'allowedZoneIds' => [ 3 ] ],
+			's.zone_id',
+			's.church_id'
+		);
+		$this->assertSame( 's.zone_id IN (%d)', $zone_scoped['sql'] );
+		$this->assertSame( [ 3 ], $zone_scoped['params'] );
+
+		$empty_church = ScaleReadController::subscope_sql_clause( [ 'isChurchScoped' => true, 'allowedChurchIds' => [] ] );
+		$this->assertSame( '1 = 0', $empty_church['sql'] );
+	}
 }

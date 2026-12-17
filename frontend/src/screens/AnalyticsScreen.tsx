@@ -20,6 +20,8 @@ import { loadChartJs } from './analytics/chartLoader';
 import { IdentityWallCard } from './analytics/IdentityWallCard';
 import { StrategicPlanCard } from './analytics/StrategicPlanCard';
 import { StoryCoachCard } from './analytics/StoryCoachCard';
+import { SaturationMapCard } from './analytics/SaturationMapCard';
+import { DataQualityScorecardCard } from './analytics/DataQualityScorecardCard';
 import { FONT_STACK } from '../ui/font';
 import {
 	LIFECYCLE_STATUSES,
@@ -683,6 +685,12 @@ export function AnalyticsScreen() {
 
 			{/* Annual Strategic Plan */}
 			<StrategicPlanCard />
+
+			{/* Gamified Interactive GIS Saturation Map */}
+			<SaturationMapCard />
+
+			{/* Data Quality & Completeness Scorecard */}
+			<DataQualityScorecardCard />
 
 			{/* Identity Wall | health gauge */}
 			<div className="tw-grid tw-grid-cols-12 tw-gap-6 tw-mb-6 xl:tw-mb-12 tw-items-stretch">

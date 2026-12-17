@@ -328,6 +328,12 @@ class JurisdictionManager {
 			'is_active'            => isset( $input['is_active'] ) ? (int) (bool) $input['is_active'] : 1,
 		];
 		$formats = [ '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d' ];
+		if ( array_key_exists( 'latitude', $input ) && array_key_exists( 'longitude', $input ) ) {
+			$record['latitude']  = null !== $input['latitude'] ? (float) $input['latitude'] : null;
+			$record['longitude'] = null !== $input['longitude'] ? (float) $input['longitude'] : null;
+			$formats[]           = '%f';
+			$formats[]           = '%f';
+		}
 
 		if ( $id > 0 ) {
 			$ok = $wpdb->update( $c_table, $record, [ 'id' => $id ], $formats, [ '%d' ] );
@@ -339,6 +345,10 @@ class JurisdictionManager {
 			if ( '' === $record['source_workshop_code'] ) {
 				unset( $record['source_workshop_code'] );
 				$formats = [ '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d' ];
+				if ( array_key_exists( 'latitude', $record ) ) {
+					$formats[] = '%f';
+					$formats[] = '%f';
+				}
 			}
 			$wpdb->update( $c_table, $record, [ 'id' => $existing ], $formats, [ '%d' ] );
 			return [ 'id' => $existing ];

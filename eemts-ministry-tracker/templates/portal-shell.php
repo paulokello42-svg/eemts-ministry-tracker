@@ -23,7 +23,7 @@ if ( ! headers_sent() ) {
 	header( 'X-Content-Type-Options: nosniff' );
 	header( 'X-Frame-Options: SAMEORIGIN' );
 	header( 'Referrer-Policy: strict-origin-when-cross-origin' );
-	header( 'Permissions-Policy: camera=(self), microphone=(self), geolocation=()' );
+	header( 'Permissions-Policy: camera=(self), microphone=(self), geolocation=(self)' );
 	header( 'X-Robots-Tag: noindex, nofollow, noarchive' );
 	header_remove( 'X-Powered-By' );
 	header_remove( 'Link' );
