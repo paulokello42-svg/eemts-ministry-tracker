@@ -47,7 +47,7 @@ export function SelectField({
 
 	return (
 		<div
-			className={cx('eemts-ui-menu-anchor eemts-ui-select-wrap', className)}
+			className={cx('eemts-ui-menu-anchor eemts-ui-select-wrap tw-block tw-w-full', className)}
 			ref={menu.anchorRef}
 		>
 			<button
@@ -57,7 +57,7 @@ export function SelectField({
 				{...menu.triggerProps}
 				aria-label={ariaLabel}
 				className={cx(
-					'eemts-ui-select-trigger',
+					'eemts-ui-select-trigger tw-w-full',
 					size === 'sm' && 'eemts-ui-select-trigger-sm',
 					menu.open && 'is-open',
 				)}

@@ -2,6 +2,7 @@
 namespace EEMTS\Api\Controllers;
 
 use EEMTS\Api\RestRoutes;
+use EEMTS\CustomFields\CustomFieldRegistry;
 use EEMTS\Database\RollupEngine;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -19,14 +20,57 @@ class ScaleReadController {
 	public const MAX_LIMIT     = 200;
 
 	/**
-	 * Neutralizes Excel/Google Sheets CSV formula injection (=, +, -, @, tab, CR).
+	 * Neutralizes Excel/Google Sheets CSV formula injection (=, +, -, @, tab, CR, including after leading whitespace).
 	 */
 	public static function csv_safe_cell( $value ): string {
 		$str = (string) ( $value ?? '' );
-		if ( '' !== $str && preg_match( '/^[=+\-@\t\r]/', $str ) ) {
+		if ( '' !== $str && preg_match( '/^[\t\r\n ]*[=+\-@\t\r]/', $str ) ) {
 			return "'" . $str;
 		}
 		return $str;
+	}
+
+	/**
+	 * Sanitizes every cell in a CSV row through `csv_safe_cell()`.
+	 *
+	 * @param array<int, mixed> $cells
+	 * @return list<string>
+	 */
+	public static function csv_safe_row( array $cells ): array {
+		$out = [];
+		foreach ( $cells as $cell ) {
+			$out[] = self::csv_safe_cell( $cell );
+		}
+		return $out;
+	}
+
+	/**
+	 * Returns active custom fields configured with `showInExport: true` for the given entity type.
+	 *
+	 * @return list<array<string, mixed>>
+	 */
+	public static function exportable_custom_fields( string $entity_type ): array {
+		return CustomFieldRegistry::list_export_fields( $entity_type );
+	}
+
+	/**
+	 * Appends `showInExport: true` custom field cells onto a base CSV row and sanitizes every cell.
+	 *
+	 * @param array<int, mixed>              $base_cells
+	 * @param list<array<string, mixed>>     $export_fields
+	 * @return list<string>
+	 */
+	public static function append_custom_fields_to_csv_row( array $base_cells, ?string $custom_data_json, array $export_fields ): array {
+		$cf_map = CustomFieldRegistry::decode_custom_fields( $custom_data_json );
+		$cells  = array_values( $base_cells );
+		foreach ( $export_fields as $field ) {
+			$key     = (string) ( $field['fieldKey'] ?? '' );
+			$type    = (string) ( $field['fieldType'] ?? 'text' );
+			$cells[] = '' !== $key && array_key_exists( $key, $cf_map )
+				? CustomFieldRegistry::format_export_value( $cf_map[ $key ], $type )
+				: '';
+		}
+		return self::csv_safe_row( $cells );
 	}
 
 	/**
@@ -225,6 +269,9 @@ class ScaleReadController {
 
 		$items = array_map( static function ( array $r ): array {
 			unset( $r['cursor_date'] );
+			$r['customFields'] = CustomFieldRegistry::normalize_custom_fields_map(
+				isset( $r['custom_data_json'] ) ? (string) $r['custom_data_json'] : null
+			);
 			return $r;
 		}, $rows );
 
@@ -309,9 +356,16 @@ class ScaleReadController {
 			? RollupEngine::encode_cursor( (string) ( $last['created_at'] ?? '' ), (int) ( $last['id'] ?? 0 ) )
 			: null;
 
+		$items = array_map( static function ( array $r ): array {
+			$r['customFields'] = CustomFieldRegistry::normalize_custom_fields_map(
+				isset( $r['custom_data_json'] ) ? (string) $r['custom_data_json'] : null
+			);
+			return $r;
+		}, $rows );
+
 		return new \WP_REST_Response( [
 			'success'    => true,
-			'items'      => $rows,
+			'items'      => $items,
 			'nextCursor' => $next_cursor,
 			'hasMore'    => $has_more,
 			'limit'      => $limit,
@@ -387,9 +441,16 @@ class ScaleReadController {
 			? RollupEngine::encode_cursor( (string) ( $last['name'] ?? '' ), (int) ( $last['id'] ?? 0 ) )
 			: null;
 
+		$items = array_map( static function ( array $r ): array {
+			$r['customFields'] = CustomFieldRegistry::normalize_custom_fields_map(
+				isset( $r['custom_data_json'] ) ? (string) $r['custom_data_json'] : null
+			);
+			return $r;
+		}, $rows );
+
 		return new \WP_REST_Response( [
 			'success'    => true,
-			'items'      => $rows,
+			'items'      => $items,
 			'nextCursor' => $next_cursor,
 			'hasMore'    => $has_more,
 			'limit'      => $limit,

@@ -124,6 +124,8 @@ export function GreetingFilterBar() {
 	const ctx = (state.context ?? {}) as Record<string, unknown>;
 	const firstName = String(ctx.name || 'Leader').trim().split(/\s+/)[0] || 'Leader';
 	const canEnter = Boolean(ctx.canEnterRecords || ctx.isAdmin);
+	const commsNations = Array.isArray(ctx.nationalCommsNations) ? ctx.nationalCommsNations : [];
+	const canStory = Boolean(canEnter || ctx.isNationalComms || commsNations.length > 0);
 	const hr = new Date().getHours();
 	const salutation = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
 
@@ -170,6 +172,14 @@ export function GreetingFilterBar() {
 		} else {
 			document.querySelector<HTMLElement>('#btn-hero-add-impl')?.click();
 		}
+	};
+
+	const handleNewStory = () => {
+		const activeNation = String(state.activeNation || '');
+		window.EEMTS_ReactForms?.openStandaloneStory?.({
+			nation: activeNation && activeNation !== 'ALL_REGION' && activeNation !== 'ALL' ? activeNation : undefined,
+			programId: state.activeProgramId || 0,
+		});
 	};
 
 	return (
@@ -231,35 +241,50 @@ export function GreetingFilterBar() {
 						</Button>
 					)}
 
-					{canEnter && (
+					{canStory && (
 						<div className="eemts-ui-menu-anchor" ref={newMenu.anchorRef}>
-						<Button {...newMenu.triggerProps} variant="primary" className="eemts-hero-cta-btn eemts-hero-new-btn eemts-ui-caret">
+							<Button {...newMenu.triggerProps} variant="primary" className="eemts-hero-cta-btn eemts-hero-new-btn eemts-ui-caret">
 								<Icon name="plus" className="eemts-icon-sm" />
 								<span className="eemts-hero-cta-label is-long">{tr('New Record')}</span>
 								<span className="eemts-hero-cta-label is-short" aria-hidden="true">{tr('New')}</span>
 							</Button>
 							{newMenu.open && (
-							<ul {...newMenu.menuProps} aria-label={tr('New Record')} className="eemts-ui-menu is-end is-open eemts-dropdown-menu">
-							<li role="none">
-							<button
-								type="button"
-								{...newMenu.itemProps()}
-								className="eemts-ui-menu-item tw-flex tw-items-center tw-gap-2 tw-py-2 tw-font-semibold"
-								onClick={newMenu.select(handleAddWorkshop)}
-							>
-											<Icon name="calendarPlus" className="eemts-icon-xs eemts-text-blue" />
-											<span>{tr('Add Workshop')}</span>
-										</button>
-									</li>
+								<ul {...newMenu.menuProps} aria-label={tr('New Record')} className="eemts-ui-menu is-end is-open eemts-dropdown-menu">
+									{canEnter && (
+										<>
+											<li role="none">
+												<button
+													type="button"
+													{...newMenu.itemProps()}
+													className="eemts-ui-menu-item tw-flex tw-items-center tw-gap-2 tw-py-2 tw-font-semibold"
+													onClick={newMenu.select(handleAddWorkshop)}
+												>
+													<Icon name="calendarPlus" className="eemts-icon-xs eemts-text-blue" />
+													<span>{tr('Add Workshop')}</span>
+												</button>
+											</li>
+											<li role="none">
+												<button
+													type="button"
+													{...newMenu.itemProps()}
+													className="eemts-ui-menu-item tw-flex tw-items-center tw-gap-2 tw-py-2 tw-font-semibold"
+													onClick={newMenu.select(handleAddImplementation)}
+												>
+													<Icon name="church" className="eemts-icon-xs tw-text-eemts-green" />
+													<span>{tr('Add Implementation')}</span>
+												</button>
+											</li>
+										</>
+									)}
 									<li role="none">
-									<button
-										type="button"
-										{...newMenu.itemProps()}
-										className="eemts-ui-menu-item tw-flex tw-items-center tw-gap-2 tw-py-2 tw-font-semibold"
-										onClick={newMenu.select(handleAddImplementation)}
-									>
-											<Icon name="church" className="eemts-icon-xs eemts-text-green" />
-											<span>{tr('Add Implementation')}</span>
+										<button
+											type="button"
+											{...newMenu.itemProps()}
+											className="eemts-ui-menu-item tw-flex tw-items-center tw-gap-2 tw-py-2 tw-font-semibold"
+											onClick={newMenu.select(handleNewStory)}
+										>
+											<Icon name="bookPlus" className="eemts-icon-xs tw-text-eemts-accent" />
+											<span>{tr('New Field Story')}</span>
 										</button>
 									</li>
 								</ul>

@@ -7,11 +7,13 @@ import { NationBadge } from '../components/NationBadge';
 import { KpiSkeletonStrip, TableSkeleton } from '../components/Skeleton';
 import { fmt, tr } from '../i18n';
 import { getLegacy } from '../legacy';
-import { num, paginate, rowPermissions, todayIso, type RecordContext } from '../records/model';
+import { readBootstrapCustomFields, type CustomFieldDef } from '../forms/customFields/model';
+import { customFieldColId, num, paginate, rowPermissions, tableCustomFields, todayIso, type RecordContext } from '../records/model';
 import { SortableTh, sortRows, useSort } from '../ui';
 import {
 	ActionsCell,
 	AlertPills,
+	CustomFieldCell,
 	EmptyRow,
 	KpiStrip,
 	Pagination,
@@ -32,6 +34,7 @@ import {
 	TOTAL_COLUMNS,
 	activeCount,
 	filterImplementations,
+	implementationToggleColumns,
 	materialsIssued,
 	rowClass,
 	summarize,
@@ -42,7 +45,21 @@ import {
 const statusBadgeClass = (s: string) =>
 	s === 'Graduated' ? 'eemts-badge-green-soft' : s === 'Halted' ? 'eemts-badge-red' : s === 'Currently Ongoing' ? 'eemts-badge-blue' : 'eemts-soft-badge';
 
-function ImplementationRow({ i, ctx, show, isHfk, today }: { i: Implementation; ctx: RecordContext | null; show: (col: string) => boolean; isHfk: boolean; today: string }) {
+function ImplementationRow({
+	i,
+	ctx,
+	show,
+	isHfk,
+	today,
+	customFields,
+}: {
+	i: Implementation;
+	ctx: RecordContext | null;
+	show: (col: string) => boolean;
+	isHfk: boolean;
+	today: string;
+	customFields: readonly CustomFieldDef[];
+}) {
 	const perms = rowPermissions(i, ctx);
 	const count = activeCount(i);
 	const coordSub = [i.coordPhone, i.coordEmail].filter(Boolean).join(' · ');
@@ -117,6 +134,7 @@ function ImplementationRow({ i, ctx, show, isHfk, today }: { i: Implementation; 
 			<StatusCell status={i.status} badgeClass={statusBadgeClass(i.status)} row={i} />
 			{show('col-verification') && <VerificationCell type="implementation" row={i} canApprove={perms.canApprove} />}
 			{show('col-stories') && <StoriesCell type="implementation" row={i} canArchive={perms.canArchive} />}
+			{customFields.map((cf) => (show(customFieldColId(cf.fieldKey)) ? <CustomFieldCell key={cf.fieldKey} field={cf} row={i} /> : null))}
 			<ActionsCell
 				type="implementation"
 				row={i}
@@ -151,6 +169,7 @@ export function ImplementationsScreen() {
 	const isLoading = useLegacyState((s) => Boolean(s.isLoading && !s.hasLoadedData));
 	const ctx = useLegacyState((s) => s.context) as RecordContext | null;
 	const pageSize = useLegacyState((s) => Number(s.pageSize) || 25);
+	const rawCustomFields = useLegacyState((s) => s.customFields);
 	const labels = useLegacyState(() => legacy.getCategoryLabels());
 	const list = useRecordList<ImplementationAlert>('impl-search', HIDDEN_COLS_KEY);
 	const deferredQuery = useDeferredValue(list.query);
@@ -168,7 +187,9 @@ export function ImplementationsScreen() {
 	const sortKey = sort.key;
 	const ordered = sortKey ? sortRows(filtered, SORT_VALUE[sortKey], sort.dir) : filtered;
 	const pg = paginate(ordered, list.page, pageSize);
-	const visibleCols = TOTAL_COLUMNS - TOGGLE_COLUMNS.filter((c) => list.hidden.includes(c.id)).length;
+	const customFields = tableCustomFields(rawCustomFields ?? readBootstrapCustomFields(), 'implementation');
+	const toggleColumns = implementationToggleColumns(customFields);
+	const visibleCols = TOTAL_COLUMNS + customFields.length - toggleColumns.filter((c) => list.hidden.includes(c.id)).length;
 	const canEnter = Boolean(ctx?.canEnterRecords || ctx?.isAdmin);
 	const hasLocalFilters = Boolean(list.query.trim() || list.status !== 'ALL' || list.alert !== 'ALL');
 
@@ -182,7 +203,7 @@ export function ImplementationsScreen() {
 				searchLabel="Search implementations"
 				statusOptions={STATUS_OPTIONS}
 				list={list as RecordListState<string>}
-				columns={TOGGLE_COLUMNS}
+				columns={toggleColumns}
 				onExport={() => legacy.actions.exportImplementationsCsv()}
 				add={canEnter ? { label: 'Implementation', className: 'eemts-btn-green', onClick: () => legacy.actions.addImplementation() } : undefined}
 			/>
@@ -231,12 +252,29 @@ export function ImplementationsScreen() {
 									<SortableTh sortKey="status" sort={sort} onSort={onSort}>{tr('Status')}</SortableTh>
 									{list.show('col-verification') && <th className="col-verification">{tr('Verification')}</th>}
 									{list.show('col-stories') && <th className="col-stories">{tr('Stories')}</th>}
+									{customFields.map((cf) =>
+										list.show(customFieldColId(cf.fieldKey)) ? (
+											<th key={cf.fieldKey} className={`col-cf col-cf-${cf.fieldKey}`}>
+												{cf.label}
+											</th>
+										) : null,
+									)}
 									<th>{tr('Actions')}</th>
 								</tr>
 							</thead>
 							<tbody>
 								{pg.rows.length ? (
-									pg.rows.map((i) => <ImplementationRow key={i.code} i={i} ctx={ctx} show={list.show} isHfk={legacy.isHfkRecord(i)} today={today} />)
+									pg.rows.map((i) => (
+										<ImplementationRow
+											key={i.code}
+											i={i}
+											ctx={ctx}
+											show={list.show}
+											isHfk={legacy.isHfkRecord(i)}
+											today={today}
+											customFields={customFields}
+										/>
+									))
 								) : (
 									<EmptyRow
 										colSpan={visibleCols}

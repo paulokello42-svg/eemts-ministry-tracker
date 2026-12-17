@@ -7,6 +7,8 @@
  * directly. To change data, call the API, then legacy.refreshWorkspace().
  */
 
+import type { CustomFieldDef } from './forms/customFields/model';
+
 /** Lifecycle events dispatched on window by state.js. */
 export const LEGACY_EVENTS = {
 	/** The signed-in workspace opened (detail: { context }). */
@@ -75,6 +77,8 @@ export interface LegacyState {
 	dataWindow?: { from: string; olderYears: string[] };
 	/** 6.9.6: true once the user asked for every year (window=all). */
 	loadAllYears?: boolean;
+	/** Admin-configured custom field definitions from /bootstrap. */
+	customFields?: CustomFieldDef[];
 	[key: string]: unknown;
 }
 

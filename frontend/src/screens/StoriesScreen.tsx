@@ -26,6 +26,7 @@ import {
 	filterStories,
 	fmtStoryDate,
 	hasActiveFilters,
+	hasStoryMedia,
 	isVideoCover,
 	mastheadLine,
 	permissionLabel,
@@ -75,10 +76,29 @@ function openStory(story: GovernanceStory): void {
 	}
 }
 
+function firstStoryMedia(story: GovernanceStory): { url: string; isVideo: boolean } {
+	const direct = String(story.coverUrl || '');
+	if (direct) return { url: direct, isVideo: isVideoCover(story) };
+	const media = (story as { media?: unknown }).media;
+	if (Array.isArray(media) && media.length > 0) {
+		const first = media[0] as Record<string, unknown> | string | undefined;
+		if (typeof first === 'string' && first) {
+			return { url: first, isVideo: /\.(mp4|mov|webm)(\?|$)/i.test(first) };
+		}
+		if (first && typeof first === 'object') {
+			const u = String(first.url || first.local_url || first.src || '');
+			const mime = String(first.mime_type || first.mimeType || '');
+			return { url: u, isVideo: mime.startsWith('video/') || /\.(mp4|mov|webm)(\?|$)/i.test(u) };
+		}
+	}
+	return { url: '', isVideo: false };
+}
+
 function StoryMedia({ story, eager, ratio, allowPhoto = true }: { story: GovernanceStory; eager: boolean; ratio: 'wide' | 'tile'; allowPhoto?: boolean }) {
 	const [loaded, setLoaded] = useState(false);
-	const url = String(story.coverUrl || '');
-	const video = isVideoCover(story);
+	const resolved = firstStoryMedia(story);
+	const url = resolved.url;
+	const video = resolved.isVideo;
 	const poster = String(story.posterUrl || '');
 	const cls = `eemts-mag-media is-${ratio}`;
 	if (!url || !allowPhoto) {
@@ -219,29 +239,37 @@ const StoryCard = memo(function StoryCard({
 	);
 });
 
-function CoverStory({ story, photo, scope, onStar, starBusy }: { story: GovernanceStory; photo: boolean; scope: GovernanceScope; onStar: () => void; starBusy: boolean }) {
+function CoverStory({ story, scope, onStar, starBusy }: { story: GovernanceStory; photo?: boolean; scope: GovernanceScope; onStar: () => void; starBusy: boolean }) {
 	const showNation = scope.scopeType !== 'nation';
 	const title = String(story.storyTitle || story.hostChurch || story.recordCode);
 	const quote = String(story.directQuote || '').trim();
-	const lead = quote ? `“${quote}”` : standfirst(story, 160);
-	const typographic = !photo || !story.coverUrl;
+	const hasMedia = hasStoryMedia(story);
+	const lead = quote ? `“${quote}”` : standfirst(story, hasMedia ? 160 : 220);
+	if (!hasMedia) {
+		return (
+			<article className="eemts-mag-cover is-editorial" aria-label="Cover story">
+				<Star story={story} scope={scope} onStar={onStar} busy={starBusy} />
+				<div className="eemts-mag-cover-text">
+					<Kicker story={story} showNation={showNation} />
+					<h3 className="eemts-mag-cover-title" translate="no">
+						<button type="button" className="eemts-mag-card-link" onClick={() => openStory(story)}>
+							{title}
+						</button>
+					</h3>
+					{lead && (
+						<p className="eemts-mag-cover-lead" translate="no">
+							{lead}
+						</p>
+					)}
+					<Byline story={story} flag={showNation} />
+				</div>
+			</article>
+		);
+	}
 	return (
-		<article className={`eemts-mag-cover${typographic ? ' is-typographic' : ''}`} aria-label="Cover story">
+		<article className="eemts-mag-cover" aria-label="Cover story">
 			<div className="eemts-mag-cover-media">
-				{typographic ? (
-					<div className="eemts-mag-cover-type">
-						<span className="eemts-mag-type-mark" aria-hidden="true">
-							“
-						</span>
-						{quote && (
-							<p className="eemts-mag-cover-quote" translate="no">
-								{quote}
-							</p>
-						)}
-					</div>
-				) : (
-					<StoryMedia story={story} eager ratio="wide" />
-				)}
+				<StoryMedia story={story} eager ratio="wide" />
 				<Star story={story} scope={scope} onStar={onStar} busy={starBusy} />
 			</div>
 			<div className="eemts-mag-cover-text">
@@ -251,7 +279,7 @@ function CoverStory({ story, photo, scope, onStar, starBusy }: { story: Governan
 						{title}
 					</button>
 				</h3>
-				{lead && !(typographic && quote) && (
+				{lead && (
 					<p className="eemts-mag-cover-lead" translate="no">
 						{lead}
 					</p>
@@ -282,12 +310,6 @@ export function StoriesScreen() {
 	const request = useLegacyState(() => getGovernanceHub()?.getStoryRequest() ?? null);
 	// S3: the full Drive sync is for Global leaders and System Administrators only (the server agrees).
 	const canSyncAll = useLegacyState((s) => Boolean(s.context?.isAdmin || s.context?.isGlobal));
-	const canCreateStandalone = useLegacyState((s) => {
-		const ctx = s.context as Record<string, unknown> | null;
-		if (!ctx) return false;
-		const commsNations = Array.isArray(ctx.nationalCommsNations) ? ctx.nationalCommsNations : [];
-		return Boolean(ctx.canEnterRecords || ctx.isAdmin || ctx.isNationalComms || commsNations.length > 0);
-	});
 	const isPhone = useIsPhone();
 
 	const [filters, setFilters] = useState<StoryFilters>(() => (request && request.seq > 0 ? { ...DEFAULT_FILTERS, kind: request.filter } : DEFAULT_FILTERS));
@@ -456,29 +478,11 @@ export function StoriesScreen() {
 		<div className="eemts-rx-stories">
 			<section className="eemts-card eemts-mag tw-mb-6 eemts-scope-entering" key={scopeId}>
 				<header className="eemts-mag-masthead">
-					<div className="tw-flex tw-flex-wrap tw-items-start tw-justify-between tw-gap-3">
-						<div>
-							<h2 className="eemts-mag-title">
-								{showFlag && <FlagImg nation={title} iso2={filters.nation === 'ALL' ? scope.iso2 : undefined} className="eemts-real-flag-xs" decorative />}
-								<span>{`${title} Stories`}</span>
-							</h2>
-							<p className="eemts-mag-sub">{mastheadLine(all, filtered.length)}</p>
-						</div>
-						{canCreateStandalone && (
-							<button
-								type="button"
-								className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary tw-font-semibold tw-inline-flex tw-items-center tw-gap-1"
-								onClick={() =>
-									window.EEMTS_ReactForms?.openStandaloneStory?.({
-										nation: scope.scopeType === 'nation' ? scope.scopeKey : undefined,
-									})
-								}
-							>
-								<Icon name="plus" className="eemts-icon-xs" />
-								<span>{tr('New Story')}</span>
-							</button>
-						)}
-					</div>
+					<h2 className="eemts-mag-title">
+						{showFlag && <FlagImg nation={title} iso2={filters.nation === 'ALL' ? scope.iso2 : undefined} className="eemts-real-flag-xs" decorative />}
+						<span>{`${title} Stories`}</span>
+					</h2>
+					<p className="eemts-mag-sub">{mastheadLine(all, filtered.length)}</p>
 				</header>
 
 				<div className="eemts-mag-controls">

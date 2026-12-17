@@ -1120,19 +1120,51 @@ class UserManager {
 		return false !== $wpdb->delete( $p_table, [ 'id' => $passkey_id, 'user_email' => $clean ], [ '%d', '%s' ] );
 	}
 
+	/**
+	 * Normalizes a preference boolean from JSON or form-encoded values.
+	 *
+	 * @param mixed $val
+	 */
+	private static function pref_bool( $val ): bool {
+		if ( is_bool( $val ) ) {
+			return $val;
+		}
+		if ( is_string( $val ) ) {
+			$low = strtolower( trim( $val ) );
+			if ( in_array( $low, [ '', '0', 'false', 'off', 'no' ], true ) ) {
+				return false;
+			}
+			if ( in_array( $low, [ '1', 'true', 'on', 'yes' ], true ) ) {
+				return true;
+			}
+		}
+		return (bool) $val;
+	}
+
+	/**
+	 * @return array{landingScopeMode: string, notifyMilestones: bool, notifyDigest: bool, pushMilestones: bool, pushRestocks: bool, pushOverdue: bool, pushWeeklyDigest: bool}
+	 */
 	public static function get_user_preferences( string $email ): array {
 		$key  = 'eemts_uprefs_' . hash( 'sha256', strtolower( trim( $email ) ) );
-		$vals = get_option( $key, [] );
+		$vals = function_exists( 'get_option' ) ? get_option( $key, [] ) : [];
 		if ( ! is_array( $vals ) ) {
 			$vals = [];
 		}
 		return [
 			'landingScopeMode' => (string) ( $vals['landingScopeMode'] ?? 'remember' ),
-			'notifyMilestones' => ! isset( $vals['notifyMilestones'] ) || (bool) $vals['notifyMilestones'],
-			'notifyDigest'     => ! isset( $vals['notifyDigest'] ) || (bool) $vals['notifyDigest'],
+			'notifyMilestones' => ! isset( $vals['notifyMilestones'] ) || self::pref_bool( $vals['notifyMilestones'] ),
+			'notifyDigest'     => ! isset( $vals['notifyDigest'] ) || self::pref_bool( $vals['notifyDigest'] ),
+			'pushMilestones'   => ! isset( $vals['pushMilestones'] ) || self::pref_bool( $vals['pushMilestones'] ),
+			'pushRestocks'     => ! isset( $vals['pushRestocks'] ) || self::pref_bool( $vals['pushRestocks'] ),
+			'pushOverdue'      => ! isset( $vals['pushOverdue'] ) || self::pref_bool( $vals['pushOverdue'] ),
+			'pushWeeklyDigest' => ! isset( $vals['pushWeeklyDigest'] ) || self::pref_bool( $vals['pushWeeklyDigest'] ),
 		];
 	}
 
+	/**
+	 * @param array<string, mixed> $prefs
+	 * @return array{landingScopeMode: string, notifyMilestones: bool, notifyDigest: bool, pushMilestones: bool, pushRestocks: bool, pushOverdue: bool, pushWeeklyDigest: bool}
+	 */
 	public static function save_user_preferences( string $email, array $prefs ): array {
 		$clean = strtolower( trim( $email ) );
 		$curr  = self::get_user_preferences( $clean );
@@ -1140,10 +1172,16 @@ class UserManager {
 			'landingScopeMode' => in_array( (string) ( $prefs['landingScopeMode'] ?? '' ), [ 'remember', 'highest' ], true )
 				? (string) $prefs['landingScopeMode']
 				: $curr['landingScopeMode'],
-			'notifyMilestones' => isset( $prefs['notifyMilestones'] ) ? (bool) $prefs['notifyMilestones'] : $curr['notifyMilestones'],
-			'notifyDigest'     => isset( $prefs['notifyDigest'] ) ? (bool) $prefs['notifyDigest'] : $curr['notifyDigest'],
+			'notifyMilestones' => array_key_exists( 'notifyMilestones', $prefs ) ? self::pref_bool( $prefs['notifyMilestones'] ) : $curr['notifyMilestones'],
+			'notifyDigest'     => array_key_exists( 'notifyDigest', $prefs ) ? self::pref_bool( $prefs['notifyDigest'] ) : $curr['notifyDigest'],
+			'pushMilestones'   => array_key_exists( 'pushMilestones', $prefs ) ? self::pref_bool( $prefs['pushMilestones'] ) : $curr['pushMilestones'],
+			'pushRestocks'     => array_key_exists( 'pushRestocks', $prefs ) ? self::pref_bool( $prefs['pushRestocks'] ) : $curr['pushRestocks'],
+			'pushOverdue'      => array_key_exists( 'pushOverdue', $prefs ) ? self::pref_bool( $prefs['pushOverdue'] ) : $curr['pushOverdue'],
+			'pushWeeklyDigest' => array_key_exists( 'pushWeeklyDigest', $prefs ) ? self::pref_bool( $prefs['pushWeeklyDigest'] ) : $curr['pushWeeklyDigest'],
 		];
-		update_option( 'eemts_uprefs_' . hash( 'sha256', $clean ), $next, false );
+		if ( function_exists( 'update_option' ) ) {
+			update_option( 'eemts_uprefs_' . hash( 'sha256', $clean ), $next, false );
+		}
 		return $next;
 	}
 }

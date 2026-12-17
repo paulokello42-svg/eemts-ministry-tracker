@@ -350,4 +350,83 @@ class CustomFieldRegistry {
 			'errors' => $errors,
 		];
 	}
+
+	/**
+	 * Lists active custom field definitions flagged for CSV export (`showInExport: true`).
+	 *
+	 * @return list<array<string, mixed>>
+	 */
+	public static function list_export_fields( string $entity_type ): array {
+		return array_values(
+			array_filter(
+				self::list_fields( $entity_type, true ),
+				static fn ( array $f ): bool => ! empty( $f['showInExport'] ) && '' !== (string) ( $f['fieldKey'] ?? '' )
+			)
+		);
+	}
+
+	/**
+	 * Decodes a record's `custom_data_json` column into an associative `fieldKey => value` array.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function decode_custom_fields( ?string $custom_data_json ): array {
+		if ( null === $custom_data_json || '' === trim( $custom_data_json ) ) {
+			return [];
+		}
+		$meta = json_decode( $custom_data_json, true );
+		if ( ! is_array( $meta ) || ! is_array( $meta['custom_fields'] ?? null ) ) {
+			return [];
+		}
+		$out = [];
+		foreach ( $meta['custom_fields'] as $k => $v ) {
+			$key = (string) $k;
+			if ( '' !== $key ) {
+				$out[ $key ] = $v;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Returns a JSON-object-safe value (`stdClass` when empty, associative array when non-empty)
+	 * for `customFields` in REST payloads.
+	 *
+	 * @return array<string, mixed>|\stdClass
+	 */
+	public static function normalize_custom_fields_map( ?string $custom_data_json ) {
+		$map = self::decode_custom_fields( $custom_data_json );
+		return ! empty( $map ) ? $map : new \stdClass();
+	}
+
+	/**
+	 * Formats one custom field value into a flat string suitable for CSV export.
+	 *
+	 * @param mixed $value
+	 */
+	public static function format_export_value( $value, string $field_type = 'text' ): string {
+		if ( null === $value ) {
+			return '';
+		}
+		if ( 'checkbox' === $field_type || is_bool( $value ) ) {
+			if ( is_bool( $value ) ) {
+				return $value ? 'Yes' : 'No';
+			}
+			$low = strtolower( trim( (string) ( is_scalar( $value ) ? $value : '' ) ) );
+			if ( '' === $low ) {
+				return '';
+			}
+			return in_array( $low, [ '1', 'true', 'yes', 'on' ], true ) ? 'Yes' : 'No';
+		}
+		if ( is_array( $value ) ) {
+			$clean = array_values(
+				array_filter(
+					array_map( static fn ( $v ): string => trim( (string) ( is_scalar( $v ) ? $v : '' ) ), $value ),
+					static fn ( string $s ): bool => '' !== $s
+				)
+			);
+			return implode( ', ', $clean );
+		}
+		return is_scalar( $value ) ? (string) $value : '';
+	}
 }

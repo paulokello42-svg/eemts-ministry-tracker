@@ -97,12 +97,16 @@ describe('stories model (same rules as renderStoriesWall)', () => {
 	});
 
 	it('6.11 magazine helpers: cover pick, standfirst, permission label, masthead and filter count', () => {
-		// The server's pick wins; its photo flag needs a cover URL.
+		// Photo/media-bearing stories are preferred; server pick wins when it has media.
 		expect(pickCover(STORIES, { id: 2, photo: true })).toEqual({ story: STORIES[1], photo: true });
-		expect(pickCover(STORIES, { id: 3, photo: true })).toEqual({ story: STORIES[2], photo: false });
-		// No (or a stale) server pick: the newest story, set in type.
-		expect(pickCover(STORIES, { id: 99, photo: true })).toEqual({ story: STORIES[2], photo: false });
-		expect(pickCover(STORIES, undefined)?.story.id).toBe(3);
+		// If the server pick lacks media, fall back to the highest-priority story with media.
+		expect(pickCover(STORIES, { id: 3, photo: true })).toEqual({ story: STORIES[1], photo: true });
+		// No (or a stale) server pick still prefers featured/recent photo-bearing stories.
+		expect(pickCover(STORIES, { id: 99, photo: true })).toEqual({ story: STORIES[1], photo: true });
+		expect(pickCover(STORIES, undefined)?.story.id).toBe(2);
+		// When no story has media, fall back cleanly to editorial type (photo: false).
+		const textOnly = [ST({ id: 3, createdAt: '2026-04-01' }), ST({ id: 4, createdAt: '2026-03-01' })];
+		expect(pickCover(textOnly, undefined)).toEqual({ story: textOnly[0], photo: false });
 		expect(pickCover([], undefined)).toBeNull();
 		// One line under a title: the quote, else the excerpt, never both.
 		expect(standfirst(STORIES[0]!)).toBe('“He changed my life”');
@@ -176,11 +180,30 @@ describe('StoriesScreen (6.11 magazine index)', () => {
 		expect(titles()).toEqual(['Revival in Nakuru', 'Children learn', 'Pastors trained']);
 	});
 
-	it('sets the cover in type when the server says its photo is not cover-ready', () => {
+	it('renders CoverStory media whenever coverUrl/media exists and falls back cleanly without orphaned quotes when no photo exists', () => {
+		// Even when server hint says photo: false, coverUrl/media on the story renders <StoryMedia>.
 		mount(SCOPE({ storyCover: { id: 1, photo: false } }));
 		const cover = screen.getByRole('article', { name: 'Cover story' });
-		expect(within(cover).queryByRole('img', { name: 'Revival in Nakuru' })).toBeNull();
-		expect(within(cover).getByText('He changed my life')).toBeTruthy();
+		expect(within(cover).getByRole('img', { name: 'Revival in Nakuru' })).toBeTruthy();
+		expect(within(cover).getByText('“He changed my life”')).toBeTruthy();
+
+		// When no story in scope has media, CoverStory renders the clean editorial card without any orphaned “ glyph.
+		cleanup();
+		const textOnlyStories = [
+			ST({ id: 10, storyTitle: 'Prayer Walk in Eldoret', directQuote: '', captionText: 'Forty leaders prayed across neighborhoods.' }),
+		];
+		mount(SCOPE({ stories: textOnlyStories, storyCover: { id: 10, photo: false } }));
+		const editorialCover = screen.getByRole('article', { name: 'Cover story' });
+		expect(editorialCover.classList.contains('is-editorial')).toBe(true);
+		expect(within(editorialCover).queryByRole('img')).toBeNull();
+		expect(editorialCover.querySelector('.eemts-mag-type-mark')).toBeNull();
+		expect(editorialCover.textContent).not.toContain('“');
+	});
+
+	it('does not render a standalone + New Story button in the StoriesScreen header', () => {
+		mount(SCOPE({ canEdit: true }), { canEnterRecords: true, isNationalComms: true, isAdmin: true });
+		expect(screen.queryByRole('button', { name: /\+? ?New Story/i })).toBeNull();
+		expect(screen.queryByRole('button', { name: /New Field Story/i })).toBeNull();
 	});
 
 	it('shows one standfirst per card (quote or excerpt), labels only unusual permissions, and keeps story text untranslated', () => {

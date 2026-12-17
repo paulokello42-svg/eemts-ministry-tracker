@@ -6,6 +6,8 @@ namespace EEMTS\Tests\Unit\Notifications;
 use Brain\Monkey\Functions;
 use EEMTS\Auth\RbacGuard;
 use EEMTS\Auth\SessionManager;
+use EEMTS\Auth\UserManager;
+use EEMTS\Database\Installer;
 use EEMTS\Notifications\PushNotificationService;
 use EEMTS\Tests\TestCase;
 
@@ -39,6 +41,39 @@ final class PushNotificationServiceTest extends TestCase {
 		$this->assertFalse( PushNotificationService::is_valid_push_endpoint( 'https://192.168.1.2/push' ) );
 		$this->assertFalse( PushNotificationService::is_valid_push_endpoint( 'https://169.254.169.254/latest/meta-data' ) );
 		$this->assertFalse( PushNotificationService::is_valid_push_endpoint( 'https://push.local/send' ) );
+		// SEC-5: block unspecified/loopback/internal/arpa targets.
+		$this->assertFalse( PushNotificationService::is_valid_push_endpoint( 'https://0.0.0.0/push' ) );
+		$this->assertFalse( PushNotificationService::is_valid_push_endpoint( 'https://[::]/push' ) );
+		$this->assertFalse( PushNotificationService::is_valid_push_endpoint( 'https://[::1]/push' ) );
+		$this->assertFalse( PushNotificationService::is_valid_push_endpoint( 'https://sub.localhost/push' ) );
+		$this->assertFalse( PushNotificationService::is_valid_push_endpoint( 'https://metadata.internal/push' ) );
+		$this->assertFalse( PushNotificationService::is_valid_push_endpoint( 'https://1.0.0.127.in-addr.arpa/push' ) );
+	}
+
+	public function test_sec5_send_to_endpoint_disables_redirects_and_rejects_unsafe_urls(): void {
+		$captured = [];
+		Functions\stubs(
+			[
+				'wp_remote_post' => static function ( string $url, array $args ) use ( &$captured ) {
+					$captured = [ 'url' => $url, 'args' => $args ];
+					return [ 'response' => [ 'code' => 201 ] ];
+				},
+			]
+		);
+
+		$bad = PushNotificationService::send_to_endpoint( 'https://0.0.0.0/push', [], 'body' );
+		$this->assertInstanceOf( \WP_Error::class, $bad );
+		$this->assertSame( [], $captured );
+
+		$ok = PushNotificationService::send_to_endpoint(
+			'https://fcm.googleapis.com/fcm/send/abc',
+			[ 'TTL' => '86400' ],
+			'payload'
+		);
+		$this->assertIsArray( $ok );
+		$this->assertSame( 'https://fcm.googleapis.com/fcm/send/abc', $captured['url'] );
+		$this->assertSame( 0, $captured['args']['redirection'] );
+		$this->assertTrue( $captured['args']['reject_unsafe_urls'] );
 	}
 
 	public function test_der_to_raw_ecdsa_normalizes_padded_and_short_components_to_64_bytes(): void {
@@ -192,5 +227,147 @@ final class PushNotificationServiceTest extends TestCase {
 
 		$this->assertNull( PushNotificationService::encrypt_payload( '{"title":"Test Alert"}', 'invalid-key', $auth ) );
 		$this->assertNull( PushNotificationService::encrypt_payload( '{"title":"Test Alert"}', $p256dh, 'short' ) );
+	}
+
+	public function test_user_manager_per_trigger_push_preferences_default_and_persist(): void {
+		$email = 'leader@example.org';
+		$defaults = UserManager::get_user_preferences( $email );
+		$this->assertTrue( $defaults['pushMilestones'] );
+		$this->assertTrue( $defaults['pushRestocks'] );
+		$this->assertTrue( $defaults['pushOverdue'] );
+		$this->assertTrue( $defaults['pushWeeklyDigest'] );
+
+		$saved = UserManager::save_user_preferences(
+			$email,
+			[
+				'pushMilestones'   => false,
+				'pushRestocks'     => '0',
+				'pushOverdue'      => true,
+				'pushWeeklyDigest' => 'false',
+			]
+		);
+		$this->assertFalse( $saved['pushMilestones'] );
+		$this->assertFalse( $saved['pushRestocks'] );
+		$this->assertTrue( $saved['pushOverdue'] );
+		$this->assertFalse( $saved['pushWeeklyDigest'] );
+
+		// Partial save preserves existing flags.
+		$updated = UserManager::save_user_preferences( $email, [ 'pushOverdue' => false ] );
+		$this->assertFalse( $updated['pushMilestones'] );
+		$this->assertFalse( $updated['pushRestocks'] );
+		$this->assertFalse( $updated['pushOverdue'] );
+		$this->assertFalse( $updated['pushWeeklyDigest'] );
+	}
+
+	public function test_notify_user_if_enabled_respects_user_preferences_and_subscriptions(): void {
+		$email = 'nd@example.org';
+		UserManager::save_user_preferences( $email, [ 'pushRestocks' => false, 'pushOverdue' => true ] );
+
+		$skipped_pref = PushNotificationService::notify_user_if_enabled(
+			$email,
+			'pushRestocks',
+			[ 'title' => 'Restock', 'body' => 'Body' ]
+		);
+		$this->assertSame( 'preference_disabled', $skipped_pref['skipped'] ?? '' );
+		$this->assertSame( 0, $skipped_pref['sent'] );
+
+		$this->wpdb->on( 'get_results', '/eemts_push_subscriptions/i', [] );
+		$skipped_subs = PushNotificationService::notify_user_if_enabled(
+			$email,
+			'pushOverdue',
+			[ 'title' => 'Overdue', 'body' => 'Body' ]
+		);
+		$this->assertSame( 'no_subscriptions', $skipped_subs['skipped'] ?? '' );
+
+		$this->wpdb->on(
+			'get_results',
+			'/eemts_push_subscriptions/i',
+			[
+				[
+					'id'           => 55,
+					'endpoint'     => 'https://fcm.googleapis.com/fcm/send/sub-55',
+					'p256dh'       => 'k55',
+					'auth_secret'  => 'a55',
+					'device_label' => 'Phone',
+				],
+			]
+		);
+		Functions\stubs(
+			[
+				'wp_remote_post'                   => static fn () => [ 'response' => [ 'code' => 201 ] ],
+				'wp_remote_retrieve_response_code' => static fn ( $resp ) => (int) ( $resp['response']['code'] ?? 0 ),
+				'is_wp_error'                      => static fn ( $thing ) => $thing instanceof \WP_Error,
+			]
+		);
+
+		$sent = PushNotificationService::notify_user_if_enabled(
+			$email,
+			'pushOverdue',
+			[ 'title' => 'Overdue Classes', 'body' => '2 classes overdue' ]
+		);
+		$this->assertSame( 1, $sent['sent'] );
+		$this->assertArrayNotHasKey( 'skipped', $sent );
+	}
+
+	public function test_monday_digest_and_overdue_push_alerts_respect_weekly_dedupe_transient(): void {
+		$this->stubTransients();
+		$this->options[ PushNotificationService::OPTION_PUBLIC_KEY ]  = '';
+		$this->options[ PushNotificationService::OPTION_PRIVATE_KEY ] = '';
+
+		$this->wpdb->on(
+			'get_results',
+			'/FROM wp_eemts_nations/i',
+			[
+				(object) [
+					'id'       => 1,
+					'name'     => 'Kenya',
+					'nd_name'  => 'Samuel',
+					'nd_email' => 'nd.kenya@example.org',
+				],
+			]
+		);
+		$this->wpdb->on( 'get_var', '/FROM wp_eemts_implementations WHERE nation_id = 1 AND status = \'Currently Ongoing\' AND grad_date/i', 2 );
+		$this->wpdb->on( 'get_var', '/FROM wp_eemts_implementations WHERE nation_id = 1 AND status = \'Currently Ongoing\'$/i', 5 );
+		$this->wpdb->on( 'get_var', '/FROM wp_eemts_workshops/i', 1 );
+		$this->wpdb->on( 'get_var', '/FROM wp_eemts_implementations i/i', 0 );
+		$this->wpdb->on( 'get_var', '/FROM wp_eemts_story_comments/i', 0 );
+		$this->wpdb->on(
+			'get_results',
+			'/eemts_push_subscriptions/i',
+			[
+				[
+					'id'           => 71,
+					'endpoint'     => 'https://fcm.googleapis.com/fcm/send/nd-kenya',
+					'p256dh'       => 'k71',
+					'auth_secret'  => 'a71',
+					'device_label' => 'ND Phone',
+				],
+			]
+		);
+
+		$posts = [];
+		Functions\stubs(
+			[
+				'wp_remote_post' => static function ( string $url, array $args ) use ( &$posts ) {
+					$posts[] = [ 'url' => $url, 'args' => $args ];
+					return [ 'response' => [ 'code' => 201 ] ];
+				},
+				'wp_remote_retrieve_response_code' => static fn ( $resp ) => (int) ( $resp['response']['code'] ?? 0 ),
+				'is_wp_error'                      => static fn ( $thing ) => $thing instanceof \WP_Error,
+			]
+		);
+
+		$first = Installer::dispatch_monday_push_alerts( '2026-12-21', '2026_52' );
+		$this->assertSame( 1, $first['weeklyDigestSent'] );
+		$this->assertSame( 1, $first['overdueSent'] );
+		$this->assertCount( 2, $posts );
+		$this->assertSame( 1, $this->transients['eemts_push_weekly_digest_2026_52'] ?? null );
+		$this->assertSame( 1, $this->transients['eemts_push_overdue_2026_52'] ?? null );
+
+		// Re-running in the same ISO week must not send duplicate pushes.
+		$second = Installer::dispatch_monday_push_alerts( '2026-12-21', '2026_52' );
+		$this->assertSame( 0, $second['weeklyDigestSent'] );
+		$this->assertSame( 0, $second['overdueSent'] );
+		$this->assertCount( 2, $posts );
 	}
 }

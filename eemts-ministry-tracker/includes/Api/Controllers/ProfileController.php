@@ -19,8 +19,32 @@ class ProfileController {
 		if ( isset( $ctx['error'] ) ) {
 			return new \WP_REST_Response( $ctx, 401 );
 		}
-		$profile = UserManager::get_profile( (string) $ctx['email'], $ctx );
-		return new \WP_REST_Response( [ 'success' => true, 'profile' => $profile ], 200 );
+		$email   = (string) $ctx['email'];
+		$profile = UserManager::get_profile( $email, $ctx );
+		$prefs   = UserManager::get_user_preferences( $email );
+		return new \WP_REST_Response( [
+			'success'     => true,
+			'profile'     => $profile,
+			'preferences' => $prefs,
+		], 200 );
+	}
+
+	public static function handle_get_user_prefs( \WP_REST_Request $request ): \WP_REST_Response {
+		$ctx = RestRoutes::current_context();
+		if ( isset( $ctx['error'] ) ) {
+			return new \WP_REST_Response( $ctx, 401 );
+		}
+		return new \WP_REST_Response( [ 'preferences' => UserManager::get_user_preferences( (string) $ctx['email'] ) ], 200 );
+	}
+
+	public static function handle_save_user_prefs( \WP_REST_Request $request ): \WP_REST_Response {
+		$ctx = RestRoutes::current_context();
+		if ( isset( $ctx['error'] ) ) {
+			return new \WP_REST_Response( $ctx, 401 );
+		}
+		$prefs = $request->get_json_params() ?: $request->get_params();
+		$saved = UserManager::save_user_preferences( (string) $ctx['email'], is_array( $prefs ) ? $prefs : [] );
+		return new \WP_REST_Response( [ 'success' => true, 'preferences' => $saved ], 200 );
 	}
 
 	public static function handle_save_profile( \WP_REST_Request $request ): \WP_REST_Response {

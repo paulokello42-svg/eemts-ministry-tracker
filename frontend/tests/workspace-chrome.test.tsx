@@ -175,10 +175,35 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, MobileBott
 		fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
 		expect(resetSpy).toHaveBeenCalledTimes(1);
 
-		// New Record dropdown -> Add Workshop
+		// New Record dropdown -> Add Workshop & New Field Story
+		const openStandaloneStory = vi.fn().mockReturnValue(true);
+		window.EEMTS_ReactForms = { openStandaloneStory } as unknown as EemtsReactForms;
 		fireEvent.click(screen.getByRole('button', { name: /New Record/ }));
+		expect(screen.getByRole('menuitem', { name: /New Field Story/ })).toBeTruthy();
 		fireEvent.click(screen.getByRole('menuitem', { name: /Add Workshop/ }));
 		expect(openWorkshopModal).toHaveBeenCalledWith(null, 1, 'ALL_REGION');
+
+		fireEvent.click(screen.getByRole('button', { name: /New Record/ }));
+		fireEvent.click(screen.getByRole('menuitem', { name: /New Field Story/ }));
+		expect(openStandaloneStory).toHaveBeenCalledWith({ nation: undefined, programId: 1 });
+	});
+
+	it('GreetingFilterBar shows New Field Story inside + New Record for National Comms authors without canEnterRecords', () => {
+		const openStandaloneStory = vi.fn().mockReturnValue(true);
+		window.EEMTS_ReactForms = { openStandaloneStory } as unknown as EemtsReactForms;
+		window.EEMTS_Legacy = makeLegacy({
+			context: { name: 'Comms Lead', isNationalComms: true, canEnterRecords: false, isAdmin: false },
+			activeNation: 'Kenya',
+			activeProgramId: 0,
+		}).bridge;
+
+		render(<GreetingFilterBar />);
+		fireEvent.click(screen.getByRole('button', { name: /New Record/ }));
+		expect(screen.queryByRole('menuitem', { name: /Add Workshop/ })).toBeNull();
+		expect(screen.queryByRole('menuitem', { name: /Add Implementation/ })).toBeNull();
+		fireEvent.click(screen.getByRole('menuitem', { name: /New Field Story/ }));
+		expect(openStandaloneStory).toHaveBeenCalledWith({ nation: 'Kenya', programId: 0 });
+		delete window.EEMTS_ReactForms;
 	});
 
 	it('MobileBottomNav and PortalFooter work natively and mount cleanly', () => {

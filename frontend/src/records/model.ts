@@ -2,6 +2,7 @@
  * Rules shared by the Workshops and Implementations tables, ported 1:1 from renderTables() in
  * assets/js/state.js (per-row permissions, pagination, saved column choices).
  */
+import type { CustomFieldDef, CustomFieldEntity, CustomFieldType } from '../forms/customFields/model';
 
 /** Fields every workshop / implementation row has. */
 export interface RecordRow {
@@ -19,6 +20,7 @@ export interface RecordRow {
 	createdByEmail?: string;
 	deletionRequested?: boolean | number | string;
 	deletionRequestedBy?: string;
+	customFields?: Record<string, unknown>;
 	[key: string]: unknown;
 }
 
@@ -117,4 +119,40 @@ export function writeHiddenColumns(storage: Pick<Storage, 'setItem'> | undefined
 	} catch {
 		/* private mode / quota: the choice just isn't remembered */
 	}
+}
+
+export function customFieldColId(fieldKey: string): string {
+	return `cf:${fieldKey}`;
+}
+
+export function tableCustomFields(allFields: readonly CustomFieldDef[] | undefined, entity: CustomFieldEntity): CustomFieldDef[] {
+	if (!Array.isArray(allFields)) return [];
+	return allFields
+		.filter((f) => Boolean(f) && f.isActive !== false && Boolean(f.showInTable) && f.entityType === entity && Boolean(f.fieldKey))
+		.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || (a.id ?? 0) - (b.id ?? 0));
+}
+
+export function customFieldToggleColumns(fields: readonly CustomFieldDef[]): ToggleColumn[] {
+	return fields.map((f) => ({ id: customFieldColId(f.fieldKey), label: f.label || f.fieldKey }));
+}
+
+export function formatCustomFieldValue(value: unknown, fieldType?: CustomFieldType): string {
+	if (value === null || value === undefined) return '—';
+	if (fieldType === 'checkbox' || typeof value === 'boolean') {
+		if (value === true || value === 'true' || value === 1 || value === '1' || value === 'yes' || value === 'Yes') return 'Yes';
+		if (value === false || value === 'false' || value === 0 || value === '0' || value === 'no' || value === 'No') return 'No';
+		if (value === '') return '—';
+		return value ? 'Yes' : 'No';
+	}
+	if (Array.isArray(value)) {
+		const items = value.map((v) => (v === null || v === undefined ? '' : String(v).trim())).filter(Boolean);
+		return items.length ? items.join(', ') : '—';
+	}
+	const text = String(value).trim();
+	if (!text) return '—';
+	if (fieldType === 'number') {
+		const numVal = Number(text);
+		return Number.isFinite(numVal) ? String(numVal) : text;
+	}
+	return text;
 }

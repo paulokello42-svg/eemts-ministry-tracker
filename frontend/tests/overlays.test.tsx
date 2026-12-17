@@ -75,6 +75,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		delete window.EEMTS_Offline;
 		delete window.EEMTS_GovernanceHub;
 		delete window.EEMTS_ReactOverlays;
+		window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
 		document.body.innerHTML = '';
 	});
 
@@ -91,7 +92,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		expect(within(dialog).getByText('Story 2 of 2')).toBeTruthy();
 		fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]!);
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-		expect(window.location.hash).toBe('');
+		await waitFor(() => expect(window.location.hash).toBe(''));
 	});
 
 	it('opens the Health Glossary modal and closes cleanly', async () => {
@@ -389,6 +390,19 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 	});
 
 	it('opens My Profile & Security modal: saves profile, changes PIN, enables 2FA with backup codes, and opens Bug Report', async () => {
+		Object.defineProperty(window, 'PushManager', { value: function PushManager() {}, configurable: true });
+		Object.defineProperty(window, 'Notification', { value: { permission: 'granted' }, configurable: true });
+		Object.defineProperty(navigator, 'serviceWorker', {
+			value: {
+				ready: Promise.resolve({
+					pushManager: {
+						getSubscription: vi.fn(async () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/sub-1' })),
+					},
+				}),
+			},
+			configurable: true,
+		});
+
 		const apiFetch = fake.bridge.apiFetch as ReturnType<typeof vi.fn>;
 		apiFetch.mockImplementation(async (path: string) => {
 			if (path === '/profile') {
@@ -406,7 +420,21 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 				};
 			}
 			if (path === '/auth/passkey/list') return { totpEnabled: false, passkeys: [] };
-			if (path === '/user/preferences') return { preferences: { landingScopeMode: 'remember', notifyMilestones: true, notifyDigest: true } };
+			if (path === '/user/preferences') {
+				return {
+					preferences: {
+						landingScopeMode: 'remember',
+						notifyMilestones: true,
+						notifyDigest: true,
+						pushMilestones: true,
+						pushRestocks: true,
+						pushOverdue: false,
+						pushWeeklyDigest: true,
+					},
+				};
+			}
+			if (path === '/push/vapid-public-key') return { available: true, publicKey: 'BAES_pub', subscriptionCount: 1 };
+			if (path === '/push/test') return { success: true, sent: 1, failed: 0, deactivated: 0 };
 			if (path === '/auth/totp/setup') return { secret: 'JBSWY3DPEHPK3PXP', otpauthUri: 'otpauth://totp/EEMTS:paulo@ee.org?secret=JBSWY3DPEHPK3PXP' };
 			if (path === '/auth/totp/enable') return { backupCodes: ['AAAA-1111', 'BBBB-2222'] };
 			return { ok: true };
@@ -425,9 +453,48 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		expect(within(dialog).getByText('paulo@ee.org')).toBeTruthy();
 		expect(within(dialog).queryByText('Managed by your administrator')).toBeNull();
 
-		// Switch to Settings tab: update PIN & enable 2FA
+		// Switch to Settings tab: update PIN, enable 2FA, verify per-trigger push toggles & Send test notification
 		fireEvent.click(within(dialog).getByRole('tab', { name: /Settings/ }));
 		expect(within(dialog).getByText('Settings & Security')).toBeTruthy();
+
+		// Per-trigger push preferences & Send test notification
+		const milestoneToggle = within(dialog).getByLabelText('Milestone & graduation alerts') as HTMLInputElement;
+		const restocksToggle = within(dialog).getByLabelText('Material restock requests & decisions') as HTMLInputElement;
+		const overdueToggle = within(dialog).getByLabelText('Overdue classes alerts') as HTMLInputElement;
+		const digestToggle = within(dialog).getByLabelText('Weekly Monday digest') as HTMLInputElement;
+		expect(milestoneToggle.checked).toBe(true);
+		expect(restocksToggle.checked).toBe(true);
+		expect(overdueToggle.checked).toBe(false);
+		expect(digestToggle.checked).toBe(true);
+
+		fireEvent.click(restocksToggle);
+		fireEvent.click(overdueToggle);
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Save Preferences' }));
+		await waitFor(() =>
+			expect(apiFetch).toHaveBeenCalledWith(
+				'/user/preferences',
+				expect.objectContaining({
+					method: 'POST',
+					body: JSON.stringify({
+						landingScopeMode: 'remember',
+						notifyMilestones: true,
+						notifyDigest: true,
+						pushMilestones: true,
+						pushRestocks: false,
+						pushOverdue: true,
+						pushWeeklyDigest: true,
+					}),
+				}),
+			),
+		);
+
+		const testPushBtn = await within(dialog).findByRole('button', { name: 'Send test notification' });
+		await waitFor(() => expect((testPushBtn as HTMLButtonElement).disabled).toBe(false));
+		fireEvent.click(testPushBtn);
+		await waitFor(() =>
+			expect(apiFetch).toHaveBeenCalledWith('/push/test', expect.objectContaining({ method: 'POST' })),
+		);
+		expect(await within(dialog).findByText('Test notification sent (1 delivered).')).toBeTruthy();
 
 		fireEvent.change(within(dialog).getByLabelText('Current PIN'), { target: { value: '1234' } });
 		fireEvent.change(within(dialog).getByLabelText('New 4-Digit PIN'), { target: { value: '5678' } });

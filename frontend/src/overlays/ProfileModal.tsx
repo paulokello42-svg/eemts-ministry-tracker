@@ -42,6 +42,30 @@ interface PendingAvatar {
 	mimeType: string;
 }
 
+interface PasskeyListResponse {
+	totpEnabled?: boolean;
+	passkeys?: PasskeyItem[];
+}
+
+interface UserPreferencesPayload {
+	landingScopeMode?: string;
+	notifyMilestones?: boolean;
+	notifyDigest?: boolean;
+	pushMilestones?: boolean;
+	pushRestocks?: boolean;
+	pushOverdue?: boolean;
+	pushWeeklyDigest?: boolean;
+}
+
+interface UserPreferencesResponse {
+	preferences?: UserPreferencesPayload;
+}
+
+interface PushTestStatus {
+	tone: 'success' | 'warning' | 'danger';
+	message: string;
+}
+
 function applyAvatarToNavbar(profile: UserProfile): void {
 	const imgEl = document.getElementById('eemts-avatar-img') as HTMLImageElement | null;
 	const initEl = document.getElementById('eemts-avatar-initials');
@@ -137,6 +161,10 @@ export function ProfileModal({
 	const [landingScopeMode, setLandingScopeMode] = useState('remember');
 	const [notifyMilestones, setNotifyMilestones] = useState(true);
 	const [notifyDigest, setNotifyDigest] = useState(true);
+	const [pushMilestones, setPushMilestones] = useState(true);
+	const [pushRestocks, setPushRestocks] = useState(true);
+	const [pushOverdue, setPushOverdue] = useState(true);
+	const [pushWeeklyDigest, setPushWeeklyDigest] = useState(true);
 	const [savingPrefs, setSavingPrefs] = useState(false);
 	const [syncingQueue, setSyncingQueue] = useState(false);
 	const [pushSupported] = useState(() => isPushSupported());
@@ -144,7 +172,9 @@ export function ProfileModal({
 	const [pushSubscribed, setPushSubscribed] = useState(false);
 	const [pushSubCount, setPushSubCount] = useState(0);
 	const [pushBusy, setPushBusy] = useState(false);
+	const [testingPush, setTestingPush] = useState(false);
 	const [pushError, setPushError] = useState('');
+	const [pushTestStatus, setPushTestStatus] = useState<PushTestStatus | null>(null);
 
 	const ids = {
 		avatar: useId(),
@@ -170,8 +200,8 @@ export function ProfileModal({
 
 	const loadSecurityAndPrefs = useCallback(async () => {
 		const [pkRes, prefRes] = await Promise.all([
-			apiFetch<{ totpEnabled?: boolean; passkeys?: PasskeyItem[] }>('/auth/passkey/list').catch(() => null),
-			apiFetch<{ preferences?: { landingScopeMode?: string; notifyMilestones?: boolean; notifyDigest?: boolean } }>('/user/preferences').catch(() => null),
+			apiFetch<PasskeyListResponse>('/auth/passkey/list').catch(() => null),
+			apiFetch<UserPreferencesResponse>('/user/preferences').catch(() => null),
 		]);
 		if (pkRes) {
 			setTotpEnabled(Boolean(pkRes.totpEnabled));
@@ -180,8 +210,12 @@ export function ProfileModal({
 		if (prefRes?.preferences) {
 			const pr = prefRes.preferences;
 			setLandingScopeMode(pr.landingScopeMode || 'remember');
-			setNotifyMilestones(Boolean(pr.notifyMilestones));
-			setNotifyDigest(Boolean(pr.notifyDigest));
+			setNotifyMilestones(pr.notifyMilestones !== false);
+			setNotifyDigest(pr.notifyDigest !== false);
+			setPushMilestones(pr.pushMilestones !== false);
+			setPushRestocks(pr.pushRestocks !== false);
+			setPushOverdue(pr.pushOverdue !== false);
+			setPushWeeklyDigest(pr.pushWeeklyDigest !== false);
 		}
 		if (isPushSupported()) {
 			const [vapidRes, browserSub] = await Promise.all([
@@ -489,6 +523,10 @@ export function ProfileModal({
 				landingScopeMode,
 				notifyMilestones,
 				notifyDigest,
+				pushMilestones,
+				pushRestocks,
+				pushOverdue,
+				pushWeeklyDigest,
 			});
 			window.EEMTS_UI?.toast('Workspace & notification preferences saved.', 'success');
 		} catch (err) {
@@ -501,6 +539,7 @@ export function ProfileModal({
 	const handleEnablePush = async () => {
 		setPushBusy(true);
 		setPushError('');
+		setPushTestStatus(null);
 		try {
 			const res = await subscribeDevicePush(navigator.platform || 'Browser Device');
 			setPushSubscribed(true);
@@ -516,6 +555,7 @@ export function ProfileModal({
 	const handleDisablePush = async () => {
 		setPushBusy(true);
 		setPushError('');
+		setPushTestStatus(null);
 		try {
 			const res = await unsubscribeDevicePush();
 			setPushSubscribed(false);
@@ -529,15 +569,32 @@ export function ProfileModal({
 	};
 
 	const handleSendTestPush = async () => {
-		setPushBusy(true);
+		setTestingPush(true);
 		setPushError('');
+		setPushTestStatus(null);
 		try {
-			await sendTestPush();
+			const res = await sendTestPush();
+			const sent = typeof res?.sent === 'number' ? res.sent : null;
+			const failed = typeof res?.failed === 'number' ? res.failed : 0;
+			if (sent !== null) {
+				if (sent > 0 && failed === 0) {
+					setPushTestStatus({ tone: 'success', message: `Test notification sent (${sent} delivered).` });
+				} else if (sent > 0 && failed > 0) {
+					setPushTestStatus({ tone: 'warning', message: `Test notification partially sent (${sent} sent, ${failed} failed).` });
+				} else if (failed > 0) {
+					setPushTestStatus({ tone: 'danger', message: `Test notification failed (${failed} failed).` });
+				} else {
+					setPushTestStatus({ tone: 'warning', message: 'No active push subscriptions found for your account.' });
+				}
+			} else {
+				setPushTestStatus({ tone: 'success', message: 'Test notification sent.' });
+			}
 			window.EEMTS_UI?.toast('Test push notification dispatched.', 'success');
 		} catch (err) {
-			setPushError(err instanceof Error ? err.message : 'Failed to send test alert.');
+			const msg = err instanceof Error && err.message ? err.message : 'Failed to send test notification.';
+			setPushTestStatus({ tone: 'danger', message: msg });
 		} finally {
-			setPushBusy(false);
+			setTestingPush(false);
 		}
 	};
 
@@ -1052,15 +1109,15 @@ export function ProfileModal({
 						</div>
 					</div>
 
-					{/* 5. Email Alerts & Offline Sync */}
+					{/* 5. Alerts & Browser Push */}
 					<div className="eemts-profile-card">
 						<div className="eemts-profile-card-head">
 							<span className="eemts-profile-card-icon">
 								<Icon name="bell" className="eemts-icon-sm" />
 							</span>
 							<div>
-								<div className="eemts-profile-card-title">{tr('Email Notifications & Offline Sync')}</div>
-								<div className="eemts-profile-card-sub">{tr('Manage automated email briefings and queued offline records.')}</div>
+								<div className="eemts-profile-card-title">{tr('Alerts & Browser Push')}</div>
+								<div className="eemts-profile-card-sub">{tr('Manage automated email briefings, push triggers, and queued offline records.')}</div>
 							</div>
 						</div>
 						<div className="tw-flex tw-flex-col tw-gap-2 tw-mb-4">
@@ -1098,18 +1155,21 @@ export function ProfileModal({
 									</div>
 								</div>
 								<div className="tw-flex tw-flex-wrap tw-gap-2">
+									<Button
+										variant="outline"
+										size="sm"
+										disabled={pushBusy || testingPush || !pushSupported || !pushAvailable || !pushSubscribed}
+										onClick={() => void handleSendTestPush()}
+									>
+										{testingPush ? tr('Sending...') : tr('Send test notification')}
+									</Button>
 									{pushSupported && pushAvailable ? (
 										pushSubscribed ? (
-											<>
-												<Button variant="outline" size="sm" disabled={pushBusy} onClick={() => void handleSendTestPush()}>
-													{tr('Send Test Alert')}
-												</Button>
-												<Button variant="outline" size="sm" disabled={pushBusy} onClick={() => void handleDisablePush()}>
-													{tr('Disable Push')}
-												</Button>
-											</>
+											<Button variant="outline" size="sm" disabled={pushBusy || testingPush} onClick={() => void handleDisablePush()}>
+												{tr('Disable Push')}
+											</Button>
 										) : (
-											<Button variant="primary" size="sm" disabled={pushBusy} onClick={() => void handleEnablePush()}>
+											<Button variant="primary" size="sm" disabled={pushBusy || testingPush} onClick={() => void handleEnablePush()}>
 												{pushBusy ? tr('Enabling...') : tr('Enable Browser Push')}
 											</Button>
 										)
@@ -1117,10 +1177,60 @@ export function ProfileModal({
 								</div>
 							</div>
 							{pushError ? (
-								<div className="eemts-ui-alert eemts-ui-alert-danger tw-py-2 tw-px-3 eemts-ui-small" role="alert">
+								<Alert tone="danger" className="tw-py-2 tw-px-3 tw-mt-2 tw-mb-0 eemts-ui-small">
 									{pushError}
-								</div>
+								</Alert>
 							) : null}
+							{pushTestStatus ? (
+								<Alert
+									tone={pushTestStatus.tone}
+									role={pushTestStatus.tone === 'success' ? 'status' : 'alert'}
+									className="tw-py-2 tw-px-3 tw-mt-2 tw-mb-0 eemts-ui-small"
+								>
+									{pushTestStatus.message}
+								</Alert>
+							) : null}
+							<div className="tw-flex tw-flex-col tw-gap-2 tw-mt-3">
+								<div className="eemts-ui-small tw-font-semibold tw-text-eemts-text">
+									{tr('Push Notification Triggers')}
+								</div>
+								<label className="eemts-profile-toggle-row">
+									<input
+										type="checkbox"
+										className="eemts-ui-check"
+										checked={pushMilestones}
+										onChange={(e) => setPushMilestones(e.target.checked)}
+									/>
+									<span>{tr('Milestone & graduation alerts')}</span>
+								</label>
+								<label className="eemts-profile-toggle-row">
+									<input
+										type="checkbox"
+										className="eemts-ui-check"
+										checked={pushRestocks}
+										onChange={(e) => setPushRestocks(e.target.checked)}
+									/>
+									<span>{tr('Material restock requests & decisions')}</span>
+								</label>
+								<label className="eemts-profile-toggle-row">
+									<input
+										type="checkbox"
+										className="eemts-ui-check"
+										checked={pushOverdue}
+										onChange={(e) => setPushOverdue(e.target.checked)}
+									/>
+									<span>{tr('Overdue classes alerts')}</span>
+								</label>
+								<label className="eemts-profile-toggle-row">
+									<input
+										type="checkbox"
+										className="eemts-ui-check"
+										checked={pushWeeklyDigest}
+										onChange={(e) => setPushWeeklyDigest(e.target.checked)}
+									/>
+									<span>{tr('Weekly Monday digest')}</span>
+								</label>
+							</div>
 						</div>
 						<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-pt-3 tw-border-0 tw-border-t tw-border-solid tw-border-eemts-border">
 							<Button variant="primary" size="sm" disabled={savingPrefs} onClick={() => void handleSavePreferences()}>

@@ -147,6 +147,7 @@ class RestRoutes {
 		'story_comment' => [ 'POST', '#^/eemts/v1/stories/(\d+/comments|comments/\d+/(resolve|edit|delete))$#', 60, 3600 ],
 		'bug_report'  => [ 'POST', '#^/eemts/v1/support/bug-report$#', 10, 3600 ],
 		'user_support' => [ 'POST', '#^/eemts/v1/admin/users/\d+/support$#', 20, 3600 ],
+		'push_test'   => [ 'POST', '#^/eemts/v1/push/test$#', 10, 60 ],
 		'write'       => [ 'WRITE', '#^/eemts/v1/(?!telemetry/|logs/client$|auth/heartbeat$)#', 300, 300 ],
 	];
 
@@ -1103,6 +1104,13 @@ class RestRoutes {
 		if ( '' === $code ) {
 			return new \WP_REST_Response( [ 'error' => 'Event reference code is required.' ], 400 );
 		}
+		$nation = self::record_nation_name( 'workshop', $code );
+		if ( '' === $nation ) {
+			$nation = self::record_nation_name( 'implementation', $code );
+		}
+		if ( ! self::ctx_covers_nation( $ctx, $nation ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Permission denied for this event nation.' ], 403 );
+		}
 		$current = get_option( 'eemts_pinned_record_codes', [] );
 		if ( ! is_array( $current ) ) {
 			$current = [];
@@ -1368,9 +1376,24 @@ class RestRoutes {
 		if ( ! $church ) {
 			return new \WP_REST_Response( [ 'error' => 'Local church not found.' ], 404 );
 		}
-		$allowed = self::collect_allowed_nations( $ctx );
-		if ( ! in_array( (string) $church['nation_name'], $allowed, true ) ) {
+		if ( ! self::ctx_covers_nation( $ctx, (string) $church['nation_name'] ) ) {
 			return new \WP_REST_Response( [ 'error' => 'Access denied for this church.' ], 403 );
+		}
+		$church_zone_id = (int) ( $church['zone_id'] ?? 0 );
+		if ( empty( $ctx['isAdmin'] ) ) {
+			if ( ! empty( $ctx['isChurchScoped'] ) || ! empty( $ctx['isLocalChurchScoped'] ) ) {
+				$allowed_c = array_map( 'intval', (array) ( $ctx['allowedChurchIds'] ?? [] ) );
+				if ( $cid <= 0 || ! in_array( $cid, $allowed_c, true ) ) {
+					return new \WP_REST_Response( [ 'error' => 'Access denied for this local church.' ], 403 );
+				}
+			} elseif ( ! empty( $ctx['isZoneScoped'] ) ) {
+				$allowed_z = array_map( 'intval', (array) ( $ctx['allowedZoneIds'] ?? [] ) );
+				if ( $church_zone_id <= 0 || ! in_array( $church_zone_id, $allowed_z, true ) ) {
+					return new \WP_REST_Response( [ 'error' => 'Access denied for this zone church.' ], 403 );
+				}
+			} elseif ( ! RbacGuard::can_access_subscope( $ctx, $church_zone_id, $cid ) ) {
+				return new \WP_REST_Response( [ 'error' => 'Access denied for this church.' ], 403 );
+			}
 		}
 
 		$workshops = $wpdb->get_results(
@@ -1647,7 +1670,7 @@ class RestRoutes {
 				'storyCount'          => $sc,
 				'hasStory'            => $sc > 0,
 				'commsArchived'       => (bool) $r->comms_archived,
-				'customFields'        => is_array( $meta['custom_fields'] ?? null ) ? $meta['custom_fields'] : new \stdClass(),
+				'customFields'        => CustomFieldRegistry::normalize_custom_fields_map( isset( $r->custom_data_json ) ? (string) $r->custom_data_json : null ),
 			];
 		}, (array) $workshops );
 
@@ -1693,7 +1716,7 @@ class RestRoutes {
 				'storyCount'          => $sc,
 				'hasStory'            => $sc > 0,
 				'commsArchived'       => (bool) $r->comms_archived,
-				'customFields'        => is_array( $meta['custom_fields'] ?? null ) ? $meta['custom_fields'] : new \stdClass(),
+				'customFields'        => CustomFieldRegistry::normalize_custom_fields_map( isset( $r->custom_data_json ) ? (string) $r->custom_data_json : null ),
 			];
 		}, (array) $impls );
 
@@ -2090,14 +2113,29 @@ class RestRoutes {
 		$portal_url = PwaHandler::get_portal_url();
 		$mat_lbl    = 'TB' === $mat_type ? "Teacher's Book (TB)" : 'Activity Book (AB)';
 		$tpl_sub    = EmailTemplate::build_restock_submitted_email( $req_code, $nation_name, 'Hope for Kids', (string) $ctx['name'], $mat_lbl, $language, $qty, $notes, $portal_url );
+		$approvers  = [];
 		if ( $is_nd_or_admin ) {
-			foreach ( self::get_continental_hfk_manager_emails( $nation_id ) as $mgr_em ) {
-				SmtpMailer::send( $mgr_em, $tpl_sub['subject'], $tpl_sub['html'], false, 'restock_submitted', $tpl_sub['text'] );
-			}
+			$approvers = self::get_continental_hfk_manager_emails( $nation_id );
 		} else {
-			$nd_raw = (string) $wpdb->get_var( $wpdb->prepare( "SELECT nd_email FROM {$wpdb->prefix}eemts_nations WHERE id = %d", $nation_id ) );
-			foreach ( self::parse_email_list( $nd_raw ) as $nd_em ) {
-				SmtpMailer::send( $nd_em, $tpl_sub['subject'], $tpl_sub['html'], false, 'restock_submitted', $tpl_sub['text'] );
+			$nd_raw    = (string) $wpdb->get_var( $wpdb->prepare( "SELECT nd_email FROM {$wpdb->prefix}eemts_nations WHERE id = %d", $nation_id ) );
+			$approvers = self::parse_email_list( $nd_raw );
+		}
+		$actor_email = strtolower( trim( (string) ( $ctx['email'] ?? '' ) ) );
+		foreach ( $approvers as $app_em ) {
+			SmtpMailer::send( $app_em, $tpl_sub['subject'], $tpl_sub['html'], false, 'restock_submitted', $tpl_sub['text'] );
+			if ( strtolower( $app_em ) !== $actor_email ) {
+				try {
+					PushNotificationService::notify_user_if_enabled(
+						$app_em,
+						'pushRestocks',
+						[
+							'title' => "HFK Restock Request ({$nation_name})",
+							'body'  => "{$ctx['name']} requested {$qty} {$mat_type} ({$language}) [{$req_code}].",
+							'url'   => $portal_url,
+							'tag'   => 'eemts-restock-' . strtolower( $req_code ),
+						]
+					);
+				} catch ( \Throwable $push_err ) {}
 			}
 		}
 
@@ -2171,6 +2209,22 @@ class RestRoutes {
 				self::credit_inventory_qty( (int) $req->nation_id, (int) $req->program_id, (string) $req->language, (string) $req->material_type, (int) $req->quantity );
 			}
 
+			$req_em = strtolower( trim( (string) ( $req->requester_email ?? '' ) ) );
+			if ( '' !== $req_em && is_email( $req_em ) && $req_em !== strtolower( trim( (string) ( $ctx['email'] ?? '' ) ) ) ) {
+				try {
+					PushNotificationService::notify_user_if_enabled(
+						$req_em,
+						'pushRestocks',
+						[
+							'title' => "Book Addition {$action} ({$req_nation})",
+							'body'  => "Your local book addition {$req_code} ({$req->quantity} {$req->material_type}) was marked {$action}.",
+							'url'   => class_exists( '\EEMTS\Pwa\PwaHandler' ) ? PwaHandler::get_portal_url() : '',
+							'tag'   => 'eemts-restock-' . strtolower( $req_code ),
+						]
+					);
+				} catch ( \Throwable $push_err ) {}
+			}
+
 			RbacGuard::log_audit( $ctx['email'], $ctx['name'], $ctx['role'], 'PROCESS_BOOK_ADDITION', "Marked local book addition {$req_code} ({$req_nation}) as {$action}." );
 			return new \WP_REST_Response( [ 'success' => true, 'status' => $action ], 200 );
 		}
@@ -2181,6 +2235,21 @@ class RestRoutes {
 			}
 			if ( 'Denied' === $action ) {
 				$wpdb->update( $r_table, [ 'status' => 'Denied', 'tracking_info' => $tracking, 'approver_email' => $ctx['email'] ], [ 'id' => (int) $req->id ] );
+				$req_em = strtolower( trim( (string) ( $req->requester_email ?? '' ) ) );
+				if ( '' !== $req_em && is_email( $req_em ) && $req_em !== strtolower( trim( (string) ( $ctx['email'] ?? '' ) ) ) ) {
+					try {
+						PushNotificationService::notify_user_if_enabled(
+							$req_em,
+							'pushRestocks',
+							[
+								'title' => "HFK Restock Denied ({$req_nation})",
+								'body'  => "Your HFK restock request {$req_code} was denied by the National Director.",
+								'url'   => class_exists( '\EEMTS\Pwa\PwaHandler' ) ? PwaHandler::get_portal_url() : '',
+								'tag'   => 'eemts-restock-' . strtolower( $req_code ),
+							]
+						);
+					} catch ( \Throwable $push_err ) {}
+				}
 				RbacGuard::log_audit( $ctx['email'], $ctx['name'], $ctx['role'], 'ND_DENY_HFK_RESTOCK', "National Director denied HFK restock {$req_code} ({$req_nation})." );
 				return new \WP_REST_Response( [ 'success' => true, 'status' => 'Denied' ], 200 );
 			}
@@ -2197,6 +2266,7 @@ class RestRoutes {
 				[ 'id' => (int) $req->id ]
 			);
 			RbacGuard::log_audit( $ctx['email'], $ctx['name'], $ctx['role'], 'ND_APPROVE_HFK_RESTOCK', "National Director approved HFK restock {$req_code} ({$req_nation}) and forwarded to Continental Hope for Kids Project Manager." );
+			$portal_url = PwaHandler::get_portal_url();
 			$mat_lbl_s1 = 'TB' === strtoupper( (string) $req->material_type ) ? "Teacher's Book (TB)" : 'Activity Book (AB)';
 			$tpl_s1     = EmailTemplate::build_restock_submitted_email(
 				$req_code,
@@ -2207,10 +2277,40 @@ class RestRoutes {
 				(string) $req->language,
 				(int) $req->quantity,
 				(string) ( $req->notes ?? '' ),
-				PwaHandler::get_portal_url()
+				$portal_url
 			);
+			$actor_em = strtolower( trim( (string) ( $ctx['email'] ?? '' ) ) );
 			foreach ( self::get_continental_hfk_manager_emails( (int) $req->nation_id ) as $mgr_em ) {
 				SmtpMailer::send( $mgr_em, $tpl_s1['subject'], $tpl_s1['html'], false, 'restock_submitted', $tpl_s1['text'] );
+				if ( strtolower( $mgr_em ) !== $actor_em ) {
+					try {
+						PushNotificationService::notify_user_if_enabled(
+							$mgr_em,
+							'pushRestocks',
+							[
+								'title' => "HFK Restock Ready for Review ({$req_nation})",
+								'body'  => "ND approved {$req_code} ({$req->quantity} {$req->material_type}) for Continental HFK review.",
+								'url'   => $portal_url,
+								'tag'   => 'eemts-restock-' . strtolower( $req_code ),
+							]
+						);
+					} catch ( \Throwable $push_err ) {}
+				}
+			}
+			$req_em = strtolower( trim( (string) ( $req->requester_email ?? '' ) ) );
+			if ( '' !== $req_em && is_email( $req_em ) && $req_em !== $actor_em ) {
+				try {
+					PushNotificationService::notify_user_if_enabled(
+						$req_em,
+						'pushRestocks',
+						[
+							'title' => "HFK Restock Forwarded ({$req_nation})",
+							'body'  => "ND approved {$req_code} and forwarded it to the Continental HFK Manager.",
+							'url'   => $portal_url,
+							'tag'   => 'eemts-restock-' . strtolower( $req_code ),
+						]
+					);
+				} catch ( \Throwable $push_err ) {}
 			}
 			return new \WP_REST_Response( [
 				'success' => true,
@@ -2264,10 +2364,15 @@ class RestRoutes {
 			self::credit_inventory_qty( (int) $req->nation_id, (int) $req->program_id, (string) $req->language, (string) $req->material_type, (int) $req->quantity );
 		}
 
+		$portal_url = PwaHandler::get_portal_url();
+		$recipients = array_unique( array_filter( array_merge(
+			[ strtolower( trim( (string) $req->requester_email ) ) ],
+			array_map( 'trim', explode( ',', strtolower( (string) ( $nation_row->nd_email ?? '' ) ) ) )
+		), 'is_email' ) );
+
 		if ( $next_steps_text !== '' ) {
-			$mat_lbl    = 'TB' === strtoupper( (string) $req->material_type ) ? "Teacher's Book (TB)" : 'Activity Book (AB)';
-			$portal_url = PwaHandler::get_portal_url();
-			$tpl        = EmailTemplate::build_hfk_guidance_email(
+			$mat_lbl = 'TB' === strtoupper( (string) $req->material_type ) ? "Teacher's Book (TB)" : 'Activity Book (AB)';
+			$tpl     = EmailTemplate::build_hfk_guidance_email(
 				$req_nation,
 				$req_code,
 				$mat_lbl,
@@ -2280,14 +2385,29 @@ class RestRoutes {
 				(string) $ctx['name'],
 				$portal_url
 			);
-			$recipients = array_unique( array_filter( array_merge(
-				[ strtolower( trim( (string) $req->requester_email ) ) ],
-				array_map( 'trim', explode( ',', strtolower( (string) ( $nation_row->nd_email ?? '' ) ) ) )
-			), 'is_email' ) );
 
 			foreach ( $recipients as $rcpt ) {
 				SmtpMailer::send( $rcpt, $tpl['subject'], $tpl['html'], false, 'hfk_guidance', $tpl['text'] );
 			}
+		}
+
+		$actor_em = strtolower( trim( (string) ( $ctx['email'] ?? '' ) ) );
+		foreach ( $recipients as $rcpt ) {
+			if ( strtolower( $rcpt ) === $actor_em ) {
+				continue;
+			}
+			try {
+				PushNotificationService::notify_user_if_enabled(
+					$rcpt,
+					'pushRestocks',
+					[
+						'title' => "HFK Restock {$action} ({$req_nation})",
+						'body'  => "Request {$req_code} ({$req->quantity} {$req->material_type}) updated to {$action}.",
+						'url'   => $portal_url,
+						'tag'   => 'eemts-restock-' . strtolower( $req_code ),
+					]
+				);
+			} catch ( \Throwable $push_err ) {}
 		}
 
 		RbacGuard::log_audit( $ctx['email'], $ctx['name'], $ctx['role'], 'CONTINENTAL_HFK_PROCESS', "Continental HFK Project Manager updated {$req_code} ({$req_nation}) to '{$action}'." );
@@ -2431,7 +2551,7 @@ class RestRoutes {
 		return ! empty( $st['safeguarding_confirmed'] );
 	}
 
-	public static function build_story_meta( array $st, string $nation_name, string $program_name, string $host, string $location, array $ctx ): array {
+	public static function build_story_meta( array $st, string $nation_name, string $program_name, string $host, string $location, array $ctx, int $nation_id = 0, int $zone_id = 0, int $church_id = 0 ): array {
 		$c_stat = sanitize_key( (string) ( $st['consent_status'] ?? '' ) );
 		$beats  = is_array( $st['structured_beats'] ?? null ) ? $st['structured_beats'] : [];
 		$depth  = isset( $st['multiplication_depth'] ) ? (int) $st['multiplication_depth'] : 0;
@@ -2457,6 +2577,9 @@ class RestRoutes {
 			'consent_notes'          => sanitize_textarea_field( (string) ( $st['consent_notes'] ?? '' ) ),
 			'safeguarding_confirmed' => self::is_valid_story_consent( $st ),
 			'nation'                 => $nation_name,
+			'nation_id'              => $nation_id > 0 ? $nation_id : (int) ( $st['nation_id'] ?? 0 ),
+			'zone_id'                => $zone_id > 0 ? $zone_id : (int) ( $st['zone_id'] ?? 0 ),
+			'church_id'              => $church_id > 0 ? $church_id : (int) ( $st['church_id'] ?? 0 ),
 			'program_name'           => $program_name,
 			'host'                   => $host,
 			'location'               => $location,
@@ -2667,7 +2790,7 @@ class RestRoutes {
 						$code,
 						(int) $prog_row->id,
 						$files,
-						self::build_story_meta( $st, $nation_name, (string) $prog_row->name, (string) $row_data['host'], (string) $row_data['location'], $ctx )
+						self::build_story_meta( $st, $nation_name, (string) $prog_row->name, (string) $row_data['host'], (string) $row_data['location'], $ctx, (int) $nation_row->id, (int) $row_data['zone_id'], (int) $row_data['church_id'] )
 					);
 				}
 			}
@@ -2686,12 +2809,15 @@ class RestRoutes {
 						SmtpMailer::send( $nd_em, $tpl_ms['subject'], $tpl_ms['html'], false, 'milestone_story', $tpl_ms['text'] );
 					} catch ( \Throwable $mail_err ) {}
 					try {
-						PushNotificationService::notify_user(
+						PushNotificationService::notify_user_if_enabled(
 							$nd_em,
-							"Workshop Completed ({$nation_name})",
-							"{$code}: {$participants} trainees equipped across {$row_data['churches']} churches.",
-							PwaHandler::get_portal_url(),
-							'eemts-ws-' . strtolower( $code )
+							'pushMilestones',
+							[
+								'title' => "Workshop Completed ({$nation_name})",
+								'body'  => "{$code}: {$participants} trainees equipped across {$row_data['churches']} churches.",
+								'url'   => PwaHandler::get_portal_url(),
+								'tag'   => 'eemts-ws-' . strtolower( $code ),
+							]
 						);
 					} catch ( \Throwable $push_err ) {}
 				}
@@ -2926,7 +3052,7 @@ class RestRoutes {
 						$code,
 						(int) $prog_row->id,
 						$files,
-						self::build_story_meta( $st, $nation_name, (string) $prog_row->name, (string) $row_data['church'], (string) $row_data['location'], $ctx )
+						self::build_story_meta( $st, $nation_name, (string) $prog_row->name, (string) $row_data['church'], (string) $row_data['location'], $ctx, (int) $nation_row->id, (int) $row_data['zone_id'], (int) $row_data['church_id'] )
 					);
 				}
 			}
@@ -2989,6 +3115,18 @@ class RestRoutes {
 				$g_cnt  = (int) $row_data['grad_participants'];
 				$tpl_ms = EmailTemplate::build_milestone_story_email( $code, (string) $prog_row->name, (string) $row_data['church'], $z_nm, $nation_name, "{$g_cnt} Graduated (Semester {$row_data['semester']})", $q_ex, PwaHandler::get_portal_url() );
 				SmtpMailer::send( $nd_em, $tpl_ms['subject'], $tpl_ms['html'], false, 'milestone_story', $tpl_ms['text'] );
+				try {
+					PushNotificationService::notify_user_if_enabled(
+						$nd_em,
+						'pushMilestones',
+						[
+							'title' => "Class Graduated ({$nation_name})",
+							'body'  => "{$code}: {$g_cnt} graduated in {$row_data['church']} (Semester {$row_data['semester']}).",
+							'url'   => PwaHandler::get_portal_url(),
+							'tag'   => 'eemts-impl-' . strtolower( $code ),
+						]
+					);
+				} catch ( \Throwable $push_err ) {}
 			}
 		}
 		RollupEngine::refresh_bucket(
@@ -3683,7 +3821,7 @@ class RestRoutes {
 
 		$parent = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT p.id, p.program_id, p.nation_id, p.{$host_col} AS host_name, p.location, p.created_by_email,
+				"SELECT p.id, p.program_id, p.nation_id, p.zone_id, p.church_id, p.{$host_col} AS host_name, p.location, p.created_by_email,
 				        n.name AS nation_name, pr.name AS program_name, pr.story_collection_config
 				 FROM {$parent_table} p
 				 INNER JOIN {$wpdb->prefix}eemts_nations n ON p.nation_id = n.id
@@ -3741,7 +3879,10 @@ class RestRoutes {
 					(string) ( $parent->program_name ?: '' ),
 					(string) ( $parent->host_name ?: '' ),
 					(string) ( $parent->location ?: '' ),
-					$ctx
+					$ctx,
+					(int) ( $parent->nation_id ?? 0 ),
+					(int) ( $parent->zone_id ?? 0 ),
+					(int) ( $parent->church_id ?? 0 )
 				);
 				$res = LocalMediaStore::save_story_bundle(
 					$type,
@@ -3863,7 +4004,7 @@ class RestRoutes {
 		// Verify caller has edit permission for the parent record's nation
 		$story_row = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT s.record_type, s.record_code FROM {$wpdb->prefix}eemts_story_media m
+				"SELECT s.record_type, s.record_code, s.status, s.zone_id, s.church_id FROM {$wpdb->prefix}eemts_story_media m
 				 INNER JOIN {$wpdb->prefix}eemts_stories s ON m.story_id = s.id
 				 WHERE m.id = %d",
 				$media_id
@@ -3872,17 +4013,27 @@ class RestRoutes {
 		if ( ! $story_row ) {
 			return new \WP_REST_Response( [ 'error' => 'Media file not found.' ], 404 );
 		}
-		$parent_table = $wpdb->prefix . ( 'workshop' === $story_row->record_type ? 'eemts_workshops' : 'eemts_implementations' );
-		$nation_name  = (string) $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT n.name FROM {$parent_table} p INNER JOIN {$wpdb->prefix}eemts_nations n ON p.nation_id = n.id WHERE p.code = %s",
-				(string) $story_row->record_code
-			)
-		);
-		if ( ! RbacGuard::can_edit_nation( $ctx, $nation_name ) ) {
+		$rtype       = strtolower( (string) ( $story_row->record_type ?? '' ) );
+		$nation_name = self::record_nation_name( $rtype, (string) $story_row->record_code );
+		if ( '' === $nation_name || ! RbacGuard::can_edit_nation( $ctx, $nation_name ) ) {
 			return new \WP_REST_Response( [ 'error' => 'Permission denied to delete media in ' . $nation_name ], 403 );
 		}
-		$is_archived = (int) $wpdb->get_var( $wpdb->prepare( "SELECT comms_archived FROM {$parent_table} WHERE code = %s", (string) $story_row->record_code ) );
+		$subscope = self::resolve_story_subscope(
+			$rtype,
+			(string) $story_row->record_code,
+			(int) ( $story_row->zone_id ?? 0 ),
+			(int) ( $story_row->church_id ?? 0 )
+		);
+		if ( ! RbacGuard::can_access_subscope( $ctx, $subscope['zone_id'], $subscope['church_id'] ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Permission denied for this sub-scope.' ], 403 );
+		}
+		if ( 'standalone' === $rtype ) {
+			$is_archived = 'archived' === strtolower( (string) ( $story_row->status ?? '' ) ) ? 1 : 0;
+		} else {
+			$parent_table = $wpdb->prefix . ( 'workshop' === $rtype ? 'eemts_workshops' : 'eemts_implementations' );
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal plugin table name.
+			$is_archived  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT comms_archived FROM {$parent_table} WHERE code = %s", (string) $story_row->record_code ) );
+		}
 		if ( $is_archived === 1 && empty( $ctx['isAdmin'] ) && empty( $ctx['isComms'] ) && empty( $ctx['isNationalDirector'] ) ) {
 			return new \WP_REST_Response( [ 'error' => 'This story has been reviewed and archived by Communications and its media is locked.' ], 403 );
 		}
@@ -3896,8 +4047,38 @@ class RestRoutes {
 	}
 
 	/**
-	 * Streams protected field-story media to signed-in portal users. Stories recorded with
-	 * consent = 'no' are only viewable by administrators and editors of that nation.
+	 * Resolves the effective zone_id and church_id for a story, reading from the parent
+	 * workshop/implementation record when available so historical stories with 0/0 still
+	 * enforce accurate sub-scope access.
+	 *
+	 * @return array{zone_id: int, church_id: int}
+	 */
+	private static function resolve_story_subscope( string $record_type, string $record_code, int $story_zone_id, int $story_church_id ): array {
+		global $wpdb;
+		$rtype = strtolower( trim( $record_type ) );
+		if ( 'standalone' === $rtype || '' === trim( $record_code ) || ! isset( $wpdb ) ) {
+			return [ 'zone_id' => $story_zone_id, 'church_id' => $story_church_id ];
+		}
+		$parent_table = $wpdb->prefix . ( ( 'implementation' === $rtype || 'impl' === $rtype ) ? 'eemts_implementations' : 'eemts_workshops' );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal plugin table name.
+		$parent_sub = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT zone_id, church_id FROM {$parent_table} WHERE code = %s LIMIT 1",
+				$record_code
+			),
+			ARRAY_A
+		);
+		$p_zone   = is_array( $parent_sub ) ? (int) ( $parent_sub['zone_id'] ?? 0 ) : ( is_object( $parent_sub ) ? (int) ( $parent_sub->zone_id ?? 0 ) : 0 );
+		$p_church = is_array( $parent_sub ) ? (int) ( $parent_sub['church_id'] ?? 0 ) : ( is_object( $parent_sub ) ? (int) ( $parent_sub->church_id ?? 0 ) : 0 );
+		return [
+			'zone_id'   => $p_zone > 0 ? $p_zone : $story_zone_id,
+			'church_id' => $p_church > 0 ? $p_church : $story_church_id,
+		];
+	}
+
+	/**
+	 * Streams protected field-story media to signed-in portal users. Enforces nation coverage,
+	 * subscope access, draft ownership/edit rights, and Child Safeguarding consent='no' checks.
 	 */
 	public static function handle_stream_media( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
@@ -3909,7 +4090,8 @@ class RestRoutes {
 		$mid = (int) $request->get_param( 'id' );
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT m.local_path, m.mime_type, s.record_type, s.record_code, s.consent_status
+				"SELECT m.local_path, m.mime_type, s.record_type, s.record_code, s.consent_status,
+				        s.status, s.created_by_email, s.zone_id, s.church_id
 				 FROM {$wpdb->prefix}eemts_story_media m
 				 INNER JOIN {$wpdb->prefix}eemts_stories s ON m.story_id = s.id
 				 WHERE m.id = %d LIMIT 1",
@@ -3919,11 +4101,28 @@ class RestRoutes {
 		if ( ! $row || '' === (string) $row->local_path ) {
 			return new \WP_REST_Response( [ 'error' => 'Media not found.' ], 404 );
 		}
-		if ( 'no' === strtolower( (string) $row->consent_status ) && empty( $ctx['isAdmin'] ) ) {
-			$nation = self::record_nation_name( (string) $row->record_type, (string) $row->record_code );
-			if ( ! RbacGuard::can_edit_nation( $ctx, $nation ) ) {
-				return new \WP_REST_Response( [ 'error' => 'This media is restricted under the Child Safeguarding consent policy.' ], 403 );
+		$nation = self::record_nation_name( (string) $row->record_type, (string) $row->record_code );
+		if ( ! self::ctx_covers_nation( $ctx, $nation ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Access denied for this nation.' ], 403 );
+		}
+		$subscope = self::resolve_story_subscope(
+			(string) $row->record_type,
+			(string) $row->record_code,
+			(int) ( $row->zone_id ?? 0 ),
+			(int) ( $row->church_id ?? 0 )
+		);
+		if ( ! RbacGuard::can_access_subscope( $ctx, $subscope['zone_id'], $subscope['church_id'] ) ) {
+			return new \WP_REST_Response( [ 'error' => 'Access denied for this sub-scope.' ], 403 );
+		}
+		if ( 'draft' === strtolower( trim( (string) ( $row->status ?? '' ) ) ) ) {
+			$viewer_em = strtolower( trim( (string) ( $ctx['email'] ?? '' ) ) );
+			$author_em = strtolower( trim( (string) ( $row->created_by_email ?? '' ) ) );
+			if ( ( '' === $viewer_em || $viewer_em !== $author_em ) && empty( $ctx['isAdmin'] ) && ! RbacGuard::can_edit_nation( $ctx, $nation ) ) {
+				return new \WP_REST_Response( [ 'error' => 'Draft story media is private until published.' ], 403 );
 			}
+		}
+		if ( 'no' === strtolower( (string) $row->consent_status ) && empty( $ctx['isAdmin'] ) && ! RbacGuard::can_edit_nation( $ctx, $nation ) ) {
+			return new \WP_REST_Response( [ 'error' => 'This media is restricted under the Child Safeguarding consent policy.' ], 403 );
 		}
 		LocalMediaStore::stream_file( (string) $row->local_path, (string) $row->mime_type );
 		return new \WP_REST_Response( [ 'error' => 'Media unavailable.' ], 404 );
@@ -6032,20 +6231,38 @@ class RestRoutes {
 		if ( 'global' === $scope_type ) {
 			return true;
 		}
-		$is_impl = in_array( strtolower( (string) $row['record_type'] ), [ 'implementation', 'impl' ], true );
-		$table   = $is_impl ? "{$p}eemts_implementations" : "{$p}eemts_workshops";
-		$geo     = $wpdb->get_row(
-			$wpdb->prepare(
-				"SELECT n.name AS nation, r.name AS region, c.name AS continent
-				 FROM {$table} rec
-				 INNER JOIN {$p}eemts_nations n ON rec.nation_id = n.id
-				 LEFT JOIN {$p}eemts_regions r ON n.region_id = r.id
-				 LEFT JOIN {$p}eemts_continents c ON n.continent_id = c.id
-				 WHERE rec.code = %s LIMIT 1",
-				(string) $row['record_code']
-			),
-			ARRAY_A
-		);
+		$rtype = strtolower( (string) ( $row['record_type'] ?? '' ) );
+		if ( 'standalone' === $rtype ) {
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal plugin table names.
+			$geo = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT n.name AS nation, r.name AS region, c.name AS continent
+					 FROM {$p}eemts_stories s
+					 INNER JOIN {$p}eemts_nations n ON s.nation_id = n.id
+					 LEFT JOIN {$p}eemts_regions r ON n.region_id = r.id
+					 LEFT JOIN {$p}eemts_continents c ON n.continent_id = c.id
+					 WHERE s.id = %d LIMIT 1",
+					$story_id
+				),
+				ARRAY_A
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		} else {
+			$is_impl = in_array( $rtype, [ 'implementation', 'impl' ], true );
+			$table   = $is_impl ? "{$p}eemts_implementations" : "{$p}eemts_workshops";
+			$geo     = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT n.name AS nation, r.name AS region, c.name AS continent
+					 FROM {$table} rec
+					 INNER JOIN {$p}eemts_nations n ON rec.nation_id = n.id
+					 LEFT JOIN {$p}eemts_regions r ON n.region_id = r.id
+					 LEFT JOIN {$p}eemts_continents c ON n.continent_id = c.id
+					 WHERE rec.code = %s LIMIT 1",
+					(string) $row['record_code']
+				),
+				ARRAY_A
+			);
+		}
 		if ( ! is_array( $geo ) ) {
 			return false;
 		}

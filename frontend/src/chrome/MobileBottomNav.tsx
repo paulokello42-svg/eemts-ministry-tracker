@@ -20,7 +20,15 @@ export function MobileBottomNav() {
 	const activeTab = useActivePortalTab();
 
 	const ctx = (state.context ?? {}) as Record<string, unknown>;
-	const canQuick = Boolean(ctx.canEnterRecords || ctx.canRequestBooks || ctx.canRequestHfkRestock || ctx.isAdmin);
+	const commsNations = Array.isArray(ctx.nationalCommsNations) ? ctx.nationalCommsNations : [];
+	const canQuick = Boolean(
+		ctx.canEnterRecords ||
+			ctx.canRequestBooks ||
+			ctx.canRequestHfkRestock ||
+			ctx.isAdmin ||
+			ctx.isNationalComms ||
+			commsNations.length > 0,
+	);
 	const pendingRestocks = canAccessNationHub(state.context) ? countPendingRestocks(state) : 0;
 	const moreActive = MORE_TABS.has(activeTab);
 

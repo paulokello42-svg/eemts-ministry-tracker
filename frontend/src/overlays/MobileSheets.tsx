@@ -141,7 +141,7 @@ export function MobileQuickSheet({ open, onClose }: { open: boolean; onClose: ()
 			label: tr('New Field Story'),
 			run: () => {
 				window.EEMTS_ReactForms?.openStandaloneStory?.({
-					nation: state.activeNation && state.activeNation !== 'ALL_REGION' ? state.activeNation : undefined,
+					nation: state.activeNation && state.activeNation !== 'ALL_REGION' && state.activeNation !== 'ALL' ? state.activeNation : undefined,
 					programId: state.activeProgramId || 0,
 				});
 			},

@@ -2,7 +2,8 @@
  * Workshop-specific rules, ported 1:1 from renderTables() in assets/js/state.js.
  * Rules shared with Implementations live in ../../records/model.ts.
  */
-import { matchesQuery, num, type RecordRow, type ToggleColumn } from '../../records/model';
+import type { CustomFieldDef } from '../../forms/customFields/model';
+import { customFieldToggleColumns, matchesQuery, num, tableCustomFields, type RecordRow, type ToggleColumn } from '../../records/model';
 
 export interface Workshop extends RecordRow {
 	endDate?: string;
@@ -77,3 +78,7 @@ export const TOGGLE_COLUMNS: readonly ToggleColumn[] = [
 ];
 export const HIDDEN_COLS_KEY = 'eemts_ws_hidden_cols';
 export const TOTAL_COLUMNS = 13;
+
+export function workshopToggleColumns(allFields?: readonly CustomFieldDef[]): ToggleColumn[] {
+	return [...TOGGLE_COLUMNS, ...customFieldToggleColumns(tableCustomFields(allFields, 'workshop'))];
+}

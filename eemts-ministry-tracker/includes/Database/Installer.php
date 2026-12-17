@@ -515,6 +515,123 @@ class Installer {
 				}
 			}
 		}
+
+		// Monday Web Push Weekly Digest & Overdue Class Alerts (guarded by per-ISO-week dedupe transients)
+		if ( '1' === gmdate( 'N' ) ) {
+			self::dispatch_monday_push_alerts( $today );
+		}
+	}
+
+	/**
+	 * Dispatches Monday Web Push notifications (`pushWeeklyDigest` and `pushOverdue`) to National Directors
+	 * with active subscriptions, guarded by weekly transients so repeated maintenance runs never spam.
+	 *
+	 * @return array{weeklyDigestSent: int, overdueSent: int}
+	 */
+	public static function dispatch_monday_push_alerts( string $today, ?string $iso_week = null ): array {
+		global $wpdb;
+		$stats = [ 'weeklyDigestSent' => 0, 'overdueSent' => 0 ];
+		if ( ! isset( $wpdb ) || ! class_exists( '\EEMTS\Notifications\PushNotificationService' ) ) {
+			return $stats;
+		}
+
+		$week         = ( null !== $iso_week && '' !== $iso_week ) ? $iso_week : gmdate( 'o_W' );
+		$push_wk_key  = 'eemts_push_weekly_digest_' . $week;
+		$push_od_key  = 'eemts_push_overdue_' . $week;
+		$has_trans    = function_exists( 'get_transient' ) && function_exists( 'set_transient' );
+		$need_digest  = ! $has_trans || ! get_transient( $push_wk_key );
+		$need_overdue = ! $has_trans || ! get_transient( $push_od_key );
+
+		if ( ! $need_digest && ! $need_overdue ) {
+			return $stats;
+		}
+		if ( $has_trans ) {
+			if ( $need_digest ) {
+				set_transient( $push_wk_key, 1, 604800 );
+			}
+			if ( $need_overdue ) {
+				set_transient( $push_od_key, 1, 604800 );
+			}
+		}
+
+		$p          = $wpdb->prefix;
+		$portal_url = class_exists( '\EEMTS\Pwa\PwaHandler' )
+			? \EEMTS\Pwa\PwaHandler::get_portal_url()
+			: ( function_exists( 'home_url' ) ? home_url( '/eemts-portal/' ) : '' );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal plugin table prefix.
+		$nations    = $wpdb->get_results( "SELECT id, name, nd_name, nd_email FROM {$p}eemts_nations WHERE is_active = 1 AND is_setup_complete = 1 AND nd_email <> ''" ) ?: [];
+
+		foreach ( $nations as $nat ) {
+			$nid    = (int) ( $nat->id ?? 0 );
+			$raw_em = (string) ( $nat->nd_email ?? '' );
+			if ( $nid <= 0 || '' === trim( $raw_em ) ) {
+				continue;
+			}
+			$emails = [];
+			foreach ( preg_split( '/[,;\s]+/', $raw_em ) ?: [] as $cand ) {
+				$em = function_exists( 'sanitize_email' ) ? sanitize_email( trim( $cand ) ) : strtolower( trim( $cand ) );
+				$ok = function_exists( 'is_email' ) ? (bool) is_email( $em ) : (bool) filter_var( $em, FILTER_VALIDATE_EMAIL );
+				if ( $ok && ! in_array( strtolower( $em ), $emails, true ) ) {
+					$emails[] = strtolower( $em );
+				}
+			}
+			if ( empty( $emails ) ) {
+				continue;
+			}
+
+			$overdue = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$p}eemts_implementations WHERE nation_id = %d AND status = 'Currently Ongoing' AND grad_date IS NOT NULL AND grad_date < %s", $nid, $today ) );
+			$ongoing = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$p}eemts_implementations WHERE nation_id = %d AND status = 'Currently Ongoing'", $nid ) );
+			$miss_ws = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(w.id) FROM {$p}eemts_workshops w WHERE w.nation_id = %d AND w.status = 'Completed' AND NOT EXISTS (SELECT 1 FROM {$p}eemts_stories s WHERE s.record_type = 'workshop' AND s.record_code = w.code)", $nid ) );
+			$miss_im = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(i.id) FROM {$p}eemts_implementations i WHERE i.nation_id = %d AND i.status = 'Graduated' AND NOT EXISTS (SELECT 1 FROM {$p}eemts_stories s WHERE s.record_type = 'implementation' AND s.record_code = i.code)", $nid ) );
+			$missing = $miss_ws + $miss_im;
+			$open_cm = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(DISTINCT c.story_id) FROM {$p}eemts_story_comments c
+					 INNER JOIN {$p}eemts_stories s ON c.story_id = s.id
+					 LEFT JOIN {$p}eemts_workshops w ON s.record_type = 'workshop' AND w.code = s.record_code
+					 LEFT JOIN {$p}eemts_implementations i ON s.record_type = 'implementation' AND i.code = s.record_code
+					 WHERE c.parent_id = 0 AND c.resolved_at IS NULL AND COALESCE(w.nation_id, i.nation_id, s.nation_id) = %d",
+					$nid
+				)
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+			$nat_name = (string) ( $nat->name ?? '' );
+			foreach ( $emails as $nd_em ) {
+				if ( $need_digest && ( $overdue > 0 || $missing > 0 || $open_cm > 0 ) ) {
+					try {
+						$res = \EEMTS\Notifications\PushNotificationService::notify_user_if_enabled(
+							$nd_em,
+							'pushWeeklyDigest',
+							[
+								'title' => "Weekly Ministry Digest ({$nat_name})",
+								'body'  => "{$ongoing} ongoing class(es), {$overdue} overdue, {$missing} missing story/stories.",
+								'url'   => $portal_url,
+								'tag'   => 'eemts-weekly-digest-' . $week,
+							]
+						);
+						$stats['weeklyDigestSent'] += (int) ( $res['sent'] ?? 0 );
+					} catch ( \Throwable $e ) {}
+				}
+				if ( $need_overdue && $overdue > 0 ) {
+					try {
+						$res = \EEMTS\Notifications\PushNotificationService::notify_user_if_enabled(
+							$nd_em,
+							'pushOverdue',
+							[
+								'title' => "Overdue Classes Alert ({$nat_name})",
+								'body'  => "{$overdue} ongoing class(es) have passed their scheduled graduation date.",
+								'url'   => $portal_url,
+								'tag'   => 'eemts-overdue-' . $week,
+							]
+						);
+						$stats['overdueSent'] += (int) ( $res['sent'] ?? 0 );
+					} catch ( \Throwable $e ) {}
+				}
+			}
+		}
+
+		return $stats;
 	}
 
 	public static function ensure_portal_page(): int {

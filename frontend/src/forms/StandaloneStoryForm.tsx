@@ -44,13 +44,23 @@ export interface StandaloneStoryRequest {
 export function StandaloneStoryForm({ request, onClose }: { request: StandaloneStoryRequest; onClose: () => void }) {
 	const uid = useId();
 	const legacy = getLegacy();
-	const programs = (legacy.getState().programs ?? []) as FormProgram[];
+	const legacyState = legacy.getState();
+	const ctx = (legacyState.context ?? {}) as Record<string, unknown>;
+	const activeNation = String(legacyState.activeNation || '');
+	const programs = (legacyState.programs ?? []) as FormProgram[];
 	const nations = editableNations();
 	const isEdit = Boolean(request.editCode);
 
 	const initialMeta = useMemo<StandaloneStoryMeta>(() => {
 		const init = request.initial ?? {};
-		const defNation = String(init.nation || request.nation || nations[0] || '');
+		const defNation = String(
+			init.nation ||
+				request.nation ||
+				(activeNation && activeNation !== 'ALL_REGION' && activeNation !== 'ALL' ? activeNation : '') ||
+				String(ctx.userNation || ctx.nation || '') ||
+				nations[0] ||
+				'',
+		);
 		const defProg = String(init.programId ?? request.programId ?? '0');
 		return {
 			code: request.editCode,
@@ -63,7 +73,7 @@ export function StandaloneStoryForm({ request, onClose }: { request: StandaloneS
 			location: String(init.location || ''),
 			status: init.status === 'draft' ? 'draft' : 'published',
 		};
-	}, [request, nations]);
+	}, [request, nations, activeNation, ctx.userNation, ctx.nation]);
 
 	const [meta, setMeta] = useState<StandaloneStoryMeta>(initialMeta);
 	const selectedProg = findProgram(programs, meta.programId);
@@ -270,7 +280,7 @@ export function StandaloneStoryForm({ request, onClose }: { request: StandaloneS
 				)}
 
 				<fieldset disabled={Boolean(busy)}>
-					<div className="tw-grid tw-grid-cols-12 tw-gap-3 tw-mb-4">
+					<div className="tw-grid tw-grid-cols-12 tw-gap-2 sm:tw-gap-3 tw-mb-3 sm:tw-mb-4">
 						<h3 className="tw-col-span-12 eemts-rx-form-section">{tr('Story Context')}</h3>
 						<div className="tw-col-span-12 md:tw-col-span-6">
 							<Label htmlFor={`${uid}-nation`}>
@@ -383,7 +393,7 @@ export function StandaloneStoryForm({ request, onClose }: { request: StandaloneS
 						}}
 					/>
 
-					<section className="eemts-card tw-p-4 tw-mt-4" aria-label={tr('Story Studio')}>
+					<section className="eemts-card tw-p-3 sm:tw-p-4 tw-mt-3 sm:tw-mt-4" aria-label={tr('Story Studio')}>
 						<StoryFields
 							recordType="standalone"
 							category={meta.storyCategory === 'youth_impact' ? 'kids' : category}

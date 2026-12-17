@@ -11,11 +11,13 @@ import { NationBadge } from '../components/NationBadge';
 import { KpiSkeletonStrip, TableSkeleton } from '../components/Skeleton';
 import { fmt, tr } from '../i18n';
 import { getLegacy } from '../legacy';
-import { num, paginate, rowPermissions, todayIso, type RecordContext } from '../records/model';
+import { readBootstrapCustomFields, type CustomFieldDef } from '../forms/customFields/model';
+import { customFieldColId, num, paginate, rowPermissions, tableCustomFields, todayIso, type RecordContext } from '../records/model';
 import { SortableTh, sortRows, useSort } from '../ui';
 import {
 	ActionsCell,
 	AlertPills,
+	CustomFieldCell,
 	EmptyRow,
 	KpiStrip,
 	Pagination,
@@ -38,13 +40,28 @@ import {
 	isMissingStory,
 	isOverdue,
 	summarize,
+	workshopToggleColumns,
 	type Workshop,
 	type WorkshopAlert,
 } from './workshops/model';
 
 const statusBadgeClass = (s: string) => (s === 'Completed' ? 'eemts-badge-green-soft' : s === 'Cancelled' ? 'eemts-badge-red' : 'eemts-badge-blue');
 
-function WorkshopRow({ w, ctx, show, isHfk, today }: { w: Workshop; ctx: RecordContext | null; show: (col: string) => boolean; isHfk: boolean; today: string }) {
+function WorkshopRow({
+	w,
+	ctx,
+	show,
+	isHfk,
+	today,
+	customFields,
+}: {
+	w: Workshop;
+	ctx: RecordContext | null;
+	show: (col: string) => boolean;
+	isHfk: boolean;
+	today: string;
+	customFields: readonly CustomFieldDef[];
+}) {
 	const perms = rowPermissions(w, ctx);
 	const rowClass = isOverdue(w, today) ? 'eemts-row-overdue-red' : isMissingStory(w) ? 'eemts-row-missing-story' : '';
 
@@ -100,6 +117,7 @@ function WorkshopRow({ w, ctx, show, isHfk, today }: { w: Workshop; ctx: RecordC
 			<StatusCell status={w.status} badgeClass={statusBadgeClass(w.status)} row={w} />
 			{show('col-verification') && <VerificationCell type="workshop" row={w} canApprove={perms.canApprove} />}
 			{show('col-stories') && <StoriesCell type="workshop" row={w} canArchive={perms.canArchive} />}
+			{customFields.map((cf) => (show(customFieldColId(cf.fieldKey)) ? <CustomFieldCell key={cf.fieldKey} field={cf} row={w} /> : null))}
 			<ActionsCell
 				type="workshop"
 				row={w}
@@ -133,6 +151,7 @@ export function WorkshopsScreen() {
 	const isLoading = useLegacyState((s) => Boolean(s.isLoading && !s.hasLoadedData));
 	const ctx = useLegacyState((s) => s.context) as RecordContext | null;
 	const pageSize = useLegacyState((s) => Number(s.pageSize) || 25);
+	const rawCustomFields = useLegacyState((s) => s.customFields);
 	const list = useRecordList<WorkshopAlert>('ws-search', HIDDEN_COLS_KEY);
 	const deferredQuery = useDeferredValue(list.query);
 
@@ -149,7 +168,9 @@ export function WorkshopsScreen() {
 	const sortKey = sort.key;
 	const ordered = sortKey ? sortRows(filtered, SORT_VALUE[sortKey], sort.dir) : filtered;
 	const pg = paginate(ordered, list.page, pageSize);
-	const visibleCols = TOTAL_COLUMNS - TOGGLE_COLUMNS.filter((c) => list.hidden.includes(c.id)).length;
+	const customFields = tableCustomFields(rawCustomFields ?? readBootstrapCustomFields(), 'workshop');
+	const toggleColumns = workshopToggleColumns(customFields);
+	const visibleCols = TOTAL_COLUMNS + customFields.length - toggleColumns.filter((c) => list.hidden.includes(c.id)).length;
 	const canEnter = Boolean(ctx?.canEnterRecords || ctx?.isAdmin);
 	const hasLocalFilters = Boolean(list.query.trim() || list.status !== 'ALL' || list.alert !== 'ALL');
 
@@ -163,7 +184,7 @@ export function WorkshopsScreen() {
 				searchLabel="Search workshops"
 				statusOptions={STATUS_OPTIONS}
 				list={list as RecordListState<string>}
-				columns={TOGGLE_COLUMNS}
+				columns={toggleColumns}
 				onExport={() => legacy.actions.exportWorkshopsCsv()}
 				add={canEnter ? { label: 'Workshop', className: 'eemts-btn-primary', onClick: () => legacy.actions.addWorkshop() } : undefined}
 			/>
@@ -210,12 +231,29 @@ export function WorkshopsScreen() {
 									<SortableTh sortKey="status" sort={sort} onSort={onSort}>{tr('Status')}</SortableTh>
 									{list.show('col-verification') && <th className="col-verification">{tr('Verification')}</th>}
 									{list.show('col-stories') && <th className="col-stories">{tr('Stories')}</th>}
+									{customFields.map((cf) =>
+										list.show(customFieldColId(cf.fieldKey)) ? (
+											<th key={cf.fieldKey} className={`col-cf col-cf-${cf.fieldKey}`}>
+												{cf.label}
+											</th>
+										) : null,
+									)}
 									<th>{tr('Actions')}</th>
 								</tr>
 							</thead>
 							<tbody>
 								{pg.rows.length ? (
-									pg.rows.map((w) => <WorkshopRow key={w.code} w={w} ctx={ctx} show={list.show} isHfk={legacy.isHfkRecord(w)} today={today} />)
+									pg.rows.map((w) => (
+										<WorkshopRow
+											key={w.code}
+											w={w}
+											ctx={ctx}
+											show={list.show}
+											isHfk={legacy.isHfkRecord(w)}
+											today={today}
+											customFields={customFields}
+										/>
+									))
 								) : (
 									<EmptyRow
 										colSpan={visibleCols}

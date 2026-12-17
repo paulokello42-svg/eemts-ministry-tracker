@@ -3,6 +3,7 @@ namespace EEMTS\Notifications;
 
 use EEMTS\Api\RestRoutes;
 use EEMTS\Auth\RbacGuard;
+use EEMTS\Auth\UserManager;
 use EEMTS\Pwa\PwaHandler;
 use EEMTS\Security\Crypto;
 
@@ -220,8 +221,15 @@ class PushNotificationService {
 		if ( ! is_array( $parts ) || 'https' !== strtolower( (string) ( $parts['scheme'] ?? '' ) ) ) {
 			return false;
 		}
-		$host = strtolower( trim( (string) ( $parts['host'] ?? '' ), '[]' ) );
-		if ( '' === $host || 'localhost' === $host || '::1' === $host || substr( $host, -6 ) === '.local' ) {
+		$host = rtrim( strtolower( trim( (string) ( $parts['host'] ?? '' ), '[]' ) ), '.' );
+		if (
+			'' === $host
+			|| in_array( $host, [ 'localhost', '0.0.0.0', '::', '::1', '0:0:0:0:0:0:0:0', '0:0:0:0:0:0:0:1' ], true )
+			|| str_ends_with( $host, '.localhost' )
+			|| str_ends_with( $host, '.local' )
+			|| str_ends_with( $host, '.internal' )
+			|| str_ends_with( $host, '.arpa' )
+		) {
 			return false;
 		}
 		if ( filter_var( $host, FILTER_VALIDATE_IP ) ) {
@@ -230,6 +238,25 @@ class PushNotificationService {
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Sends an HTTP POST request to a validated push endpoint with SSRF/redirect hardening.
+	 *
+	 * @param array<string, string> $headers
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	public static function send_to_endpoint( string $endpoint, array $headers, string $body ) {
+		if ( ! self::is_valid_push_endpoint( $endpoint ) ) {
+			return new \WP_Error( 'eemts_invalid_push_endpoint', 'Push endpoint failed security validation.' );
+		}
+		return wp_remote_post( $endpoint, [
+			'headers'            => $headers,
+			'timeout'            => 5,
+			'body'               => $body,
+			'redirection'        => 0,
+			'reject_unsafe_urls' => true,
+		] );
 	}
 
 	/**
@@ -403,11 +430,7 @@ class PushNotificationService {
 				$post_body                 = '';
 			}
 
-			$resp = wp_remote_post( $ep, [
-				'headers' => $headers,
-				'timeout' => 5,
-				'body'    => $post_body,
-			] );
+			$resp = self::send_to_endpoint( $ep, $headers, $post_body );
 
 			$sid = (int) ( $sub['id'] ?? 0 );
 			if ( is_wp_error( $resp ) ) {
@@ -435,6 +458,38 @@ class PushNotificationService {
 		}
 
 		return $stats;
+	}
+
+	/**
+	 * Dispatches a Web Push notification only when the user has enabled the given preference key
+	 * (`pushMilestones`, `pushRestocks`, `pushOverdue`, `pushWeeklyDigest`) and has active subscriptions.
+	 *
+	 * @param array{title?: string, body?: string, url?: string, tag?: string} $payload
+	 * @return array{sent: int, failed: int, deactivated: int, skipped?: string}
+	 */
+	public static function notify_user_if_enabled( string $email, string $pref_key, array $payload ): array {
+		$empty = [ 'sent' => 0, 'failed' => 0, 'deactivated' => 0 ];
+		$clean = strtolower( trim( sanitize_email( $email ) ) );
+		if ( '' === $clean || ! is_email( $clean ) ) {
+			return $empty + [ 'skipped' => 'invalid_email' ];
+		}
+		if ( '' !== $pref_key ) {
+			$prefs = UserManager::get_user_preferences( $clean );
+			if ( array_key_exists( $pref_key, $prefs ) && empty( $prefs[ $pref_key ] ) ) {
+				return $empty + [ 'skipped' => 'preference_disabled' ];
+			}
+		}
+		if ( empty( self::list_for_user( $clean ) ) ) {
+			return $empty + [ 'skipped' => 'no_subscriptions' ];
+		}
+		$title = (string) ( $payload['title'] ?? '' );
+		$body  = (string) ( $payload['body'] ?? '' );
+		if ( '' === trim( $title ) && '' === trim( $body ) ) {
+			return $empty + [ 'skipped' => 'empty_payload' ];
+		}
+		$url = (string) ( $payload['url'] ?? '' );
+		$tag = (string) ( $payload['tag'] ?? 'eemts-alert' );
+		return self::notify_user( $clean, $title, $body, $url, $tag );
 	}
 
 	public static function handle_vapid_key( \WP_REST_Request $request ): \WP_REST_Response {

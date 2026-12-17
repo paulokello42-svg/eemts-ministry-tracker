@@ -136,16 +136,34 @@ export function activeFilterCount(f: StoryFilters): number {
 	return [f.nation !== 'ALL', f.programId > 0, f.media !== 'all', f.consent !== 'all'].filter(Boolean).length;
 }
 
+export function hasStoryMedia(st: GovernanceStory): boolean {
+	if (Boolean(st.coverUrl) || Boolean(st.posterUrl)) return true;
+	const media = (st as { media?: unknown }).media;
+	return Array.isArray(media) && media.length > 0;
+}
+
 /**
- * The cover story: the server's pick (it may use comment state no client sees), else the newest story.
- * Returns the story and whether its photo may lead the cover.
+ * The cover story: prefers photo/media-bearing stories (highest-priority featured/recent story
+ * with media, respecting the server's pick when it has media), and falls back cleanly when no
+ * story has media.
  */
 export function pickCover(stories: GovernanceStory[], cover: { id: number; photo: boolean } | undefined): { story: GovernanceStory; photo: boolean } | null {
 	if (!stories.length) return null;
+	const byPriority = (a: GovernanceStory, b: GovernanceStory): number => {
+		const featDiff = Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured));
+		if (featDiff !== 0) return featDiff;
+		return str(b.createdAt || b.storyDate).localeCompare(str(a.createdAt || a.storyDate));
+	};
 	const picked = cover && cover.id > 0 ? stories.find((s) => Number(s.id) === Number(cover.id)) : undefined;
-	if (picked) return { story: picked, photo: Boolean(cover?.photo) && Boolean(picked.coverUrl) };
-	const newest = [...stories].sort((a, b) => str(b.createdAt).localeCompare(str(a.createdAt)))[0]!;
-	return { story: newest, photo: false };
+	const withMedia = stories.filter(hasStoryMedia);
+	if (withMedia.length > 0) {
+		if (picked && hasStoryMedia(picked)) return { story: picked, photo: true };
+		const bestMedia = [...withMedia].sort(byPriority)[0]!;
+		return { story: bestMedia, photo: true };
+	}
+	if (picked) return { story: picked, photo: false };
+	const fallback = [...stories].sort(byPriority)[0]!;
+	return { story: fallback, photo: false };
 }
 
 /** One line under a title: the quote if there is one, else the excerpt, never both. */

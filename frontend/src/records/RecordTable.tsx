@@ -11,12 +11,14 @@ import { SearchField, SelectField } from '../ui';
 import { getLegacy, type RecordType } from '../legacy';
 import {
 	APPROVAL_OPTIONS,
+	formatCustomFieldValue,
 	readHiddenColumns,
 	writeHiddenColumns,
 	type RecordRow,
 	type RowPermissions,
 	type ToggleColumn,
 } from './model';
+import type { CustomFieldDef } from '../forms/customFields/model';
 
 const storage = (): Storage | undefined => {
 	try {
@@ -449,6 +451,22 @@ export function ActionsCell({ type, row, perms, quick, onEdit }: { type: RecordT
 				</button>
 			)}
 			{del}
+		</td>
+	);
+}
+
+export function CustomFieldCell({ field, row }: { field: CustomFieldDef; row: RecordRow }) {
+	const cfMap =
+		row.customFields && typeof row.customFields === 'object' && !Array.isArray(row.customFields)
+			? (row.customFields as Record<string, unknown>)
+			: undefined;
+	const text = formatCustomFieldValue(cfMap?.[field.fieldKey], field.fieldType);
+	return (
+		<td
+			className={`col-cf col-cf-${field.fieldKey} eemts-ui-small`}
+			translate={text === '—' || text === 'Yes' || text === 'No' ? undefined : 'no'}
+		>
+			{text === '—' ? <span className="tw-text-eemts-muted-text">—</span> : text}
 		</td>
 	);
 }

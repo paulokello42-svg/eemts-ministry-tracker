@@ -1,13 +1,25 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { validateStandaloneStory, type StandaloneStoryMeta } from '../src/forms/story/standaloneModel';
 import { emptyStory } from '../src/forms/story/model';
+import { StandaloneStoryForm } from '../src/forms/StandaloneStoryForm';
 import { filterStories, typeBadge, DEFAULT_FILTERS } from '../src/screens/stories/model';
 import { StoriesScreen } from '../src/screens/StoriesScreen';
 import type { GovernanceScope, GovernanceStory } from '../src/governance';
+import { __resetLegacyStoreForTests } from '../src/useLegacyState';
+import { makeLegacy, makeUi } from './fakeLegacy';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 afterEach(() => {
 	cleanup();
+	__resetLegacyStoreForTests();
+	delete window.EEMTS_GovernanceHub;
+	delete window.EEMTS_Legacy;
+	delete window.EEMTS_UI;
+	delete window.EEMTS_ReactForms;
+	delete window.EEMTS_Stories;
+	window.localStorage?.clear();
 	vi.restoreAllMocks();
 });
 
@@ -67,10 +79,7 @@ describe('Standalone Field Stories (Item #3)', () => {
 		expect(typeBadge(SAMPLE_STANDALONE)).toEqual({ cls: 'eemts-badge-gold', label: 'Field Story' });
 	});
 
-	it('shows Field Stories tab and + New Story button on StoriesScreen for authorized editors', () => {
-		const openStandaloneStory = vi.fn().mockReturnValue(true);
-		window.EEMTS_ReactForms = { openStandaloneStory } as unknown as EemtsReactForms;
-
+	it('shows Field Stories tab on StoriesScreen without a redundant header + New Story button', () => {
 		const scope: GovernanceScope = {
 			scopeType: 'nation',
 			scopeKey: 'Kenya',
@@ -87,16 +96,68 @@ describe('Standalone Field Stories (Item #3)', () => {
 			reload: vi.fn(),
 		} as unknown as NonNullable<Window['EEMTS_GovernanceHub']>;
 
-		window.EEMTS_Legacy = {
-			getState: () => ({ context: { email: 'nd@example.org', canEnterRecords: true } }),
-			subscribe: () => () => {},
-		} as unknown as NonNullable<Window['EEMTS_Legacy']>;
+		window.EEMTS_Legacy = makeLegacy({
+			context: { email: 'nd@example.org', canEnterRecords: true, isNationalComms: true },
+		}).bridge;
 
 		render(<StoriesScreen />);
 
 		expect(screen.getByRole('button', { name: 'Field Stories' })).toBeTruthy();
-		const newBtn = screen.getByRole('button', { name: 'New Story' });
-		fireEvent.click(newBtn);
-		expect(openStandaloneStory).toHaveBeenCalledWith({ nation: 'Kenya' });
+		expect(screen.queryByRole('button', { name: /\+? ?New Story/i })).toBeNull();
+	});
+
+	it('pre-fills Nation in StandaloneStoryForm (activeNation -> ctx.nation -> nations[0], guarding ALL_REGION/ALL)', () => {
+		window.EEMTS_UI = makeUi();
+		window.EEMTS_Stories = {
+			getArchetypes: () => [{ key: 'changed_life', title: 'Changed Life', beats: [{ key: 'before', label: 'Before', placeholder: '...' }] }],
+			findArchetype: () => ({ key: 'changed_life', title: 'Changed Life', beats: [{ key: 'before', label: 'Before', placeholder: '...' }] }),
+			getSubjectRoles: () => [{ key: 'leader', label: 'Leader' }],
+			evaluateVitality: () => ({ hasHuman: true, hasArc: true, hasDetail: true, hasVoice: true }),
+			startVoiceDictation: vi.fn(),
+		};
+
+		// 1. activeNation === 'ALL_REGION' falls back to ctx.nation ('Uganda')
+		window.EEMTS_Legacy = makeLegacy({
+			activeNation: 'ALL_REGION',
+			context: { email: 'comms@example.org', nation: 'Uganda', editableNations: ['Kenya', 'Uganda'], isNationalComms: true },
+		}).bridge;
+		render(<StandaloneStoryForm request={{}} onClose={vi.fn()} />);
+		expect(screen.getByRole('button', { name: 'Nation' }).textContent).toContain('Uganda');
+		cleanup();
+
+		// 2. activeNation === 'ALL' and empty ctx.nation falls back to nations[0] ('Kenya')
+		window.EEMTS_Legacy = makeLegacy({
+			activeNation: 'ALL',
+			context: { email: 'comms@example.org', nation: '', editableNations: ['Kenya', 'Uganda'], isNationalComms: true },
+		}).bridge;
+		render(<StandaloneStoryForm request={{}} onClose={vi.fn()} />);
+		expect(screen.getByRole('button', { name: 'Nation' }).textContent).toContain('Kenya');
+		cleanup();
+
+		// 3. Explicit activeNation ('Tanzania') wins over ctx.nation ('Uganda')
+		window.EEMTS_Legacy = makeLegacy({
+			activeNation: 'Tanzania',
+			context: { email: 'comms@example.org', nation: 'Uganda', editableNations: ['Kenya', 'Tanzania', 'Uganda'] },
+		}).bridge;
+		render(<StandaloneStoryForm request={{}} onClose={vi.fn()} />);
+		expect(screen.getByRole('button', { name: 'Nation' }).textContent).toContain('Tanzania');
+	});
+
+	it('pre-fills Nation from real backend ctx.userNation when activeNation is ALL_REGION or ALL', () => {
+		window.EEMTS_UI = makeUi();
+		window.EEMTS_Stories = {
+			getArchetypes: () => [{ key: 'changed_life', title: 'Changed Life', beats: [{ key: 'before', label: 'Before', placeholder: '...' }] }],
+			findArchetype: () => ({ key: 'changed_life', title: 'Changed Life', beats: [{ key: 'before', label: 'Before', placeholder: '...' }] }),
+			getSubjectRoles: () => [{ key: 'leader', label: 'Leader' }],
+			evaluateVitality: () => ({ hasHuman: true, hasArc: true, hasDetail: true, hasVoice: true }),
+			startVoiceDictation: vi.fn(),
+		};
+
+		window.EEMTS_Legacy = makeLegacy({
+			activeNation: 'ALL_REGION',
+			context: { email: 'comms@example.org', userNation: 'Uganda', editableNations: ['Kenya', 'Uganda'], isNationalComms: true },
+		}).bridge;
+		render(<StandaloneStoryForm request={{}} onClose={vi.fn()} />);
+		expect(screen.getByRole('button', { name: 'Nation' }).textContent).toContain('Uganda');
 	});
 });
