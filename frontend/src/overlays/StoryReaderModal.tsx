@@ -74,7 +74,7 @@ export function StoryReaderModal({
 	/** Opens another record's story ("More from {nation}"). */
 	onOpenOther: (spec: EemtsStoryReaderSpec) => void;
 }) {
-	const recordType: StoryRecordType = spec.type === 'implementation' ? 'implementation' : 'workshop';
+	const recordType: StoryRecordType = spec.type === 'implementation' ? 'implementation' : spec.type === 'standalone' ? 'standalone' : 'workshop';
 	const code = spec.code;
 	const headingId = useId();
 	const wide = useMatchMedia(WIDE_QUERY);
@@ -86,6 +86,7 @@ export function StoryReaderModal({
 	const [currentId, setCurrentId] = useState<number>(Number(spec.storyId || 0));
 	const [lightbox, setLightbox] = useState<number | null>(null);
 	const [syncing, setSyncing] = useState(false);
+	const [deleting, setDeleting] = useState(false);
 
 	const [panelOpen, setPanelOpen] = useState(false);
 	const [anchor, setAnchor] = useState<CommentAnchor | null>(null);
@@ -193,7 +194,9 @@ export function StoryReaderModal({
 		return all.filter((s) => String(s.nationName || '') === nation && String(s.recordCode) !== code).slice(0, 3);
 	}, [nation, code]);
 
-	const archetypeTitle = story?.story_type ? window.EEMTS_Stories?.findArchetype?.(recordType, story.story_type)?.title : undefined;
+	const archetypeTitle = story?.story_type
+		? window.EEMTS_Stories?.findArchetype?.(recordType === 'standalone' ? 'workshop' : recordType, story.story_type)?.title
+		: undefined;
 	const lowData = Boolean(window.EEMTS_UI?.isLowDataMode?.());
 	const locale = window.EEMTS_I18N?.getLocale?.() ?? 'en-US';
 	const total = stories.length;
@@ -225,6 +228,49 @@ export function StoryReaderModal({
 		/>
 	) : null;
 
+	const editStandalone = () => {
+		if (!story || recordType !== 'standalone') return;
+		onClose();
+		window.EEMTS_ReactForms?.openStandaloneStory?.({
+			editCode: code,
+			nation: String(parent.nation || ''),
+			programId: Number(parent.program_id || 0),
+			initial: {
+				storyId: story.story_id,
+				storyCategory: parent.story_category || 'general',
+				storyDate: parent.story_date || story.story_date || '',
+				location: parent.location || parent.host || '',
+				status: parent.story_status || 'published',
+				storyType: story.story_type || '',
+				subjectRole: story.subject_role || '',
+				storyTitle: story.story_title || '',
+				directQuote: story.direct_quote || '',
+				caption: story.caption || '',
+				structuredBeats: story.structured_beats || {},
+				consentStatus: story.consent_status || '',
+				consentNotes: story.consent_notes || '',
+				customFields: parent.custom_fields || {},
+			},
+		});
+	};
+
+	const deleteStandalone = async () => {
+		if (recordType !== 'standalone' || deleting) return;
+		const ask = window.EEMTS_UI?.confirmDialog;
+		if (ask && !(await ask('Delete Field Story?', 'This will remove this field story and its comments. Continue?', 'Delete', true))) return;
+		setDeleting(true);
+		try {
+			await apiFetch(`/stories/standalone/${encodeURIComponent(code)}`, { method: 'DELETE' });
+			toast('Field story deleted.');
+			await getGovernanceHub()?.reload?.();
+			onClose();
+		} catch (err) {
+			toast(errText(err, 'Could not delete field story.'), 'danger');
+		} finally {
+			setDeleting(false);
+		}
+	};
+
 	return (
 		<Modal
 			open
@@ -246,9 +292,21 @@ export function StoryReaderModal({
 			}}
 			footer={
 				story ? (
-					<Button variant="outline" size="sm" onClick={share}>
-						<Icon name="share2" className="eemts-icon-xs" /> Share story
-					</Button>
+					<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
+						<Button variant="outline" size="sm" onClick={share}>
+							<Icon name="share2" className="eemts-icon-xs" /> Share story
+						</Button>
+						{recordType === 'standalone' && parent.can_edit && (
+							<>
+								<Button variant="outline" size="sm" onClick={editStandalone}>
+									<Icon name="pencil" className="eemts-icon-xs" /> Edit Story
+								</Button>
+								<Button variant="danger-outline" size="sm" disabled={deleting} onClick={() => void deleteStandalone()}>
+									<Icon name="trash" className="eemts-icon-xs" /> {deleting ? 'Deleting...' : 'Delete'}
+								</Button>
+							</>
+						)}
+					</div>
 				) : undefined
 			}
 		>
@@ -335,7 +393,13 @@ export function StoryReaderModal({
 													key={String(s.id)}
 													title={String(s.storyTitle || s.hostChurch || s.recordCode)}
 													meta={[s.programName, fmtStoryDate(s.storyDate)].filter(Boolean).join(' · ')}
-													onOpen={() => onOpenOther({ type: s.recordType === 'implementation' ? 'implementation' : 'workshop', code: String(s.recordCode), storyId: Number(s.id) })}
+													onOpen={() =>
+														onOpenOther({
+															type: s.recordType === 'implementation' ? 'implementation' : s.recordType === 'standalone' ? 'standalone' : 'workshop',
+															code: String(s.recordCode),
+															storyId: Number(s.id),
+														})
+													}
 												/>
 											))}
 										</div>

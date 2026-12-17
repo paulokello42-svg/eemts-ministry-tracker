@@ -37,11 +37,30 @@ class StoryComments {
 	public static function story_row( int $story_id ): ?array {
 		global $wpdb;
 		$st = $wpdb->get_row(
-			$wpdb->prepare( "SELECT id, record_type, record_code, story_title, created_by_email FROM {$wpdb->prefix}eemts_stories WHERE id = %d LIMIT 1", $story_id ),
+			$wpdb->prepare( "SELECT id, record_type, record_code, nation_id, zone_id, church_id, location_label, story_title, created_by_email FROM {$wpdb->prefix}eemts_stories WHERE id = %d LIMIT 1", $story_id ),
 			ARRAY_A
 		);
 		if ( ! is_array( $st ) ) {
 			return null;
+		}
+		if ( 'standalone' === (string) $st['record_type'] ) {
+			$nation = (string) $wpdb->get_var(
+				$wpdb->prepare( "SELECT name FROM {$wpdb->prefix}eemts_nations WHERE id = %d LIMIT 1", (int) ( $st['nation_id'] ?? 0 ) )
+			);
+			if ( '' === $nation ) {
+				return null;
+			}
+			return [
+				'id'           => (int) $st['id'],
+				'record_type'  => 'standalone',
+				'record_code'  => (string) $st['record_code'],
+				'story_title'  => (string) $st['story_title'],
+				'author_email' => strtolower( trim( (string) $st['created_by_email'] ) ),
+				'nation'       => $nation,
+				'zone_id'      => (int) ( $st['zone_id'] ?? 0 ),
+				'church_id'    => (int) ( $st['church_id'] ?? 0 ),
+				'host'         => (string) ( $st['location_label'] ?? '' ),
+			];
 		}
 		$is_ws  = 'workshop' === (string) $st['record_type'];
 		$parent = $wpdb->get_row(

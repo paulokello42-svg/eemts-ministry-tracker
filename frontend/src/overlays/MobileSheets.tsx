@@ -97,6 +97,9 @@ export function MobileQuickSheet({ open, onClose }: { open: boolean; onClose: ()
 	const canImpl = ctx ? Boolean(ctx.canEnterRecords || ctx.isAdmin) : isSelectorVisible('#btn-hero-add-impl');
 	const canHfk = ctx ? Boolean(ctx.canRequestHfkRestock || ctx.isAdmin) : isSelectorVisible('#btn-open-restock-tab');
 	const canBooks = ctx ? Boolean(ctx.canRequestBooks || ctx.isAdmin) : isSelectorVisible('#btn-tab-add-books');
+	const canStory = ctx
+		? Boolean(ctx.canEnterRecords || ctx.isAdmin || ctx.isNationalComms || (Array.isArray(ctx.nationalCommsNations) && ctx.nationalCommsNations.length > 0))
+		: false;
 
 	const allActions: Array<{
 		key: string;
@@ -129,6 +132,18 @@ export function MobileQuickSheet({ open, onClose }: { open: boolean; onClose: ()
 				} else {
 					document.querySelector<HTMLElement>('#btn-hero-add-impl')?.click();
 				}
+			},
+		},
+		{
+			key: 'story',
+			visible: canStory,
+			icon: 'bookPlus',
+			label: tr('New Field Story'),
+			run: () => {
+				window.EEMTS_ReactForms?.openStandaloneStory?.({
+					nation: state.activeNation && state.activeNation !== 'ALL_REGION' ? state.activeNation : undefined,
+					programId: state.activeProgramId || 0,
+				});
 			},
 		},
 		{

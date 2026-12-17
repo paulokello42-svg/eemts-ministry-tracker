@@ -46,6 +46,7 @@ import {
 	type UserFormValues,
 } from './admin/model';
 import { ScopePicker } from './admin/ScopePicker';
+import { CustomFieldsCard } from './admin/CustomFieldsCard';
 
 type Load<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: T };
 
@@ -959,6 +960,11 @@ export function AdminScreen() {
 			<div className="tw-col-span-12 lg:tw-col-span-6">
 				<AuditCard load={audit} onRetry={() => void loadConsole()} />
 			</div>
+			{Boolean(ctx?.isAdmin) && opened && (
+				<div className="tw-col-span-12">
+					<CustomFieldsCard />
+				</div>
+			)}
 			{Boolean(ctx?.isAdmin) && opened && (
 				<div className="tw-col-span-12">
 					<GoogleWorkspaceSsoCard />

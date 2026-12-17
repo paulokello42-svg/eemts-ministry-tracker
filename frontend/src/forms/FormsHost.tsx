@@ -14,6 +14,7 @@ import { maybeAutoRecover, recoverAndReload } from '../ui/Recovery';
 import { editableNations } from './common';
 import type { GuidanceRequest } from './HfkGuidanceForm';
 import type { ImplementationRequest } from './ImplementationForm';
+import type { StandaloneStoryRequest } from './StandaloneStoryForm';
 import type { StockRequest } from './StockForm';
 import type { WorkshopRequest } from './WorkshopForm';
 import { stockAccess, type StockContext } from './stock/model';
@@ -21,6 +22,7 @@ import type { FormProgram } from './workshop/model';
 
 const WorkshopForm = lazy(() => import('./WorkshopForm').then((m) => ({ default: m.WorkshopForm })));
 const ImplementationForm = lazy(() => import('./ImplementationForm').then((m) => ({ default: m.ImplementationForm })));
+const StandaloneStoryForm = lazy(() => import('./StandaloneStoryForm').then((m) => ({ default: m.StandaloneStoryForm })));
 const StockForm = lazy(() => import('./StockForm').then((m) => ({ default: m.StockForm })));
 const HfkGuidanceForm = lazy(() => import('./HfkGuidanceForm').then((m) => ({ default: m.HfkGuidanceForm })));
 
@@ -38,6 +40,7 @@ const PRELOAD_DELAY_MS = 1500;
 type FormRequest =
 	| { kind: 'workshop'; seq: number; data: WorkshopRequest }
 	| { kind: 'implementation'; seq: number; data: ImplementationRequest }
+	| { kind: 'standaloneStory'; seq: number; data: StandaloneStoryRequest }
 	| { kind: 'stock'; seq: number; data: StockRequest }
 	| { kind: 'guidance'; seq: number; data: GuidanceRequest };
 
@@ -101,6 +104,10 @@ export function FormsHost() {
 				seq += 1;
 				return open({ kind: 'guidance', seq, data: { row } });
 			},
+			openStandaloneStory(req = {}) {
+				seq += 1;
+				return show({ kind: 'standaloneStory', seq, data: req });
+			},
 		};
 		return () => {
 			delete window.EEMTS_ReactForms;
@@ -116,6 +123,9 @@ export function FormsHost() {
 			break;
 		case 'implementation':
 			body = <ImplementationForm key={request.seq} request={request.data} onClose={close} />;
+			break;
+		case 'standaloneStory':
+			body = <StandaloneStoryForm key={request.seq} request={request.data} onClose={close} />;
 			break;
 		case 'stock':
 			body = <StockForm key={request.seq} request={request.data} onClose={close} />;

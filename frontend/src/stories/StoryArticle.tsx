@@ -117,7 +117,7 @@ export function StoryArticle({
 	const consent = String(story.consent_status || 'yes');
 	const date = fmtStoryDate(story.story_date);
 	const minutes = readingMinutes(story.caption);
-	const kicker = `${recordType === 'implementation' ? 'Implementation story' : 'Workshop story'}`;
+	const kicker = recordType === 'implementation' ? 'Implementation story' : recordType === 'standalone' ? 'Field story' : 'Workshop story';
 	const quoteFirst = body.length < 2;
 
 	const render = (fieldKey: string, paras: string[], idx: number) => {

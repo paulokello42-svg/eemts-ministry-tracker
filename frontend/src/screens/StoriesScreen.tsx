@@ -43,6 +43,7 @@ const KIND_TABS: Array<{ id: StoryKind; label: string }> = [
 	{ id: 'all', label: 'All' },
 	{ id: 'workshop', label: 'Workshops' },
 	{ id: 'implementation', label: 'Implementations' },
+	{ id: 'standalone', label: 'Field Stories' },
 	{ id: 'featured', label: 'Featured' },
 ];
 
@@ -63,13 +64,15 @@ const isLowData = (): boolean => Boolean(window.EEMTS_UI?.isLowDataMode?.());
 
 /** Opens one story in the reader (falls back to the hub's record reader). */
 function openStory(story: GovernanceStory): void {
-	const type = story.recordType === 'implementation' ? 'implementation' : 'workshop';
+	const type = story.recordType === 'implementation' ? 'implementation' : story.recordType === 'standalone' ? 'standalone' : 'workshop';
 	const overlays = window.EEMTS_ReactOverlays;
 	if (overlays?.openStoryReader) {
 		overlays.openStoryReader({ type, code: String(story.recordCode), storyId: Number(story.id) });
 		return;
 	}
-	getGovernanceHub()?.openStoryManager(type, String(story.recordCode));
+	if (type !== 'standalone') {
+		getGovernanceHub()?.openStoryManager(type, String(story.recordCode));
+	}
 }
 
 function StoryMedia({ story, eager, ratio, allowPhoto = true }: { story: GovernanceStory; eager: boolean; ratio: 'wide' | 'tile'; allowPhoto?: boolean }) {
@@ -139,6 +142,7 @@ function Star({ story, scope, onStar, busy }: { story: GovernanceStory; scope: G
 function Kicker({ story, showNation }: { story: GovernanceStory; showNation: boolean }) {
 	return (
 		<p className="eemts-mag-kicker">
+			{story.storyStatus === 'draft' && <span className="eemts-badge-gold tw-me-1">Draft</span>}
 			{Boolean(story.isFeatured) && <span className="eemts-mag-featured">Featured</span>}
 			<span translate="no">{story.programName}</span>
 			{showNation && story.nationName && (
@@ -278,6 +282,12 @@ export function StoriesScreen() {
 	const request = useLegacyState(() => getGovernanceHub()?.getStoryRequest() ?? null);
 	// S3: the full Drive sync is for Global leaders and System Administrators only (the server agrees).
 	const canSyncAll = useLegacyState((s) => Boolean(s.context?.isAdmin || s.context?.isGlobal));
+	const canCreateStandalone = useLegacyState((s) => {
+		const ctx = s.context as Record<string, unknown> | null;
+		if (!ctx) return false;
+		const commsNations = Array.isArray(ctx.nationalCommsNations) ? ctx.nationalCommsNations : [];
+		return Boolean(ctx.canEnterRecords || ctx.isAdmin || ctx.isNationalComms || commsNations.length > 0);
+	});
 	const isPhone = useIsPhone();
 
 	const [filters, setFilters] = useState<StoryFilters>(() => (request && request.seq > 0 ? { ...DEFAULT_FILTERS, kind: request.filter } : DEFAULT_FILTERS));
@@ -446,11 +456,29 @@ export function StoriesScreen() {
 		<div className="eemts-rx-stories">
 			<section className="eemts-card eemts-mag tw-mb-6 eemts-scope-entering" key={scopeId}>
 				<header className="eemts-mag-masthead">
-					<h2 className="eemts-mag-title">
-						{showFlag && <FlagImg nation={title} iso2={filters.nation === 'ALL' ? scope.iso2 : undefined} className="eemts-real-flag-xs" decorative />}
-						<span>{`${title} Stories`}</span>
-					</h2>
-					<p className="eemts-mag-sub">{mastheadLine(all, filtered.length)}</p>
+					<div className="tw-flex tw-flex-wrap tw-items-start tw-justify-between tw-gap-3">
+						<div>
+							<h2 className="eemts-mag-title">
+								{showFlag && <FlagImg nation={title} iso2={filters.nation === 'ALL' ? scope.iso2 : undefined} className="eemts-real-flag-xs" decorative />}
+								<span>{`${title} Stories`}</span>
+							</h2>
+							<p className="eemts-mag-sub">{mastheadLine(all, filtered.length)}</p>
+						</div>
+						{canCreateStandalone && (
+							<button
+								type="button"
+								className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary tw-font-semibold tw-inline-flex tw-items-center tw-gap-1"
+								onClick={() =>
+									window.EEMTS_ReactForms?.openStandaloneStory?.({
+										nation: scope.scopeType === 'nation' ? scope.scopeKey : undefined,
+									})
+								}
+							>
+								<Icon name="plus" className="eemts-icon-xs" />
+								<span>{tr('New Story')}</span>
+							</button>
+						)}
+					</div>
 				</header>
 
 				<div className="eemts-mag-controls">

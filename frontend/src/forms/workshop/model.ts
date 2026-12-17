@@ -186,7 +186,7 @@ export function saveConfirmations(v: WorkshopValues): Array<{ title: string; mes
 }
 
 /** POST /workshops body (same keys as the legacy form). */
-export function workshopPayload(v: WorkshopValues, stories: Array<Record<string, unknown>>): Record<string, unknown> {
+export function workshopPayload(v: WorkshopValues, stories: Array<Record<string, unknown>>, customFields?: Record<string, unknown>): Record<string, unknown> {
 	return {
 		mode: v.mode,
 		code: v.code,
@@ -207,6 +207,7 @@ export function workshopPayload(v: WorkshopValues, stories: Array<Record<string,
 		traineePaidBooks: Number(v.traineePaidBooks || 0),
 		reason: v.cancelReason.trim(),
 		stories,
+		...(customFields && Object.keys(customFields).length ? { custom_fields: customFields } : {}),
 	};
 }
 

@@ -2326,6 +2326,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		window.EEMTS_UI.setWorldNations(boot.worldNations || []);
 		state.programs = boot.programs || [];
 		state.allPrograms = boot.allPrograms || boot.programs || [];
+		state.customFields = boot.customFields || [];
 		state.pinnedRecordCodes = Array.isArray(boot.pinnedRecordCodes) ? boot.pinnedRecordCodes : [];
 	}
 

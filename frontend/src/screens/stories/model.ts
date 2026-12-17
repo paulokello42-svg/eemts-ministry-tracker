@@ -38,6 +38,7 @@ export function filterStories(stories: GovernanceStory[], f: StoryFilters): Gove
 		.filter((s) => {
 			if (f.kind === 'workshop') return s.recordType === 'workshop';
 			if (f.kind === 'implementation') return s.recordType === 'implementation';
+			if (f.kind === 'standalone') return s.recordType === 'standalone';
 			if (f.kind === 'featured') return Boolean(s.isFeatured);
 			return true;
 		})
@@ -91,6 +92,7 @@ export function hasActiveFilters(f: StoryFilters): boolean {
 }
 
 export function typeBadge(st: GovernanceStory): { cls: string; label: string } {
+	if (st.recordType === 'standalone') return { cls: 'eemts-badge-gold', label: 'Field Story' };
 	return st.recordType === 'workshop' ? { cls: 'eemts-badge-blue', label: 'Workshop Story' } : { cls: 'eemts-badge-green-soft', label: 'Implementation Story' };
 }
 

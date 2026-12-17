@@ -46,6 +46,10 @@ export interface ReaderParent {
 	program_id?: number;
 	program_name?: string;
 	program_category?: string;
+	story_category?: string;
+	story_date?: string;
+	story_status?: string;
+	custom_fields?: Record<string, unknown>;
 	/** 6.11: editors of the nation see Drive and Sync. */
 	can_edit?: boolean;
 }
@@ -74,7 +78,7 @@ export interface CommentAnchor {
 	occurrence: number;
 }
 
-export type StoryRecordType = 'workshop' | 'implementation';
+export type StoryRecordType = 'workshop' | 'implementation' | 'standalone';
 
 const str = (v: unknown): string => (v == null ? '' : String(v));
 
@@ -137,11 +141,12 @@ export interface StoryLink {
 }
 
 export function storyHash(type: string, code: string, id: number): string {
-	return `#story/${type === 'implementation' ? 'implementation' : 'workshop'}/${encodeURIComponent(code)}/${Number(id) || 0}`;
+	const safeType = type === 'implementation' ? 'implementation' : type === 'standalone' ? 'standalone' : 'workshop';
+	return `#story/${safeType}/${encodeURIComponent(code)}/${Number(id) || 0}`;
 }
 
 export function parseStoryHash(hash: unknown): StoryLink | null {
-	const m = /^#story\/(workshop|implementation)\/([^/]+)\/(\d+)$/.exec(str(hash));
+	const m = /^#story\/(workshop|implementation|standalone)\/([^/]+)\/(\d+)$/.exec(str(hash));
 	if (!m) return null;
 	let code = '';
 	try {

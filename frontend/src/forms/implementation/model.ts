@@ -231,7 +231,7 @@ export function graduationConfirmations(v: ImplementationValues, ctx: Implementa
 }
 
 /** POST /implementations body (same keys as the legacy form). */
-export function implementationPayload(v: ImplementationValues, stories: Array<Record<string, unknown>>): Record<string, unknown> {
+export function implementationPayload(v: ImplementationValues, stories: Array<Record<string, unknown>>, customFields?: Record<string, unknown>): Record<string, unknown> {
 	return {
 		mode: v.mode,
 		code: v.code,
@@ -264,6 +264,7 @@ export function implementationPayload(v: ImplementationValues, stories: Array<Re
 		nextTargetChildren: Number(v.nextTargetChildren || 0),
 		nextAbIssued: Number(v.nextAbIssued || 0),
 		stories,
+		...(customFields && Object.keys(customFields).length ? { custom_fields: customFields } : {}),
 	};
 }
 

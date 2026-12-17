@@ -109,6 +109,8 @@ declare global {
 		openAddBooks(defaultProgramId?: number | string, defaultNation?: string): boolean;
 		/** Continental HFK decision & next-steps guidance for one restock request row (openHfkGuidanceModal). */
 		openHfkGuidance(row: Record<string, unknown>): boolean;
+		/** New or edited standalone field story not tied to a training event (Item #3). */
+		openStandaloneStory?(req?: { nation?: string; programId?: number | string; editCode?: string; initial?: Record<string, unknown> }): boolean;
 	}
 
 	interface EemtsI18n {
@@ -170,11 +172,11 @@ declare global {
 
 	/** 6.11: one story in the reader (#story/{type}/{code}/{storyId}). */
 	interface EemtsStoryReaderSpec {
-		type: RecordType;
+		type: RecordType | 'standalone';
 		code: string;
 		/** The story to show; the record's first story when missing. */
 		storyId?: number;
-		fetchFn?: (type: RecordType, code: string) => Promise<{ stories?: Array<Record<string, unknown>>; parent?: Record<string, unknown> }>;
+		fetchFn?: (type: RecordType | 'standalone', code: string) => Promise<{ stories?: Array<Record<string, unknown>>; parent?: Record<string, unknown> }>;
 	}
 
 	interface EemtsStoryManagerSpec {

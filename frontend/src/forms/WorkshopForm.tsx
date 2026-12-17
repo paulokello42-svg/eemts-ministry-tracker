@@ -7,6 +7,8 @@
  * multiplication chain drawn as text. Saving, offline queueing and the after-save step are the same.
  */
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { CustomFieldsSection } from './customFields/CustomFieldsSection';
+import { fieldsForEntity, initialCustomFieldValues, readBootstrapCustomFields, validateCustomFields, type CustomFieldErrors, type CustomFieldValues } from './customFields/model';
 import { DateField, FieldError, Modal } from '../ui';
 import { getLegacy } from '../legacy';
 import { LanguageOptions, afterSave, confirmAsk as confirm, WHOLE_NUMBER, editableNations, focusFirstInvalid, statusHint } from './common';
@@ -55,6 +57,9 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 		return emptyStory(picks.type, picks.role);
 	});
 	const [errors, setErrors] = useState<WorkshopErrors>({});
+	const [customValues, setCustomValues] = useState<CustomFieldValues>(() => initialCustomFieldValues(request.row?.customFields));
+	const [customErrors, setCustomErrors] = useState<CustomFieldErrors>({});
+	const activeCustomFields = fieldsForEntity(readBootstrapCustomFields(), 'workshop', { programId: values.programId, nation: values.nation });
 	const [storyErrors, setStoryErrors] = useState<StoryErrors>({});
 	const [formError, setFormError] = useState('');
 	const [busy, setBusy] = useState<string | null>(null);
@@ -128,12 +133,14 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 		}
 		setFormError('');
 		const fieldErrors = validateWorkshop(values);
+		const cfErrors = validateCustomFields(activeCustomFields, customValues);
 		const needsStory = completed && existingStories === 0;
 		const sErrors = needsStory ? validateStory(story, 'Completion') : {};
 		setErrors(fieldErrors);
+		setCustomErrors(cfErrors);
 		setStoryErrors(sErrors);
-		if (Object.keys(fieldErrors).length || Object.keys(sErrors).length) {
-			if (twoStep && Object.keys(fieldErrors).length) setCompleteStep(1);
+		if (Object.keys(fieldErrors).length || Object.keys(cfErrors).length || Object.keys(sErrors).length) {
+			if (twoStep && (Object.keys(fieldErrors).length || Object.keys(cfErrors).length)) setCompleteStep(1);
 			setFormError('Please fix the highlighted fields.');
 			focusFirstInvalid();
 			return;
@@ -159,7 +166,10 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 				}
 				stories = [storyBundle(story, storyArchetype('workshop', story.type), media.files)];
 			}
-			const res = await legacy.apiFetch<{ queued?: boolean; code?: string } | null>('/workshops', { method: 'POST', body: JSON.stringify(workshopPayload(values, stories)) });
+			const res = await legacy.apiFetch<{ queued?: boolean; code?: string } | null>('/workshops', {
+				method: 'POST',
+				body: JSON.stringify(workshopPayload(values, stories, activeCustomFields.length ? customValues : undefined)),
+			});
 			dirty.current = false;
 			onClose();
 			if (res?.queued) window.EEMTS_UI?.toast('Saved offline — queued for automatic sync when connection returns.', 'warning');
@@ -373,6 +383,19 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 							{err('language')}
 						</div>
 					</div>
+
+					{!(twoStep && completeStep === 2) ? (
+						<CustomFieldsSection
+							fields={activeCustomFields}
+							values={customValues}
+							errors={customErrors}
+							onChange={(k, v) => {
+								dirty.current = true;
+								setCustomValues((prev) => ({ ...prev, [k]: v }));
+								if (customErrors[k]) setCustomErrors((prev) => ({ ...prev, [k]: '' }));
+							}}
+						/>
+					) : null}
 
 					{completed && !(twoStep && completeStep === 2) ? (
 						<div className="eemts-card tw-p-4 tw-mt-4">

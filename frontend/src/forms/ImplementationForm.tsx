@@ -4,6 +4,8 @@
  * table's Graduate button (forceStatus: 'Graduated').
  */
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { CustomFieldsSection } from './customFields/CustomFieldsSection';
+import { fieldsForEntity, initialCustomFieldValues, readBootstrapCustomFields, validateCustomFields, type CustomFieldErrors, type CustomFieldValues } from './customFields/model';
 import { DateField, EmailInput, FieldError, Modal, PhoneField } from '../ui';
 import { getLegacy } from '../legacy';
 import { LanguageOptions, afterSave, confirmAsk as confirm, WHOLE_NUMBER, editableNations, focusFirstInvalid, statusHint } from './common';
@@ -69,6 +71,9 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 		return emptyStory(picks.type, picks.role);
 	});
 	const [errors, setErrors] = useState<ImplementationErrors>({});
+	const [customValues, setCustomValues] = useState<CustomFieldValues>(() => initialCustomFieldValues(request.row?.customFields));
+	const [customErrors, setCustomErrors] = useState<CustomFieldErrors>({});
+	const activeCustomFields = fieldsForEntity(readBootstrapCustomFields(), 'implementation', { programId: values.programId, nation: values.nation });
 	const [storyErrors, setStoryErrors] = useState<StoryErrors>({});
 	const [formError, setFormError] = useState('');
 	const [busy, setBusy] = useState<string | null>(null);
@@ -131,11 +136,13 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 		if (busy || asking.current) return;
 		setFormError('');
 		const fieldErrors = validateImplementation(values, ctx);
+		const cfErrors = validateCustomFields(activeCustomFields, customValues);
 		const needsStory = grad.graduated && existingStories === 0;
 		const sErrors = needsStory ? validateStory(story, 'Graduation') : {};
 		setErrors(fieldErrors);
+		setCustomErrors(cfErrors);
 		setStoryErrors(sErrors);
-		if (Object.keys(fieldErrors).length || Object.keys(sErrors).length) {
+		if (Object.keys(fieldErrors).length || Object.keys(cfErrors).length || Object.keys(sErrors).length) {
 			setFormError('Please fix the highlighted fields.');
 			focusFirstInvalid();
 			return;
@@ -163,7 +170,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 			}
 			const res = await legacy.apiFetch<{ queued?: boolean; code?: string; nextSemesterCode?: string } | null>('/implementations', {
 				method: 'POST',
-				body: JSON.stringify(implementationPayload(values, stories)),
+				body: JSON.stringify(implementationPayload(values, stories, activeCustomFields.length ? customValues : undefined)),
 			});
 			dirty.current = false;
 			onClose();
@@ -418,6 +425,17 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 							</div>
 						) : null}
 					</div>
+
+					<CustomFieldsSection
+						fields={activeCustomFields}
+						values={customValues}
+						errors={customErrors}
+						onChange={(k, v) => {
+							dirty.current = true;
+							setCustomValues((prev) => ({ ...prev, [k]: v }));
+							if (customErrors[k]) setCustomErrors((prev) => ({ ...prev, [k]: '' }));
+						}}
+					/>
 
 					{grad.graduated ? (
 						<div className="eemts-card tw-p-4 tw-mt-4">

@@ -59,14 +59,16 @@ export function StoryFields({
 	onChange,
 	errors,
 	disabled,
+	photoOptional = false,
 }: {
-	recordType: 'workshop' | 'implementation';
+	recordType: 'workshop' | 'implementation' | 'standalone';
 	category: string;
 	existingCount: number;
 	draft: StoryDraft;
 	onChange: (next: StoryDraft) => void;
 	errors: StoryErrors;
 	disabled?: boolean;
+	photoOptional?: boolean;
 }) {
 	const uid = useId();
 	const [showExample, setShowExample] = useState(false);
@@ -74,9 +76,10 @@ export function StoryFields({
 	const latest = useRef(draft);
 	latest.current = draft;
 	const stories = window.EEMTS_Stories;
-	const archetypes = stories?.getArchetypes(recordType) ?? [];
-	const roles = stories?.getSubjectRoles(category, recordType) ?? [];
-	const arch = storyArchetype(recordType, draft.type);
+	const archType = recordType === 'standalone' ? 'workshop' : recordType;
+	const archetypes = stories?.getArchetypes(archType) ?? [];
+	const roles = stories?.getSubjectRoles(category, archType) ?? [];
+	const arch = storyArchetype(archType, draft.type);
 	const words = countWords(draft.caption);
 	const set = (patch: Partial<StoryDraft>) => onChange({ ...latest.current, ...patch });
 
@@ -264,7 +267,8 @@ export function StoryFields({
 			<div className="tw-grid tw-grid-cols-12 tw-gap-2 tw-mb-2">
 				<div className="tw-col-span-12 md:tw-col-span-6">
 					<label className="eemts-ui-label" htmlFor={`${uid}-photos`}>
-						Step 2: Photos / Pictures <span className="eemts-rx-danger-text">*</span>
+						Step 2: Photos / Pictures{' '}
+						{photoOptional ? <span className="eemts-badge-gray">Optional</span> : <span className="eemts-rx-danger-text">*</span>}
 					</label>
 					<input
 						id={`${uid}-photos`}

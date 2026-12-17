@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Installer {
 
 	private const DB_VERSION_OPTION = 'eemts_db_version';
-	private const DB_VERSION        = '6.11.2';
+	private const DB_VERSION        = '6.11.4';
 
 	public static function activate(): void {
 		self::migrate_integrity_6_9_6(); // idempotent; also lets "Verify & Repair Schema" finish a manual user merge
@@ -727,6 +727,14 @@ class Installer {
 			record_type VARCHAR(20) NOT NULL,
 			record_code VARCHAR(60) NOT NULL,
 			program_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			nation_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			zone_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			church_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			story_date DATE NULL,
+			location_label VARCHAR(200) NOT NULL DEFAULT '',
+			story_category VARCHAR(50) NOT NULL DEFAULT 'general',
+			status VARCHAR(20) NOT NULL DEFAULT 'published',
+			custom_data_json LONGTEXT NULL,
 			story_number INT NOT NULL DEFAULT 1,
 			story_type VARCHAR(50) NOT NULL DEFAULT '',
 			subject_role VARCHAR(40) NOT NULL DEFAULT '',
@@ -753,7 +761,9 @@ class Installer {
 			KEY record_code_idx (record_code),
 			KEY story_type_idx (story_type),
 			KEY backup_status (backup_status),
-			KEY idx_prog_created (program_id, created_at)
+			KEY idx_prog_created (program_id, created_at),
+			KEY idx_nation_created (nation_id, created_at),
+			KEY idx_type_nation_status (record_type, nation_id, status)
 		) {$charset};";
 
 		$sql[] = "CREATE TABLE {$p}eemts_story_media (
@@ -992,6 +1002,7 @@ class Installer {
 			coord_phone VARCHAR(60) NOT NULL DEFAULT '',
 			coord_email VARCHAR(190) NOT NULL DEFAULT '',
 			source_workshop_code VARCHAR(60) NOT NULL DEFAULT '',
+			custom_data_json LONGTEXT NULL,
 			is_active TINYINT(1) NOT NULL DEFAULT 1,
 			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			PRIMARY KEY  (id),
@@ -1103,6 +1114,28 @@ class Installer {
 			UNIQUE KEY token_hash (token_hash),
 			KEY email (email),
 			KEY expires_at (expires_at)
+		) {$charset};";
+
+		$sql[] = "CREATE TABLE {$p}eemts_custom_fields (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			field_key VARCHAR(64) NOT NULL,
+			entity_type VARCHAR(30) NOT NULL DEFAULT 'workshop',
+			label VARCHAR(120) NOT NULL,
+			help_text VARCHAR(255) NOT NULL DEFAULT '',
+			field_type VARCHAR(24) NOT NULL DEFAULT 'text',
+			options_json LONGTEXT NULL,
+			validation_json TEXT NULL,
+			scope_filter_json TEXT NULL,
+			show_in_table TINYINT(1) NOT NULL DEFAULT 0,
+			show_in_export TINYINT(1) NOT NULL DEFAULT 1,
+			sort_order INT NOT NULL DEFAULT 10,
+			is_active TINYINT(1) NOT NULL DEFAULT 1,
+			created_by_email VARCHAR(190) NOT NULL DEFAULT '',
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			UNIQUE KEY field_key (field_key),
+			KEY idx_entity_active (entity_type, is_active, sort_order)
 		) {$charset};";
 
 		foreach ( $sql as $query ) {

@@ -342,6 +342,26 @@ class LocalMediaStore {
 				'checklist_json' => $checklist,
 				'backup_status'  => 'pending',
 			];
+			foreach ( [ 'nation_id', 'zone_id', 'church_id', 'program_id' ] as $int_col ) {
+				if ( isset( $meta[ $int_col ] ) ) {
+					$upd_cols[ $int_col ] = (int) $meta[ $int_col ];
+				}
+			}
+			if ( array_key_exists( 'story_date', $meta ) ) {
+				$upd_cols['story_date'] = $meta['story_date'] ? sanitize_text_field( (string) $meta['story_date'] ) : null;
+			}
+			if ( array_key_exists( 'location_label', $meta ) ) {
+				$upd_cols['location_label'] = sanitize_text_field( (string) $meta['location_label'] );
+			}
+			if ( ! empty( $meta['story_category'] ) ) {
+				$upd_cols['story_category'] = sanitize_key( (string) $meta['story_category'] );
+			}
+			if ( ! empty( $meta['status'] ) ) {
+				$upd_cols['status'] = sanitize_key( (string) $meta['status'] );
+			}
+			if ( array_key_exists( 'custom_data_json', $meta ) && is_string( $meta['custom_data_json'] ) ) {
+				$upd_cols['custom_data_json'] = $meta['custom_data_json'];
+			}
 			if ( $story_type !== '' ) {
 				$upd_cols['story_type'] = $story_type;
 			}
@@ -389,6 +409,14 @@ class LocalMediaStore {
 					'record_type'               => $record_type,
 					'record_code'               => $record_code,
 					'program_id'                => $program_id,
+					'nation_id'                 => (int) ( $meta['nation_id'] ?? 0 ),
+					'zone_id'                   => (int) ( $meta['zone_id'] ?? 0 ),
+					'church_id'                 => (int) ( $meta['church_id'] ?? 0 ),
+					'story_date'                => ! empty( $meta['story_date'] ) ? sanitize_text_field( (string) $meta['story_date'] ) : null,
+					'location_label'            => sanitize_text_field( (string) ( $meta['location_label'] ?? '' ) ),
+					'story_category'            => sanitize_key( (string) ( $meta['story_category'] ?? 'general' ) ) ?: 'general',
+					'status'                    => sanitize_key( (string) ( $meta['status'] ?? 'published' ) ) ?: 'published',
+					'custom_data_json'          => isset( $meta['custom_data_json'] ) && is_string( $meta['custom_data_json'] ) ? $meta['custom_data_json'] : null,
 					'story_number'              => $story_num,
 					'story_type'                => $story_type,
 					'subject_role'              => $subject_role,
@@ -496,8 +524,12 @@ class LocalMediaStore {
 	public static function sync_story_multiplication_nodes( int $story_id, string $record_type, string $record_code, int $program_id, array $chain ): void {
 		global $wpdb;
 		$m_table = $wpdb->prefix . 'eemts_multiplication_nodes';
-		$p_table = $wpdb->prefix . ( 'workshop' === $record_type ? 'eemts_workshops' : 'eemts_implementations' );
-		$parent  = $wpdb->get_row( $wpdb->prepare( "SELECT nation_id, zone_id, church_id, program_id FROM {$p_table} WHERE code = %s LIMIT 1", $record_code ) );
+		if ( 'standalone' === $record_type ) {
+			$parent = $wpdb->get_row( $wpdb->prepare( "SELECT nation_id, zone_id, church_id, program_id FROM {$wpdb->prefix}eemts_stories WHERE id = %d LIMIT 1", $story_id ) );
+		} else {
+			$p_table = $wpdb->prefix . ( 'workshop' === $record_type ? 'eemts_workshops' : 'eemts_implementations' );
+			$parent  = $wpdb->get_row( $wpdb->prepare( "SELECT nation_id, zone_id, church_id, program_id FROM {$p_table} WHERE code = %s LIMIT 1", $record_code ) );
+		}
 
 		$nation_id = $parent ? (int) $parent->nation_id : 0;
 		$zone_id   = $parent ? (int) $parent->zone_id : 0;

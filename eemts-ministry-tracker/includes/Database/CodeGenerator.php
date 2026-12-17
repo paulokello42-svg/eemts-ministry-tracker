@@ -94,8 +94,11 @@ class CodeGenerator {
 		$entity_type = strtolower( trim( $entity_type ) );
 		$prefix      = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', $prefix ) );
 
-		if ( ! in_array( $entity_type, [ 'workshop', 'implementation' ], true ) ) {
+		if ( ! in_array( $entity_type, [ 'workshop', 'implementation', 'story' ], true ) ) {
 			return [ 'error' => 'Invalid entity type for code generation.' ];
+		}
+		if ( 'story' === $entity_type && $prefix === '' ) {
+			$prefix = 'ST';
 		}
 		if ( $nation_id <= 0 || $prefix === '' ) {
 			return [ 'error' => 'Nation and program prefix are required to generate a code.' ];
@@ -103,7 +106,8 @@ class CodeGenerator {
 
 		$nations_table = $wpdb->prefix . 'eemts_nations';
 		$seq_table     = $wpdb->prefix . 'eemts_code_sequences';
-		$data_table    = $wpdb->prefix . ( 'workshop' === $entity_type ? 'eemts_workshops' : 'eemts_implementations' );
+		$data_table    = $wpdb->prefix . ( 'workshop' === $entity_type ? 'eemts_workshops' : ( 'story' === $entity_type ? 'eemts_stories' : 'eemts_implementations' ) );
+		$code_col      = 'story' === $entity_type ? 'record_code' : 'code';
 
 		$nation = $wpdb->get_row(
 			$wpdb->prepare( "SELECT id, name, iso_code FROM {$nations_table} WHERE id = %d", $nation_id )
@@ -113,7 +117,7 @@ class CodeGenerator {
 		}
 
 		$iso3     = self::get_smart_iso_prefix( (string) $nation->name, (string) $nation->iso_code );
-		$code_tag = 'implementation' === $entity_type ? ( 'IMP-' . $prefix ) : $prefix;
+		$code_tag = 'story' === $entity_type ? 'ST' : ( 'implementation' === $entity_type ? ( 'IMP-' . $prefix ) : $prefix );
 
 		if ( $use_transaction ) {
 			$wpdb->query( 'START TRANSACTION' );
@@ -129,7 +133,9 @@ class CodeGenerator {
 
 		if ( ! $seq_row ) {
 			$existing_codes = $wpdb->get_col(
-				$wpdb->prepare( "SELECT code FROM {$data_table} WHERE nation_id = %d", $nation_id )
+				'story' === $entity_type
+					? $wpdb->prepare( "SELECT {$code_col} FROM {$data_table} WHERE nation_id = %d AND record_type = 'standalone'", $nation_id )
+					: $wpdb->prepare( "SELECT {$code_col} FROM {$data_table} WHERE nation_id = %d", $nation_id )
 			);
 			$max_found = 0;
 			foreach ( (array) $existing_codes as $existing_code ) {
@@ -175,11 +181,17 @@ class CodeGenerator {
 			}
 		}
 
-		$code = sprintf( '%s-%s-%d', $code_tag, $iso3, $next_num );
+		$format_code = static function ( int $num ) use ( $entity_type, $code_tag, $iso3 ): string {
+			return 'story' === $entity_type
+				? sprintf( '%s-%s-%04d', $code_tag, $iso3, $num )
+				: sprintf( '%s-%s-%d', $code_tag, $iso3, $num );
+		};
 
-		while ( (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$data_table} WHERE code = %s", $code ) ) > 0 ) {
+		$code = $format_code( $next_num );
+
+		while ( (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$data_table} WHERE {$code_col} = %s", $code ) ) > 0 ) {
 			$next_num++;
-			$code = sprintf( '%s-%s-%d', $code_tag, $iso3, $next_num );
+			$code = $format_code( $next_num );
 			$wpdb->update(
 				$seq_table,
 				[ 'last_number' => $next_num ],

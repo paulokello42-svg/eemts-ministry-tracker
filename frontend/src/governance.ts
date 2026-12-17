@@ -8,13 +8,15 @@
  */
 
 export type ScopeType = 'global' | 'continent' | 'region' | 'nation';
-export type StoryKind = 'all' | 'workshop' | 'implementation' | 'featured';
+export type StoryKind = 'all' | 'workshop' | 'implementation' | 'standalone' | 'featured';
 
 /** One entry of `stories` in the GET /governance payload (RestRoutes::governance_payload). */
 export interface GovernanceStory {
 	id: number | string;
-	recordType: 'workshop' | 'implementation' | string;
+	recordType: 'workshop' | 'implementation' | 'standalone' | string;
 	recordCode: string;
+	storyCategory?: string;
+	storyStatus?: 'draft' | 'published' | 'archived' | string;
 	storyTitle?: string;
 	storyDate?: string;
 	createdAt?: string;

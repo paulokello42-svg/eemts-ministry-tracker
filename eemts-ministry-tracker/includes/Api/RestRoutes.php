@@ -4,6 +4,7 @@ namespace EEMTS\Api;
 use EEMTS\Auth\RbacGuard;
 use EEMTS\Auth\SessionManager;
 use EEMTS\Auth\UserManager;
+use EEMTS\CustomFields\CustomFieldRegistry;
 use EEMTS\Database\CodeGenerator;
 use EEMTS\Geography\JurisdictionManager;
 use EEMTS\Geography\WorldNations;
@@ -13,6 +14,7 @@ use EEMTS\Mail\EmailTemplate;
 use EEMTS\Mail\SmtpMailer;
 use EEMTS\Pwa\PwaHandler;
 use EEMTS\Storage\LocalMediaStore;
+use EEMTS\Stories\StandaloneStories;
 use EEMTS\Stories\StoryComments;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -615,7 +617,26 @@ class RestRoutes {
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
 
-		register_rest_route( $ns, '/stories/(?P<type>workshop|implementation)/(?P<code>[A-Za-z0-9\-_]+)', [
+		register_rest_route( $ns, '/stories/standalone', [
+			'methods'             => 'POST',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ StandaloneStories::class, 'handle_create' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+		] );
+
+		register_rest_route( $ns, '/stories/standalone/(?P<code>[A-Za-z0-9\-_]+)', [
+			[
+				'methods'             => [ 'POST', 'PATCH' ],
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ StandaloneStories::class, 'handle_update' ], $req ); },
+				'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+			],
+			[
+				'methods'             => 'DELETE',
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ StandaloneStories::class, 'handle_delete' ], $req ); },
+				'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+			],
+		] );
+
+		register_rest_route( $ns, '/stories/(?P<type>workshop|implementation|standalone)/(?P<code>[A-Za-z0-9\-_]+)', [
 			[
 				'methods'             => 'GET',
 				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_get_story' ], $req ); },
@@ -628,7 +649,7 @@ class RestRoutes {
 			],
 		] );
 
-		register_rest_route( $ns, '/stories/(?P<type>workshop|implementation)/(?P<code>[A-Za-z0-9\-_]+)/sync-drive', [
+		register_rest_route( $ns, '/stories/(?P<type>workshop|implementation|standalone)/(?P<code>[A-Za-z0-9\-_]+)/sync-drive', [
 			'methods'             => 'POST',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_sync_story_drive' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
@@ -773,6 +794,25 @@ class RestRoutes {
 			'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
 		] );
 
+		register_rest_route( $ns, '/admin/custom-fields', [
+			[
+				'methods'             => 'GET',
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_list_custom_fields' ], $req ); },
+				'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
+			],
+			[
+				'methods'             => 'POST',
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_save_custom_field' ], $req ); },
+				'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
+			],
+		] );
+
+		register_rest_route( $ns, '/admin/custom-fields/(?P<id>\d+)', [
+			'methods'             => 'DELETE',
+			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_toggle_custom_field' ], $req ); },
+			'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
+		] );
+
 		register_rest_route( $ns, '/bi/summary', [
 			'methods'             => 'GET',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_bi_summary' ], $req ); },
@@ -903,6 +943,68 @@ class RestRoutes {
 		return new \WP_REST_Response( [ 'success' => true, 'csv' => $body ], 200 );
 	}
 
+	public static function handle_list_custom_fields( \WP_REST_Request $request ): \WP_REST_Response {
+		$entity = sanitize_key( (string) ( $request->get_param( 'entity' ) ?? '' ) );
+		return new \WP_REST_Response( [
+			'success' => true,
+			'fields'  => CustomFieldRegistry::list_fields( '' !== $entity ? $entity : null, false ),
+		], 200 );
+	}
+
+	public static function handle_save_custom_field( \WP_REST_Request $request ): \WP_REST_Response {
+		$ctx = self::current_context();
+		if ( isset( $ctx['error'] ) ) {
+			return new \WP_REST_Response( $ctx, 401 );
+		}
+		$input = $request->get_json_params();
+		if ( ! is_array( $input ) || empty( $input ) ) {
+			$input = $request->get_params();
+		}
+		$res = CustomFieldRegistry::save_field( is_array( $input ) ? $input : [], (string) ( $ctx['email'] ?? '' ) );
+		if ( isset( $res['error'] ) ) {
+			return new \WP_REST_Response( [ 'error' => $res['error'] ], (int) ( $res['status'] ?? 400 ) );
+		}
+		$f = $res['field'] ?? [];
+		RbacGuard::log_audit(
+			(string) $ctx['email'],
+			(string) $ctx['name'],
+			(string) $ctx['role'],
+			'SAVE_CUSTOM_FIELD',
+			'Saved custom field ' . (string) ( $f['fieldKey'] ?? '' ) . ' (' . (string) ( $f['entityType'] ?? '' ) . ').'
+		);
+		return new \WP_REST_Response( [
+			'success' => true,
+			'field'   => $f,
+			'fields'  => CustomFieldRegistry::list_fields( null, false ),
+		], 200 );
+	}
+
+	public static function handle_toggle_custom_field( \WP_REST_Request $request ): \WP_REST_Response {
+		$ctx = self::current_context();
+		if ( isset( $ctx['error'] ) ) {
+			return new \WP_REST_Response( $ctx, 401 );
+		}
+		$id     = (int) $request->get_param( 'id' );
+		$active = (bool) ( $request->get_param( 'restore' ) ?? false );
+		$res    = CustomFieldRegistry::set_active( $id, $active );
+		if ( isset( $res['error'] ) ) {
+			return new \WP_REST_Response( [ 'error' => $res['error'] ], (int) ( $res['status'] ?? 404 ) );
+		}
+		$f = $res['field'] ?? [];
+		RbacGuard::log_audit(
+			(string) $ctx['email'],
+			(string) $ctx['name'],
+			(string) $ctx['role'],
+			$active ? 'RESTORE_CUSTOM_FIELD' : 'ARCHIVE_CUSTOM_FIELD',
+			( $active ? 'Restored' : 'Archived' ) . ' custom field ' . (string) ( $f['fieldKey'] ?? '' ) . '.'
+		);
+		return new \WP_REST_Response( [
+			'success' => true,
+			'field'   => $f,
+			'fields'  => CustomFieldRegistry::list_fields( null, false ),
+		], 200 );
+	}
+
 	public static function require_user_manager( \WP_REST_Request $request ): bool {
 		$email = SessionManager::get_current_email();
 		if ( $email === '' ) {
@@ -912,7 +1014,7 @@ class RestRoutes {
 		return ! empty( $ctx['isAdmin'] ) || ! empty( $ctx['canManageUsers'] ) || ! empty( $ctx['capabilities']['can_manage_users'] );
 	}
 
-	private static function current_context(): array {
+	public static function current_context(): array {
 		$email = SessionManager::get_current_email();
 		if ( $email === '' ) {
 			return [ 'error' => 'Not authenticated.' ];
@@ -992,6 +1094,7 @@ class RestRoutes {
 				'appIcon'     => (string) get_option( 'eemts_brand_app_icon', '' ),
 			],
 			'translations'          => [],
+			'customFields'          => [],
 			'dynamicTranslateReady' => false,
 			'pinnedRecordCodes'     => [],
 		];
@@ -1011,6 +1114,7 @@ class RestRoutes {
 				$payload['allPrograms']           = $prog_out;
 				$payload['ministryLanguages']     = Translator::get_all_ministry_languages();
 				$payload['translations']          = Translator::get_dictionary();
+				$payload['customFields']          = CustomFieldRegistry::list_fields( null, true );
 				$payload['dynamicTranslateReady'] = Translator::is_server_translator_configured();
 				$raw_pins = get_option( 'eemts_pinned_record_codes', [] );
 				$payload['pinnedRecordCodes'] = is_array( $raw_pins ) ? array_values( array_unique( array_filter( array_map( 'strval', $raw_pins ) ) ) ) : [];
@@ -1816,6 +1920,7 @@ class RestRoutes {
 				'storyCount'          => $sc,
 				'hasStory'            => $sc > 0,
 				'commsArchived'       => (bool) $r->comms_archived,
+				'customFields'        => is_array( $meta['custom_fields'] ?? null ) ? $meta['custom_fields'] : new \stdClass(),
 			];
 		}, (array) $workshops );
 
@@ -1861,6 +1966,7 @@ class RestRoutes {
 				'storyCount'          => $sc,
 				'hasStory'            => $sc > 0,
 				'commsArchived'       => (bool) $r->comms_archived,
+				'customFields'        => is_array( $meta['custom_fields'] ?? null ) ? $meta['custom_fields'] : new \stdClass(),
 			];
 		}, (array) $impls );
 
@@ -2598,7 +2704,7 @@ class RestRoutes {
 		return ! empty( $st['safeguarding_confirmed'] );
 	}
 
-	private static function build_story_meta( array $st, string $nation_name, string $program_name, string $host, string $location, array $ctx ): array {
+	public static function build_story_meta( array $st, string $nation_name, string $program_name, string $host, string $location, array $ctx ): array {
 		$c_stat = sanitize_key( (string) ( $st['consent_status'] ?? '' ) );
 		$beats  = is_array( $st['structured_beats'] ?? null ) ? $st['structured_beats'] : [];
 		$depth  = isset( $st['multiplication_depth'] ) ? (int) $st['multiplication_depth'] : 0;
@@ -2705,6 +2811,18 @@ class RestRoutes {
 			$existing_ws_meta = json_decode( $raw_ws_meta, true ) ?: [];
 		}
 		$existing_ws_meta['trainee_paid_books'] = $trainee_paid;
+		$raw_ws_cf = $request->get_param( 'custom_fields' );
+		if ( is_array( $raw_ws_cf ) ) {
+			$cf_res = CustomFieldRegistry::validate_and_sanitize_values(
+				'workshop',
+				$raw_ws_cf,
+				[ 'programId' => (int) $prog_row->id, 'nation' => $nation_name ]
+			);
+			if ( ! empty( $cf_res['errors'] ) ) {
+				return new \WP_REST_Response( [ 'error' => reset( $cf_res['errors'] ), 'customFieldErrors' => $cf_res['errors'] ], 400 );
+			}
+			$existing_ws_meta['custom_fields'] = $cf_res['values'];
+		}
 
 		$ws_zone_id   = max( 0, (int) $request->get_param( 'zoneId' ) );
 		$ws_host_str  = sanitize_text_field( (string) $request->get_param( 'host' ) );
@@ -2916,6 +3034,18 @@ class RestRoutes {
 			$existing_im_meta = json_decode( $raw_im_meta, true ) ?: [];
 		}
 		$existing_im_meta['materials_issued_by_national'] = $is_hfk_impl ? ( $final_mat_issued > 0 ? 'Yes' : 'No' ) : $nat_issued_flag;
+		$raw_im_cf = $request->get_param( 'custom_fields' );
+		if ( is_array( $raw_im_cf ) ) {
+			$cf_res = CustomFieldRegistry::validate_and_sanitize_values(
+				'implementation',
+				$raw_im_cf,
+				[ 'programId' => (int) $prog_row->id, 'nation' => $nation_name ]
+			);
+			if ( ! empty( $cf_res['errors'] ) ) {
+				return new \WP_REST_Response( [ 'error' => reset( $cf_res['errors'] ), 'customFieldErrors' => $cf_res['errors'] ], 400 );
+			}
+			$existing_im_meta['custom_fields'] = $cf_res['values'];
+		}
 
 		$im_zone_id   = max( 0, (int) $request->get_param( 'zoneId' ) );
 		$im_church    = sanitize_text_field( (string) $request->get_param( 'church' ) );
@@ -3579,19 +3709,41 @@ class RestRoutes {
 		$type = (string) $request->get_param( 'type' );
 		$code = sanitize_text_field( (string) $request->get_param( 'code' ) );
 
-		$parent_table = $wpdb->prefix . ( 'workshop' === $type ? 'eemts_workshops' : 'eemts_implementations' );
-		$host_col     = 'workshop' === $type ? 'host' : 'church';
-		$parent_row   = $wpdb->get_row(
-			$wpdb->prepare(
-				"SELECT p.program_id, p.{$host_col} AS host_name, p.location, p.zone_id, p.church_id, n.name AS nation_name,
-				        pr.name AS program_name, pr.category AS program_category
-				 FROM {$parent_table} p
-				 INNER JOIN {$wpdb->prefix}eemts_nations n ON p.nation_id = n.id
-				 LEFT JOIN {$wpdb->prefix}eemts_programs pr ON p.program_id = pr.id
-				 WHERE p.code = %s",
-				$code
-			)
-		);
+		if ( 'standalone' === $type ) {
+			$parent_row = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT s.program_id, s.location_label AS host_name, s.location_label AS location, s.zone_id, s.church_id,
+					        s.story_date, s.story_category, s.status AS story_status, s.custom_data_json, s.created_by_email,
+					        n.name AS nation_name, COALESCE(pr.name, 'General Field Ministry') AS program_name, COALESCE(pr.category, 'adult') AS program_category
+					 FROM {$wpdb->prefix}eemts_stories s
+					 INNER JOIN {$wpdb->prefix}eemts_nations n ON s.nation_id = n.id
+					 LEFT JOIN {$wpdb->prefix}eemts_programs pr ON s.program_id = pr.id
+					 WHERE s.record_type = 'standalone' AND s.record_code = %s LIMIT 1",
+					$code
+				)
+			);
+			if ( $parent_row && 'draft' === (string) ( $parent_row->story_status ?? 'published' ) ) {
+				$viewer_em = strtolower( trim( (string) $ctx['email'] ) );
+				$author_em = strtolower( trim( (string) ( $parent_row->created_by_email ?? '' ) ) );
+				if ( $viewer_em !== $author_em && empty( $ctx['isAdmin'] ) && ! RbacGuard::can_edit_nation( $ctx, (string) $parent_row->nation_name ) ) {
+					return new \WP_REST_Response( [ 'error' => 'Draft stories are private until published.' ], 403 );
+				}
+			}
+		} else {
+			$parent_table = $wpdb->prefix . ( 'workshop' === $type ? 'eemts_workshops' : 'eemts_implementations' );
+			$host_col     = 'workshop' === $type ? 'host' : 'church';
+			$parent_row   = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT p.program_id, p.{$host_col} AS host_name, p.location, p.zone_id, p.church_id, n.name AS nation_name,
+					        pr.name AS program_name, pr.category AS program_category
+					 FROM {$parent_table} p
+					 INNER JOIN {$wpdb->prefix}eemts_nations n ON p.nation_id = n.id
+					 LEFT JOIN {$wpdb->prefix}eemts_programs pr ON p.program_id = pr.id
+					 WHERE p.code = %s",
+					$code
+				)
+			);
+		}
 		if ( ! $parent_row ) {
 			return new \WP_REST_Response( [ 'error' => 'Parent record not found.' ], 404 );
 		}
@@ -3724,6 +3876,13 @@ class RestRoutes {
 				'program_id'       => (int) ( $parent_row->program_id ?? 0 ),
 				'program_name'     => (string) ( $parent_row->program_name ?? '' ),
 				'program_category' => (string) ( $parent_row->program_category ?? 'adult' ),
+				'story_category'   => (string) ( $parent_row->story_category ?? '' ),
+				'story_date'       => (string) ( $parent_row->story_date ?? '' ),
+				'story_status'     => (string) ( $parent_row->story_status ?? 'published' ),
+				'custom_fields'    => ( static function () use ( $parent_row ) {
+					$dec = json_decode( (string) ( $parent_row->custom_data_json ?? '' ), true );
+					return is_array( $dec['custom_fields'] ?? null ) ? $dec['custom_fields'] : new \stdClass();
+				} )(),
 				'can_edit'         => $can_edit_nation,
 			],
 			'stories' => $out,
@@ -5964,19 +6123,43 @@ class RestRoutes {
 			return strcmp( $a['startDate'], $b['startDate'] );
 		} );
 
-		// Stories Wall
+		// Stories Wall (event-linked + standalone field stories)
 		$event_codes = array_values( array_unique( array_merge( array_keys( $ws_code_meta ), array_keys( $impl_code_meta ) ) ) );
 		$stories     = [];
 		$story_cover = [ 'id' => 0, 'photo' => false ];
+		$story_rows  = [];
 		if ( ! empty( $event_codes ) ) {
 			$c_ph       = implode( ',', array_fill( 0, count( $event_codes ), '%s' ) );
 			$story_rows = $wpdb->get_results(
 				$wpdb->prepare( "SELECT * FROM {$t_stories} WHERE record_code IN ({$c_ph}) ORDER BY created_at DESC LIMIT 2000", ...$event_codes ),
 				ARRAY_A
 			) ?: [];
+		}
+		if ( ! empty( $nation_ids ) ) {
+			$n_ph      = implode( ',', array_fill( 0, count( $nation_ids ), '%d' ) );
+			$st_viewer = strtolower( trim( (string) ( $ctx['email'] ?? '' ) ) );
+			$standalone_rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT * FROM {$t_stories} WHERE record_type = 'standalone' AND nation_id IN ({$n_ph}) AND (status = 'published' OR (status = 'draft' AND LOWER(created_by_email) = %s)) ORDER BY created_at DESC LIMIT 500",
+					...array_merge( $nation_ids, [ $st_viewer ] )
+				),
+				ARRAY_A
+			) ?: [];
+			if ( ! empty( $standalone_rows ) ) {
+				$story_rows = array_merge( $story_rows, $standalone_rows );
+			}
+		}
+		$nation_by_id = [];
+		foreach ( $scoped_nations as $sn ) {
+			$sn_id = (int) ( $sn['id'] ?? 0 );
+			if ( $sn_id > 0 ) {
+				$nation_by_id[ $sn_id ] = (string) ( $sn['name'] ?? '' );
+			}
+		}
+		if ( ! empty( $story_rows ) ) {
 
 			// Enqueue un-synced Google Drive story folders in background (never block GET /governance with 35 HTTP downloads)
-			if ( class_exists( '\EEMTS\Storage\DriveBackupWorker' ) && ! empty( $story_rows ) ) {
+			if ( class_exists( '\EEMTS\Storage\DriveBackupWorker' ) ) {
 				$enqueued_cnt = 0;
 				foreach ( $story_rows as $sr_chk ) {
 					if ( $enqueued_cnt >= 25 ) {
@@ -6035,12 +6218,32 @@ class RestRoutes {
 				$sid   = (int) $sr['id'];
 				$rcode = (string) $sr['record_code'];
 				$rtype = (string) $sr['record_type'];
-				$meta  = 'workshop' === $rtype ? ( $ws_code_meta[ $rcode ] ?? [] ) : ( $impl_code_meta[ $rcode ] ?? [] );
-				$spid  = (int) ( $meta['programId'] ?? 0 );
+				if ( 'standalone' === $rtype ) {
+					$st_nid   = (int) ( $sr['nation_id'] ?? 0 );
+					$st_nat   = $nation_by_id[ $st_nid ] ?? '';
+					$st_pid   = (int) ( $sr['program_id'] ?? 0 );
+					$st_fm    = $flag_lookup[ strtolower( $st_nat ) ] ?? [ 'iso2' => '', 'flagEmoji' => '' ];
+					$st_pname = $st_pid > 0 && isset( $prog_map[ $st_pid ] ) ? (string) $prog_map[ $st_pid ]['programName'] : 'General Field Ministry';
+					$meta     = [
+						'nationName'  => $st_nat,
+						'iso2'        => $st_fm['iso2'],
+						'flagEmoji'   => $st_fm['flagEmoji'],
+						'programId'   => $st_pid,
+						'programName' => $st_pname,
+						'host'        => (string) ( $sr['location_label'] ?? '' ),
+						'eventDate'   => (string) ( $sr['story_date'] ?? '' ),
+						'createdBy'   => (string) ( $sr['created_by_email'] ?? '' ),
+						'zoneId'      => (int) ( $sr['zone_id'] ?? 0 ),
+						'churchId'    => (int) ( $sr['church_id'] ?? 0 ),
+					];
+				} else {
+					$meta = 'workshop' === $rtype ? ( $ws_code_meta[ $rcode ] ?? [] ) : ( $impl_code_meta[ $rcode ] ?? [] );
+				}
+				$spid = (int) ( $meta['programId'] ?? 0 );
 				if ( $filter_prog > 0 && $spid !== $filter_prog ) {
 					continue;
 				}
-				$n_nm  = (string) ( $meta['nationName'] ?? '' );
+				$n_nm = (string) ( $meta['nationName'] ?? '' );
 				$stats['storiesCount']++;
 				if ( $n_nm && isset( $nation_rollup[ strtolower( $n_nm ) ] ) ) {
 					$nation_rollup[ strtolower( $n_nm ) ]['stories']++;
@@ -6099,6 +6302,8 @@ class RestRoutes {
 					'id'                  => $sid,
 					'recordType'          => $rtype,
 					'recordCode'          => $rcode,
+					'storyCategory'       => (string) ( $sr['story_category'] ?? 'general' ),
+					'storyStatus'         => (string) ( $sr['status'] ?? 'published' ),
 					'programId'           => $spid,
 					'programName'         => (string) ( $meta['programName'] ?? 'EE Training' ),
 					'nationName'          => $n_nm,
@@ -6788,6 +6993,14 @@ class RestRoutes {
 	 */
 	private static function record_nation_name( string $type, string $code ): string {
 		global $wpdb;
+		if ( 'standalone' === $type ) {
+			return (string) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT n.name FROM {$wpdb->prefix}eemts_stories s INNER JOIN {$wpdb->prefix}eemts_nations n ON s.nation_id = n.id WHERE s.record_type = 'standalone' AND s.record_code = %s LIMIT 1",
+					$code
+				)
+			);
+		}
 		$table = ( 'implementation' === $type || 'impl' === $type ) ? $wpdb->prefix . 'eemts_implementations' : $wpdb->prefix . 'eemts_workshops';
 		return (string) $wpdb->get_var(
 			$wpdb->prepare(

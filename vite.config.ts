@@ -69,7 +69,7 @@ export default defineConfig(({ mode }) => {
 							{ name: 'screen-restocks', test: /[\\/]frontend[\\/]src[\\/]screens[\\/](RestocksScreen|restocks[\\/])/, priority: 20 },
 							{ name: 'screen-stories', test: /[\\/]frontend[\\/]src[\\/]screens[\\/](StoriesScreen|stories[\\/])/, priority: 20 },
 							{ name: 'screen-admin', test: /[\\/]frontend[\\/]src[\\/]screens[\\/](AdminScreen|admin[\\/])/, priority: 20 },
-							{ name: 'forms', test: /[\\/]frontend[\\/]src[\\/]forms[\\/](WorkshopForm|ImplementationForm|StockForm|HfkGuidanceForm|workshop[\\/]|implementation[\\/]|stock[\\/]StockDeltaCard)/, priority: 20 },
+							{ name: 'forms', test: /[\\/]frontend[\\/]src[\\/]forms[\\/](WorkshopForm|ImplementationForm|StandaloneStoryForm|StockForm|HfkGuidanceForm|workshop[\\/]|implementation[\\/]|customFields[\\/]|story[\\/]standaloneModel|stock[\\/]StockDeltaCard)/, priority: 20 },
 							{ name: 'overlay-story-manager', test: /[\\/]frontend[\\/]src[\\/]overlays[\\/]StoryManagerModal/, priority: 22 },
 							{ name: 'overlay-story-reader', test: /[\\/]frontend[\\/]src[\\/](overlays[\\/]StoryReaderModal|stories[\\/](?!model\.ts$))/, priority: 22 },
 							{ name: 'overlay-drawer', test: /[\\/]frontend[\\/]src[\\/]overlays[\\/]RecordDetailDrawer/, priority: 22 },

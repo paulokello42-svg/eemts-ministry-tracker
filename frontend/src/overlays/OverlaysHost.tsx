@@ -209,7 +209,7 @@ export function OverlaysHost() {
 				if (!spec || !spec.code) return false;
 				// 6.11: reading goes to the story reader; the Studio is only for editing.
 				if (spec.canEdit === false) {
-					setReaderSpec({ type: spec.type, code: spec.code, fetchFn: spec.fetchFn });
+					setReaderSpec({ type: spec.type, code: spec.code, fetchFn: spec.fetchFn as EemtsStoryReaderSpec['fetchFn'] });
 					return true;
 				}
 				setStorySpec(spec);
