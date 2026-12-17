@@ -166,6 +166,7 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 		});
 		const drawer = await screen.findByRole('dialog');
 		expect(within(drawer).getByText('Active & Completed Workshops')).toBeTruthy();
+		expect(within(drawer).queryByText(/TIER 2|4-Tier Drill-Down/)).toBeNull();
 
 		// Drill into Tier 3 record from the cohort list
 		fireEvent.click(within(drawer).getByRole('button', { name: /KEN-WS-001/ }));
@@ -227,6 +228,23 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 				body: expect.stringContaining('"nation":"Kenya"'),
 			}),
 		);
+
+		// Non-ND/Admin/Comms user can still open Offered Programs in read-only View Only mode.
+		cleanup();
+		const viewer = makeLegacy({
+			context: { isAdmin: false, isNationalDirector: false, isNationalComms: false, continentMap: { Africa: { 'East Africa': ['Kenya'] } }, nationProgramsMap: { Kenya: [1] } },
+			programs: fake.state.programs,
+		});
+		window.EEMTS_Legacy = viewer.bridge;
+		render(<OverlaysHost />);
+		act(() => {
+			expect(window.EEMTS_ReactOverlays?.openManagePrograms()).toBe(true);
+		});
+		dialog = await screen.findByRole('dialog');
+		expect(within(dialog).getByText(/View Only/)).toBeTruthy();
+		expect(within(dialog).queryByRole('button', { name: 'Save Offered Programs' })).toBeNull();
+		expect((within(dialog).getAllByRole('checkbox')[0] as HTMLInputElement).disabled).toBe(true);
+		window.EEMTS_Legacy = fake.bridge;
 	});
 
 	it('validates and submits Bug Report modal and loads 360 Church Profile modal', async () => {
@@ -402,6 +420,10 @@ describe('React OverlaysHost (Health Glossary, Command Search, Offline Review, R
 
 		const dialog = await screen.findByRole('dialog');
 		await waitFor(() => expect((within(dialog).getByLabelText('First Name *') as HTMLInputElement).value).toBe('Paulo'));
+		// Role & Email appear in the avatar hero, never duplicated in a separate administrator card below.
+		expect(within(dialog).getByText('National Director')).toBeTruthy();
+		expect(within(dialog).getByText('paulo@ee.org')).toBeTruthy();
+		expect(within(dialog).queryByText('Managed by your administrator')).toBeNull();
 
 		// Switch to Settings tab: update PIN & enable 2FA
 		fireEvent.click(within(dialog).getByRole('tab', { name: /Settings/ }));

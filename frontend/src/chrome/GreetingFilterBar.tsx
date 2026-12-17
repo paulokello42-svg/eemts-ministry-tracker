@@ -11,7 +11,7 @@ import { Icon } from '../components/Icon';
 import { useMenu } from '../components/useMenu';
 import { tr } from '../i18n';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
-import { Button } from '../ui';
+import { Button, DateField } from '../ui';
 import { useLegacyState } from '../useLegacyState';
 import { deriveScopeInfo, useActivePortalTab } from './chromeHelpers';
 
@@ -275,7 +275,8 @@ export function GreetingFilterBar() {
 				aria-hidden={!drawerOpen}
 			>
 				<div className="eemts-filter-drawer-inner">
-					<div className="eemts-filter-strip tw-pt-3">
+					<div className="eemts-filter-card">
+						<div className="eemts-filter-strip">
 						<div className="eemts-filter-pill">
 							<Icon name="globe" className="eemts-icon-xs eemts-text-blue tw-shrink-0" />
 							<span className="eemts-fp-lbl">Continent</span>
@@ -401,24 +402,24 @@ export function GreetingFilterBar() {
 
 						<div className="eemts-filter-pill eemts-filter-pill-range">
 							<span className="eemts-fp-lbl">Range</span>
-							<input
-								type="date"
-								className="eemts-fp-date"
+							<DateField
+								variant="pill"
 								aria-label="From Date"
 								value={dateFrom}
-								onChange={(e) => {
-									setBackingValue('filter-date-from', e.target.value);
+								max={dateTo || undefined}
+								onChange={(iso) => {
+									setBackingValue('filter-date-from', iso);
 									setDomTick((t) => t + 1);
 								}}
 							/>
 							<span className="tw-text-eemts-muted-text eemts-ui-small">–</span>
-							<input
-								type="date"
-								className="eemts-fp-date"
+							<DateField
+								variant="pill"
 								aria-label="To Date"
 								value={dateTo}
-								onChange={(e) => {
-									setBackingValue('filter-date-to', e.target.value);
+								min={dateFrom || undefined}
+								onChange={(iso) => {
+									setBackingValue('filter-date-to', iso);
 									setDomTick((t) => t + 1);
 								}}
 							/>
@@ -432,6 +433,7 @@ export function GreetingFilterBar() {
 								<Icon name="rotateCcw" />
 							</button>
 						</div>
+					</div>
 					</div>
 				</div>
 			</div>

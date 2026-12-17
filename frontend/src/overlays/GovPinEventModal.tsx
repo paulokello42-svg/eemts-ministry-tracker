@@ -6,7 +6,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { getGovernanceHub, type GovernanceScope } from '../governance';
 import { tr } from '../i18n';
 import { apiPost } from '../legacy';
-import { Alert, Button, FieldError, Label, Modal, controlClass } from '../ui';
+import { Alert, Button, DateField, FieldError, Label, Modal, controlClass } from '../ui';
 
 export function GovPinEventModal({ scope, onClose }: { scope: GovernanceScope | null; onClose: () => void }) {
 	const [title, setTitle] = useState('');
@@ -131,13 +131,11 @@ export function GovPinEventModal({ scope, onClose }: { scope: GovernanceScope | 
 
 					<div className="tw-col-span-12 md:tw-col-span-6">
 						<Label htmlFor={`${uid}-start`}>{tr('Start Date *')}</Label>
-						<input
+						<DateField
 							id={`${uid}-start`}
-							type="date"
-							className={controlClass('input')}
 							value={startDate}
-							onChange={(e) => {
-								setStartDate(e.target.value);
+							onChange={(v) => {
+								setStartDate(v);
 								if (startErr) setStartErr('');
 							}}
 							aria-invalid={Boolean(startErr)}
@@ -150,12 +148,11 @@ export function GovPinEventModal({ scope, onClose }: { scope: GovernanceScope | 
 
 					<div className="tw-col-span-12 md:tw-col-span-6">
 						<Label htmlFor={`${uid}-end`}>{tr('End Date')}</Label>
-						<input
+						<DateField
 							id={`${uid}-end`}
-							type="date"
-							className={controlClass('input')}
 							value={endDate}
-							onChange={(e) => setEndDate(e.target.value)}
+							min={startDate || undefined}
+							onChange={setEndDate}
 							disabled={saving}
 						/>
 					</div>

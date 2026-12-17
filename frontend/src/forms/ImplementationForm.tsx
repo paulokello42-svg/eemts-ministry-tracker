@@ -4,7 +4,7 @@
  * table's Graduate button (forceStatus: 'Graduated').
  */
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
-import { EmailInput, FieldError, Modal, PhoneField } from '../ui';
+import { DateField, EmailInput, FieldError, Modal, PhoneField } from '../ui';
 import { getLegacy } from '../legacy';
 import { LanguageOptions, afterSave, confirmAsk as confirm, WHOLE_NUMBER, editableNations, focusFirstInvalid, statusHint } from './common';
 import {
@@ -357,8 +357,36 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 								<LanguageOptions selected={values.language} />
 							</select>,
 						)}
-						{field('startDate', 'Start Date *', 'tw-col-span-12 md:tw-col-span-3', <input type="date" {...ctl('startDate')} min={MIN_RECORD_DATE} max={maxRecordDate()} />)}
-						{field('distDate', 'Graduation Date *', 'tw-col-span-12 md:tw-col-span-3', <input type="date" {...ctl('distDate')} min={MIN_RECORD_DATE} max={maxRecordDate()} />)}
+						{field(
+							'startDate',
+							'Start Date *',
+							'tw-col-span-12 md:tw-col-span-3',
+							<DateField
+								id={id('startDate')}
+								value={values.startDate}
+								min={MIN_RECORD_DATE}
+								max={maxRecordDate()}
+								aria-invalid={Boolean(errors.startDate)}
+								aria-describedby={errors.startDate ? id('startDate-err') : undefined}
+								onChange={(val) => set('startDate', val)}
+								required
+							/>,
+						)}
+						{field(
+							'distDate',
+							'Graduation Date *',
+							'tw-col-span-12 md:tw-col-span-3',
+							<DateField
+								id={id('distDate')}
+								value={values.distDate}
+								min={MIN_RECORD_DATE}
+								max={maxRecordDate()}
+								aria-invalid={Boolean(errors.distDate)}
+								aria-describedby={errors.distDate ? id('distDate-err') : undefined}
+								onChange={(val) => set('distDate', val)}
+								required
+							/>,
+						)}
 						<h3 className="tw-col-span-12 eemts-rx-form-section">Numbers</h3>
 						{numberField('targetChildren', `${labels.target} *`)}
 						{numberField('actualEnrolled', labels.enrolled)}
@@ -420,8 +448,37 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 							{grad.showNextSemester ? (
 								<div className="tw-grid tw-grid-cols-12 tw-gap-2 tw-mt-1">
 									{field('nextSemester', 'Next Sem # *', 'tw-col-span-6 md:tw-col-span-2', <input type="text" {...ctl('nextSemester', 'eemts-ui-control eemts-ui-control-sm')} />)}
-									{field('nextStartDate', 'Next Start *', 'tw-col-span-6 md:tw-col-span-3', <input type="date" {...ctl('nextStartDate', 'eemts-ui-control eemts-ui-control-sm')} />)}
-									{field('nextDistDate', 'Next Grad Date', 'tw-col-span-6 md:tw-col-span-3', <input type="date" {...ctl('nextDistDate', 'eemts-ui-control eemts-ui-control-sm')} />)}
+									{field(
+										'nextStartDate',
+										'Next Start *',
+										'tw-col-span-6 md:tw-col-span-3',
+										<DateField
+											id={id('nextStartDate')}
+											compact
+											value={values.nextStartDate}
+											min={MIN_RECORD_DATE}
+											max={maxRecordDate()}
+											aria-invalid={Boolean(errors.nextStartDate)}
+											aria-describedby={errors.nextStartDate ? id('nextStartDate-err') : undefined}
+											onChange={(val) => set('nextStartDate', val)}
+											required
+										/>,
+									)}
+									{field(
+										'nextDistDate',
+										'Next Grad Date',
+										'tw-col-span-6 md:tw-col-span-3',
+										<DateField
+											id={id('nextDistDate')}
+											compact
+											value={values.nextDistDate}
+											min={MIN_RECORD_DATE}
+											max={maxRecordDate()}
+											aria-invalid={Boolean(errors.nextDistDate)}
+											aria-describedby={errors.nextDistDate ? id('nextDistDate-err') : undefined}
+											onChange={(val) => set('nextDistDate', val)}
+										/>,
+									)}
 									{field('nextTargetChildren', 'Next Target', 'tw-col-span-6 md:tw-col-span-2', <input type="number" min={0} {...WHOLE_NUMBER} {...ctl('nextTargetChildren', 'eemts-ui-control eemts-ui-control-sm')} />)}
 									{field('nextAbIssued', 'Next Books', 'tw-col-span-6 md:tw-col-span-2', <input type="number" min={0} {...WHOLE_NUMBER} {...ctl('nextAbIssued', 'eemts-ui-control eemts-ui-control-sm')} />)}
 								</div>

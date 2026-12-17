@@ -21,7 +21,9 @@ export function StrategicPlanModal({ open, onClose }: { open: boolean; onClose: 
 		if (isAdmin) {
 			return Array.isArray(context?.editableNations) ? (context.editableNations as string[]) : [];
 		}
-		return Array.isArray(context?.ndNations) ? (context.ndNations as string[]) : [];
+		const nd = Array.isArray(context?.ndNations) ? (context.ndNations as string[]) : [];
+		const comms = Array.isArray(context?.nationalCommsNations) ? (context.nationalCommsNations as string[]) : [];
+		return Array.from(new Set([...nd, ...comms]));
 	}, [context]);
 
 	const defaultNation = useMemo(() => {
@@ -158,11 +160,12 @@ export function StrategicPlanModal({ open, onClose }: { open: boolean; onClose: 
 						<input
 							id={yrId}
 							type="number"
+							inputMode="numeric"
 							className={controlClass('input')}
 							min={2020}
 							max={2040}
 							value={year}
-							onChange={(e) => setYear(Number(e.target.value) || new Date().getFullYear())}
+							onChange={(e) => setYear(Math.max(2020, Number(String(e.target.value).replace(/\D+/g, '')) || new Date().getFullYear()))}
 							disabled={saving}
 							required
 						/>
@@ -195,6 +198,7 @@ export function StrategicPlanModal({ open, onClose }: { open: boolean; onClose: 
 										<input
 											id={inputId}
 											type="number"
+											inputMode="numeric"
 											className={controlClass('input', true)}
 											style={{ width: 90 }}
 											min={0}
@@ -202,7 +206,7 @@ export function StrategicPlanModal({ open, onClose }: { open: boolean; onClose: 
 											onChange={(e) =>
 												setTargets((prev) => ({
 													...prev,
-													[pid]: Math.max(0, Number(e.target.value) || 0),
+													[pid]: Math.max(0, Number(String(e.target.value).replace(/\D+/g, '')) || 0),
 												}))
 											}
 											disabled={saving}

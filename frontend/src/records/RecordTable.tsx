@@ -239,7 +239,7 @@ export function Pagination({ total, page, pageSize, onPage }: { total: number; p
 	return (
 		<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mt-4 eemts-ui-small">
 			{total <= pageSize ? (
-				<span className="tw-text-eemts-muted-text">{`Showing ${total} record(s)`}</span>
+				<span className="tw-text-eemts-muted-text">{`Showing ${total} ${total === 1 ? 'record' : 'records'}`}</span>
 			) : (
 				<>
 					<span className="tw-text-eemts-muted-text">

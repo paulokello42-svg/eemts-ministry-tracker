@@ -1,5 +1,5 @@
 /**
- * Slide-over Record Detail (Tier 3) & Cohort Drilldown (Tier 2) Drawer.
+ * Slide-over Record Detail & Cohort Breakdown Drawer.
  * Replaces legacy Bootstrap Offcanvas #eemtsRecordDetailDrawer + openRecordDetailDrawer +
  * window.EEMTS_Drilldown in state.js + portal-shell.php.
  */
@@ -77,6 +77,10 @@ function DetailRow({ label, value, border = true, valueClass }: { label: string;
 			<strong className={`eemts-ui-small tw-text-end ${valueClass ?? ''}`}>{value}</strong>
 		</div>
 	);
+}
+
+function localIsoDate(d: Date): string {
+	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function applyProgramFilter(programId: number | string): void {
@@ -336,6 +340,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 		const activeWs = wsTimed.filter((w) => w.status !== 'Cancelled');
 		const completedWs = activeWs.filter((w) => w.status === 'Completed');
 		const labels = legacy.getCategoryLabels();
+		const canEnter = Boolean(context?.canEnterRecords || context?.isAdmin);
 
 		if (spec.kind === 'kpi') {
 			const k = spec.kpiKey;
@@ -368,7 +373,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 				chr: 'Local Churches Mobilized',
 				rch: labels.reached_label,
 			};
-			eyebrow = 'TIER 2 · KPI BREAKDOWN';
+			eyebrow = 'KPI BREAKDOWN';
 			title = titles[k] || 'KPI Breakdown';
 			const progEntries = Object.entries(byProg).sort((a, b) => b[1].metric - a[1].metric);
 			const recentList =
@@ -404,7 +409,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 									<div>
 										<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{pn}</div>
 										<div className="tw-text-eemts-muted-text tw-text-fs-xs">
-											{`${stObj.count.toLocaleString()} record(s) in active window`}
+											{`${stObj.count.toLocaleString()} ${stObj.count === 1 ? 'record' : 'records'} in active window`}
 										</div>
 									</div>
 									<span className="tw-font-bold eemts-text-blue eemts-tabular">{stObj.metric.toLocaleString()}</span>
@@ -423,7 +428,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 			const targetPane = k === 'ws' || k === 'ldr' ? 'workshops' : 'implementations';
 			footer = (
 				<>
-					<span className="eemts-ui-small tw-text-eemts-muted-text">4-Tier Drill-Down</span>
+					<span className="eemts-ui-small tw-text-eemts-muted-text">Select any record to inspect</span>
 					<Button
 						variant="primary"
 						size="sm"
@@ -439,7 +444,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 		} else if (spec.kind === 'health') {
 			const m = spec.metric;
 			if (m === 'activation') {
-				eyebrow = 'TIER 2 · CHURCH ACTIVATION DIAGNOSTIC';
+				eyebrow = 'CHURCH ACTIVATION';
 				title = 'Church Activation Funnel';
 				const awaiting = Array.isArray(window.EEMTS_DEEP_HIERARCHY?.awaitingLaunchChurches)
 					? window.EEMTS_DEEP_HIERARCHY.awaitingLaunchChurches
@@ -471,16 +476,18 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 													.join(' · ')}
 											</div>
 										</div>
-										<Button
-											variant="green"
-											size="sm"
-											onClick={() => {
-												onClose();
-												window.EEMTS_Modals?.openImplementationModal?.(null, activeProgramId, ch.nation_name || activeNation);
-											}}
-										>
-											+ Launch
-										</Button>
+										{canEnter && (
+											<Button
+												variant="green"
+												size="sm"
+												onClick={() => {
+													onClose();
+													window.EEMTS_Modals?.openImplementationModal?.(null, activeProgramId, ch.nation_name || activeNation);
+												}}
+											>
+												+ Launch
+											</Button>
+										)}
 									</div>
 								))
 							) : (
@@ -505,9 +512,9 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 					</>
 				);
 			} else if (m === 'discipleship') {
-				eyebrow = 'TIER 2 · DISCIPLESHIP & GRADUATION DIAGNOSTIC';
+				eyebrow = 'DISCIPLESHIP & GRADUATION';
 				title = `${labels.participant_term} Discipleship Cohorts`;
-				const today = new Date().toISOString().slice(0, 10);
+				const today = localIsoDate(new Date());
 				const overdueOngoing = implTimed.filter((i) => i.status === 'Currently Ongoing' && Boolean(i.distDate) && String(i.distDate) < today);
 				const gradClasses = implTimed.filter((i) => i.status === 'Graduated');
 				body = (
@@ -555,7 +562,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 					</>
 				);
 			} else if (m === 'retention') {
-				eyebrow = 'TIER 2 · CHURCH RETENTION DIAGNOSTIC';
+				eyebrow = 'CHURCH RETENTION';
 				title = 'Semester-to-Semester Retention';
 				const contYes = implTimed.filter((i) => i.status === 'Graduated' && i.continuing === 'Yes');
 				const stopped = implTimed.filter((i) => i.status === 'Halted' || i.continuing === 'No');
@@ -598,7 +605,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 					</>
 				);
 			} else {
-				eyebrow = 'TIER 2 · SPIRITUAL MULTIPLICATION';
+				eyebrow = 'SPIRITUAL MULTIPLICATION';
 				title = 'Leader Multiplier & 2 Tim 2:2 Chains';
 				const topGrad = [...implTimed.filter((i) => i.status === 'Graduated')]
 					.sort((a, b) => (Number(b.gradChildren) || 0) - (Number(a.gradChildren) || 0))
@@ -635,7 +642,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 		} else if (spec.kind === 'chart-status') {
 			const targetStatus = spec.status || 'Currently Ongoing';
 			const matching = implTimed.filter((i) => i.status === targetStatus);
-			eyebrow = 'TIER 2 · LIFECYCLE COHORT';
+			eyebrow = 'IMPLEMENTATION LIFECYCLE';
 			title = `${targetStatus} Implementations (${matching.length})`;
 			body = (
 				<div className="tw-flex tw-flex-col tw-gap-2">
@@ -679,12 +686,14 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 			const span = Math.max(1, Number(spec.months ?? 1));
 			const inBar = (date: unknown): boolean => {
 				const n = monthNumberOf(date);
-				return n >= 0 && n >= from && n < from + span;
+				if (n < 0) return false;
+				if (typeof spec.calendarMonth === 'number') return n % 12 === spec.calendarMonth;
+				return n >= from && n < from + span;
 			};
 			const mLbl = spec.monthLabel || 'Month';
 			const mWs = completedWs.filter((w) => inBar(w.startDate));
 			const mImpl = implTimed.filter((i) => inBar(i.distDate || i.startDate) && i.status !== 'Halted');
-			eyebrow = 'TIER 2 · MONTHLY MOBILIZATION';
+			eyebrow = 'MONTHLY MOBILIZATION';
 			title = `${mLbl} Activity (${mWs.length} WS · ${mImpl.length} Classes)`;
 			body = (
 				<>
@@ -734,7 +743,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 			const byProg = Boolean(spec.byProgram);
 			const matchWs = completedWs.filter((w) => String(byProg ? w.programName : w.nation) === lbl);
 			const matchImpl = implTimed.filter((i) => String(byProg ? i.programName : i.nation) === lbl && i.status !== 'Halted');
-			eyebrow = byProg ? 'TIER 2 · PROGRAM SNAPSHOT' : 'TIER 2 · NATION SNAPSHOT';
+			eyebrow = byProg ? 'PROGRAM SNAPSHOT' : 'NATION SNAPSHOT';
 			title = `${lbl} (${Number(spec.trained || 0).toLocaleString()} ${tr('trained')} · ${Number(spec.reached || 0).toLocaleString()} ${tr('reached')})`;
 			body = (
 				<>
@@ -775,7 +784,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 			);
 			footer = (
 				<>
-					<span className="eemts-ui-small tw-text-eemts-muted-text">Contributor Drill-Down</span>
+					<span className="eemts-ui-small tw-text-eemts-muted-text">Select any record to inspect</span>
 					<Button
 						variant="primary"
 						size="sm"
@@ -800,7 +809,9 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 			const pName = spProg ? spProg.programName : String(pObj?.name || 'Training Program');
 			const progWs = wsTimed.filter((w) => Number(w.programId) === pid && w.status !== 'Cancelled');
 			const invRow = inventory?.byProgram?.find((iv) => Number(iv.programId) === pid) ?? null;
-			eyebrow = 'TIER 2 · STRATEGIC PLAN & SUPPLY';
+			const primaryLabel = String(invRow?.primaryMaterialName || 'Primary Stock');
+			const secondaryLabel = String(invRow?.secondaryMaterialName || 'Secondary Stock');
+			eyebrow = 'STRATEGIC PLAN & SUPPLY';
 			title = pName;
 			body = (
 				<>
@@ -818,7 +829,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 								<div className="eemts-mini-kpi-val eemts-tabular">
 									{invRow ? Number(invRow.currPrimary ?? invRow.currentPrimary ?? 0).toLocaleString() : '—'}
 								</div>
-								<div className="eemts-mini-kpi-lbl">TB In Stock</div>
+								<div className="eemts-mini-kpi-lbl">{primaryLabel}</div>
 							</div>
 						</div>
 						<div className="tw-col-span-4">
@@ -826,7 +837,7 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 								<div className="eemts-mini-kpi-val eemts-tabular">
 									{invRow ? Number(invRow.currSecondary ?? invRow.currentSecondary ?? 0).toLocaleString() : '—'}
 								</div>
-								<div className="eemts-mini-kpi-lbl">AB In Stock</div>
+								<div className="eemts-mini-kpi-lbl">{secondaryLabel}</div>
 							</div>
 						</div>
 					</div>
@@ -859,25 +870,40 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 					>
 						Filter Dashboard
 					</Button>
-					<Button
-						variant="primary"
-						size="sm"
-						onClick={() => {
-							onClose();
-							window.EEMTS_Modals?.openWorkshopModal?.(null, pid, activeNation);
-						}}
-					>
-						+ Schedule Workshop
-					</Button>
+					{canEnter && (
+						<Button
+							variant="primary"
+							size="sm"
+							onClick={() => {
+								onClose();
+								window.EEMTS_Modals?.openWorkshopModal?.(null, pid, activeNation);
+							}}
+						>
+							+ Schedule Workshop
+						</Button>
+					)}
 				</>
 			);
 		} else if (spec.kind === 'story-tracker') {
-			const isW = spec.recordType !== 'implementation';
-			const doneList = isW ? completedWs : implTimed.filter((i) => i.status === 'Graduated');
-			const missing = doneList.filter((r) => Number(r.storyCount || 0) === 0);
-			const covered = doneList.filter((r) => Number(r.storyCount || 0) > 0);
-			eyebrow = 'TIER 2 · FIELD STORY COVERAGE';
-			title = isW ? 'Workshop Stories & Missing Queue' : 'Implementation Stories & Missing Queue';
+			const recKind = spec.recordType ?? 'workshop';
+			const doneEntries: Array<{ recType: RecordType; row: Record<string, unknown> }> =
+				recKind === 'all'
+					? [
+							...completedWs.map((row) => ({ recType: 'workshop' as const, row })),
+							...implTimed.filter((i) => i.status === 'Graduated').map((row) => ({ recType: 'implementation' as const, row })),
+						]
+					: recKind === 'implementation'
+						? implTimed.filter((i) => i.status === 'Graduated').map((row) => ({ recType: 'implementation' as const, row }))
+						: completedWs.map((row) => ({ recType: 'workshop' as const, row }));
+			const missing = doneEntries.filter((e) => Number(e.row.storyCount || 0) === 0);
+			const covered = doneEntries.filter((e) => Number(e.row.storyCount || 0) > 0);
+			eyebrow = 'FIELD STORY COVERAGE';
+			title =
+				recKind === 'all'
+					? 'All Completed Events & Story Coverage'
+					: recKind === 'implementation'
+						? 'Implementation Stories & Missing Queue'
+						: 'Workshop Stories & Missing Queue';
 			body = (
 				<>
 					<div className="eemts-section-eyebrow tw-mb-2 tw-text-eemts-danger">
@@ -885,14 +911,14 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 					</div>
 					<div className="tw-flex tw-flex-col tw-gap-2 tw-mb-6">
 						{missing.length ? (
-							missing.slice(0, 10).map((r) => (
+							missing.slice(0, 10).map((e) => (
 								<RecordRowCard
-									key={String(r.code)}
-									recType={isW ? 'workshop' : 'implementation'}
-									row={r}
+									key={`${e.recType}-${String(e.row.code)}`}
+									recType={e.recType}
+									row={e.row}
 									extraSub="Missing Story"
 									actionBadge={<span className="eemts-badge-red">+ Add Story</span>}
-									onClick={() => onInspectRecord(isW ? 'workshop' : 'implementation', String(r.code || ''))}
+									onClick={() => onInspectRecord(e.recType, String(e.row.code || ''))}
 								/>
 							))
 						) : (
@@ -902,16 +928,19 @@ export function RecordDetailDrawer({ current, canGoBack, onBack, onInspectRecord
 					<div className="eemts-section-eyebrow tw-mb-2">{`SUBMITTED STORIES (${covered.length})`}</div>
 					<div className="tw-flex tw-flex-col tw-gap-2">
 						{covered.length ? (
-							covered.slice(0, 10).map((r) => (
-								<RecordRowCard
-									key={String(r.code)}
-									recType={isW ? 'workshop' : 'implementation'}
-									row={r}
-									extraSub={`${Number(r.storyCount || 0)} story(ies)`}
-									actionBadge={<span className="eemts-badge-green-soft">{`Stories (${Number(r.storyCount || 0)})`}</span>}
-									onClick={() => onInspectRecord(isW ? 'workshop' : 'implementation', String(r.code || ''))}
-								/>
-							))
+							covered.slice(0, 10).map((e) => {
+								const cnt = Number(e.row.storyCount || 0);
+								return (
+									<RecordRowCard
+										key={`${e.recType}-${String(e.row.code)}`}
+										recType={e.recType}
+										row={e.row}
+										extraSub={`${cnt} ${cnt === 1 ? 'story' : 'stories'}`}
+										actionBadge={<span className="eemts-badge-green-soft">{`Stories (${cnt})`}</span>}
+										onClick={() => onInspectRecord(e.recType, String(e.row.code || ''))}
+									/>
+								);
+							})
 						) : (
 							<div className="eemts-ui-small tw-text-eemts-muted-text">No stories submitted yet.</div>
 						)}

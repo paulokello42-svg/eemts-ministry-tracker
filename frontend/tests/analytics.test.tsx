@@ -387,15 +387,18 @@ describe('AnalyticsScreen', () => {
 		expect(fake.actions.drilldown).toHaveBeenCalledWith({ kind: 'kpi', kpiKey: 'ldr' });
 	});
 
-	it('jumps to workshops and stories through the bridge', () => {
+	it('jumps to workshops and stories through the bridge and makes Story Tracker progress bar interactive', () => {
 		mount();
 		fireEvent.click(screen.getByRole('button', { name: 'View Workshops' }));
 		expect(fake.actions.showTab).toHaveBeenCalledWith('workshops');
 		expect(screen.queryByRole('button', { name: 'VIEW STORIES' })).toBeNull();
 		fireEvent.click(screen.getByRole('button', { name: 'View stories' }));
 		fireEvent.click(screen.getByTitle('Open implementation stories'));
+		const bar = screen.getByRole('progressbar', { name: 'Story coverage' });
+		expect(bar.getAttribute('aria-valuenow')).toBe('29');
+		fireEvent.click(bar.closest('button')!);
+		expect(fake.actions.drilldown.mock.calls).toEqual([[{ kind: 'story-tracker', recordType: 'all' }]]);
 		expect(fake.actions.openStoriesView.mock.calls).toEqual([['all'], ['implementation']]);
-		expect(screen.getByRole('progressbar', { name: 'Story coverage' }).getAttribute('aria-valuenow')).toBe('29');
 	});
 
 	it('switches the gauge metric and opens health cohorts', () => {
@@ -474,11 +477,20 @@ describe('AnalyticsScreen', () => {
 		expect(localStorage.getItem(COLLAPSE_KEYS.charts)).toBe('1');
 	});
 
-	it('draws four charts, updates them in place when their data changes, and destroys them on unmount', async () => {
+	it('draws four charts, handles fallback touch hit-testing, updates in place, and destroys on unmount', async () => {
 		const { unmount } = mount();
 		expect(FakeChart.instances.map((c) => c.config.type)).toEqual(['bar', 'doughnut', 'bar', 'bar']);
 		FakeChart.instances[2]!.config.options.onClick?.(null, [{ index: 4 }]);
 		expect(fake.actions.drilldown).toHaveBeenCalledWith({ kind: 'chart-month', monthLabel: 'May', fromMonth: 2026 * 12 + 4, months: 1 });
+
+		// Mobile touch fallback when elems is empty uses chart.getElementsAtEventForMode().
+		const fallbackChart = { getElementsAtEventForMode: vi.fn(() => [{ index: 0 }]) };
+		(FakeChart.instances[3]!.config.options as { onClick?: (e: unknown, el: Array<{ index: number }>, ch?: unknown) => void }).onClick?.({}, [], fallbackChart);
+		expect(fallbackChart.getElementsAtEventForMode).toHaveBeenCalled();
+		expect(fake.actions.drilldown).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'chart-contributor' }));
+
+		(FakeChart.instances[0]!.config.options as { onClick?: (e: unknown, el: Array<{ index: number }>) => void }).onClick?.({}, [{ index: 2 }]);
+		expect(fake.actions.drilldown).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'chart-month', monthLabel: 'Mar' }));
 
 		act(() => {
 			window.dispatchEvent(new CustomEvent(LEGACY_EVENTS.dataUpdated));
@@ -593,6 +605,49 @@ describe('AnalyticsScreen', () => {
 		expect(within(wall).getByText('01 / 08')).toBeTruthy();
 		fireEvent.click(within(wall).getByRole('button', { name: 'Next' }));
 		expect(within(wall).getByText('02 / 08')).toBeTruthy();
+	});
+
+	it('restricts Add Books & Set / Update Plan to ND / National Comms / Admin, while keeping Offered Programs and bars interactive for other jurisdictions', () => {
+		// 1. Regional leader: sees Offered Programs + clickable program progress bars, NOT Add Books or Set / Update Plan.
+		mount({
+			context: { isAdmin: false, isNationalDirector: false, isNationalComms: false, canRequestBooks: true, ndNations: [], nationalCommsNations: [] },
+			programs: [{ id: 2, name: 'Hope for Kids' }],
+			strategicPlan: {
+				year: 2026,
+				totalCompleted: 12,
+				totalTarget: 20,
+				overallPct: 60,
+				missingPrograms: ['XEE'],
+				byProgram: [{ programId: 2, programName: 'Hope for Kids', completed: 12, target: 20, pct: 60 }],
+			},
+		});
+		const regionalSp = screen.getByRole('region', { name: 'Annual Strategic Plan' });
+		expect(within(regionalSp).getByRole('button', { name: /Offered Programs/ })).toBeTruthy();
+		expect(within(regionalSp).queryByRole('button', { name: /Add Books/ })).toBeNull();
+		expect(within(regionalSp).queryByRole('button', { name: /Set \/ Update Plan/ })).toBeNull();
+		expect(within(regionalSp).queryByText(/Action Required/)).toBeNull();
+		fireEvent.click(within(regionalSp).getByTitle('Filter dashboard by Hope for Kids'));
+		expect(fake.actions.drilldown).toHaveBeenCalledWith({ kind: 'strategic-plan-prog', programId: 2 });
+
+		// 2. National Communications Coordinator: sees Offered Programs, Add Books, and Set / Update Plan.
+		cleanup();
+		__resetLegacyStoreForTests();
+		mount({
+			context: { isAdmin: false, isNationalComms: true, nationalCommsNations: ['Kenya'] },
+			programs: [{ id: 2, name: 'Hope for Kids' }],
+			strategicPlan: {
+				year: 2026,
+				totalCompleted: 12,
+				totalTarget: 20,
+				overallPct: 60,
+				missingPrograms: [],
+				byProgram: [{ programId: 2, programName: 'Hope for Kids', completed: 12, target: 20, pct: 60 }],
+			},
+		});
+		const commsSp = screen.getByRole('region', { name: 'Annual Strategic Plan' });
+		expect(within(commsSp).getByRole('button', { name: /Offered Programs/ })).toBeTruthy();
+		expect(within(commsSp).getByRole('button', { name: /Add Books/ })).toBeTruthy();
+		expect(within(commsSp).getByRole('button', { name: /Set \/ Update Plan/ })).toBeTruthy();
 	});
 
 	it('renders without Chart.js', () => {

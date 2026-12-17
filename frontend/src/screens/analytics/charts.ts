@@ -39,6 +39,35 @@ type Config = Record<string, unknown>;
 type ClickElems = Array<{ index: number }>;
 type Drill = (spec: DrilldownSpec) => void;
 
+interface ChartLike {
+	getElementsAtEventForMode?: (
+		evt: unknown,
+		mode: string,
+		options: { axis?: string; intersect?: boolean },
+		useFinalPosition?: boolean,
+	) => ClickElems;
+}
+
+function resolveClickIndex(
+	evt: unknown,
+	elems: ClickElems | undefined,
+	chart: ChartLike | undefined,
+	mode: 'index' | 'nearest',
+	axis?: 'x' | 'y',
+): number | null {
+	if (elems && elems.length > 0 && typeof elems[0]?.index === 'number') {
+		return elems[0].index;
+	}
+	if (evt && chart && typeof chart.getElementsAtEventForMode === 'function') {
+		const opts = axis ? { axis, intersect: false } : { intersect: false };
+		const hits = chart.getElementsAtEventForMode(evt, mode, opts, true);
+		if (hits && hits.length > 0 && typeof hits[0]?.index === 'number') {
+			return hits[0].index;
+		}
+	}
+	return null;
+}
+
 const legendFont = { family: FONT_STACK, size: 12 };
 
 /** Draws the total in the middle of the lifecycle doughnut (analytics.js centerTextPlugin). */
@@ -85,7 +114,7 @@ const tooltip = (t: ChartTheme): Config => ({
  * Hero stacked bars (Jan–Dec): reached (bottom) and trained (top) per calendar month, with the
  * peak activity month highlighted in brand colours and all other months in soft blue tints.
  */
-export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, trainedLabel: string, t: ChartTheme): Config {
+export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, trainedLabel: string, t: ChartTheme, drill?: Drill): Config {
 	const { labels, peakIdx, reached, trained } = m.heroMonthly;
 	const peakReached = t.palette.reached;
 	const restReached = t.palette.heroReachedRest;
@@ -119,6 +148,20 @@ export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, traine
 			responsive: true,
 			maintainAspectRatio: false,
 			interaction: { mode: 'index', intersect: false },
+			onClick: drill
+				? (evt: unknown, elems: ClickElems, chart?: ChartLike) => {
+						const idx = resolveClickIndex(evt, elems, chart, 'index', 'x');
+						if (idx === null || idx < 0 || idx >= labels.length) return;
+						const singleYear = m.monthly.buckets.mode === 'months';
+						drill({
+							kind: 'chart-month',
+							monthLabel: labels[idx] ?? '',
+							fromMonth: singleYear ? m.monthly.buckets.start + idx : idx,
+							months: 1,
+							calendarMonth: singleYear ? undefined : idx,
+						});
+					}
+				: undefined,
 			plugins: {
 				legend: {
 					position: 'top',
@@ -153,7 +196,7 @@ export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, traine
 	};
 }
 
-/** Implementation lifecycle doughnut; a slice opens the status cohort. */
+/** Implementation lifecycle doughnut; a slice or legend item opens the status cohort. */
 export function statusConfig(m: AnalyticsModel, statusLabels: string[], t: ChartTheme, drill: Drill): Config {
 	const total = m.totalImpl;
 	return {
@@ -174,14 +217,25 @@ export function statusConfig(m: AnalyticsModel, statusLabels: string[], t: Chart
 			responsive: true,
 			maintainAspectRatio: false,
 			cutout: '68%',
-			onClick: (_evt: unknown, elems: ClickElems) => {
-				if (!elems || !elems.length || total === 0) return;
-				const status = LIFECYCLE_STATUSES[elems[0]!.index];
+			interaction: { mode: 'nearest', intersect: false },
+			onClick: (evt: unknown, elems: ClickElems, chart?: ChartLike) => {
+				if (total === 0) return;
+				const idx = resolveClickIndex(evt, elems, chart, 'nearest');
+				if (idx === null) return;
+				const status = LIFECYCLE_STATUSES[idx];
 				if (status) drill({ kind: 'chart-status', status });
 			},
 			plugins: {
-				legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, padding: 10, font: legendFont } },
-				tooltip: { enabled: total > 0 },
+				legend: {
+					position: 'bottom',
+					labels: { usePointStyle: true, boxWidth: 8, padding: 10, font: legendFont },
+					onClick: (_evt: unknown, item: { index?: number }) => {
+						if (total === 0 || typeof item?.index !== 'number') return;
+						const status = LIFECYCLE_STATUSES[item.index];
+						if (status) drill({ kind: 'chart-status', status });
+					},
+				},
+				tooltip: { ...tooltip(t), enabled: total > 0 },
 				// Light text on the dark card (analytics.js drew dark text in both themes).
 				eemtsCenterText: { text: total.toLocaleString(), sub: tr('Classes'), color: t.tipTxt, subColor: t.tick },
 			},
@@ -204,13 +258,16 @@ export function churchConfig(m: AnalyticsModel, t: ChartTheme, drill: Drill): Co
 		options: {
 			responsive: true,
 			maintainAspectRatio: false,
-			onClick: (_evt: unknown, elems: ClickElems) => {
-				if (!elems || !elems.length) return;
-				const idx = elems[0]!.index;
-				if (typeof idx !== 'number' || idx < 0 || idx >= buckets.count) return;
+			interaction: { mode: 'index', axis: 'x', intersect: false },
+			onClick: (evt: unknown, elems: ClickElems, chart?: ChartLike) => {
+				const idx = resolveClickIndex(evt, elems, chart, 'nearest', 'x');
+				if (idx === null || idx < 0 || idx >= buckets.count) return;
 				drill({ kind: 'chart-month', monthLabel: labels[idx] ?? '', fromMonth: buckets.start + idx * buckets.span, months: buckets.span });
 			},
-			plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: legendFont } } },
+			plugins: {
+				legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: legendFont } },
+				tooltip: tooltip(t),
+			},
 			scales: {
 				y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: t.grid }, border: { display: false } },
 				x: { grid: { display: false }, border: { display: false } },
@@ -239,9 +296,12 @@ export function compareConfig(m: AnalyticsModel, t: ChartTheme, drill: Drill): C
 			indexAxis: 'y',
 			responsive: true,
 			maintainAspectRatio: false,
-			onClick: (_evt: unknown, elems: ClickElems) => {
-				if (!elems || !elems.length || !entries.length) return;
-				const picked = entries[elems[0]!.index];
+			interaction: { mode: 'index', axis: 'y', intersect: false },
+			onClick: (evt: unknown, elems: ClickElems, chart?: ChartLike) => {
+				if (!entries.length) return;
+				const idx = resolveClickIndex(evt, elems, chart, 'nearest', 'y');
+				if (idx === null) return;
+				const picked = entries[idx];
 				if (picked) drill({ kind: 'chart-contributor', byProgram: groupByProgram, label: picked.label, trained: picked.trained, reached: picked.reached });
 			},
 			plugins: {

@@ -9,7 +9,7 @@ import { TableBodySkeleton } from '../components/Skeleton';
 import { apiFetch, apiPost } from '../legacy';
 import { tr } from '../i18n';
 import { toastError } from '../records/RecordTable';
-import { FieldError as UiFieldError, SearchField, SortableTh, sortRows, useSort } from '../ui';
+import { DateField, FieldError as UiFieldError, SearchField, SortableTh, sortRows, useSort } from '../ui';
 import { useLegacyState } from '../useLegacyState';
 import { usePaneOpened } from '../usePaneOpened';
 import {
@@ -495,14 +495,14 @@ function AuditCard({ load, onRetry }: { load: Load<AuditLog[]>; onRetry: () => v
 							))}
 						</select>
 					</label>
-					<label className="eemts-rx-audit-filter">
-						<span className="eemts-ui-label eemts-ui-small">{tr('From')}</span>
-						<input type="date" className="eemts-ui-control eemts-ui-control-sm eemts-pill-input" value={filter.from} max={filter.to || undefined} onChange={(e) => setF('from', e.target.value)} />
-					</label>
-					<label className="eemts-rx-audit-filter">
-						<span className="eemts-ui-label eemts-ui-small">{tr('To')}</span>
-						<input type="date" className="eemts-ui-control eemts-ui-control-sm eemts-pill-input" value={filter.to} min={filter.from || undefined} onChange={(e) => setF('to', e.target.value)} />
-					</label>
+					<div className="eemts-rx-audit-filter">
+						<label className="eemts-ui-label eemts-ui-small" htmlFor={`${uid}-from`}>{tr('From')}</label>
+						<DateField id={`${uid}-from`} compact className="eemts-pill-input" value={filter.from} max={filter.to || undefined} onChange={(v) => setF('from', v)} />
+					</div>
+					<div className="eemts-rx-audit-filter">
+						<label className="eemts-ui-label eemts-ui-small" htmlFor={`${uid}-to`}>{tr('To')}</label>
+						<DateField id={`${uid}-to`} compact className="eemts-pill-input" value={filter.to} min={filter.from || undefined} onChange={(v) => setF('to', v)} />
+					</div>
 					<div className="eemts-rx-audit-count" id={`${uid}-count`} aria-live="polite">
 						<span className="eemts-ui-small tw-text-eemts-muted-text">
 							{active ? `${rows.length} ${tr('of')} ${all.length} ${tr('events')}` : `${all.length} ${tr('events')}`}

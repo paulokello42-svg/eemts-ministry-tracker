@@ -226,7 +226,7 @@ function ChartCanvas({
 
 	return (
 		<div className={`${wrapClass}${empty ? ' is-chart-empty' : ''}`}>
-			<canvas ref={canvasRef} role="img" aria-label={tr(label)} aria-hidden={empty || undefined} />
+			<canvas ref={canvasRef} tabIndex={-1} role="img" aria-label={tr(label)} aria-hidden={empty || undefined} />
 			{loadingChart && !empty && (
 				<div className="eemts-skel tw-absolute tw-inset-0 tw-rounded-eemts-card" aria-hidden="true" />
 			)}
@@ -578,12 +578,12 @@ export function AnalyticsScreen() {
 						</div>
 
 						<ChartCanvas
-							wrapClass="eemts-chart-wrap-hero tw-grow tw-relative"
+							wrapClass="eemts-chart-wrap-hero tw-grow tw-relative eemts-rx-chart-click"
 							label="Monthly ministry trajectory"
 							dataKey={trajKey}
 							rebuildKey={rebuildKey}
 							table={trajTable}
-							config={() => trajectoryConfig(m, reachedLabel, trainedLabel, chartTheme(isDark))}
+							config={() => trajectoryConfig(m, reachedLabel, trainedLabel, chartTheme(isDark), drill)}
 							empty={trajEmpty}
 							emptyMsg="No completed workshops or active classes in this period"
 							emptyNote={trajHint && <TrajectoryEmptyNote hint={trajHint} onOpenWorkshops={() => actions.showTab('workshops')} />}
@@ -611,16 +611,24 @@ export function AnalyticsScreen() {
 								<Icon name="arrowUpRight" className="eemts-icon-sm" />
 							</button>
 						</div>
-						<div
-							className="eemts-runway-track tw-mb-4"
-							role="progressbar"
-							aria-label={tr('Story coverage')}
-							aria-valuenow={m.story.coveragePct}
-							aria-valuemin={0}
-							aria-valuemax={100}
+						<button
+							type="button"
+							className="eemts-story-tracker-bar-btn tw-mb-4"
+							title={tr('Inspect story coverage and missing stories')}
+							aria-label={`${tr('Inspect story coverage')}: ${m.story.coveragePct}%`}
+							onClick={() => drill({ kind: 'story-tracker', recordType: 'all' })}
 						>
-							<div className={`eemts-runway-fill${m.story.isLow ? ' is-low' : ''}`} style={{ width: `${m.story.coveragePct}%` }} />
-						</div>
+							<div
+								className="eemts-runway-track"
+								role="progressbar"
+								aria-label={tr('Story coverage')}
+								aria-valuenow={m.story.coveragePct}
+								aria-valuemin={0}
+								aria-valuemax={100}
+							>
+								<div className={`eemts-runway-fill${m.story.isLow ? ' is-low' : ''}`} style={{ width: `${m.story.coveragePct}%` }} />
+							</div>
+						</button>
 						<div className="tw-flex tw-justify-between tw-items-baseline tw-mb-2">
 							<div className="tw-font-bold tw-text-eemts-text tw-text-xl">{m.story.headline}</div>
 							<span className="eemts-soft-badge">{`${m.story.coveragePct}% ${tr('coverage')}`}</span>

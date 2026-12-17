@@ -7,7 +7,7 @@
  * multiplication chain drawn as text. Saving, offline queueing and the after-save step are the same.
  */
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { FieldError, Modal } from '../ui';
+import { DateField, FieldError, Modal } from '../ui';
 import { getLegacy } from '../legacy';
 import { LanguageOptions, afterSave, confirmAsk as confirm, WHOLE_NUMBER, editableNations, focusFirstInvalid, statusHint } from './common';
 import { defaultStoryPicks, storyArchetype, StoryFields } from './story/StoryFields';
@@ -302,14 +302,32 @@ export function WorkshopForm({ request, onClose }: { request: WorkshopRequest; o
 							<label className="eemts-ui-label" htmlFor={id('startDate')}>
 								Start Date *
 							</label>
-							<input type="date" {...ctl('startDate')} min={MIN_RECORD_DATE} max={maxRecordDate()} />
+							<DateField
+								id={id('startDate')}
+								value={values.startDate}
+								min={MIN_RECORD_DATE}
+								max={maxRecordDate()}
+								aria-invalid={Boolean(errors.startDate)}
+								aria-describedby={errors.startDate ? id('startDate-err') : undefined}
+								onChange={(val) => set('startDate', val)}
+								required
+							/>
 							{err('startDate')}
 						</div>
 						<div className="tw-col-span-12 md:tw-col-span-6">
 							<label className="eemts-ui-label" htmlFor={id('endDate')}>
 								End Date *
 							</label>
-							<input type="date" {...ctl('endDate')} min={MIN_RECORD_DATE} max={maxRecordDate()} />
+							<DateField
+								id={id('endDate')}
+								value={values.endDate}
+								min={MIN_RECORD_DATE}
+								max={maxRecordDate()}
+								aria-invalid={Boolean(errors.endDate)}
+								aria-describedby={errors.endDate ? id('endDate-err') : undefined}
+								onChange={(val) => set('endDate', val)}
+								required
+							/>
 							{err('endDate')}
 						</div>
 						<h3 className="tw-col-span-12 eemts-rx-form-section">Place</h3>

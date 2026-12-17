@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it } from 'vitest';
 import { useMenu } from '../src/components/useMenu';
 import { chartPalette } from '../src/screens/analytics/palette';
-import { SearchField, Segmented, SortableTh, sortRows, useSort } from '../src/ui';
+import { DateField, SearchField, Segmented, SortableTh, sortRows, useSort } from '../src/ui';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -208,5 +208,38 @@ describe('chart palette (6.10.0, A6)', () => {
 		expect(new Set([light.trained, light.reached, light.churchesTrained, light.launchingClasses]).size).toBe(4);
 		document.documentElement.style.setProperty('--ee-blue', '#002770');
 		expect(chartPalette(false).trained).toBe('#002770');
+	});
+});
+
+describe('DateField branded calendar picker', () => {
+	function DateHarness() {
+		const [val, setVal] = useState('2026-06-15');
+		return (
+			<>
+				<label htmlFor="dt">Event Date</label>
+				<DateField id="dt" value={val} min="2026-06-05" max="2026-06-25" onChange={setVal} />
+			</>
+		);
+	}
+
+	it('opens a branded calendar popover, selects a day within range, closes on Escape, and clears cleanly', () => {
+		render(<DateHarness />);
+		const input = screen.getByLabelText('Event Date') as HTMLInputElement;
+		expect(input.value).toBe('2026-06-15');
+
+		fireEvent.click(screen.getByRole('button', { name: 'Choose date' }));
+		const dlg = screen.getByRole('dialog', { name: 'Choose date' });
+		expect((dlg.querySelector('button[aria-label="2026-06-01"]') as HTMLButtonElement).disabled).toBe(true);
+		fireEvent.click(dlg.querySelector('button[aria-label="2026-06-20"]')!);
+		expect(input.value).toBe('2026-06-20');
+		expect(screen.queryByRole('dialog')).toBeNull();
+
+		fireEvent.click(screen.getByRole('button', { name: 'Choose date' }));
+		fireEvent.keyDown(document, { key: 'Escape' });
+		expect(screen.queryByRole('dialog')).toBeNull();
+
+		fireEvent.click(screen.getByRole('button', { name: 'Choose date' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+		expect(input.value).toBe('');
 	});
 });

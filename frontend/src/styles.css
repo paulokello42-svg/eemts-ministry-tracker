@@ -321,6 +321,33 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-admin .eemts-rx-scope
 .eemts-portal-body .eemts-rx-analytics .eemts-podium-card {
 	cursor: pointer;
 }
+.eemts-portal-body canvas,
+.eemts-portal-body .eemts-rx-chart-click,
+.eemts-portal-body .eemts-chart-wrap-hero,
+.eemts-portal-body .eemts-chart-wrap-sm,
+.eemts-portal-body .eemts-gauge-wrap {
+	-webkit-tap-highlight-color: transparent;
+	touch-action: manipulation;
+	-webkit-user-select: none;
+	user-select: none;
+}
+.eemts-portal-body .eemts-story-tracker-bar-btn {
+	display: block;
+	width: 100%;
+	padding: 4px 0;
+	margin: 0;
+	border: 0;
+	border-radius: 12px;
+	background: transparent;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	touch-action: manipulation;
+}
+.eemts-portal-body .eemts-story-tracker-bar-btn:focus,
+.eemts-portal-body .eemts-story-tracker-bar-btn:focus-visible {
+	outline: none;
+	box-shadow: none;
+}
 /* Dark-mode parity for the SVG gauge (the legacy gauge kept dark ink and light segments). */
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-analytics .eemts-rx-gauge-val {
 	fill: #f1f5f9;
@@ -2000,9 +2027,9 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-b
 	min-height: 48px;
 	padding-block: 12px;
 	padding-inline: 26px;
-	border: 0;
+	border: 1px solid #00246b;
 	border-radius: 12px;
-	background: #003595;
+	background-color: #003595;
 	background-clip: padding-box;
 	-webkit-appearance: none;
 	appearance: none;
@@ -2015,8 +2042,8 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-b
 	line-height: 1.25;
 	letter-spacing: -0.005em;
 	cursor: pointer;
-	box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12), 0 4px 12px rgba(0, 53, 149, 0.16);
-	transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, background-color 160ms ease;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 1px 2px rgba(0, 53, 149, 0.22);
+	transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, background-color 160ms ease, border-color 160ms ease;
 }
 @media (min-width: 768px) {
 	.eemts-portal-body .eemts-welcome .eemts-welcome-cta {
@@ -2024,9 +2051,10 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-b
 	}
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-cta:hover {
-	background: #002770;
+	background-color: #002770;
+	border-color: #001f5c;
 	color: #ffffff;
-	box-shadow: 0 2px 4px rgba(16, 24, 40, 0.14), 0 6px 16px rgba(0, 53, 149, 0.2);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 3px 8px rgba(0, 53, 149, 0.26);
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-cta:active {
 	transform: scale(0.975);
@@ -2034,7 +2062,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-b
 .eemts-portal-body .eemts-welcome .eemts-welcome-cta:focus,
 .eemts-portal-body .eemts-welcome .eemts-welcome-cta:focus-visible {
 	outline: none !important;
-	box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12), 0 4px 12px rgba(0, 53, 149, 0.16) !important;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 1px 2px rgba(0, 53, 149, 0.22) !important;
 }
 .eemts-portal-body .eemts-welcome.is-kb-nav .eemts-welcome-cta:focus-visible {
 	outline: 2px solid var(--ee-text, #231f20) !important;
@@ -2307,7 +2335,7 @@ html[dir="rtl"] .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welco
 }
 :root .eemts-portal-body .eemts-ui-search:focus-within {
 	border-color: var(--ee-border, #e4e8ec) !important;
-	box-shadow: 0 0 0 2px var(--ee-muted, #7b858b) !important;
+	box-shadow: none !important;
 	outline: none !important;
 }
 .eemts-portal-body .eemts-ui-search.eemts-cal-search {
@@ -2341,6 +2369,221 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-search {
 	border-color: transparent;
 }
 :root .eemts-portal-body .eemts-ui-search input:disabled {
+	cursor: not-allowed;
+}
+
+/* Branded Calendar Picker Field & Popover (ui/DateField.tsx) */
+.eemts-portal-body .eemts-ui-date {
+	position: relative;
+	display: flex;
+	align-items: center;
+	width: 100%;
+	min-width: 0;
+}
+.eemts-portal-body .eemts-ui-date .eemts-ui-date-input {
+	padding-inline-end: 2.25rem;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+}
+.eemts-portal-body .eemts-ui-date.is-pill {
+	flex: 1 1 0;
+	width: auto;
+	min-width: 96px;
+}
+.eemts-portal-body .eemts-ui-date.is-pill .eemts-fp-date {
+	width: 100%;
+	min-width: 0;
+	padding-inline-end: 22px;
+	cursor: pointer;
+}
+.eemts-portal-body .eemts-ui-date-btn {
+	position: absolute;
+	inset-inline-end: 4px;
+	top: 50%;
+	transform: translateY(-50%);
+	width: 28px;
+	height: 28px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--ee-muted-text, #5f686d);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	touch-action: manipulation;
+}
+.eemts-portal-body .eemts-ui-date.is-pill .eemts-ui-date-btn {
+	inset-inline-end: 0;
+	width: 22px;
+	height: 22px;
+}
+.eemts-portal-body .eemts-ui-date-btn:hover:not(:disabled) {
+	color: var(--ee-blue, #003595);
+	background: var(--ee-blue-soft, #ebf0f9);
+}
+.eemts-portal-body .eemts-ui-date-btn:focus,
+.eemts-portal-body .eemts-ui-date-btn:focus-visible {
+	outline: none;
+	box-shadow: none;
+}
+.eemts-portal-body .eemts-ui-date-pop {
+	position: fixed;
+	z-index: 1090;
+	width: 288px;
+	max-width: calc(100vw - 20px);
+	padding: 14px;
+	box-sizing: border-box;
+	background: var(--ee-surface, #ffffff);
+	border: 1px solid var(--ee-border, #e4e8ec);
+	border-radius: 16px;
+	box-shadow: 0 10px 26px rgba(0, 53, 149, 0.08), 0 6px 20px rgba(16, 24, 40, 0.06);
+	color: var(--ee-text, #231f20);
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-date-pop {
+	background: #131c31;
+	border-color: var(--ee-border, #253452);
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+	color: #f1f5f9;
+}
+.eemts-portal-body .eemts-ui-date-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	margin-block-end: 10px;
+}
+.eemts-portal-body .eemts-ui-date-nav {
+	width: 30px;
+	height: 30px;
+	flex: 0 0 30px;
+	border: 1px solid var(--ee-border, #e4e8ec);
+	border-radius: 12px;
+	background: var(--ee-surface, #ffffff);
+	color: var(--ee-text, #231f20);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+.eemts-portal-body .eemts-ui-date-nav:hover {
+	background: var(--ee-blue-soft, #ebf0f9);
+	color: var(--ee-blue, #003595);
+	border-color: var(--ee-border, #e4e8ec);
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-date-nav {
+	background: #0f172a;
+	border-color: var(--ee-border, #253452);
+	color: #f1f5f9;
+}
+.eemts-portal-body .eemts-ui-date-selects {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+}
+.eemts-portal-body .eemts-ui-date-sel {
+	height: 30px;
+	padding-block: 0;
+	padding-inline: 6px;
+	border: 1px solid var(--ee-border, #e4e8ec);
+	border-radius: 8px;
+	background: var(--ee-bg, #f3f5f7);
+	color: var(--ee-text, #231f20);
+	font-family: inherit;
+	font-size: var(--ee-fs-xs);
+	font-weight: 600;
+	cursor: pointer;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-date-sel {
+	background: #0f172a;
+	border-color: var(--ee-border, #253452);
+	color: #f1f5f9;
+}
+.eemts-portal-body .eemts-ui-date-weekdays,
+.eemts-portal-body .eemts-ui-date-grid {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 2px;
+}
+.eemts-portal-body .eemts-ui-date-weekdays {
+	margin-block-end: 4px;
+}
+.eemts-portal-body .eemts-ui-date-wd {
+	text-align: center;
+	font-size: var(--ee-fs-xs);
+	font-weight: 600;
+	color: var(--ee-muted-text, #5f686d);
+	padding-block: 4px;
+}
+.eemts-portal-body .eemts-ui-date-day {
+	height: 34px;
+	padding: 0;
+	border: 0;
+	border-radius: 12px;
+	background: transparent;
+	color: var(--ee-text, #231f20);
+	font-family: inherit;
+	font-size: var(--ee-fs-xs);
+	font-weight: 500;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition: background-color 0.14s ease, color 0.14s ease;
+}
+.eemts-portal-body .eemts-ui-date-day.is-outside {
+	color: var(--ee-muted-text, #5f686d);
+	opacity: 0.55;
+}
+.eemts-portal-body .eemts-ui-date-day.is-today {
+	background: var(--ee-blue-soft, #ebf0f9);
+	color: var(--ee-blue, #003595);
+	font-weight: 600;
+}
+.eemts-portal-body .eemts-ui-date-day:hover:not(:disabled):not(.is-selected) {
+	background: var(--ee-bg, #f3f5f7);
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-ui-date-day:hover:not(:disabled):not(.is-selected) {
+	background: #18233c;
+}
+.eemts-portal-body .eemts-ui-date-day.is-selected {
+	background: #003595;
+	color: #ffffff;
+	font-weight: 600;
+}
+.eemts-portal-body .eemts-ui-date-day:disabled {
+	opacity: 0.3;
+	cursor: not-allowed;
+}
+.eemts-portal-body .eemts-ui-date-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-block-start: 10px;
+	padding-block-start: 8px;
+	border-block-start: 1px solid var(--ee-border, #e4e8ec);
+}
+.eemts-portal-body .eemts-ui-date-foot-btn {
+	border: 0;
+	border-radius: 8px;
+	padding-block: 5px;
+	padding-inline: 10px;
+	background: var(--ee-blue-soft, #ebf0f9);
+	color: var(--ee-blue, #003595);
+	font-family: inherit;
+	font-size: var(--ee-fs-xs);
+	font-weight: 600;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+.eemts-portal-body .eemts-ui-date-foot-btn.is-muted {
+	background: transparent;
+	color: var(--ee-muted-text, #5f686d);
+}
+.eemts-portal-body .eemts-ui-date-foot-btn:disabled {
+	opacity: 0.4;
 	cursor: not-allowed;
 }
 
@@ -3113,13 +3356,12 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-mag-play {
 	background: var(--ee-blue-soft);
 }
 .eemts-portal-body .eemts-article-comments-bar {
-	position: sticky;
-	bottom: 0;
-	z-index: 3;
-	margin-top: 20px;
-	padding: 12px 0;
-	background: var(--ee-surface);
-	box-shadow: 0 -2px 12px rgba(16, 24, 40, 0.06);
+	position: static;
+	margin-block-start: 20px;
+	padding-block: 14px 0;
+	border-block-start: 1px solid var(--ee-border);
+	background: transparent;
+	box-shadow: none;
 }
 .eemts-portal-body .eemts-comments-sheet {
 	position: fixed;
@@ -3994,11 +4236,27 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-rx-admin .eemts-rx-editi
 	color: var(--ee-muted-text);
 }
 
-/* Remove mobile double-tap delay on interactive portal controls without disabling pinch-zoom */
+/* Remove mobile double-tap delay & tap-highlight flicker on interactive controls and table rows */
 .eemts-portal-body button,
 .eemts-portal-body a,
+.eemts-portal-body tr,
+.eemts-portal-body td,
+.eemts-portal-body th,
+.eemts-portal-body .eemts-airy-table tbody tr,
+.eemts-portal-body .eemts-airy-table tbody td,
+.eemts-portal-body .eemts-rx-row-trigger,
+.eemts-portal-body .eemts-lb-row,
+.eemts-portal-body .eemts-stock-bal-row,
+.eemts-portal-body .eemts-dd-rec-item,
+.eemts-portal-body .eemts-podium-card,
+.eemts-portal-body .eemts-cal-event-card,
+.eemts-portal-body .eemts-cal-list-row,
+.eemts-portal-body .eemts-gov-dir-card,
+.eemts-portal-body .eemts-story-card,
+.eemts-portal-body .eemts-mbn-sheet-item,
 .eemts-portal-body [role="tab"],
 .eemts-portal-body [role="button"] {
+	-webkit-tap-highlight-color: transparent;
 	touch-action: manipulation;
 }
 
@@ -4144,45 +4402,6 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-profile-card-icon.is-gre
 	font-size: var(--ee-fs-sm);
 	color: var(--ee-muted-text, #5f686d);
 	margin-block-start: 2px;
-}
-.eemts-portal-body .eemts-profile-readonly-strip {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px 20px;
-	padding: 14px 18px;
-	border-radius: 14px;
-	background: var(--ee-bg, #f3f5f7);
-	border: 1px solid var(--ee-border, #e4e8ec);
-}
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-profile-readonly-strip {
-	background: #0b1120;
-	border-color: var(--ee-border);
-}
-.eemts-portal-body .eemts-profile-readonly-item {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	min-width: 0;
-}
-.eemts-portal-body .eemts-profile-readonly-lbl {
-	font-size: var(--ee-fs-xs);
-	font-weight: 600;
-	color: var(--ee-muted-text, #5f686d);
-}
-.eemts-portal-body .eemts-profile-readonly-val {
-	font-size: var(--ee-fs-sm);
-	font-weight: 600;
-	color: var(--ee-text, #231f20);
-}
-.eemts-portal-body .eemts-profile-readonly-note {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	font-size: var(--ee-fs-xs);
-	color: var(--ee-muted-text, #5f686d);
-	margin-inline-start: auto;
 }
 .eemts-portal-body .eemts-profile-device-row {
 	display: flex;

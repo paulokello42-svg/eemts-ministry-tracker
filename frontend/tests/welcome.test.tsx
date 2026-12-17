@@ -294,7 +294,7 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 		expect(h1.querySelector('br')).not.toBeNull();
 		expect(h1.querySelectorAll('.eemts-welcome-line')).toHaveLength(2);
 		expect(container.querySelector('.eemts-welcome-body')?.textContent).toBe(
-			'Manage your ministry activities, track progress, receive coaching on how to gather, build, and share EE stories.',
+			'Manage your ministry activities, track progress, and receive coaching on how to gather, build, and share EE stories.',
 		);
 		expect(container.querySelector('.eemts-welcome-underline')).toBeNull();
 
@@ -395,6 +395,6 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 		expect(css).toMatch(/\.eemts-welcome-editorial \{[^}]*margin-block-start:\s*auto;/s);
 		expect(css).toMatch(/\.eemts-welcome-line-1 \{[^}]*font-size:\s*clamp\(21px,\s*5\.2vw,\s*35px\);/s);
 		expect(css).toMatch(/\.eemts-welcome-line-2 \{[^}]*font-size:\s*clamp\(18px,\s*4\.5vw,\s*31px\);/s);
-		expect(css).toMatch(/\.eemts-welcome-cta \{[^}]*width:\s*auto;/s);
+		expect(css).toMatch(/\.eemts-welcome-cta \{[^}]*width:\s*auto;[^}]*border:\s*1px solid #00246b;/s);
 	});
 });

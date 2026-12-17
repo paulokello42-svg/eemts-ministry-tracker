@@ -151,6 +151,23 @@ export function canAccessNationHub(ctx: Record<string, unknown> | null): boolean
 	return roles.some((r) => String(r || '').toLowerCase().includes('national director'));
 }
 
+/**
+ * Strategic Plan management tools ('Add Books', 'Set / Update Plan', and editing 'Offered Programs')
+ * are restricted strictly to National Directors, National Communications Coordinators, and System Admins.
+ * Other jurisdictions can still view Offered Programs (read-only) and interact with program progress bars.
+ */
+export function canManageStrategicTools(ctx: Record<string, unknown> | null): boolean {
+	if (!ctx) return false;
+	if (ctx.isAdmin === true) return true;
+	if (canAccessNationHub(ctx)) return true;
+	if (ctx.isNationalComms === true) return true;
+	if (Array.isArray(ctx.nationalCommsNations) && ctx.nationalCommsNations.length > 0) return true;
+	const role = String(ctx.role || '').toLowerCase();
+	if (role.includes('national communications')) return true;
+	const roles = Array.isArray(ctx.roles) ? ctx.roles : [];
+	return roles.some((r) => String(r || '').toLowerCase().includes('national communications'));
+}
+
 export function readFooterAuthorFallback(): string {
 	const meta = document.querySelector('#eemts-portal-footer .eemts-footer-meta');
 	const text = meta?.textContent || '';

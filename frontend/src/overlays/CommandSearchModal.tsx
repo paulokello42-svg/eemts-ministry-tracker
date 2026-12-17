@@ -3,10 +3,12 @@
  * Replaces legacy Bootstrap #eemtsCommandSearchModal in state.js + portal-shell.php.
  */
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { canAccessNationHub } from '../chrome/chromeHelpers';
 import { tr } from '../i18n';
 import { getLegacy } from '../legacy';
 import { Modal, SearchField } from '../ui';
 import { useLegacyState } from '../useLegacyState';
+import { showPortalTabByPaneId } from './chromeController';
 
 interface CommandItem {
 	id: string;
@@ -146,8 +148,21 @@ export function CommandSearchModal({ open, onClose }: { open: boolean; onClose: 
 		} else if (item.act === 'calendar') {
 			legacy?.actions.showTab('calendar');
 		} else if (item.act === 'scope' && item.scopeType && item.scopeKey) {
-			legacy?.actions.showTab('restocks');
-			window.EEMTS_GovernanceHub?.open?.(item.scopeType, item.scopeKey);
+			if (canAccessNationHub(context as Record<string, unknown> | null)) {
+				legacy?.actions.showTab('restocks');
+				window.EEMTS_GovernanceHub?.open?.(item.scopeType, item.scopeKey);
+			} else if (item.scopeType === 'nation') {
+				void legacy?.actions.drillNation?.(item.scopeKey);
+				showPortalTabByPaneId('analytics');
+			} else {
+				const selId = item.scopeType === 'continent' ? 'filter-continent' : 'filter-region';
+				const sel = document.getElementById(selId) as HTMLSelectElement | null;
+				if (sel) {
+					sel.value = item.scopeKey;
+					sel.dispatchEvent(new Event('change', { bubbles: true }));
+				}
+				showPortalTabByPaneId('analytics');
+			}
 		} else if (item.act === 'program') {
 			const fp = document.getElementById('filter-program') as HTMLSelectElement | null;
 			if (fp) {

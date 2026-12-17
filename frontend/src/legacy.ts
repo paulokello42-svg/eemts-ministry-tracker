@@ -116,10 +116,10 @@ export type DrilldownSpec =
 	| { kind: 'health'; metric: 'activation' | 'discipleship' | 'retention' | 'multiplier' }
 	| { kind: 'chart-status'; status: string }
 	/** A bar of the monthly charts: `months` months from running month number `fromMonth` (year * 12 + month). */
-	| { kind: 'chart-month'; monthLabel: string; fromMonth: number; months: number }
+	| { kind: 'chart-month'; monthLabel: string; fromMonth: number; months: number; calendarMonth?: number }
 	| { kind: 'chart-contributor'; byProgram: boolean; label: string; trained: number; reached: number }
 	| { kind: 'strategic-plan-prog'; programId: number }
-	| { kind: 'story-tracker'; recordType?: 'workshop' | 'implementation' };
+	| { kind: 'story-tracker'; recordType?: 'all' | 'workshop' | 'implementation' };
 
 /**
  * Record row actions implemented once in state.js and shared by the legacy tables and React screens

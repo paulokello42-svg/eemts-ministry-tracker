@@ -196,7 +196,10 @@ export function ProfileModal({
 			setNation(p.nation || '');
 			setRole(p.role || String(context?.role || ''));
 			setEmail(p.email || String(context?.email || ''));
-			setPhoneCountryCode(p.phoneCountryCode || '+256');
+			const nationDial = p.nation
+				? worldNations.find((n) => n.name.toLowerCase() === String(p.nation).toLowerCase())?.dial
+				: undefined;
+			setPhoneCountryCode(p.phoneCountryCode || nationDial || worldNations[0]?.dial || '+256');
 			setPhoneNumber(p.phoneNumber || '');
 			setAvatarPreview(p.avatarUrl || '');
 		};
@@ -220,7 +223,7 @@ export function ProfileModal({
 		return () => {
 			active = false;
 		};
-	}, [open, context, loadSecurityAndPrefs]);
+	}, [open, context, loadSecurityAndPrefs, worldNations]);
 
 	const handleAvatarChange = async (e: ChangeEvent<HTMLInputElement>) => {
 		const f = e.target.files?.[0];
@@ -711,22 +714,6 @@ export function ProfileModal({
 									disabled={savingProfile}
 								/>
 							</div>
-						</div>
-					</div>
-
-					{/* Account Assignment (Admin-Managed Read-Only) */}
-					<div className="eemts-profile-readonly-strip">
-						<div className="eemts-profile-readonly-item">
-							<span className="eemts-profile-readonly-lbl">{tr('Leadership Role')}</span>
-							<span className="eemts-profile-readonly-val">{role || '—'}</span>
-						</div>
-						<div className="eemts-profile-readonly-item">
-							<span className="eemts-profile-readonly-lbl">{tr('Account Email')}</span>
-							<span className="eemts-profile-readonly-val tw-truncate">{email || '—'}</span>
-						</div>
-						<div className="eemts-profile-readonly-note">
-							<Icon name="shieldCheck" className="eemts-icon-xs tw-shrink-0" />
-							<span>{tr('Managed by your administrator')}</span>
 						</div>
 					</div>
 				</form>

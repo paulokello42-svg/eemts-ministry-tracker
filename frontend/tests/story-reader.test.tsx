@@ -201,4 +201,11 @@ describe('Lightbox', () => {
 		expect(below.mock.calls.some(([e]) => (e as KeyboardEvent).key === 'Escape')).toBe(false);
 		document.removeEventListener('keydown', below);
 	});
+
+	it('keeps the mobile/tablet story comments bar non-sticky in flow', () => {
+		const { readFileSync } = require('node:fs') as typeof import('node:fs');
+		const { resolve } = require('node:path') as typeof import('node:path');
+		const css = readFileSync(resolve(__dirname, '..', 'src', 'styles.css'), 'utf8');
+		expect(css).toMatch(/\.eemts-article-comments-bar \{[^}]*position:\s*static;/s);
+	});
 });

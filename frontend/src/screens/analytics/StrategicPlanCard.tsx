@@ -3,6 +3,7 @@
  * Migrated from renderStrategicPlanCard() in state.js + portal-shell.php (#eemts-strategic-plan-card).
  */
 import { useState } from 'react';
+import { canManageStrategicTools } from '../../chrome/chromeHelpers';
 import { Icon } from '../../components/Icon';
 import { tr } from '../../i18n';
 import { getLegacy } from '../../legacy';
@@ -26,10 +27,7 @@ export function StrategicPlanCard() {
 
 	if (!sp) return null;
 
-	const isAdmin = Boolean(ctx?.isAdmin);
-	const ndNations = Array.isArray(ctx?.ndNations) ? ctx.ndNations : [];
-	const canManagePlan = isAdmin || ndNations.length > 0;
-	const canRequestBooks = Boolean(ctx?.canRequestBooks || isAdmin);
+	const canManageTools = canManageStrategicTools(ctx);
 
 	const totalCompleted = Number(sp.totalCompleted) || 0;
 	const totalTarget = Number(sp.totalTarget) || 0;
@@ -82,16 +80,14 @@ export function StrategicPlanCard() {
 					<span className={`eemts-period-chip${reachedGoal ? ' eemts-gold-pill' : ''}`}>
 						{`${totalCompleted.toLocaleString()} / ${totalTarget.toLocaleString()} Events (${overallPct}%)`}
 					</span>
-					{canManagePlan && (
-						<button
-							type="button"
-							className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-whitespace-nowrap"
-							onClick={openManageProgramsModal}
-						>
-							<Icon name="layers" className="eemts-icon-xs tw-me-1" /> {tr('Offered Programs')}
-						</button>
-					)}
-					{canRequestBooks && (
+					<button
+						type="button"
+						className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-whitespace-nowrap"
+						onClick={openManageProgramsModal}
+					>
+						<Icon name="layers" className="eemts-icon-xs tw-me-1" /> {tr('Offered Programs')}
+					</button>
+					{canManageTools && (
 						<button
 							type="button"
 							className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-whitespace-nowrap"
@@ -100,7 +96,7 @@ export function StrategicPlanCard() {
 							<Icon name="bookPlus" className="eemts-icon-xs tw-me-1" /> {tr('Add Books')}
 						</button>
 					)}
-					{canManagePlan && (
+					{canManageTools && (
 						<button
 							type="button"
 							className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary tw-font-semibold tw-whitespace-nowrap"
@@ -124,7 +120,7 @@ export function StrategicPlanCard() {
 
 			{!collapsed && (
 				<div data-section="strategic-plan">
-					{canManagePlan && missingPrograms.length > 0 && (
+					{canManageTools && missingPrograms.length > 0 && (
 						<Alert tone="warning" className="tw-mb-4 eemts-ui-small">
 							<span className="tw-inline-flex tw-items-center tw-gap-1 tw-align-middle">
 								<Icon name="alertTriangle" className="eemts-icon-xs tw-shrink-0" />

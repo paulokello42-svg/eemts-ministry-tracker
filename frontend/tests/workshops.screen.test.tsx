@@ -91,7 +91,7 @@ describe('WorkshopsScreen', () => {
 		expect(screen.getByRole('button', { name: /1 Overdue Workshop/ })).toBeTruthy();
 		expect(screen.getByRole('button', { name: /1 Missing Stories/ })).toBeTruthy();
 		expect(bodyRows().map((r) => r.cells[0]?.textContent)).toEqual(['KEN-WS-001', 'KEN-WS-002', 'KEN-WS-003']);
-		expect(screen.getByText('Showing 3 record(s)')).toBeTruthy();
+		expect(screen.getByText('Showing 3 records')).toBeTruthy();
 		// Real flag image (no innerHTML from the legacy helper).
 		expect(document.querySelector('img.eemts-nation-flag-img')?.getAttribute('src')).toBe('https://flagcdn.com/ke.svg');
 	});

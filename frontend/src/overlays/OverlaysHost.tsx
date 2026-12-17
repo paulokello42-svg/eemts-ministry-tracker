@@ -5,6 +5,7 @@
  */
 import { lazy, StrictMode, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { canManageStrategicTools } from '../chrome/chromeHelpers';
 import type { GovernanceScope, TeamMemberRecord, UpcomingEvent } from '../governance';
 import type { DrilldownSpec, RecordType } from '../legacy';
 import type { TeamFormRequest } from './GovTeamModals';
@@ -38,10 +39,12 @@ const StrategicPlanModal = lazy(() => import('./StrategicPlanModal').then((m) =>
 const urlWithoutHash = (): string => `${window.location.pathname}${window.location.search}`;
 
 function canEditStrategicPlan(): boolean {
-	const ctx = window.EEMTS_Legacy?.getState()?.context;
-	if (!ctx) return false;
-	if (ctx.isAdmin) return Array.isArray(ctx.editableNations) && ctx.editableNations.length > 0;
-	return Array.isArray(ctx.ndNations) && ctx.ndNations.length > 0;
+	const ctx = window.EEMTS_Legacy?.getState()?.context as Record<string, unknown> | null;
+	if (!canManageStrategicTools(ctx)) return false;
+	if (ctx?.isAdmin) return Array.isArray(ctx.editableNations) && ctx.editableNations.length > 0;
+	const nd = Array.isArray(ctx?.ndNations) ? ctx.ndNations : [];
+	const comms = Array.isArray(ctx?.nationalCommsNations) ? ctx.nationalCommsNations : [];
+	return nd.length > 0 || comms.length > 0;
 }
 
 export function OverlaysHost() {
@@ -145,17 +148,13 @@ export function OverlaysHost() {
 			},
 			openStrategicPlan: () => {
 				if (!canEditStrategicPlan()) {
-					window.EEMTS_UI?.toast('Only National Directors or System Administrators can set annual Strategic Plans.', 'warning');
+					window.EEMTS_UI?.toast('Only National Directors, National Communications Coordinators, or System Administrators can set annual Strategic Plans.', 'warning');
 					return true;
 				}
 				setSpOpen(true);
 				return true;
 			},
 			openManagePrograms: () => {
-				if (!canEditStrategicPlan()) {
-					window.EEMTS_UI?.toast('Only National Directors can manage offered training programs.', 'warning');
-					return true;
-				}
 				setMpOpen(true);
 				return true;
 			},

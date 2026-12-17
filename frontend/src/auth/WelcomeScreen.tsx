@@ -13,7 +13,7 @@ import { tr } from '../i18n';
 import { LEGACY_EVENTS } from '../legacy';
 import { prefersReducedMotion, readLoginLocales } from './welcome';
 
-const BODY_COPY = 'Manage your ministry activities, track progress, receive coaching on how to gather, build, and share EE stories.';
+const BODY_COPY = 'Manage your ministry activities, track progress, and receive coaching on how to gather, build, and share EE stories.';
 /** Calm, unhurried welcome sequence: the button has settled by 2.86 s; tap anywhere to skip to the end. */
 const CTA_APPEAR_MS = 2860;
 
