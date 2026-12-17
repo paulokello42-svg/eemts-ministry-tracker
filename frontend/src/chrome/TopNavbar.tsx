@@ -7,7 +7,7 @@
 import { Component, memo, StrictMode, useCallback, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Icon } from '../components/Icon';
-import { useMenu } from '../components/useMenu';
+import { bindViewportClamp, useMenu } from '../components/useMenu';
 import { tr } from '../i18n';
 import { getLegacy } from '../legacy';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
@@ -70,6 +70,12 @@ function readDismissedNotifs(): string[] {
 
 const WorldClockControl = memo(function WorldClockControl({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
 	const [now, setNow] = useState<Date>(() => new Date());
+	const clockMenuRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		if (!isOpen || !clockMenuRef.current) return undefined;
+		return bindViewportClamp(clockMenuRef.current);
+	}, [isOpen]);
 
 	useEffect(() => {
 		let id: number | null = null;
@@ -123,7 +129,7 @@ const WorldClockControl = memo(function WorldClockControl({ isOpen, onToggle }: 
 				<span className="eemts-tz-tag tw-hidden md:tw-inline">{tzChip}</span>
 			</button>
 			{isOpen && (
-				<div className="eemts-ui-menu is-end is-open eemts-dropdown-menu eemts-clock-menu tw-p-3 tw-mt-2" style={{ minWidth: 255 }}>
+				<div ref={clockMenuRef} className="eemts-ui-menu is-end is-open eemts-dropdown-menu eemts-clock-menu tw-p-3 tw-mt-2" style={{ minWidth: 255 }}>
 					<div className="eemts-ui-small tw-font-semibold eemts-text-blue tw-mb-2 tw-flex tw-items-center tw-gap-1">
 						<Icon name="globe" />
 						<span>Global EE World Clock</span>
@@ -339,11 +345,15 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 			legacyBtn.click();
 		} else {
 			const nextDark = !isDark;
-			if (nextDark) {
-				document.documentElement.setAttribute('data-eemts-theme', 'dark');
-			} else {
-				document.documentElement.removeAttribute('data-eemts-theme');
-			}
+			const root = document.documentElement;
+			root.classList.add('eemts-theme-switching');
+			if (nextDark) root.setAttribute('data-eemts-theme', 'dark');
+			else root.removeAttribute('data-eemts-theme');
+			document.querySelector('meta[name="theme-color"]')?.setAttribute('content', nextDark ? '#0b1120' : '#003595');
+			void root.offsetHeight;
+			const done = () => root.classList.remove('eemts-theme-switching');
+			if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(done);
+			else done();
 			setIsDark(nextDark);
 		}
 	};

@@ -442,13 +442,19 @@ export function ProfileModal({
 			(target === 'system' &&
 				typeof window.matchMedia === 'function' &&
 				window.matchMedia('(prefers-color-scheme: dark)').matches);
+		const root = document.documentElement;
+		root.classList.add('eemts-theme-switching');
 		if (wantDark) {
-			document.documentElement.setAttribute('data-eemts-theme', 'dark');
+			root.setAttribute('data-eemts-theme', 'dark');
 		} else {
-			document.documentElement.removeAttribute('data-eemts-theme');
+			root.removeAttribute('data-eemts-theme');
 		}
+		document.querySelector('meta[name="theme-color"]')?.setAttribute('content', wantDark ? '#0b1120' : '#003595');
+		void root.offsetHeight;
+		const finish = () => root.classList.remove('eemts-theme-switching');
+		if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(finish);
+		else finish();
 		window.dispatchEvent(new CustomEvent('eemts:theme-changed', { detail: { theme: wantDark ? 'dark' : 'light' } }));
-		getLegacy().renderCurrentViews?.();
 	};
 
 	const handleSavePreferences = async () => {

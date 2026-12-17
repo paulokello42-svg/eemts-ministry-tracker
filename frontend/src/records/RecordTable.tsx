@@ -7,7 +7,7 @@ import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { Icon, type IconName } from '../components/Icon';
 import { useMenu } from '../components/useMenu';
 import { fmt, tr } from '../i18n';
-import { SearchField } from '../ui';
+import { SearchField, SelectField } from '../ui';
 import { getLegacy, type RecordType } from '../legacy';
 import {
 	APPROVAL_OPTIONS,
@@ -132,7 +132,7 @@ export function ColumnsMenu({ columns, hidden, onToggle }: { columns: readonly T
 				role="group"
 				aria-label={tr('Columns')}
 				className={`eemts-ui-menu is-end tw-p-2 eemts-ui-small eemts-dropdown-menu${menu.open ? ' is-open' : ''}`}
-				style={{ minWidth: 195 }}
+				style={{ minWidth: 195, maxWidth: 'calc(100vw - 24px)' }}
 			>
 				{columns.map((c) => (
 					<label className="eemts-ui-menu-item" key={c.id}>
@@ -161,13 +161,13 @@ export function RecordToolbar({ title, searchPlaceholder, searchLabel, statusOpt
 			<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
 				<h5 className="eemts-card-title tw-mb-0 tw-me-2">{tr(title)}</h5>
 				<SearchField size="sm" className="eemts-rx-search-input" placeholder={searchPlaceholder} label={searchLabel} value={list.query} onChange={list.setQuery} />
-				<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm eemts-pill-input tw-w-auto" aria-label="Filter by status" value={list.status} onChange={(e) => list.setStatus(e.target.value)}>
-					{statusOptions.map((s) => (
-						<option key={s} value={s}>
-							{s === 'ALL' ? 'All Statuses' : s}
-						</option>
-					))}
-				</select>
+				<SelectField
+					size="sm"
+					aria-label="Filter by status"
+					value={list.status}
+					onChange={list.setStatus}
+					options={statusOptions.map((s) => ({ value: s, label: s === 'ALL' ? tr('All Statuses') : tr(s) }))}
+				/>
 			</div>
 			<div className="tw-flex tw-flex-wrap tw-gap-2">
 				<ColumnsMenu columns={columns} hidden={list.hidden} onToggle={list.toggleColumn} />

@@ -73,5 +73,13 @@ final class SecurityHardeningTest extends TestCase {
 		$this->assertStringContainsString( "AND status NOT IN ('queued', 'retrying')", $mail );
 		// UserManager login status queries logged_at, not non-existent created_at.
 		$this->assertStringContainsString( 'MAX(logged_at) AS last_at', $user );
+
+		$plugin = (string) file_get_contents( dirname( __DIR__, 3 ) . '/eemts-ministry-tracker/eemts-ministry-tracker.php' );
+		$shell  = (string) file_get_contents( dirname( __DIR__, 3 ) . '/eemts-ministry-tracker/templates/portal-shell.php' );
+		$this->assertStringContainsString( "load-plugin-editor.php", $plugin );
+		$this->assertStringContainsString( "add_filter( 'rest_index'", $plugin );
+		$this->assertStringContainsString( 'X-Robots-Tag: noindex, nofollow, noarchive', $shell );
+		$this->assertStringNotContainsString( 'frontend/src/', $shell );
+		$this->assertStringNotContainsString( 'state.js', $shell );
 	}
 }

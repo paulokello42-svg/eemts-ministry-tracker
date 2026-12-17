@@ -24,7 +24,7 @@ function slice(src: string, from: string, to: string): string {
 }
 
 const TABS_HTML = noPhp(slice(SHELL, '<ul class="eemts-pill-nav" id="eemtsMainTabs"', '</ul>') + '</ul>');
-const NAV_HTML = noPhp(slice(SHELL, '<nav id="eemts-mobile-bottom-nav"', '<!-- Subtle Executive Workspace Footer -->'));
+const NAV_HTML = noPhp(slice(SHELL, '<nav id="eemts-mobile-bottom-nav"', '<footer id="eemts-portal-footer"'));
 
 function loadHelpers() {
 	return { syncMobileNav, bindMobileNavSheets };
@@ -64,7 +64,7 @@ describe('mobile bottom bar markup', () => {
 	it('uses the floating rounded brand-primary mobile dock, non-sticky mobile header, and button tap/corner guards', () => {
 		const css = read('assets/css/eemts-portal.css');
 		const reactCss = readFileSync(resolve(__dirname, '..', 'src', 'styles.css'), 'utf8');
-		expect(css).toMatch(/\.eemts-mobile-bottom-nav \{[^}]*background:\s*#003595;[^}]*border-radius:\s*20px;/s);
+		expect(css).toMatch(/\.eemts-mobile-bottom-nav \{[^}]*background:\s*#003595;[^}]*border-radius:\s*var\(--ee-card-radius,\s*16px\);/s);
 		expect(css).toMatch(/\.eemts-mbn-item\.active \{[^}]*color:\s*#ffffff;[^}]*background:\s*transparent;/s);
 		expect(css).not.toMatch(/\.eemts-mbn-item(?:\.active)?::after/);
 		expect(css).toContain('-webkit-tap-highlight-color: transparent;');

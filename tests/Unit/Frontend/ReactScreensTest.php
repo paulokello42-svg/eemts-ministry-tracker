@@ -96,8 +96,10 @@ final class ReactScreensTest extends TestCase {
 	}
 
 	public function test_prints_versioned_escaped_module_tags(): void {
-		$this->assertMatchesRegularExpression( '#^<link href="https?://[^"]+/assets/react/eemts-react\.min\.css\?ver=' . preg_quote( EEMTS_VERSION, '#' ) . '\.\d+" rel="stylesheet">\n$#', ReactScreens::style_tag() );
-		$this->assertMatchesRegularExpression( '#^<script type="module" src="https?://[^"]+/assets/react/eemts-react\.min\.js\?ver=' . preg_quote( EEMTS_VERSION, '#' ) . '\.\d+"></script>\n$#', ReactScreens::script_tag() );
+		$this->assertMatchesRegularExpression( '#^<link href="https?://[^"]+/assets/react/eemts-react\.min\.css\?v=[a-f0-9]{10}" rel="stylesheet">\n$#', ReactScreens::style_tag() );
+		$this->assertMatchesRegularExpression( '#^<script type="module" src="https?://[^"]+/assets/react/eemts-react\.min\.js\?v=[a-f0-9]{10}"></script>\n$#', ReactScreens::script_tag() );
+		$this->assertStringNotContainsString( EEMTS_VERSION, ReactScreens::style_tag() );
+		$this->assertStringNotContainsString( EEMTS_VERSION, ReactScreens::script_tag() );
 	}
 
 	public function test_chunk_file_names_carry_a_content_hash(): void {

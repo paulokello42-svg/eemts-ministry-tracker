@@ -238,9 +238,10 @@ body.eemts-portal-body button {
 	transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.eemts-input:focus {
-	border-color: #b4bec8;
-	box-shadow: 0 2px 8px rgba(16, 24, 40, 0.06);
+.eemts-input:focus,
+.eemts-input:focus-visible {
+	border-color: var(--ee-border);
+	box-shadow: none;
 	outline: none;
 }
 
@@ -572,6 +573,8 @@ body.eemts-portal-body button {
 	font-weight: 600;
 	color: var(--ee-text);
 	outline: none;
+	box-shadow: none;
+	-webkit-tap-highlight-color: transparent;
 	cursor: pointer;
 	max-width: none; min-width: 90px;
 }
@@ -583,7 +586,13 @@ body.eemts-portal-body button {
 	font-weight: 500;
 	color: var(--ee-text);
 	outline: none;
+	box-shadow: none;
+	-webkit-tap-highlight-color: transparent;
 	width: 112px;
+}
+
+.eemts-filter-pill {
+	-webkit-tap-highlight-color: transparent;
 }
 
 .eemts-fp-reset {
@@ -1159,14 +1168,16 @@ body.eemts-portal-body button {
 /* Standardized Pill Inputs & Buttons */
 .eemts-pill-input {
 	border-radius: 12px;
-	border: 1px solid #c7c8ca;
+	border: 1px solid var(--ee-border);
 	padding-left: 14px;
 	padding-right: 14px;
+	-webkit-tap-highlight-color: transparent;
 }
 
-.eemts-pill-input:focus {
-	border-color: #b4bec8;
-	box-shadow: 0 2px 8px rgba(16, 24, 40, 0.06);
+.eemts-pill-input:focus,
+.eemts-pill-input:focus-visible {
+	border-color: var(--ee-border);
+	box-shadow: none;
 	outline: none;
 }
 
@@ -1441,7 +1452,7 @@ html[data-eemts-theme="dark"] .eemts-wstep.is-active span {
 	margin-inline: auto;
 	background: #003595;
 	border: 0;
-	border-radius: 20px;
+	border-radius: var(--ee-card-radius, 16px);
 	display: flex;
 	justify-content: space-around;
 	align-items: stretch;
@@ -1467,7 +1478,7 @@ html[data-eemts-theme="dark"] .eemts-wstep.is-active span {
 	padding: 7px 8px;
 	min-width: 56px;
 	min-height: 52px;
-	border-radius: 14px;
+	border-radius: 12px;
 	cursor: pointer;
 	-webkit-tap-highlight-color: transparent;
 	touch-action: manipulation;
@@ -3448,7 +3459,7 @@ html[data-eemts-theme="dark"] .eemts-studio-authentic-banner {
 .eemts-portal-body textarea:focus-visible {
 	border-color: var(--ee-border) !important;
 	outline: none !important;
-	box-shadow: 0 0 0 2px var(--ee-muted) !important; /* 6.9.6: solid ring, >= 3:1 (WCAG 1.4.11) in light and dark */
+	box-shadow: none !important;
 }
 
 .eemts-btn-primary:active,
@@ -4694,16 +4705,16 @@ input[type="search"]:focus-visible,
 .eemts-pill-input:focus-visible,
 .eemts-cal-search-wrap:focus-within,
 .eemts-cmd-search-box:focus-within {
-	border-color: #b4bec8 !important;
-	box-shadow: 0 2px 8px rgba(16, 24, 40, 0.06) !important;
+	border-color: var(--ee-border) !important;
+	box-shadow: none !important;
 	outline: none !important;
 }
 
 html[data-eemts-theme="dark"] .eemts-pill-input:focus,
 html[data-eemts-theme="dark"] .eemts-cal-search-wrap:focus-within,
 html[data-eemts-theme="dark"] .eemts-cmd-search-box:focus-within {
-	border-color: #3b4f78 !important;
-	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28) !important;
+	border-color: transparent !important;
+	box-shadow: none !important;
 }
 
 
@@ -6420,6 +6431,8 @@ html[data-eemts-theme="dark"] .eemts-cal-list-row {
 	border-radius: var(--ee-card-radius, 16px);
 	padding: 14px 16px;
 	box-shadow: var(--ee-shadow);
+	max-width: 100%;
+	box-sizing: border-box;
 }
 html[data-eemts-theme="dark"] .eemts-filter-card {
 	background: #131c31;
@@ -6578,8 +6591,8 @@ textarea:focus-visible,
 .eemts-cal-search-wrap:focus-within,
 .eemts-story-search-wrap:focus-within,
 .eemts-cmd-search-box:focus-within {
-	border-color: #b4bec8 !important;
-	box-shadow: 0 2px 8px rgba(16, 24, 40, 0.06) !important;
+	border-color: var(--ee-border) !important;
+	box-shadow: none !important;
 	outline: none !important;
 }
 
@@ -6595,7 +6608,7 @@ html[data-eemts-theme="dark"] .eemts-cal-search-wrap:focus-within,
 html[data-eemts-theme="dark"] .eemts-story-search-wrap:focus-within,
 html[data-eemts-theme="dark"] .eemts-cmd-search-box:focus-within {
 	border-color: transparent !important;
-	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28) !important;
+	box-shadow: none !important;
 	outline: none !important;
 }
 
@@ -6626,6 +6639,11 @@ html[data-eemts-theme="dark"] .eemts-cmd-search-box:focus-within {
 /* 3. Complete Dark Mode Surface & Contrast Audit (Eliminates All White-on-White Elements) */
 html[data-eemts-theme="dark"] {
 	color-scheme: dark;
+}
+html.eemts-theme-switching *,
+html.eemts-theme-switching *::before,
+html.eemts-theme-switching *::after {
+	transition: none !important;
 }
 
 html[data-eemts-theme="dark"] .eemts-cal-search-wrap,
@@ -7273,18 +7291,33 @@ html[data-eemts-theme="dark"] .eemts-airy-table td {
 :root .eemts-portal-body .eemts-cal-search-wrap:focus-within,
 :root .eemts-portal-body .eemts-cmd-search-box:focus-within {
 	border-color: var(--ee-border) !important;
-	box-shadow: 0 0 0 2px var(--ee-muted) !important;
+	box-shadow: none !important;
 	outline: none !important;
 }
 :root .eemts-portal-body .eemts-story-search-input:focus,
 :root .eemts-portal-body .eemts-cal-search-input:focus,
-:root .eemts-portal-body .eemts-cmd-search-field:focus {
+:root .eemts-portal-body .eemts-cmd-search-field:focus,
+:root .eemts-portal-body .eemts-fp-select:focus,
+:root .eemts-portal-body .eemts-fp-select:focus-visible,
+:root .eemts-portal-body .eemts-fp-date:focus,
+:root .eemts-portal-body .eemts-fp-date:focus-visible {
+	box-shadow: none !important;
+	outline: none !important;
+	border: 0 !important;
+}
+:root .eemts-portal-body .eemts-pill-input:focus-visible,
+:root .eemts-portal-body .eemts-filter-pill:focus-within {
+	border-color: var(--ee-border) !important;
 	box-shadow: none !important;
 	outline: none !important;
 }
-:root .eemts-portal-body .eemts-pill-input:focus-visible {
-	border-color: var(--ee-border) !important;
-	box-shadow: 0 0 0 2px var(--ee-muted) !important;
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-story-search-wrap:focus-within,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-search-wrap:focus-within,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cmd-search-box:focus-within,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-pill-input:focus-visible,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-filter-pill:focus-within {
+	border-color: transparent !important;
+	box-shadow: none !important;
 	outline: none !important;
 }
 

@@ -122,6 +122,22 @@ describe('AdminScreen', () => {
 				logs: p.includes('level=ERROR') ? [] : [{ id: 3, logged_at: '2026-06-15 08:00', level: 'PERF', category: 'rest', message: 'Slow /data', duration_ms: 1200 }],
 				stats: { errors24h: 1, avgMs24h: 80 },
 			}),
+			'GET /admin/google-sso': () => ({
+				clientId: '',
+				enabled: false,
+				allowedDomain: 'eeworks.org',
+				origin: 'https://portal.example.org',
+			}),
+			'POST /admin/google-sso': (_p, o) => {
+				const body = JSON.parse(o?.body ?? '{}') as { clientId?: string };
+				return {
+					success: true,
+					clientId: body.clientId ?? '',
+					enabled: Boolean(body.clientId),
+					allowedDomain: 'eeworks.org',
+					origin: 'https://portal.example.org',
+				};
+			},
 			'POST /admin/users': (_p, o) => {
 				const body = JSON.parse(o?.body ?? '{}') as Record<string, unknown>;
 				users = [{ id: 8, full_name: body.full_name, email: body.email, role: (body.roles as string[]).join(', '), jurisdiction_scope: body.jurisdiction_scope }, ...users];
@@ -161,7 +177,8 @@ describe('AdminScreen', () => {
 	it('filters system logs by level', async () => {
 		setup({ context: { isAdmin: true } });
 		await screen.findByText('Slow /data');
-		fireEvent.change(screen.getByLabelText('Log level'), { target: { value: 'ERROR' } });
+		fireEvent.click(screen.getByRole('button', { name: 'Log level' }));
+		fireEvent.click(screen.getByRole('menuitemradio', { name: 'ERROR' }));
 		expect(await screen.findByText('No EEMTS system log entries found.')).toBeTruthy();
 		expect(api).toHaveBeenCalledWith('/admin/system-logs?level=ERROR', undefined);
 	});
@@ -359,7 +376,8 @@ describe('AdminScreen', () => {
 		try {
 			setup({ context: { isAdmin: true } });
 			await screen.findByText('USER_REVOKE', { selector: 'span' });
-			fireEvent.change(screen.getByLabelText('Person'), { target: { value: 'Grace N' } });
+			fireEvent.click(screen.getByRole('button', { name: 'Person' }));
+			fireEvent.click(screen.getByRole('menuitemradio', { name: 'Grace N' }));
 			expect(screen.queryByText('USER_SAVE', { selector: 'span' })).toBeNull();
 			expect(screen.getByText('1 of 2 events')).toBeTruthy();
 			fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
@@ -384,5 +402,34 @@ describe('AdminScreen', () => {
 		const table = (await screen.findByText('Forbidden')).closest('table')!;
 		expect(within(table).getByRole('columnheader', { name: 'Name' })).toBeTruthy();
 		expect(screen.getByText('USER_SAVE', { selector: 'span' })).toBeTruthy();
+	});
+
+	it('validates, saves, and disables the Google Workspace (@eeworks.org) OAuth 2.0 Client ID', async () => {
+		window.EEMTS_CONFIG = { version: '6.11.2', restUrl: '/wp-json/eemts/v1', nonce: 'n', googleWorkspaceClientId: '' };
+		try {
+			setup({ context: { isAdmin: true } });
+			const input = await screen.findByLabelText(/Google Workspace \(@eeworks\.org\) OAuth 2\.0 Client ID/);
+			expect(screen.getByText('Not Configured')).toBeTruthy();
+			expect(screen.getByText('https://portal.example.org')).toBeTruthy();
+
+			// Invalid Client ID stops inline without calling POST.
+			fireEvent.change(input, { target: { value: 'bad-id' } });
+			fireEvent.click(screen.getByRole('button', { name: 'Save Client ID' }));
+			expect(screen.getByText(/ending in \.apps\.googleusercontent\.com/)).toBeTruthy();
+			expect(api).not.toHaveBeenCalledWith('/admin/google-sso', expect.objectContaining({ method: 'POST' }));
+
+			// Valid Client ID saves, enables badge, syncs window.EEMTS_CONFIG, and offers Disable SSO.
+			const validId = '987654321-xyz.apps.googleusercontent.com';
+			fireEvent.change(input, { target: { value: validId } });
+			fireEvent.click(screen.getByRole('button', { name: 'Save Client ID' }));
+			await waitFor(() => expect(screen.getByText('Enabled (@eeworks.org)')).toBeTruthy());
+			expect(window.EEMTS_CONFIG.googleWorkspaceClientId).toBe(validId);
+
+			fireEvent.click(screen.getByRole('button', { name: 'Disable SSO' }));
+			await waitFor(() => expect(screen.getByText('Not Configured')).toBeTruthy());
+			expect(window.EEMTS_CONFIG.googleWorkspaceClientId).toBe('');
+		} finally {
+			delete window.EEMTS_CONFIG;
+		}
 	});
 });

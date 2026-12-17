@@ -1073,13 +1073,20 @@ class SessionManager {
 	}
 
 	/**
+	 * Validates the format of a Google OAuth 2.0 Web Client ID.
+	 */
+	public static function is_valid_google_client_id( string $client_id ): bool {
+		return 1 === preg_match( '/^[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/', trim( $client_id ) );
+	}
+
+	/**
 	 * Verifies a Google Workspace (@eeworks.org) OAuth 2.0 ID Token AND still requires
 	 * the user's 4-digit Login PIN (or initial 4-digit PIN creation on first login)
 	 * so a compromised Google session alone cannot breach EEMTS!
 	 */
 	public static function login_with_google_workspace( string $id_token ): array {
 		$client_id = trim( (string) get_option( 'eemts_google_workspace_client_id', '' ) );
-		if ( '' === $client_id ) {
+		if ( '' === $client_id || ! self::is_valid_google_client_id( $client_id ) ) {
 			return [ 'error' => 'Google Workspace (@eeworks.org) SSO is not configured yet.' ];
 		}
 		$tok = trim( $id_token );
@@ -1087,23 +1094,37 @@ class SessionManager {
 			return [ 'error' => 'Missing Google Workspace credential token.' ];
 		}
 
-		$resp = wp_remote_get( 'https://oauth2.googleapis.com/tokeninfo?id_token=' . rawurlencode( $tok ), [ 'timeout' => 15 ] );
+		$tokeninfo_url = 'https://oauth2.googleapis.com/tokeninfo?id_token=' . rawurlencode( $tok );
+		$resp          = function_exists( 'wp_safe_remote_get' )
+			? wp_safe_remote_get( $tokeninfo_url, [ 'timeout' => 15 ] )
+			: wp_remote_get( $tokeninfo_url, [ 'timeout' => 15 ] );
 		if ( is_wp_error( $resp ) ) {
 			return [ 'error' => 'Unable to verify Google Workspace token: ' . $resp->get_error_message() ];
 		}
+		if ( function_exists( 'wp_remote_retrieve_response_code' ) ) {
+			$code = (int) wp_remote_retrieve_response_code( $resp );
+			if ( 200 !== $code ) {
+				return [ 'error' => 'Google Workspace token verification was rejected (HTTP ' . $code . ').' ];
+			}
+		}
+
 		$claims = json_decode( wp_remote_retrieve_body( $resp ), true );
 		if ( ! is_array( $claims ) || empty( $claims['email'] ) ) {
 			return [ 'error' => 'Invalid Google Workspace sign-in token.' ];
 		}
 
+		$iss       = (string) ( $claims['iss'] ?? '' );
+		$exp       = isset( $claims['exp'] ) && is_numeric( $claims['exp'] ) ? (int) $claims['exp'] : 0;
 		$aud       = (string) ( $claims['aud'] ?? '' );
 		$email     = strtolower( sanitize_email( (string) $claims['email'] ) );
 		$hd        = strtolower( trim( (string) ( $claims['hd'] ?? '' ) ) );
 		$verified  = in_array( (string) ( $claims['email_verified'] ?? '' ), [ 'true', '1' ], true ) || true === ( $claims['email_verified'] ?? false );
-		$is_eework = ( 'eeworks.org' === $hd ) || ( substr( $email, -12 ) === '@eeworks.org' );
+		$is_issuer = in_array( $iss, [ 'accounts.google.com', 'https://accounts.google.com' ], true );
+		$is_fresh  = $exp > ( time() - 60 );
+		$is_eework = ( substr( $email, -12 ) === '@eeworks.org' ) && ( '' === $hd || 'eeworks.org' === $hd );
 
-		if ( $aud !== $client_id || ! $verified || ! $is_eework ) {
-			RbacGuard::log_audit( $email ?: 'unknown', 'Google SSO', 'None', 'GOOGLE_SSO_BLOCKED', 'Blocked non-eeworks.org or invalid Google Workspace token.' );
+		if ( ! $is_issuer || ! $is_fresh || '' === $aud || ! hash_equals( $client_id, $aud ) || ! $verified || ! $is_eework ) {
+			RbacGuard::log_audit( $email ?: 'unknown', 'Google SSO', 'None', 'GOOGLE_SSO_BLOCKED', 'Blocked expired, mismatched, non-eeworks.org, or invalid Google Workspace token.' );
 			return [ 'error' => 'Google Workspace sign-in is restricted strictly to verified @eeworks.org accounts.' ];
 		}
 

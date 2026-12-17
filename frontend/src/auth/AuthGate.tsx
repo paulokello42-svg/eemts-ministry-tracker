@@ -217,6 +217,10 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 	const totpInputRef = useRef<HTMLInputElement>(null);
 	const emailInputRef = useRef<HTMLInputElement>(null);
 	const totpAutoRef = useRef<number | null>(null);
+	const googleBtnRef = useRef<HTMLDivElement>(null);
+	const [googleBtnReady, setGoogleBtnReady] = useState(false);
+	const [refTick, setRefTick] = useState(0);
+	void refTick;
 
 	const clearAlerts = useCallback(() => {
 		setErrorMsg('');
@@ -330,11 +334,16 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 			}
 		};
 		const onTrans = () => setLocale(window.EEMTS_I18N?.getLocale?.() || 'en-US');
+		const onRef = () => setRefTick((t) => t + 1);
 		window.addEventListener(LEGACY_EVENTS.authState, onAuthState);
 		window.addEventListener(LEGACY_EVENTS.translationsUpdated, onTrans);
+		window.addEventListener(LEGACY_EVENTS.contextReady, onRef);
+		window.addEventListener(LEGACY_EVENTS.dataUpdated, onRef);
 		return () => {
 			window.removeEventListener(LEGACY_EVENTS.authState, onAuthState);
 			window.removeEventListener(LEGACY_EVENTS.translationsUpdated, onTrans);
+			window.removeEventListener(LEGACY_EVENTS.contextReady, onRef);
+			window.removeEventListener(LEGACY_EVENTS.dataUpdated, onRef);
 		};
 	}, [hasRememberedPin, reportError]);
 
@@ -642,46 +651,168 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 		}
 	};
 
+	const handleGoogleCredential = useCallback(
+		async (response: { credential?: string }) => {
+			if (!response?.credential) {
+				reportError('No Google Workspace credential was returned.');
+				return;
+			}
+			clearAlerts();
+			setBusy(true);
+			try {
+				const res = await apiPost<Record<string, unknown>>('/auth/google', { idToken: response.credential });
+				if (res.email) setEmail(String(res.email));
+				setGreetingMode(res.requiresPinSetup ? 'first' : 'returning');
+				setGreetingFirstName(String(res.firstName || ''));
+				if (res.requiresPinSetup) {
+					setPinSetupToken(String(res.pinSetupToken || ''));
+					setStep('setup-pin');
+					window.setTimeout(() => newPinRef.current?.focus(), 40);
+				} else {
+					setPin('');
+					setStep('pin');
+					window.setTimeout(() => pinInputRef.current?.focus(), 40);
+				}
+			} catch (err) {
+				reportError(err instanceof Error ? err.message : 'Google Workspace sign-in failed.');
+			} finally {
+				setBusy(false);
+			}
+		},
+		[clearAlerts, reportError],
+	);
+
+	const ensureGsiLoaded = useCallback((onReady: () => void, onFail: (msg: string) => void) => {
+		type GoogleGsi = {
+			accounts?: {
+				id?: {
+					initialize: (o: Record<string, unknown>) => void;
+					prompt: (cb?: (n: { isNotDisplayed?: () => boolean; isSkippedMoment?: () => boolean }) => void) => void;
+					renderButton?: (el: HTMLElement, opts: Record<string, unknown>) => void;
+				};
+			};
+		};
+		const getGsi = () => (window as unknown as { google?: GoogleGsi }).google?.accounts?.id;
+		if (getGsi()) {
+			onReady();
+			return () => {};
+		}
+		let script = document.querySelector<HTMLScriptElement>(
+			'script[data-eemts-gsi="1"], script[src="https://accounts.google.com/gsi/client"]',
+		);
+		let created = false;
+		if (!script) {
+			script = document.createElement('script');
+			script.src = 'https://accounts.google.com/gsi/client';
+			script.async = true;
+			script.setAttribute('data-eemts-gsi', '1');
+			created = true;
+		}
+		const handleLoad = () => {
+			if (getGsi()) onReady();
+			else onFail('Google Sign-In did not initialize. Please enter your @eeworks.org email above.');
+		};
+		const handleError = () => {
+			onFail('Unable to reach Google Sign-In. Check your connection or sign in with your email and PIN.');
+		};
+		script.addEventListener('load', handleLoad, { once: true });
+		script.addEventListener('error', handleError, { once: true });
+		if (created) document.head.appendChild(script);
+		return () => {
+			script?.removeEventListener('load', handleLoad);
+			script?.removeEventListener('error', handleError);
+		};
+	}, []);
+
+	const googleClientId = String(window.EEMTS_CONFIG?.googleWorkspaceClientId || '').trim();
+
+	useEffect(() => {
+		if (step !== 'email' || !googleClientId) {
+			setGoogleBtnReady(false);
+			return undefined;
+		}
+		let active = true;
+		const cleanupGsi = ensureGsiLoaded(
+			() => {
+				if (!active) return;
+				const gsi = (
+					window as unknown as {
+						google?: {
+							accounts?: {
+								id?: {
+									initialize: (o: Record<string, unknown>) => void;
+									renderButton?: (el: HTMLElement, opts: Record<string, unknown>) => void;
+								};
+							};
+						};
+					}
+				).google?.accounts?.id;
+				if (!gsi) return;
+				gsi.initialize({
+					client_id: googleClientId,
+					hd: 'eeworks.org',
+					ux_mode: 'popup',
+					use_fedcm_for_prompt: true,
+					callback: (r: { credential?: string }) => void handleGoogleCredential(r),
+				});
+				if (googleBtnRef.current && typeof gsi.renderButton === 'function') {
+					googleBtnRef.current.innerHTML = '';
+					gsi.renderButton(googleBtnRef.current, {
+						type: 'standard',
+						theme: isDarkTheme ? 'filled_black' : 'outline',
+						size: 'large',
+						text: 'continue_with',
+						shape: 'rectangular',
+						width: Math.min(340, Math.max(240, googleBtnRef.current.clientWidth || 320)),
+					});
+					setGoogleBtnReady(true);
+				}
+			},
+			() => {
+				if (active) setGoogleBtnReady(false);
+			},
+		);
+		return () => {
+			active = false;
+			cleanupGsi();
+		};
+	}, [step, googleClientId, isDarkTheme, ensureGsiLoaded, handleGoogleCredential]);
+
 	const handleGoogleSso = () => {
 		clearAlerts();
-		const clientId = window.EEMTS_CONFIG?.googleWorkspaceClientId;
-		if (!clientId) return;
-		const loadGsi = () => {
-			const g = (window as unknown as { google?: { accounts?: { id?: { initialize: (o: unknown) => void; prompt: () => void } } } }).google;
-			g?.accounts?.id?.initialize({
-				client_id: clientId,
-				hd: 'eeworks.org',
-				callback: async (response: { credential: string }) => {
-					try {
-						const res = await apiPost<Record<string, unknown>>('/auth/google', { idToken: response.credential });
-						if (res.email) setEmail(String(res.email));
-						setGreetingMode(res.requiresPinSetup ? 'first' : 'returning');
-						setGreetingFirstName(String(res.firstName || ''));
-						if (res.requiresPinSetup) {
-							setPinSetupToken(String(res.pinSetupToken || ''));
-							setStep('setup-pin');
-							window.setTimeout(() => newPinRef.current?.focus(), 40);
-						} else {
-							setPin('');
-							setStep('pin');
-							window.setTimeout(() => pinInputRef.current?.focus(), 40);
-						}
-					} catch (err) {
-						reportError(err instanceof Error ? err.message : 'Google Workspace sign-in failed.');
+		if (!googleClientId) return;
+		ensureGsiLoaded(
+			() => {
+				const gsi = (
+					window as unknown as {
+						google?: {
+							accounts?: {
+								id?: {
+									initialize: (o: Record<string, unknown>) => void;
+									prompt: (cb?: (n: { isNotDisplayed?: () => boolean; isSkippedMoment?: () => boolean }) => void) => void;
+								};
+							};
+						};
 					}
-				},
-			});
-			g?.accounts?.id?.prompt();
-		};
-		const g = (window as unknown as { google?: { accounts?: { id?: unknown } } }).google;
-		if (g?.accounts?.id) {
-			loadGsi();
-		} else {
-			const s = document.createElement('script');
-			s.src = 'https://accounts.google.com/gsi/client';
-			s.onload = loadGsi;
-			document.head.appendChild(s);
-		}
+				).google?.accounts?.id;
+				if (!gsi) return;
+				gsi.initialize({
+					client_id: googleClientId,
+					hd: 'eeworks.org',
+					ux_mode: 'popup',
+					use_fedcm_for_prompt: true,
+					callback: (r: { credential?: string }) => void handleGoogleCredential(r),
+				});
+				gsi.prompt((notification) => {
+					if (notification?.isNotDisplayed?.() || notification?.isSkippedMoment?.()) {
+						reportError('Google Sign-In prompt could not be shown here. Enter your @eeworks.org email above to sign in with PIN.');
+					}
+				});
+			},
+			(msg) => {
+				reportError(msg);
+			},
+		);
 	};
 
 	const handleSavePin = async () => {
@@ -987,10 +1118,13 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 
 								{hasGoogleSso && (
 									<div className="tw-mt-2">
-										<Button variant="outline" className="tw-w-full" disabled={busy} onClick={handleGoogleSso}>
-											<Icon name="globe" className="eemts-icon-sm eemts-text-blue" />
-											<span>Continue with Google Workspace (@eeworks.org)</span>
-										</Button>
+										<div ref={googleBtnRef} className={googleBtnReady ? 'tw-flex tw-justify-center' : 'eemts-hidden'} />
+										{!googleBtnReady && (
+											<Button variant="outline" className="tw-w-full" disabled={busy} onClick={handleGoogleSso}>
+												<Icon name="globe" className="eemts-icon-sm eemts-text-blue" />
+												<span>Continue with Google Workspace (@eeworks.org)</span>
+											</Button>
+										)}
 									</div>
 								)}
 
@@ -1406,6 +1540,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 						{/* National Director 3-Step First-Time Setup Wizard */}
 						{step === 'nd-wizard' && gateContext && (
 							<NdSetupWizard
+								key={String(gateContext.ndSetupNation || 'nd')}
 								context={gateContext}
 								programs={allPrograms}
 								onError={(m) => reportError(m)}
@@ -1425,9 +1560,13 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 												Your National Director for {pendingNation} has not yet completed the initial dashboard setup (selecting offered training programs, annual targets, and opening book inventory).
 											</p>
 											<div className="eemts-ui-small tw-font-semibold tw-text-eemts-text">
-												{pendingNdEmail
-													? `National Director: ${pendingNdName} (${pendingNdEmail})`
-													: `National Director: ${pendingNdName}`}
+												{pendingNdEmail ? (
+													<a href={`mailto:${pendingNdEmail}`} className="eemts-text-blue tw-no-underline" translate="no">
+														{`National Director: ${pendingNdName} (${pendingNdEmail})`}
+													</a>
+												) : (
+													`National Director: ${pendingNdName}`
+												)}
 											</div>
 										</div>
 									</div>

@@ -748,6 +748,19 @@ class RestRoutes {
 			'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
 		] );
 
+		register_rest_route( $ns, '/admin/google-sso', [
+			[
+				'methods'             => 'GET',
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_get_google_sso_config' ], $req ); },
+				'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
+			],
+			[
+				'methods'             => 'POST',
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_save_google_sso_config' ], $req ); },
+				'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
+			],
+		] );
+
 		register_rest_route( $ns, '/admin/audit-logs', [
 			'methods'             => 'GET',
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_audit_logs' ], $req ); },
@@ -4642,6 +4655,45 @@ class RestRoutes {
 		], 200 );
 	}
 
+	public static function handle_get_google_sso_config( \WP_REST_Request $request ): \WP_REST_Response {
+		$client_id = trim( (string) get_option( 'eemts_google_workspace_client_id', '' ) );
+		return new \WP_REST_Response( [
+			'clientId'      => $client_id,
+			'enabled'       => '' !== $client_id && SessionManager::is_valid_google_client_id( $client_id ),
+			'allowedDomain' => 'eeworks.org',
+			'origin'        => \EEMTS\Frontend\ReactScreens::url_origin( PwaHandler::get_portal_url() ),
+		], 200 );
+	}
+
+	public static function handle_save_google_sso_config( \WP_REST_Request $request ): \WP_REST_Response {
+		$ctx = self::current_context();
+		if ( isset( $ctx['error'] ) ) {
+			return new \WP_REST_Response( $ctx, 401 );
+		}
+		$client_id = trim( sanitize_text_field( (string) $request->get_param( 'clientId' ) ) );
+		if ( '' !== $client_id && ! SessionManager::is_valid_google_client_id( $client_id ) ) {
+			return new \WP_REST_Response(
+				[ 'error' => 'Invalid Google OAuth 2.0 Client ID. It must end with .apps.googleusercontent.com (for example: 1234567890-abc.apps.googleusercontent.com).' ],
+				400
+			);
+		}
+		update_option( 'eemts_google_workspace_client_id', $client_id );
+		RbacGuard::log_audit(
+			(string) $ctx['email'],
+			(string) $ctx['name'],
+			(string) $ctx['role'],
+			'UPDATE_GOOGLE_SSO',
+			'' !== $client_id ? 'Updated Google Workspace (@eeworks.org) OAuth 2.0 Client ID.' : 'Disabled Google Workspace (@eeworks.org) OAuth 2.0 SSO.'
+		);
+		return new \WP_REST_Response( [
+			'success'       => true,
+			'clientId'      => $client_id,
+			'enabled'       => '' !== $client_id,
+			'allowedDomain' => 'eeworks.org',
+			'origin'        => \EEMTS\Frontend\ReactScreens::url_origin( PwaHandler::get_portal_url() ),
+		], 200 );
+	}
+
 	public static function handle_audit_logs( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
 		$logs = $wpdb->get_results( "SELECT * FROM {$wpdb->prefix}eemts_audit_logs ORDER BY id DESC LIMIT 300" );
@@ -5279,14 +5331,27 @@ class RestRoutes {
 			);
 		}
 
-		foreach ( $prog_ids as $pid ) {
-			$item = $inv_in[ $pid ] ?? ( $inv_in[ (string) $pid ] ?? [] );
-			$lang = sanitize_text_field( (string) ( $item['language'] ?? 'English (US)' ) ) ?: 'English (US)';
-			$tb   = max( 0, (int) ( $item['tbQty'] ?? 0 ) );
-			$ab   = max( 0, (int) ( $item['abQty'] ?? 0 ) );
+		$p_ph            = implode( ',', array_fill( 0, count( $prog_ids ), '%d' ) );
+		$prog_rows       = $wpdb->get_results( $wpdb->prepare( "SELECT id, data_collection_config FROM {$wpdb->prefix}eemts_programs WHERE id IN ({$p_ph})", ...$prog_ids ) ) ?: [];
+		$single_book_map = [];
+		foreach ( $prog_rows as $pr ) {
+			$cfg                               = json_decode( (string) ( $pr->data_collection_config ?? '' ), true ) ?: [];
+			$sec_name                          = trim( (string) ( $cfg['secondary_material_name'] ?? '' ) );
+			$single_book_map[ (int) $pr->id ]  = ! empty( $cfg['single_book_only'] )
+				|| ( isset( $cfg['secondary_per_trainee'] ) && (float) $cfg['secondary_per_trainee'] <= 0.0 )
+				|| ( '' === $sec_name && isset( $cfg['primary_material_name'] ) );
+		}
 
-			foreach ( [ 'TB' => $tb, 'AB' => $ab ] as $mtype => $qty ) {
-				self::credit_or_set_inventory_qty( $nation_id, $pid, $lang, $mtype, $qty );
+		foreach ( $prog_ids as $pid ) {
+			$item      = $inv_in[ $pid ] ?? ( $inv_in[ (string) $pid ] ?? [] );
+			$lang      = sanitize_text_field( (string) ( $item['language'] ?? 'English (US)' ) ) ?: 'English (US)';
+			$tb        = max( 0, (int) ( $item['tbQty'] ?? 0 ) );
+			$ab        = max( 0, (int) ( $item['abQty'] ?? 0 ) );
+			$is_single = ! empty( $single_book_map[ $pid ] );
+
+			self::credit_or_set_inventory_qty( $nation_id, $pid, $lang, 'TB', $tb );
+			if ( ! $is_single ) {
+				self::credit_or_set_inventory_qty( $nation_id, $pid, $lang, 'AB', $ab );
 			}
 		}
 

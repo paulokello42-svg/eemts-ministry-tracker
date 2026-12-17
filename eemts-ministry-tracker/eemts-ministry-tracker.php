@@ -56,6 +56,7 @@ add_action( 'plugins_loaded', function (): void {
  */
 add_filter( 'template_include', function ( string $template ): string {
 	if ( is_page() && get_post_meta( get_the_ID(), '_eemts_full_portal', true ) === '1' ) {
+		remove_action( 'wp_head', 'wp_generator' );
 		$portal_shell = EEMTS_PLUGIN_DIR . 'templates/portal-shell.php';
 		if ( file_exists( $portal_shell ) ) {
 			return $portal_shell;
@@ -65,13 +66,17 @@ add_filter( 'template_include', function ( string $template ): string {
 }, 99 );
 
 /**
- * Optional shortcode launcher if placed on a standard page.
- */
-/**
- * Zero-Trust Hardening:
+ * Source & Enumeration Hardening:
  * - Disable XML-RPC & pingbacks to eliminate brute-force amplification and SSRF vectors.
- * - Block unauthenticated WordPress REST user enumeration so registered leader accounts stay private.
+ * - Block WordPress's built-in Plugin File Editor from viewing or modifying EEMTS source files.
+ * - Block unauthenticated WP user enumeration and hide EEMTS routes from the public REST discovery index.
  */
+add_action( 'load-plugin-editor.php', function (): void {
+	$target = strtolower( sanitize_text_field( wp_unslash( $_REQUEST['file'] ?? ( $_REQUEST['plugin'] ?? '' ) ) ) );
+	if ( false !== strpos( $target, 'eemts-ministry-tracker' ) ) {
+		wp_die( 'Direct source code editing for EEMTS is disabled for security.', 'Access Restricted', [ 'response' => 403 ] );
+	}
+}, 1 );
 add_filter( 'xmlrpc_enabled', '__return_false' );
 add_filter( 'xmlrpc_methods', function ( array $methods ): array {
 	unset( $methods['pingback.ping'], $methods['pingback.extensions.getPingbacks'], $methods['system.multicall'] );
@@ -83,6 +88,37 @@ add_filter( 'rest_endpoints', function ( array $endpoints ): array {
 	}
 	return $endpoints;
 } );
+$eemts_hide_rest_discovery = static function ( \WP_REST_Response $response ): \WP_REST_Response {
+	if ( is_user_logged_in() ) {
+		return $response;
+	}
+	if ( class_exists( '\EEMTS\Auth\SessionManager' ) && '' !== \EEMTS\Auth\SessionManager::get_current_email() ) {
+		return $response;
+	}
+	$data = $response->get_data();
+	if ( ! is_array( $data ) ) {
+		return $response;
+	}
+	if ( isset( $data['namespaces'] ) && is_array( $data['namespaces'] ) ) {
+		$data['namespaces'] = array_values(
+			array_filter(
+				$data['namespaces'],
+				static fn ( $ns ): bool => 'eemts/v1' !== $ns
+			)
+		);
+	}
+	if ( isset( $data['routes'] ) && is_array( $data['routes'] ) ) {
+		foreach ( array_keys( $data['routes'] ) as $route_key ) {
+			if ( 0 === strpos( (string) $route_key, '/eemts/v1' ) ) {
+				unset( $data['routes'][ $route_key ] );
+			}
+		}
+	}
+	$response->set_data( $data );
+	return $response;
+};
+add_filter( 'rest_index', $eemts_hide_rest_discovery, 20 );
+add_filter( 'rest_namespace_index', $eemts_hide_rest_discovery, 20 );
 
 add_shortcode( 'eemts_portal', function (): string {
 	$pages = get_pages( [

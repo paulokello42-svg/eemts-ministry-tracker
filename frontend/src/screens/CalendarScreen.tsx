@@ -8,7 +8,7 @@
 import { useCallback, useDeferredValue, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { FlagImg } from '../components/FlagImg';
 import { Icon } from '../components/Icon';
-import { Modal, SearchField, Segmented } from '../ui';
+import { Modal, SearchField, Segmented, SelectField } from '../ui';
 import { useMenu } from '../components/useMenu';
 import { tr } from '../i18n';
 import { CALENDAR_JUMP_EVENT, getLegacy } from '../legacy';
@@ -417,11 +417,18 @@ export function CalendarScreen() {
 					}))}
 				/>
 				<div className="eemts-cal-toolbar-right">
-					<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm eemts-cal-view-sel" aria-label="Filter Event Status" value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
-						<option value="all">All Statuses</option>
-						<option value="upcoming">Upcoming &amp; Ongoing</option>
-						<option value="completed">Completed / Graduated</option>
-					</select>
+					<SelectField
+						size="sm"
+						className="eemts-cal-view-sel"
+						aria-label="Filter Event Status"
+						value={status}
+						onChange={(v) => setStatus(v as StatusFilter)}
+						options={[
+							{ value: 'all', label: tr('All Statuses') },
+							{ value: 'upcoming', label: tr('Upcoming & Ongoing') },
+							{ value: 'completed', label: tr('Completed / Graduated') },
+						]}
+					/>
 					<SearchField size="sm" className="eemts-cal-search" placeholder="Search events, churches, cities..." label="Search events" value={query} onChange={setQuery} />
 				</div>
 			</div>

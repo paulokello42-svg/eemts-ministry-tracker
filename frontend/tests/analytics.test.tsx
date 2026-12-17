@@ -317,11 +317,12 @@ describe('analytics model (same rules as analytics.js)', () => {
 		expect(gaugeSegments(100)[0]).toMatchObject({ x1: '52.0', y1: '112.0', x2: '26.0', y2: '112.0' });
 	});
 
-	it('routes a doughnut slice to the status drilldown', () => {
-		const drill = vi.fn();
-		const cfg = statusConfig(model(), ['a', 'b', 'c', 'd'], chartTheme(true), drill) as { options: { onClick: (e: unknown, el: Array<{ index: number }>) => void; plugins: { eemtsCenterText: { color: string } } } };
-		cfg.options.onClick(null, [{ index: 3 }]);
-		expect(drill).toHaveBeenCalledWith({ kind: 'chart-status', status: 'Halted' });
+	it('configures the doughnut with interactive slice tooltips and light ink on dark theme', () => {
+		const cfg = statusConfig(model(), ['Planned', 'Ongoing', 'Graduated', 'Halted'], chartTheme(true)) as {
+			options: { onClick?: unknown; plugins: { eemtsCenterText: { color: string }; tooltip: { callbacks: { label: (ctx: unknown) => string } } } };
+		};
+		expect(cfg.options.onClick).toBeUndefined();
+		expect(cfg.options.plugins.tooltip.callbacks.label({ label: 'Halted', parsed: 1 })).toBe('Halted: 1 class (25%)');
 		expect(cfg.options.plugins.eemtsCenterText.color).toBe('#f1f5f9');
 	});
 });
@@ -387,7 +388,7 @@ describe('AnalyticsScreen', () => {
 		expect(fake.actions.drilldown).toHaveBeenCalledWith({ kind: 'kpi', kpiKey: 'ldr' });
 	});
 
-	it('jumps to workshops and stories through the bridge and makes Story Tracker progress bar interactive', () => {
+	it('jumps to workshops and stories through the bridge and toggles inline Story Tracker details on bar click', () => {
 		mount();
 		fireEvent.click(screen.getByRole('button', { name: 'View Workshops' }));
 		expect(fake.actions.showTab).toHaveBeenCalledWith('workshops');
@@ -396,7 +397,13 @@ describe('AnalyticsScreen', () => {
 		fireEvent.click(screen.getByTitle('Open implementation stories'));
 		const bar = screen.getByRole('progressbar', { name: 'Story coverage' });
 		expect(bar.getAttribute('aria-valuenow')).toBe('29');
-		fireEvent.click(bar.closest('button')!);
+		const barBtn = bar.closest('button')!;
+		expect(barBtn.getAttribute('aria-expanded')).toBe('false');
+		fireEvent.click(barBtn);
+		expect(barBtn.getAttribute('aria-expanded')).toBe('true');
+		expect(fake.actions.drilldown).not.toHaveBeenCalled();
+		expect(screen.getByRole('region', { name: 'Story coverage summary' })).toBeTruthy();
+		fireEvent.click(screen.getByRole('button', { name: 'Inspect records' }));
 		expect(fake.actions.drilldown.mock.calls).toEqual([[{ kind: 'story-tracker', recordType: 'all' }]]);
 		expect(fake.actions.openStoriesView.mock.calls).toEqual([['all'], ['implementation']]);
 	});
@@ -477,20 +484,20 @@ describe('AnalyticsScreen', () => {
 		expect(localStorage.getItem(COLLAPSE_KEYS.charts)).toBe('1');
 	});
 
-	it('draws four charts, handles fallback touch hit-testing, updates in place, and destroys on unmount', async () => {
+	it('draws four charts with interactive touch/click tooltips (no automatic drawer), updates in place, and destroys on unmount', async () => {
 		const { unmount } = mount();
 		expect(FakeChart.instances.map((c) => c.config.type)).toEqual(['bar', 'doughnut', 'bar', 'bar']);
-		FakeChart.instances[2]!.config.options.onClick?.(null, [{ index: 4 }]);
-		expect(fake.actions.drilldown).toHaveBeenCalledWith({ kind: 'chart-month', monthLabel: 'May', fromMonth: 2026 * 12 + 4, months: 1 });
+		for (const inst of FakeChart.instances) {
+			const opts = inst.config.options as { events?: string[]; onClick?: unknown; plugins?: { tooltip?: { callbacks?: { label?: unknown } } } };
+			expect(opts.events).toEqual(expect.arrayContaining(['click', 'touchstart', 'mousemove']));
+			expect(opts.onClick).toBeUndefined();
+			expect(typeof opts.plugins?.tooltip?.callbacks?.label).toBe('function');
+		}
+		expect(fake.actions.drilldown).not.toHaveBeenCalled();
 
-		// Mobile touch fallback when elems is empty uses chart.getElementsAtEventForMode().
-		const fallbackChart = { getElementsAtEventForMode: vi.fn(() => [{ index: 0 }]) };
-		(FakeChart.instances[3]!.config.options as { onClick?: (e: unknown, el: Array<{ index: number }>, ch?: unknown) => void }).onClick?.({}, [], fallbackChart);
-		expect(fallbackChart.getElementsAtEventForMode).toHaveBeenCalled();
-		expect(fake.actions.drilldown).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'chart-contributor' }));
-
-		(FakeChart.instances[0]!.config.options as { onClick?: (e: unknown, el: Array<{ index: number }>) => void }).onClick?.({}, [{ index: 2 }]);
-		expect(fake.actions.drilldown).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'chart-month', monthLabel: 'Mar' }));
+		// Lifecycle doughnut tooltip callback reports counts + percentage of total.
+		const statusTip = (FakeChart.instances[1]!.config.options as { plugins: { tooltip: { callbacks: { label: (ctx: unknown) => string } } } }).plugins.tooltip.callbacks.label;
+		expect(statusTip({ label: 'Graduated', parsed: 2 })).toContain('(50%)');
 
 		act(() => {
 			window.dispatchEvent(new CustomEvent(LEGACY_EVENTS.dataUpdated));
@@ -513,11 +520,13 @@ describe('AnalyticsScreen', () => {
 		const lifecycle = screen.getByRole('table', { name: 'Implementation lifecycle' });
 		expect(within(lifecycle).getByRole('row', { name: /Halted 0/ })).toBeTruthy();
 
-		// A theme change creates the charts again in the new colours.
+		// A theme change updates the existing charts in place with 'none' (zero canvas teardown/re-animation).
 		act(() => {
 			document.documentElement.setAttribute('data-eemts-theme', 'dark');
 		});
-		await vi.waitFor(() => expect(FakeChart.instances).toHaveLength(8));
+		await vi.waitFor(() => expect(FakeChart.instances[0]!.updates).toContain('none'));
+		expect(FakeChart.instances).toHaveLength(4);
+		expect(FakeChart.instances.every((c) => !c.destroyed && c.updates.includes('none'))).toBe(true);
 		document.documentElement.removeAttribute('data-eemts-theme');
 
 		unmount();

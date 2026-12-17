@@ -163,6 +163,72 @@ describe('React AuthGate & ND 3-Step Setup Wizard (#eemts-auth-screen)', () => {
 		);
 	});
 
+	it('handles late-arriving programs and hides secondary book stock for single-book programs in ND setup', async () => {
+		const completeNationSetup = vi.fn();
+		const apiFetch = vi.fn(async (_path: string, _opts?: { method?: string; body?: string }) => ({
+			context: { name: 'Samuel Kato' },
+			programs: [],
+			allPrograms: [],
+		}));
+		const { state, bridge } = makeLegacy();
+		bridge.apiFetch = apiFetch as unknown as typeof bridge.apiFetch;
+		state.allPrograms = [];
+		state.programs = [];
+		bridge.auth = {
+			completeSession: vi.fn(),
+			routeContext: vi.fn(),
+			completeNationSetup,
+			signOut: vi.fn(),
+			passkeyRegistrationPayload: vi.fn(),
+		};
+		window.EEMTS_Legacy = bridge;
+
+		render(<AuthGate />);
+		act(() => {
+			window.dispatchEvent(
+				new CustomEvent(LEGACY_EVENTS.authState, {
+					detail: { mode: 'nd-wizard', context: { name: 'Samuel Kato', ndSetupNation: 'Uganda', ndNations: ['Uganda'] } },
+				}),
+			);
+		});
+		expect(screen.getByText(/Loading available training programs/i)).toBeTruthy();
+
+		// Late /bootstrap reference arrival populates programs without remounting.
+		act(() => {
+			state.allPrograms = [
+				{
+					id: 9,
+					name: 'Share Your Faith',
+					category: 'adult',
+					code_prefix: 'SYF',
+					data_collection_config: { primary_material_name: 'SYF Workbook', single_book_only: true },
+				},
+			];
+			window.dispatchEvent(new CustomEvent(LEGACY_EVENTS.contextReady));
+		});
+
+		expect(screen.getByText('Share Your Faith')).toBeTruthy();
+		expect(screen.getByText('Adults')).toBeTruthy();
+
+		fireEvent.click(screen.getByRole('button', { name: /Confirm Programs/ }));
+		const targetInput = screen.getByLabelText('Share Your Faith annual target');
+		fireEvent.change(targetInput, { target: { value: '07' } });
+		expect((targetInput as HTMLInputElement).value).toBe('7');
+
+		fireEvent.click(screen.getByRole('button', { name: /Confirm Targets/ }));
+		expect(screen.getByLabelText('SYF Workbook')).toBeTruthy();
+		expect(screen.queryByLabelText(/Activity Book/i)).toBeNull();
+		fireEvent.change(screen.getByLabelText('SYF Workbook'), { target: { value: '25' } });
+		fireEvent.click(screen.getByRole('button', { name: /Confirm & Enter Dashboard/ }));
+
+		await waitFor(() => expect(completeNationSetup).toHaveBeenCalledTimes(1));
+		const postCall = apiFetch.mock.calls.find((c) => c[0] === '/nation-setup');
+		expect(postCall).toBeTruthy();
+		const payload = JSON.parse(String(postCall?.[1]?.body ?? '{}'));
+		expect(payload.targets['9']).toBe(7);
+		expect(payload.inventory['9']).toEqual({ language: 'English (US)', tbQty: 25 });
+	});
+
 	it('renders IFW Pending Setup notice, rechecks /bootstrap, and mounts cleanly over #eemts-auth-screen', async () => {
 		const routeContext = vi.fn();
 		const apiFetch = vi.fn(async (path: string) => {
@@ -288,5 +354,53 @@ describe('React AuthGate & ND 3-Step Setup Wizard (#eemts-auth-screen)', () => {
 		await waitFor(() => expect(screen.getByLabelText('Authenticator or Backup Code')).toBeTruthy());
 		expect(completeSession).not.toHaveBeenCalled();
 		window.history.replaceState({}, '', '/');
+	});
+
+	it('loads Google Workspace GSI script once, surfaces network error cleanly, and routes valid credentials to PIN', async () => {
+		const apiFetch = vi.fn(async (path: string) => {
+			if (path === '/auth/google') {
+				return { success: true, authStep: 'pin', email: 'grace@eeworks.org', firstName: 'Grace', hasPin: true };
+			}
+			return {};
+		});
+		const { bridge } = makeLegacy();
+		bridge.apiFetch = apiFetch as typeof bridge.apiFetch;
+		window.EEMTS_Legacy = bridge;
+		window.EEMTS_CONFIG = { version: '6.11.2', restUrl: '/wp-json/eemts/v1', nonce: 'n', googleWorkspaceClientId: '123456-abc.apps.googleusercontent.com' };
+		try {
+			render(<AuthGate />);
+			fireEvent.click(screen.getByRole('button', { name: /Get Started/ }));
+			await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy());
+			const gsiScripts = document.head.querySelectorAll<HTMLScriptElement>('script[data-eemts-gsi="1"]');
+			expect(gsiScripts).toHaveLength(1);
+
+			const btn = screen.getByRole('button', { name: /Continue with Google Workspace/i });
+			fireEvent.click(btn);
+			gsiScripts[0]!.dispatchEvent(new Event('error'));
+			expect(await screen.findByText(/Unable to reach Google Sign-In/)).toBeTruthy();
+
+			let capturedCb: ((r: { credential: string }) => void) | null = null;
+			(window as unknown as Record<string, unknown>).google = {
+				accounts: {
+					id: {
+						initialize: (opts: { callback: (r: { credential: string }) => void }) => {
+							capturedCb = opts.callback;
+						},
+						prompt: vi.fn(),
+					},
+				},
+			};
+			fireEvent.click(screen.getByRole('button', { name: /Continue with Google Workspace/i }));
+			expect(capturedCb).toBeTruthy();
+			await act(async () => {
+				capturedCb!({ credential: 'header.payload.sig' });
+			});
+			expect(await screen.findByText(/Welcome back, Grace/i)).toBeTruthy();
+			expect(screen.getByLabelText(/4-Digit Login PIN/i)).toBeTruthy();
+		} finally {
+			document.head.querySelectorAll('script[data-eemts-gsi="1"]').forEach((s) => s.remove());
+			delete (window as unknown as Record<string, unknown>).google;
+			delete window.EEMTS_CONFIG;
+		}
 	});
 });

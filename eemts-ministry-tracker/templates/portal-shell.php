@@ -24,6 +24,9 @@ if ( ! headers_sent() ) {
 	header( 'X-Frame-Options: SAMEORIGIN' );
 	header( 'Referrer-Policy: strict-origin-when-cross-origin' );
 	header( 'Permissions-Policy: camera=(self), microphone=(self), geolocation=()' );
+	header( 'X-Robots-Tag: noindex, nofollow, noarchive' );
+	header_remove( 'X-Powered-By' );
+	header_remove( 'Link' );
 	header(
 		'Content-Security-Policy: ' . \EEMTS\Frontend\ReactScreens::content_security_policy(
 			$eemts_csp_nonce,
@@ -48,7 +51,7 @@ $portal_title  = (string) get_option( 'eemts_brand_portal_title', 'EE Ministry T
 $org_name      = (string) get_option( 'eemts_brand_org_name', 'Evangelism Explosion International' );
 $bundled_icon_url = static function ( string $file ): string {
 	return is_readable( EEMTS_PLUGIN_DIR . 'assets/icons/' . $file )
-		? EEMTS_PLUGIN_URL . 'assets/icons/' . $file . '?ver=' . rawurlencode( EEMTS_VERSION )
+		? EEMTS_PLUGIN_URL . 'assets/icons/' . $file . '?v=' . rawurlencode( substr( hash( 'sha256', EEMTS_VERSION . '|' . $file ), 0, 8 ) )
 		: '';
 };
 $logo_color   = (string) get_option( 'eemts_brand_logo_color', '' );
@@ -98,8 +101,6 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	<link rel="icon" href="<?php echo esc_url( $favicon_url !== '' ? $favicon_url : $default_svg_favicon ); ?>">
 	<link rel="apple-touch-icon" href="<?php echo esc_url( $app_icon_url !== '' ? $app_icon_url : ( $favicon_url !== '' ? $favicon_url : EEMTS_PLUGIN_URL . 'assets/icons/eemts-icon-192.png' ) ); ?>">
 	<script nonce="<?php echo esc_attr( $eemts_csp_nonce ); ?>">
-		// Before first paint: the portal language the user chose (i18n.js keeps it in eemts_locale) sets the
-		// page direction immediately, so Arabic never flashes a left-to-right layout.
 		(function () {
 			try {
 				var rtlLocales = <?php echo wp_json_encode( $eemts_rtl_locales ); ?>;
@@ -128,8 +129,6 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 				}
 			} catch (e) {}
 
-			// 0ms Pre-Paint Session Guard: if server session OR the non-secret 45m client expiry hint is active,
-			// mark <html> immediately before <body> renders so the login screen never flashes on refresh.
 			try {
 				var preParams = new URLSearchParams(window.location.search);
 				var hasSetupLink = Boolean(preParams.get('eemts_first_setup') || preParams.get('eemts_pin_reset'));
@@ -142,7 +141,6 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 				}
 			} catch (e2) {}
 
-			// 6-second Failsafe Watchdog: prevents boot stall on slow/stale networks.
 			window.__eemtsBootWatchdog = setTimeout(function(){
 				if (window.__eemtsBootFinished) return;
 				document.documentElement.classList.remove('eemts-session-active');
@@ -154,10 +152,6 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 				if (ob) ob.style.display = 'block';
 			}, 6000);
 
-			// Recovery when the React bundle cannot start (a missing file, or an old cached file after an
-			// update). The portal has no other UI, so never leave a blank page: drop the service worker's
-			// cached app files (only when online, so offline use survives), ask it to update, and reload.
-			// The React error boundaries call this too (frontend/src/ui/Recovery.tsx).
 			window.EEMTS_recoverReload = function () {
 				var reloaded = false;
 				var go = function () { if (!reloaded) { reloaded = true; window.location.reload(); } };
@@ -215,13 +209,10 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 				document.body.appendChild(box);
 				btn.focus();
 			};
-			// The bundle's file failed to download (404, offline without a cached copy).
 			window.addEventListener('error', function (ev) {
 				var t = ev && ev.target;
 				if (t && t.tagName === 'SCRIPT' && String(t.src || '').indexOf('/assets/react/') !== -1) showBootRecovery();
 			}, true);
-			// Module scripts run before the load event, so the bundle has set window.EEMTS_React by now
-			// unless it failed (for example an old cached chunk that no longer matches the new entry).
 			window.addEventListener('load', function () { setTimeout(function () { if (!window.EEMTS_React) showBootRecovery(); }, 0); });
 		})();
 		window.EEMTS_CONFIG = {
@@ -243,7 +234,6 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 </head>
 <body class="eemts-portal-body"><a href="#eemts-workspace" class="eemts-skip-link">Skip to main workspace</a>
 
-	<!-- 1. AUTH GATE MOUNT HOST (React AuthGate + NdSetupWizard) -->
 	<div id="eemts-auth-screen" class="eemts-auth-viewport"<?php echo $server_authed ? ' style="display:none;"' : ''; ?>>
 		<?php if ( $logo_color !== '' ) : ?>
 			<img src="<?php echo esc_url( $logo_color ); ?>"<?php echo $logo_white !== '' ? ' data-dark-src="' . esc_url( $logo_white ) . '"' : ''; ?> alt="<?php echo esc_attr( $org_name ); ?>" class="eemts-auth-custom-logo eemts-hidden">
@@ -253,7 +243,6 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 		<div id="eemts-otp-box" class="eemts-hidden" aria-hidden="true"></div>
 	</div>
 
-	<!-- 2. TOP NAVIGATION MOUNT HOST (React TopNavbar + backing controls for state.js / i18n.js) -->
 	<header id="eemts-top-navbar" class="eemts-top-shell"<?php echo $server_authed ? '' : ' style="display:none;"'; ?>>
 		<div class="eemts-hidden" aria-hidden="true">
 			<?php if ( $logo_color !== '' ) : ?>
@@ -277,13 +266,10 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 		</div>
 	</header>
 
-	<!-- 3. MAIN PORTAL WORKSPACE -->
 	<main id="eemts-workspace" class="eemts-workspace-main"<?php echo $server_authed ? '' : ' style="display:none;"'; ?>>
 		<div class="eemts-container">
-			<!-- Live Low-Connectivity / Offline Status Banner (offline-queue.js) -->
 			<div id="eemts-low-conn-bar" class="eemts-low-conn-bar tw-mb-4" style="display:none;"></div>
 
-			<!-- Greeting & Filter Bar Mount Host (React GreetingFilterBar + backing RBAC filter controls) -->
 			<div class="eemts-greeting-bar eemts-stagger-1">
 				<div class="eemts-hidden" aria-hidden="true">
 					<div id="eemts-main-filter-bar-wrap"></div>
@@ -302,12 +288,8 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 				</div>
 			</div>
 
-			<!-- Upcoming Events Hero Mount Host (React UpcomingEventsStrip) -->
 			<section id="eemts-dashboard-upcoming-events-section" class="eemts-card tw-p-6 eemts-stagger-2 tw-mb-6" aria-label="Upcoming Events"></section>
 
-			<!-- Sticky Scope Bar Mount Host (React StickyScopeBar) -->
-
-			<!-- Tab Panes (Mounted on demand by React ES module chunks) -->
 			<div class="eemts-tab-content">
 				<div class="eemts-tab-pane active" id="pane-analytics" role="tabpanel">
 					<div class="eemts-hidden" aria-hidden="true">
@@ -354,7 +336,6 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 		</div>
 	</main>
 
-	<!-- 4. STICKY MOBILE BOTTOM NAVIGATION BAR (React MobileBottomNav + MobileSheets) -->
 	<nav id="eemts-mobile-bottom-nav" class="eemts-mobile-bottom-nav eemts-mobile-only"<?php echo $server_authed ? '' : ' style="display:none;"'; ?> aria-label="Mobile Navigation">
 		<button type="button" class="eemts-mbn-item active" data-tab-target="tab-btn-analytics"><span>Dashboard</span></button>
 		<button type="button" class="eemts-mbn-item" data-tab-target="tab-btn-workshops"><span>Workshops</span></button>
@@ -368,18 +349,16 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 		</button>
 	</nav>
 
-	<!-- Subtle Executive Workspace Footer -->
 	<footer id="eemts-portal-footer" class="eemts-footer"<?php echo $server_authed ? '' : ' style="display:none;"'; ?>>
 		<div class="eemts-container eemts-footer-inner">
 			<span><?php echo esc_html( $org_name ); ?> &mdash; <?php echo esc_html( $portal_title ); ?></span>
 			<span class="eemts-footer-meta">
 				<button type="button" class="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-link tw-p-0 tw-me-2 tw-no-underline tw-font-semibold" data-eemts-open="policy">Terms, Privacy &amp; Safeguarding</button>
-				&middot; Version <?php echo esc_html( EEMTS_VERSION ); ?> &middot; Developed by <?php echo esc_html( EEMTS_AUTHOR ); ?>
+				&middot; <?php echo esc_html( $portal_title ); ?>
 			</span>
 		</div>
 	</footer>
 
-	<!-- Unified ES-Module React Entry (includes native TypeScript runtime; zero legacy <script> tags) -->
 	<?php echo \EEMTS\Frontend\ReactScreens::script_tag( $eemts_csp_nonce ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_url(). ?>
 </body>
 </html>

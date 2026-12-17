@@ -4,7 +4,6 @@
  */
 import { tr } from '../../i18n';
 import { FONT_STACK } from '../../ui/font';
-import type { DrilldownSpec } from '../../legacy';
 import { LIFECYCLE_STATUSES, type AnalyticsModel } from './model';
 import { chartPalette, type ChartPalette } from './palette';
 
@@ -36,37 +35,14 @@ export const isDarkTheme = (doc: Document = document): boolean => doc.documentEl
 export const CHART_TEXTS = ['Classes', 'Churches Trained', 'Launching Classes', 'People trained', 'People reached'] as const;
 
 type Config = Record<string, unknown>;
-type ClickElems = Array<{ index: number }>;
-type Drill = (spec: DrilldownSpec) => void;
+type TooltipItem = {
+	label?: string;
+	dataIndex?: number;
+	parsed?: number | { x?: number; y?: number };
+	dataset?: { label?: string };
+};
 
-interface ChartLike {
-	getElementsAtEventForMode?: (
-		evt: unknown,
-		mode: string,
-		options: { axis?: string; intersect?: boolean },
-		useFinalPosition?: boolean,
-	) => ClickElems;
-}
-
-function resolveClickIndex(
-	evt: unknown,
-	elems: ClickElems | undefined,
-	chart: ChartLike | undefined,
-	mode: 'index' | 'nearest',
-	axis?: 'x' | 'y',
-): number | null {
-	if (elems && elems.length > 0 && typeof elems[0]?.index === 'number') {
-		return elems[0].index;
-	}
-	if (evt && chart && typeof chart.getElementsAtEventForMode === 'function') {
-		const opts = axis ? { axis, intersect: false } : { intersect: false };
-		const hits = chart.getElementsAtEventForMode(evt, mode, opts, true);
-		if (hits && hits.length > 0 && typeof hits[0]?.index === 'number') {
-			return hits[0].index;
-		}
-	}
-	return null;
-}
+const CHART_EVENTS = ['mousemove', 'mouseout', 'click', 'touchstart', 'touchmove'] as const;
 
 const legendFont = { family: FONT_STACK, size: 12 };
 
@@ -99,23 +75,25 @@ export const centerTextPlugin = {
 	},
 };
 
-const tooltip = (t: ChartTheme): Config => ({
+const tooltip = (t: ChartTheme, callbacks?: Record<string, unknown>): Config => ({
 	backgroundColor: t.tipBg,
 	titleColor: t.tipTxt,
 	bodyColor: t.tipTxt,
+	footerColor: t.tick,
 	borderColor: t.tipBdr,
 	borderWidth: 1,
 	padding: 12,
 	cornerRadius: 12,
 	displayColors: true,
+	...(callbacks ? { callbacks } : {}),
 });
 
 /**
  * Hero stacked bars (Jan–Dec): reached (bottom) and trained (top) per calendar month, with the
  * peak activity month highlighted in brand colours and all other months in soft blue tints.
  */
-export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, trainedLabel: string, t: ChartTheme, drill?: Drill): Config {
-	const { labels, peakIdx, reached, trained } = m.heroMonthly;
+export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, trainedLabel: string, t: ChartTheme): Config {
+	const { labels, peakIdx, reached, trained, maxMonthVal } = m.heroMonthly;
 	const peakReached = t.palette.reached;
 	const restReached = t.palette.heroReachedRest;
 	const peakTrained = t.palette.trained;
@@ -147,21 +125,8 @@ export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, traine
 		options: {
 			responsive: true,
 			maintainAspectRatio: false,
+			events: [...CHART_EVENTS],
 			interaction: { mode: 'index', intersect: false },
-			onClick: drill
-				? (evt: unknown, elems: ClickElems, chart?: ChartLike) => {
-						const idx = resolveClickIndex(evt, elems, chart, 'index', 'x');
-						if (idx === null || idx < 0 || idx >= labels.length) return;
-						const singleYear = m.monthly.buckets.mode === 'months';
-						drill({
-							kind: 'chart-month',
-							monthLabel: labels[idx] ?? '',
-							fromMonth: singleYear ? m.monthly.buckets.start + idx : idx,
-							months: 1,
-							calendarMonth: singleYear ? undefined : idx,
-						});
-					}
-				: undefined,
 			plugins: {
 				legend: {
 					position: 'top',
@@ -186,7 +151,19 @@ export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, traine
 						},
 					},
 				},
-				tooltip: tooltip(t),
+				tooltip: tooltip(t, {
+					label: (ctx: TooltipItem) => `${ctx.dataset?.label || ''}: ${Number(typeof ctx.parsed === 'object' ? (ctx.parsed?.y ?? 0) : (ctx.parsed ?? 0)).toLocaleString()}`,
+					footer: (items: TooltipItem[]) => {
+						const idx = items[0]?.dataIndex;
+						if (typeof idx !== 'number') return '';
+						const total = (reached[idx] ?? 0) + (trained[idx] ?? 0);
+						if (maxMonthVal > 0 && total > 0) {
+							const pct = Math.round((total / maxMonthVal) * 100);
+							return `${tr('Total')}: ${total.toLocaleString()} (${pct}% ${tr('of peak')})`;
+						}
+						return `${tr('Total')}: ${total.toLocaleString()}`;
+					},
+				}),
 			},
 			scales: {
 				x: { stacked: true, grid: { display: false }, border: { display: false } },
@@ -196,8 +173,8 @@ export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, traine
 	};
 }
 
-/** Implementation lifecycle doughnut; a slice or legend item opens the status cohort. */
-export function statusConfig(m: AnalyticsModel, statusLabels: string[], t: ChartTheme, drill: Drill): Config {
+/** Implementation lifecycle doughnut; hover/tap shows slice counts and cohort percentages. */
+export function statusConfig(m: AnalyticsModel, statusLabels: string[], t: ChartTheme): Config {
 	const total = m.totalImpl;
 	return {
 		type: 'doughnut',
@@ -217,25 +194,23 @@ export function statusConfig(m: AnalyticsModel, statusLabels: string[], t: Chart
 			responsive: true,
 			maintainAspectRatio: false,
 			cutout: '68%',
+			events: [...CHART_EVENTS],
 			interaction: { mode: 'nearest', intersect: false },
-			onClick: (evt: unknown, elems: ClickElems, chart?: ChartLike) => {
-				if (total === 0) return;
-				const idx = resolveClickIndex(evt, elems, chart, 'nearest');
-				if (idx === null) return;
-				const status = LIFECYCLE_STATUSES[idx];
-				if (status) drill({ kind: 'chart-status', status });
-			},
 			plugins: {
 				legend: {
 					position: 'bottom',
 					labels: { usePointStyle: true, boxWidth: 8, padding: 10, font: legendFont },
-					onClick: (_evt: unknown, item: { index?: number }) => {
-						if (total === 0 || typeof item?.index !== 'number') return;
-						const status = LIFECYCLE_STATUSES[item.index];
-						if (status) drill({ kind: 'chart-status', status });
-					},
 				},
-				tooltip: { ...tooltip(t), enabled: total > 0 },
+				tooltip: {
+					...tooltip(t, {
+						label: (ctx: TooltipItem) => {
+							const count = Number(typeof ctx.parsed === 'number' ? ctx.parsed : 0);
+							const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+							return `${ctx.label || ''}: ${count.toLocaleString()} ${tr(count === 1 ? 'class' : 'classes')} (${pct}%)`;
+						},
+					}),
+					enabled: total > 0,
+				},
 				// Light text on the dark card (analytics.js drew dark text in both themes).
 				eemtsCenterText: { text: total.toLocaleString(), sub: tr('Classes'), color: t.tipTxt, subColor: t.tick },
 			},
@@ -243,30 +218,38 @@ export function statusConfig(m: AnalyticsModel, statusLabels: string[], t: Chart
 	};
 }
 
-/** Churches trained vs. launching classes per period bucket; a bar opens its cohort. */
-export function churchConfig(m: AnalyticsModel, t: ChartTheme, drill: Drill): Config {
-	const { buckets, labels } = m.monthly;
+/** Churches trained vs. launching classes per period bucket; hover/tap displays counts and activation ratio. */
+export function churchConfig(m: AnalyticsModel, t: ChartTheme): Config {
+	const { labels, churchesTrained, churchesLaunching } = m.monthly;
 	return {
 		type: 'bar',
 		data: {
 			labels: [...labels],
 			datasets: [
-				{ label: tr('Churches Trained'), data: [...m.monthly.churchesTrained], backgroundColor: t.palette.churchesTrained, borderRadius: 6 },
-				{ label: tr('Launching Classes'), data: [...m.monthly.churchesLaunching], backgroundColor: t.palette.launchingClasses, borderRadius: 6 },
+				{ label: tr('Churches Trained'), data: [...churchesTrained], backgroundColor: t.palette.churchesTrained, borderRadius: 6 },
+				{ label: tr('Launching Classes'), data: [...churchesLaunching], backgroundColor: t.palette.launchingClasses, borderRadius: 6 },
 			],
 		},
 		options: {
 			responsive: true,
 			maintainAspectRatio: false,
+			events: [...CHART_EVENTS],
 			interaction: { mode: 'index', axis: 'x', intersect: false },
-			onClick: (evt: unknown, elems: ClickElems, chart?: ChartLike) => {
-				const idx = resolveClickIndex(evt, elems, chart, 'nearest', 'x');
-				if (idx === null || idx < 0 || idx >= buckets.count) return;
-				drill({ kind: 'chart-month', monthLabel: labels[idx] ?? '', fromMonth: buckets.start + idx * buckets.span, months: buckets.span });
-			},
 			plugins: {
 				legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: legendFont } },
-				tooltip: tooltip(t),
+				tooltip: tooltip(t, {
+					label: (ctx: TooltipItem) => `${ctx.dataset?.label || ''}: ${Number(typeof ctx.parsed === 'object' ? (ctx.parsed?.y ?? 0) : (ctx.parsed ?? 0)).toLocaleString()}`,
+					footer: (items: TooltipItem[]) => {
+						const idx = items[0]?.dataIndex;
+						if (typeof idx !== 'number') return '';
+						const trained = churchesTrained[idx] ?? 0;
+						const launching = churchesLaunching[idx] ?? 0;
+						if (trained > 0) {
+							return `${tr('Activation')}: ${Math.round((launching / trained) * 100)}% (${launching.toLocaleString()} / ${trained.toLocaleString()})`;
+						}
+						return launching > 0 ? `${launching.toLocaleString()} ${tr('launching classes')}` : '';
+					},
+				}),
 			},
 			scales: {
 				y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: t.grid }, border: { display: false } },
@@ -278,10 +261,10 @@ export function churchConfig(m: AnalyticsModel, t: ChartTheme, drill: Drill): Co
 
 /**
  * Top programs (or nations, when a program is selected): people trained and people reached as two
- * series, one colour each (6.10.0, audits A3 and A6); a bar opens its cohort.
+ * series, one colour each (6.10.0, audits A3 and A6); hover/tap shows detailed breakdown.
  */
-export function compareConfig(m: AnalyticsModel, t: ChartTheme, drill: Drill): Config {
-	const { entries, groupByProgram } = m.contributors;
+export function compareConfig(m: AnalyticsModel, t: ChartTheme): Config {
+	const { entries } = m.contributors;
 	return {
 		type: 'bar',
 		data: {
@@ -296,17 +279,19 @@ export function compareConfig(m: AnalyticsModel, t: ChartTheme, drill: Drill): C
 			indexAxis: 'y',
 			responsive: true,
 			maintainAspectRatio: false,
+			events: [...CHART_EVENTS],
 			interaction: { mode: 'index', axis: 'y', intersect: false },
-			onClick: (evt: unknown, elems: ClickElems, chart?: ChartLike) => {
-				if (!entries.length) return;
-				const idx = resolveClickIndex(evt, elems, chart, 'nearest', 'y');
-				if (idx === null) return;
-				const picked = entries[idx];
-				if (picked) drill({ kind: 'chart-contributor', byProgram: groupByProgram, label: picked.label, trained: picked.trained, reached: picked.reached });
-			},
 			plugins: {
 				legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: legendFont } },
-				tooltip: tooltip(t),
+				tooltip: tooltip(t, {
+					label: (ctx: TooltipItem) => `${ctx.dataset?.label || ''}: ${Number(typeof ctx.parsed === 'object' ? (ctx.parsed?.x ?? 0) : (ctx.parsed ?? 0)).toLocaleString()}`,
+					footer: (items: TooltipItem[]) => {
+						const idx = items[0]?.dataIndex;
+						const picked = typeof idx === 'number' ? entries[idx] : undefined;
+						if (!picked) return '';
+						return `${tr('Combined')}: ${(picked.trained + picked.reached).toLocaleString()}`;
+					},
+				}),
 			},
 			scales: {
 				x: { beginAtZero: true, grid: { color: t.grid }, border: { display: false } },

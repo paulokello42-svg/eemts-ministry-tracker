@@ -8,6 +8,7 @@ export { Drawer, REACT_DRAWER_ATTR } from './Drawer';
 export { isScrollLocked, Modal, REACT_MODAL_ATTR } from './Modal';
 export { controlClass, FieldError, Label, type ControlKind } from './Field';
 export { SearchField } from './SearchField';
+export { SelectField, type SelectFieldProps, type SelectOption } from './SelectField';
 export { Segmented, type SegmentedOption } from './Segmented';
 export { SortableTh, sortRows, useSort, type SortDir, type SortState } from './SortableHeader';
 export { EmailInput, joinPhone, PhoneField, splitPhone, type DialNation } from './PhoneField';

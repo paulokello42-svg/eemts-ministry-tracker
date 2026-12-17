@@ -193,6 +193,9 @@ function ChartCanvas({
 
 	const dataKeyRef = useRef(dataKey);
 	dataKeyRef.current = dataKey;
+	const appliedTheme = useRef('');
+	const themeKeyRef = useRef(rebuildKey);
+	themeKeyRef.current = rebuildKey;
 	useEffect(() => {
 		const ChartJs = window.Chart;
 		const canvas = canvasRef.current;
@@ -203,6 +206,7 @@ function ChartCanvas({
 		const chart = new ChartJs(canvas, withMotion(configRef.current()));
 		chartRef.current = chart;
 		appliedKey.current = dataKeyRef.current;
+		appliedTheme.current = themeKeyRef.current;
 		// A canvas never redraws by itself when the web font arrives: redraw once Open Sans is ready.
 		const fonts = document.fonts;
 		if (fonts && fonts.status !== 'loaded') {
@@ -214,15 +218,22 @@ function ChartCanvas({
 			chart.destroy();
 			chartRef.current = null;
 		};
-	}, [rebuildKey, chartReady]);
+	}, [chartReady]);
 
 	useEffect(() => {
 		const chart = chartRef.current;
-		if (!chart || appliedKey.current === dataKey) return;
+		if (!chart) return;
+		const themeChanged = appliedTheme.current !== rebuildKey;
+		const dataChanged = appliedKey.current !== dataKey;
+		if (!themeChanged && !dataChanged) return;
+		appliedTheme.current = rebuildKey;
 		appliedKey.current = dataKey;
+		if (themeChanged && window.Chart) {
+			window.Chart.defaults.color = chartTheme(isDarkTheme()).tick;
+		}
 		applyConfig(chart, withMotion(configRef.current()));
-		chart.update(prefersMotion() ? undefined : 'none');
-	}, [dataKey]);
+		chart.update(themeChanged || !prefersMotion() ? 'none' : undefined);
+	}, [dataKey, rebuildKey]);
 
 	return (
 		<div className={`${wrapClass}${empty ? ' is-chart-empty' : ''}`}>
@@ -450,6 +461,7 @@ export function AnalyticsScreen() {
 	);
 
 	const [gaugeMode, setGaugeMode] = useState<GaugeMode>('activation');
+	const [storyBarOpen, setStoryBarOpen] = useState(false);
 	const [sort, setSort] = useSort<LeaderColumn>('leaderboard', LEADER_COLUMNS, { key: 'score', dir: 'desc' }, leaderFirstDir);
 	const [showFormula, setShowFormula] = useState(false);
 	const [heroCollapsed, toggleHero] = useCollapsed(COLLAPSE_KEYS.hero);
@@ -578,12 +590,12 @@ export function AnalyticsScreen() {
 						</div>
 
 						<ChartCanvas
-							wrapClass="eemts-chart-wrap-hero tw-grow tw-relative eemts-rx-chart-click"
+							wrapClass="eemts-chart-wrap-hero tw-grow tw-relative"
 							label="Monthly ministry trajectory"
 							dataKey={trajKey}
 							rebuildKey={rebuildKey}
 							table={trajTable}
-							config={() => trajectoryConfig(m, reachedLabel, trainedLabel, chartTheme(isDark), drill)}
+							config={() => trajectoryConfig(m, reachedLabel, trainedLabel, chartTheme(isDark))}
 							empty={trajEmpty}
 							emptyMsg="No completed workshops or active classes in this period"
 							emptyNote={trajHint && <TrajectoryEmptyNote hint={trajHint} onOpenWorkshops={() => actions.showTab('workshops')} />}
@@ -614,9 +626,10 @@ export function AnalyticsScreen() {
 						<button
 							type="button"
 							className="eemts-story-tracker-bar-btn tw-mb-4"
-							title={tr('Inspect story coverage and missing stories')}
-							aria-label={`${tr('Inspect story coverage')}: ${m.story.coveragePct}%`}
-							onClick={() => drill({ kind: 'story-tracker', recordType: 'all' })}
+							title={tr('Toggle story coverage details')}
+							aria-expanded={storyBarOpen}
+							aria-label={`${tr('Story coverage details')}: ${m.story.coveragePct}%`}
+							onClick={() => setStoryBarOpen((v) => !v)}
 						>
 							<div
 								className="eemts-runway-track"
@@ -629,6 +642,23 @@ export function AnalyticsScreen() {
 								<div className={`eemts-runway-fill${m.story.isLow ? ' is-low' : ''}`} style={{ width: `${m.story.coveragePct}%` }} />
 							</div>
 						</button>
+						{storyBarOpen && (
+							<div className="eemts-story-tracker-detail tw-mb-4" role="region" aria-label={tr('Story coverage summary')}>
+								<div className="tw-flex tw-justify-between tw-items-center tw-gap-2 tw-mb-1">
+									<span className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{`${m.story.coveragePct}% ${tr('coverage')}`}</span>
+									<button
+										type="button"
+										className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-link tw-p-0 tw-font-semibold"
+										onClick={() => drill({ kind: 'story-tracker', recordType: 'all' })}
+									>
+										{tr('Inspect records')}
+									</button>
+								</div>
+								<div className="eemts-card-sub tw-text-fs-xs">
+									{`${tr('Workshops')}: ${m.story.wsSub} · ${tr('Implementations')}: ${m.story.implSub}`}
+								</div>
+							</div>
+						)}
 						<div className="tw-flex tw-justify-between tw-items-baseline tw-mb-2">
 							<div className="tw-font-bold tw-text-eemts-text tw-text-xl">{m.story.headline}</div>
 							<span className="eemts-soft-badge">{`${m.story.coveragePct}% ${tr('coverage')}`}</span>
@@ -738,12 +768,12 @@ export function AnalyticsScreen() {
 							<div className="eemts-card-sub">{tr('Classes by status')}</div>
 						</div>
 						<ChartCanvas
-							wrapClass="eemts-chart-wrap-sm tw-relative eemts-rx-chart-click"
+							wrapClass="eemts-chart-wrap-sm tw-relative"
 							label="Implementation lifecycle"
 							dataKey={statusKey}
 							rebuildKey={rebuildKey}
 							table={statusTable}
-							config={() => statusConfig(m, statusLabels, chartTheme(isDark), drill)}
+							config={() => statusConfig(m, statusLabels, chartTheme(isDark))}
 						/>
 					</div>
 				</div>
@@ -754,12 +784,12 @@ export function AnalyticsScreen() {
 							<div className="eemts-card-sub">{tr('Churches trained vs. launching classes')}</div>
 						</div>
 						<ChartCanvas
-							wrapClass="eemts-chart-wrap-sm tw-relative eemts-rx-chart-click"
+							wrapClass="eemts-chart-wrap-sm tw-relative"
 							label="Monthly church mobilization"
 							dataKey={churchKey}
 							rebuildKey={rebuildKey}
 							table={churchTable}
-							config={() => churchConfig(m, chartTheme(isDark), drill)}
+							config={() => churchConfig(m, chartTheme(isDark))}
 							empty={!hasChurchActivity}
 							emptyMsg="No church mobilization logged in this period"
 						/>
@@ -781,12 +811,12 @@ export function AnalyticsScreen() {
 							<div className="eemts-card-sub">{tr('People trained and reached')}</div>
 						</div>
 						<ChartCanvas
-							wrapClass="eemts-chart-wrap-sm tw-relative eemts-rx-chart-click"
+							wrapClass="eemts-chart-wrap-sm tw-relative"
 							label={contributors.groupByProgram ? 'Top EE Programs' : 'Top Nations'}
 							dataKey={compareKey}
 							rebuildKey={rebuildKey}
 							table={compareTable}
-							config={() => compareConfig(m, chartTheme(isDark), drill)}
+							config={() => compareConfig(m, chartTheme(isDark))}
 							empty={contributors.entries.length === 0}
 							emptyMsg="No impact records in this period"
 						/>

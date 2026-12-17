@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it } from 'vitest';
 import { useMenu } from '../src/components/useMenu';
 import { chartPalette } from '../src/screens/analytics/palette';
-import { DateField, SearchField, Segmented, SortableTh, sortRows, useSort } from '../src/ui';
+import { DateField, SearchField, Segmented, SelectField, SortableTh, sortRows, useSort } from '../src/ui';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -153,6 +153,29 @@ describe('useMenu (6.10.0, M1)', () => {
 		fireEvent.keyDown(screen.getByRole('menu'), { key: 'Tab' });
 		expect(screen.queryByRole('menu')).toBeNull();
 	});
+
+	it('clamps an open menu horizontally back inside narrow mobile viewports', () => {
+		const origVw = Object.getOwnPropertyDescriptor(document.documentElement, 'clientWidth');
+		const origGetRect = Element.prototype.getBoundingClientRect;
+		Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 375 });
+		Element.prototype.getBoundingClientRect = function () {
+			if (this.getAttribute('role') === 'menu') {
+				return { left: -80, right: 120, top: 60, bottom: 200, width: 200, height: 140, x: -80, y: 60, toJSON: () => ({}) } as DOMRect;
+			}
+			return { left: 12, right: 90, top: 20, bottom: 54, width: 78, height: 34, x: 12, y: 20, toJSON: () => ({}) } as DOMRect;
+		};
+		try {
+			render(<Menu onPick={() => {}} />);
+			fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+			const menu = screen.getByRole('menu', { name: 'Add' });
+			expect(menu.style.maxWidth).toContain('calc(');
+			expect(menu.style.translate).toMatch(/^92px\b/);
+		} finally {
+			Element.prototype.getBoundingClientRect = origGetRect;
+			if (origVw) Object.defineProperty(document.documentElement, 'clientWidth', origVw);
+			else delete (document.documentElement as { clientWidth?: number }).clientWidth;
+		}
+	});
 });
 
 describe('sortable headers (6.10.0, T1)', () => {
@@ -241,5 +264,42 @@ describe('DateField branded calendar picker', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Choose date' }));
 		fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
 		expect(input.value).toBe('');
+	});
+});
+
+describe('SelectField branded dropdown', () => {
+	function SelectHarness() {
+		const [status, setStatus] = useState('ALL');
+		return (
+			<SelectField
+				size="sm"
+				aria-label="Filter by status"
+				value={status}
+				onChange={setStatus}
+				options={[
+					{ value: 'ALL', label: 'All Statuses' },
+					{ value: 'Scheduled', label: 'Scheduled' },
+					{ value: 'Completed', label: 'Completed' },
+				]}
+			/>
+		);
+	}
+
+	it('opens the branded menu, updates the selected value, and returns focus on Escape', () => {
+		render(<SelectHarness />);
+		const trigger = screen.getByRole('button', { name: 'Filter by status' });
+		expect(trigger.textContent).toContain('All Statuses');
+		fireEvent.click(trigger);
+		const menu = screen.getByRole('menu', { name: 'Filter by status' });
+		expect(within(menu).getByRole('menuitemradio', { name: 'All Statuses' }).getAttribute('aria-checked')).toBe('true');
+		fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Completed' }));
+		expect(trigger.textContent).toContain('Completed');
+		expect(screen.queryByRole('menu')).toBeNull();
+		expect(document.activeElement).toBe(trigger);
+
+		fireEvent.click(trigger);
+		fireEvent.keyDown(document, { key: 'Escape' });
+		expect(screen.queryByRole('menu')).toBeNull();
+		expect(document.activeElement).toBe(trigger);
 	});
 });

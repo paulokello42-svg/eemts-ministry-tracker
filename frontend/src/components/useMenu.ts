@@ -14,10 +14,71 @@
  * controls (checkboxes, links), reached with the same keys.
  * The open state can be controlled (open + onOpenChange), e.g. when only one of several menus may be open.
  */
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 const MENU_ITEMS = '[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"]';
 const DISCLOSURE_ITEMS = 'button,input:not([type="hidden"]),select,textarea,a[href]';
+
+/**
+ * Clamps a positioned floating popover/menu inside the current viewport horizontally and vertically
+ * so menus like Columns or TopNavbar popovers never open clipped outside mobile/tablet screens.
+ */
+export function clampFloatingElement(el: HTMLElement, margin = 12): void {
+	el.style.translate = '';
+	el.style.maxWidth = `calc(100vw - ${margin * 2}px)`;
+	el.style.maxHeight = '';
+	el.style.top = '';
+	el.style.bottom = '';
+	el.style.marginTop = '';
+	el.style.marginBottom = '';
+
+	const rect = el.getBoundingClientRect?.();
+	if (!rect || (rect.width === 0 && rect.height === 0)) return;
+
+	const vw = document.documentElement.clientWidth || window.innerWidth || 0;
+	const vh = document.documentElement.clientHeight || window.innerHeight || 0;
+
+	if (vw > margin * 2) {
+		let dx = 0;
+		if (rect.left < margin) {
+			dx = margin - rect.left;
+		} else if (rect.right > vw - margin) {
+			dx = vw - margin - rect.right;
+		}
+		if (dx !== 0) {
+			el.style.translate = `${Math.round(dx)}px 0px`;
+		}
+	}
+
+	if (vh > margin * 2) {
+		const overflowBottom = rect.bottom > vh - margin;
+		const anchorRect = el.parentElement?.getBoundingClientRect?.();
+		const spaceBelow = anchorRect ? vh - anchorRect.bottom - margin : vh - rect.top - margin;
+		const spaceAbove = anchorRect ? anchorRect.top - margin : rect.top - margin;
+		if (overflowBottom && spaceAbove > spaceBelow && spaceAbove > 120) {
+			el.style.top = 'auto';
+			el.style.bottom = '100%';
+			el.style.marginTop = '0';
+			el.style.marginBottom = '4px';
+			el.style.maxHeight = `${Math.max(160, Math.floor(spaceAbove))}px`;
+			el.style.overflowY = 'auto';
+		} else if (overflowBottom) {
+			el.style.maxHeight = `${Math.max(160, Math.floor(spaceBelow))}px`;
+			el.style.overflowY = 'auto';
+		}
+	}
+}
+
+export function bindViewportClamp(el: HTMLElement, margin = 12): () => void {
+	const sync = () => clampFloatingElement(el, margin);
+	sync();
+	window.addEventListener('resize', sync);
+	window.addEventListener('scroll', sync, true);
+	return () => {
+		window.removeEventListener('resize', sync);
+		window.removeEventListener('scroll', sync, true);
+	};
+}
 
 export interface UseMenuOptions {
 	kind?: 'menu' | 'disclosure';
@@ -83,6 +144,12 @@ export function useMenu({ kind = 'menu', open: controlledOpen, onOpenChange, aut
 			document.removeEventListener('keydown', onKey);
 		};
 	}, [open, setOpen, close]);
+
+	// Keep open floating menus/disclosures clamped within the viewport on every screen size.
+	useLayoutEffect(() => {
+		if (!open || !menuRef.current) return undefined;
+		return bindViewportClamp(menuRef.current);
+	}, [open]);
 
 	// Focus moves into the popup once it is open.
 	useEffect(() => {

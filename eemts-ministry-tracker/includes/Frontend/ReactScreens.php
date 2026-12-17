@@ -108,11 +108,18 @@ class ReactScreens {
 	}
 
 	/**
-	 * Versioned asset URL; the file time busts browser and service-worker caches on every rebuild.
+	 * Opaque short hash for cache busting without exposing raw plugin version strings in HTML.
+	 */
+	public static function asset_version_hash( string $rel ): string {
+		$mtime = @filemtime( EEMTS_PLUGIN_DIR . $rel );
+		return substr( hash( 'sha256', EEMTS_VERSION . '|' . (string) $mtime ), 0, 10 );
+	}
+
+	/**
+	 * Versioned asset URL; the opaque hash busts browser and service-worker caches on every rebuild.
 	 */
 	public static function asset_url( string $rel ): string {
-		$mtime = @filemtime( EEMTS_PLUGIN_DIR . $rel );
-		return EEMTS_PLUGIN_URL . $rel . '?ver=' . rawurlencode( EEMTS_VERSION . ( $mtime ? '.' . $mtime : '' ) );
+		return EEMTS_PLUGIN_URL . $rel . '?v=' . rawurlencode( self::asset_version_hash( $rel ) );
 	}
 
 	/**

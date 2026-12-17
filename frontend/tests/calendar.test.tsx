@@ -224,7 +224,8 @@ describe('CalendarScreen', () => {
 		fireEvent.click(screen.getByRole('tab', { name: /All Events/ }));
 		fireEvent.change(screen.getByLabelText('Search events'), { target: { value: 'grace' } });
 		expect(screen.queryByText('Hope Chapel')).toBeNull();
-		fireEvent.change(screen.getByLabelText('Filter Event Status'), { target: { value: 'completed' } });
+		fireEvent.click(screen.getByRole('button', { name: 'Filter Event Status' }));
+		fireEvent.click(screen.getByRole('menuitemradio', { name: 'Completed / Graduated' }));
 		expect(screen.queryByText('Grace Church')).toBeNull();
 	});
 

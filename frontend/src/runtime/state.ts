@@ -168,22 +168,17 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 	function applyPortalTheme(theme) {
 		const isDark = theme === 'dark';
-		if (isDark) {
-			document.documentElement.setAttribute('data-eemts-theme', 'dark');
-		} else {
-			document.documentElement.removeAttribute('data-eemts-theme');
-		}
+		const root = document.documentElement;
+		root.classList.add('eemts-theme-switching');
+		if (isDark) root.setAttribute('data-eemts-theme', 'dark');
+		else root.removeAttribute('data-eemts-theme');
+		document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#0b1120' : '#003595');
 		try { localStorage.setItem('eemts_theme', isDark ? 'dark' : 'light'); } catch (e) {}
-		const ico = document.getElementById('eemts-theme-toggle-icon');
-		if (ico) {
-			ico.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
-			if (window.lucide && window.lucide.createIcons) {
-				window.lucide.createIcons({ root: document.getElementById('eemts-theme-toggle-btn') || document.body });
-			}
-		}
-		try {
-			window.dispatchEvent(new CustomEvent('eemts:theme-changed', { detail: { theme: isDark ? 'dark' : 'light' } }));
-		} catch (e) {}
+		void root.offsetHeight;
+		const finish = () => root.classList.remove('eemts-theme-switching');
+		if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(finish);
+		else finish();
+		try { window.dispatchEvent(new CustomEvent('eemts:theme-changed', { detail: { theme: isDark ? 'dark' : 'light' } })); } catch (e) {}
 	}
 
 	function syncTopbarHeightVar() {
@@ -216,7 +211,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				if (!userChoice) {
 					applyPortalTheme(ev.matches ? 'dark' : 'light');
 					try { localStorage.removeItem('eemts_theme'); } catch (e) {}
-					renderCurrentViews();
 				}
 			});
 		}
@@ -229,7 +223,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				const next = curDark ? 'light' : 'dark';
 				applyPortalTheme(next);
 				try { localStorage.setItem('eemts_theme', next); } catch (e) {}
-				renderCurrentViews();
 			});
 		}
 	}
@@ -2466,6 +2459,10 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				if (res && res.context) state.context = res.context;
 				if (res && Array.isArray(res.programs)) state.programs = res.programs;
 				if (res && Array.isArray(res.allPrograms)) state.allPrograms = res.allPrograms;
+				if (state.context?.requiresNdSetup) {
+					startNdSetupWizard(state.context);
+					return;
+				}
 				populateSelectors();
 				sessionStorage.setItem('eemts_wall_advanced', '1');
 				enterPortal(state.context, { advanceWallSlide: true });

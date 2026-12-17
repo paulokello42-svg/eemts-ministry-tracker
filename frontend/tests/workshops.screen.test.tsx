@@ -107,7 +107,8 @@ describe('WorkshopsScreen', () => {
 		expect(bodyRows().map((r) => r.cells[0]?.textContent)).toEqual(['B-2']);
 		fireEvent.click(screen.getByRole('button', { name: 'Clear alert filter' }));
 
-		fireEvent.change(screen.getByLabelText('Filter by status'), { target: { value: 'Scheduled' } });
+		fireEvent.click(screen.getByRole('button', { name: 'Filter by status' }));
+		fireEvent.click(screen.getByRole('menuitemradio', { name: 'Scheduled' }));
 		expect(screen.getByText('No workshops match the current filter.')).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: /Clear Search/ }));
 		expect(bodyRows()).toHaveLength(3);

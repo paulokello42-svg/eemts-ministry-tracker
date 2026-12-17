@@ -1031,10 +1031,20 @@ class AdminMenu {
 									</div>
 								</div>
 
+								<?php
+								$gw_client_id = trim( (string) get_option( 'eemts_google_workspace_client_id', '' ) );
+								$gw_enabled   = '' !== $gw_client_id && SessionManager::is_valid_google_client_id( $gw_client_id );
+								$gw_origin    = ReactScreens::url_origin( \EEMTS\Pwa\PwaHandler::get_portal_url() );
+								?>
 								<div class="eemts-adm-field" style="margin-top:18px;padding-top:18px;border-top:1px solid #e4e8ec;">
-									<label class="eemts-adm-label" for="b_gw_client_id">Google Workspace (@eeworks.org) OAuth 2.0 Client ID (Optional Direct Sign-In)</label>
-									<input type="text" id="b_gw_client_id" name="google_workspace_client_id" class="eemts-adm-input" value="<?php echo esc_attr( (string) get_option( 'eemts_google_workspace_client_id', '' ) ); ?>" placeholder="1234567890-abc.apps.googleusercontent.com">
-									<p class="eemts-adm-help">Enables direct <strong>Continue with Google Workspace</strong> sign-in exclusively for verified <code>@eeworks.org</code> accounts alongside 4-digit PIN and Fingerprint login.</p>
+									<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+										<label class="eemts-adm-label" for="b_gw_client_id" style="margin-bottom:0;">Google Workspace (@eeworks.org) OAuth 2.0 Client ID (Optional Direct Sign-In)</label>
+										<span class="eemts-adm-badge <?php echo $gw_enabled ? 'eemts-adm-badge-ok' : 'eemts-adm-badge-muted'; ?>">
+											<?php echo $gw_enabled ? 'Enabled (@eeworks.org)' : 'Not Configured'; ?>
+										</span>
+									</div>
+									<input type="text" id="b_gw_client_id" name="google_workspace_client_id" class="eemts-adm-input" value="<?php echo esc_attr( $gw_client_id ); ?>" placeholder="1234567890-abc.apps.googleusercontent.com" pattern="[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com" title="Must end with .apps.googleusercontent.com (leave blank to disable)">
+									<p class="eemts-adm-help">Enables direct <strong>Continue with Google Workspace</strong> sign-in exclusively for verified <code>@eeworks.org</code> accounts alongside 4-digit PIN and Fingerprint login. In Google Cloud Console &rarr; APIs &amp; Services &rarr; Credentials &rarr; OAuth 2.0 Web Client ID, authorize JavaScript origin: <code><?php echo esc_html( $gw_origin ); ?></code>.</p>
 								</div>
 
 								<div style="margin-top:22px;">
@@ -4876,7 +4886,21 @@ document.getElementById('imp-target-dataset')?.addEventListener('change', functi
 		update_option( 'eemts_brand_logo_white', esc_url_raw( wp_unslash( $_POST['brand_logo_white'] ?? '' ) ) );
 		update_option( 'eemts_brand_favicon', esc_url_raw( wp_unslash( $_POST['brand_favicon'] ?? '' ) ) );
 		update_option( 'eemts_brand_app_icon', esc_url_raw( wp_unslash( $_POST['brand_app_icon'] ?? '' ) ) );
-		update_option( 'eemts_google_workspace_client_id', sanitize_text_field( wp_unslash( $_POST['google_workspace_client_id'] ?? '' ) ) );
+		$gw_client_id = trim( sanitize_text_field( wp_unslash( $_POST['google_workspace_client_id'] ?? '' ) ) );
+		if ( '' !== $gw_client_id && ! SessionManager::is_valid_google_client_id( $gw_client_id ) ) {
+			wp_safe_redirect(
+				add_query_arg(
+					[
+						'page' => 'eemts-dashboard',
+						'tab'  => 'branding',
+						'err'  => 'Invalid Google Workspace OAuth 2.0 Client ID. It must end with .apps.googleusercontent.com.',
+					],
+					admin_url( 'admin.php' )
+				)
+			);
+			exit;
+		}
+		update_option( 'eemts_google_workspace_client_id', $gw_client_id );
 		wp_safe_redirect( admin_url( 'admin.php?page=eemts-dashboard&tab=branding&updated=1' ) );
 		exit;
 	}

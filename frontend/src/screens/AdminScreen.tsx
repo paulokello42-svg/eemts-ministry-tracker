@@ -9,7 +9,7 @@ import { TableBodySkeleton } from '../components/Skeleton';
 import { apiFetch, apiPost } from '../legacy';
 import { tr } from '../i18n';
 import { toastError } from '../records/RecordTable';
-import { DateField, FieldError as UiFieldError, SearchField, SortableTh, sortRows, useSort } from '../ui';
+import { DateField, FieldError as UiFieldError, SearchField, SelectField, SortableTh, sortRows, useSort } from '../ui';
 import { useLegacyState } from '../useLegacyState';
 import { usePaneOpened } from '../usePaneOpened';
 import {
@@ -48,6 +48,8 @@ import {
 import { ScopePicker } from './admin/ScopePicker';
 
 type Load<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: T };
+
+const GOOGLE_CLIENT_ID_RE = /^[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/;
 
 function errorMessage(err: unknown, fallback: string): string {
 	return err instanceof Error && err.message ? err.message : fallback;
@@ -473,28 +475,26 @@ function AuditCard({ load, onRetry }: { load: Load<AuditLog[]>; onRetry: () => v
 			</div>
 			{load.status === 'ready' && load.data.length > 0 && (
 				<div className="eemts-rx-audit-filters" role="group" aria-label={tr('Filter the audit log')}>
-					<label className="eemts-rx-audit-filter">
+					<div className="eemts-rx-audit-filter">
 						<span className="eemts-ui-label eemts-ui-small">{tr('Person')}</span>
-						<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm eemts-pill-input" value={filter.user} onChange={(e) => setF('user', e.target.value)}>
-							<option value="">{tr('Everyone')}</option>
-							{users.map((u) => (
-								<option key={u} value={u} translate="no">
-									{u}
-								</option>
-							))}
-						</select>
-					</label>
-					<label className="eemts-rx-audit-filter">
+						<SelectField
+							size="sm"
+							aria-label={tr('Person')}
+							value={filter.user}
+							onChange={(v) => setF('user', v)}
+							options={[{ value: '', label: tr('Everyone') }, ...users.map((u) => ({ value: u, label: u, translate: 'no' as const }))]}
+						/>
+					</div>
+					<div className="eemts-rx-audit-filter">
 						<span className="eemts-ui-label eemts-ui-small">{tr('Action')}</span>
-						<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm eemts-pill-input" value={filter.action} onChange={(e) => setF('action', e.target.value)}>
-							<option value="">{tr('All actions')}</option>
-							{actions.map((a) => (
-								<option key={a} value={a}>
-									{a}
-								</option>
-							))}
-						</select>
-					</label>
+						<SelectField
+							size="sm"
+							aria-label={tr('Action')}
+							value={filter.action}
+							onChange={(v) => setF('action', v)}
+							options={[{ value: '', label: tr('All actions') }, ...actions.map((a) => ({ value: a, label: a }))]}
+						/>
+					</div>
 					<div className="eemts-rx-audit-filter">
 						<label className="eemts-ui-label eemts-ui-small" htmlFor={`${uid}-from`}>{tr('From')}</label>
 						<DateField id={`${uid}-from`} compact className="eemts-pill-input" value={filter.from} max={filter.to || undefined} onChange={(v) => setF('from', v)} />
@@ -590,14 +590,13 @@ function SystemLogsCard() {
 					<div className="eemts-card-sub">{load.status === 'ready' ? systemLogSummary(load.data.stats) : DEFAULT_SYSLOG_SUMMARY}</div>
 				</div>
 				<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
-					<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm eemts-pill-input tw-w-auto" aria-label="Log level" value={level} onChange={(e) => setLevel(e.target.value)}>
-						<option value="">All Levels</option>
-						{LOG_LEVELS.map((l) => (
-							<option key={l} value={l}>
-								{l}
-							</option>
-						))}
-					</select>
+					<SelectField
+						size="sm"
+						aria-label="Log level"
+						value={level}
+						onChange={setLevel}
+						options={[{ value: '', label: tr('All Levels') }, ...LOG_LEVELS.map((l) => ({ value: l, label: l }))]}
+					/>
 					<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" disabled={load.status === 'loading'} onClick={() => void refresh(level)}>
 						<Icon name="refresh" className="eemts-icon-xs tw-me-1" /> Refresh
 					</button>
@@ -650,6 +649,193 @@ function SystemLogsCard() {
 					</tbody>
 				</table>
 			</div>
+		</div>
+	);
+}
+
+interface GoogleSsoConfig {
+	clientId: string;
+	enabled: boolean;
+	allowedDomain: string;
+	origin: string;
+}
+
+function GoogleWorkspaceSsoCard() {
+	const uid = useId();
+	const [load, setLoad] = useState<Load<GoogleSsoConfig>>({ status: 'loading' });
+	const [clientId, setClientId] = useState('');
+	const [fieldError, setFieldError] = useState('');
+	const [saving, setSaving] = useState(false);
+
+	const fetchConfig = useCallback(async () => {
+		setLoad({ status: 'loading' });
+		try {
+			const res = await apiFetch<Partial<GoogleSsoConfig>>('/admin/google-sso');
+			const cid = String(res?.clientId || '');
+			const data: GoogleSsoConfig = {
+				clientId: cid,
+				enabled: Boolean(res?.enabled ?? cid),
+				allowedDomain: String(res?.allowedDomain || 'eeworks.org'),
+				origin: String(res?.origin || window.location.origin),
+			};
+			setClientId(cid);
+			setFieldError('');
+			setLoad({ status: 'ready', data });
+		} catch (err) {
+			setLoad({ status: 'error', message: errorMessage(err, 'Unable to load Google Workspace SSO configuration.') });
+		}
+	}, []);
+
+	useEffect(() => {
+		void fetchConfig();
+	}, [fetchConfig]);
+
+	const syncWindowConfig = (cid: string) => {
+		if (window.EEMTS_CONFIG) {
+			window.EEMTS_CONFIG.googleWorkspaceClientId = cid;
+		}
+	};
+
+	const saveClientId = async (nextId: string) => {
+		const trimmed = nextId.trim();
+		if (trimmed && !GOOGLE_CLIENT_ID_RE.test(trimmed)) {
+			setFieldError('Enter a valid Google OAuth 2.0 Web Client ID ending in .apps.googleusercontent.com.');
+			return;
+		}
+		setFieldError('');
+		setSaving(true);
+		try {
+			const res = await apiPost<Partial<GoogleSsoConfig>>('/admin/google-sso', { clientId: trimmed });
+			const savedId = String(res?.clientId ?? trimmed);
+			const nextData: GoogleSsoConfig = {
+				clientId: savedId,
+				enabled: Boolean(res?.enabled ?? savedId),
+				allowedDomain: String(res?.allowedDomain || 'eeworks.org'),
+				origin: String(res?.origin || (load.status === 'ready' ? load.data.origin : window.location.origin)),
+			};
+			setClientId(savedId);
+			setLoad({ status: 'ready', data: nextData });
+			syncWindowConfig(savedId);
+			window.EEMTS_UI?.toast(
+				savedId ? 'Google Workspace (@eeworks.org) OAuth 2.0 Client ID saved.' : 'Google Workspace (@eeworks.org) direct sign-in disabled.',
+				'success',
+			);
+		} catch (err) {
+			const msg = errorMessage(err, 'Could not save Google Workspace Client ID.');
+			setFieldError(msg);
+		} finally {
+			setSaving(false);
+		}
+	};
+
+	const copyOrigin = async (origin: string) => {
+		try {
+			await navigator.clipboard?.writeText(origin);
+			window.EEMTS_UI?.toast('Authorized JavaScript origin copied.', 'success');
+		} catch {
+			window.EEMTS_UI?.toast('Copy this origin from the field above.', 'info');
+		}
+	};
+
+	const enabled = load.status === 'ready' && load.data.enabled;
+	const origin = load.status === 'ready' ? load.data.origin : window.location.origin;
+
+	return (
+		<div className="eemts-card tw-p-6">
+			<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-start tw-gap-2 tw-mb-4">
+				<div>
+					<h6 className="eemts-card-title tw-mb-1">{tr('Google Workspace (@eeworks.org) OAuth 2.0')}</h6>
+					<div className="eemts-card-sub">
+						{tr('Optional direct sign-in strictly for verified @eeworks.org staff accounts alongside the 4-digit Login PIN.')}
+					</div>
+				</div>
+				<span className={enabled ? 'eemts-badge-green-soft' : 'eemts-soft-badge'}>
+					{enabled ? tr('Enabled (@eeworks.org)') : tr('Not Configured')}
+				</span>
+			</div>
+
+			{load.status === 'loading' ? (
+				<div className="tw-py-2" aria-busy="true" aria-label="Loading Google Workspace configuration">
+					<div className="eemts-skel tw-mb-2" style={{ width: '40%' }} />
+					<div className="eemts-skel" style={{ width: '100%', height: 38 }} />
+				</div>
+			) : load.status === 'error' ? (
+				<div className="tw-py-2" role="alert">
+					<span className="eemts-rx-danger-text eemts-ui-small tw-me-2">{load.message}</span>
+					<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" onClick={() => void fetchConfig()}>
+						Retry
+					</button>
+				</div>
+			) : (
+				<form
+					noValidate
+					onSubmit={(e) => {
+						e.preventDefault();
+						void saveClientId(clientId);
+					}}
+				>
+					<div className="tw-grid tw-grid-cols-12 tw-gap-4 tw-items-end">
+						<div className="tw-col-span-12 lg:tw-col-span-7">
+							<label className="eemts-ui-label eemts-ui-small tw-font-semibold tw-mb-1" htmlFor={`${uid}-gw-client-id`}>
+								Google Workspace (@eeworks.org) OAuth 2.0 Client ID (Optional Direct Sign-In)
+							</label>
+							<input
+								id={`${uid}-gw-client-id`}
+								type="text"
+								autoComplete="off"
+								spellCheck={false}
+								className="eemts-ui-control eemts-ui-control-sm eemts-pill-input"
+								placeholder="1234567890-abc.apps.googleusercontent.com"
+								value={clientId}
+								aria-invalid={Boolean(fieldError) || undefined}
+								aria-describedby={fieldError ? `${uid}-gw-err` : `${uid}-gw-help`}
+								onChange={(e) => {
+									setClientId(e.target.value);
+									if (fieldError) setFieldError('');
+								}}
+							/>
+							<FieldError id={`${uid}-gw-err`} message={fieldError} />
+							<div id={`${uid}-gw-help`} className="eemts-ui-small tw-text-eemts-muted-text tw-mt-1">
+								Create an OAuth 2.0 <strong>Web application</strong> Client ID in Google Cloud Console &rarr; Credentials and authorize the JavaScript origin shown on the right.
+							</div>
+						</div>
+
+						<div className="tw-col-span-12 lg:tw-col-span-5">
+							<div className="eemts-ui-label eemts-ui-small tw-font-semibold tw-mb-1">
+								{tr('Authorized JavaScript Origin')}
+							</div>
+							<div className="tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
+								<code className="eemts-ui-small tw-text-eemts-text tw-px-2 tw-py-1 tw-rounded-eemts-pill tw-bg-eemts-bg tw-border tw-border-eemts-border" translate="no">
+									{origin}
+								</code>
+								<button
+									type="button"
+									className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold"
+									onClick={() => void copyOrigin(origin)}
+								>
+									<Icon name="copy" className="eemts-icon-xs tw-me-1" /> Copy Origin
+								</button>
+							</div>
+						</div>
+					</div>
+
+					<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-mt-4">
+						<button type="submit" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary tw-font-semibold tw-px-4" disabled={saving}>
+							{saving ? 'Saving...' : 'Save Client ID'}
+						</button>
+						{enabled && (
+							<button
+								type="button"
+								className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold"
+								disabled={saving}
+								onClick={() => void saveClientId('')}
+							>
+								Disable SSO
+							</button>
+						)}
+					</div>
+				</form>
+			)}
 		</div>
 	);
 }
@@ -773,6 +959,11 @@ export function AdminScreen() {
 			<div className="tw-col-span-12 lg:tw-col-span-6">
 				<AuditCard load={audit} onRetry={() => void loadConsole()} />
 			</div>
+			{Boolean(ctx?.isAdmin) && opened && (
+				<div className="tw-col-span-12">
+					<GoogleWorkspaceSsoCard />
+				</div>
+			)}
 			{Boolean(ctx?.isAdmin) && (
 				<div className="tw-col-span-12">
 					{opened ? <SystemLogsCard /> : null}
