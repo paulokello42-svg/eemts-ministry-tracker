@@ -3969,26 +3969,85 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-lightbox {
 	color: var(--ee-muted-text);
 }
 
-/* Internal policies (6.11.1): reading-size text, a plain-language summary per tab, a short fade between tabs. */
+/* Internal policies (6.11.3): editorial hierarchy, Effective pill, sticky tabs, icon-aligned At a Glance, EE Ownership highlight. */
 @keyframes eemtsPolicyPanelIn {
 	from { opacity: 0; transform: translate3d(0, 6px, 0); }
 	to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
-.eemts-portal-body .eemts-policy-meta {
-	margin: 0 0 12px;
-	font-size: var(--ee-fs-sm);
+.eemts-portal-body .eemts-policy-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px 16px;
+	padding-block-end: 14px;
+	margin-block-end: 14px;
+	border-bottom: 1px solid var(--ee-border);
+}
+.eemts-portal-body .eemts-policy-brand {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+}
+.eemts-portal-body .eemts-policy-crest {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 10px;
+	background: var(--ee-blue-soft);
+	border: 1px solid var(--ee-blue-tint);
+	color: var(--ee-blue);
+	flex-shrink: 0;
+}
+.eemts-portal-body .eemts-policy-org {
+	margin: 0;
+	font-size: var(--ee-fs-xs);
+	font-weight: 600;
+	letter-spacing: var(--ee-tracking-caps);
+	text-transform: uppercase;
+	color: var(--ee-blue);
+	line-height: 1.3;
+}
+.eemts-portal-body .eemts-policy-sub {
+	margin: 2px 0 0;
+	font-size: var(--ee-fs-xs);
+	font-weight: 500;
 	color: var(--ee-muted-text);
+	line-height: 1.35;
+}
+.eemts-portal-body .eemts-policy-updated-pill {
+	display: inline-flex;
+	align-items: center;
+	padding: 5px 12px;
+	border-radius: 12px;
+	background: var(--ee-bg);
+	border: 1px solid var(--ee-border);
+	font-size: var(--ee-fs-xs);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--ee-muted-text);
+	white-space: nowrap;
+}
+.eemts-portal-body .eemts-policy-tabs-wrap {
+	position: sticky;
+	top: -1px;
+	z-index: 2;
+	padding-block: 4px 14px;
+	background: var(--ee-surface);
 }
 .eemts-portal-body .eemts-policy-tabs {
-	margin-block-end: 16px;
 	max-width: 100%;
 	overflow-x: auto;
 }
 .eemts-portal-body .eemts-policy-panel {
-	max-width: 70ch;
-	font-size: var(--ee-fs-base);
-	line-height: 1.65;
+	max-width: 66ch;
+	font-size: var(--ee-fs-md);
+	line-height: 1.72;
 	color: var(--ee-text);
+	text-wrap: pretty;
 	animation: eemtsPolicyPanelIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .eemts-portal-body .eemts-policy-panel:focus {
@@ -4000,44 +4059,128 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-lightbox {
 	border-radius: 12px;
 }
 .eemts-portal-body .eemts-policy-short {
-	margin-block-end: 20px;
-	padding: 14px 18px;
-	border-radius: 12px;
+	margin-block-end: 22px;
+	padding: 16px 18px;
+	border-radius: 16px;
+	border: 1px solid var(--ee-blue-tint);
 	background: var(--ee-blue-soft);
 }
 .eemts-portal-body .eemts-policy-short-title {
-	margin: 0 0 6px;
+	margin: 0 0 10px;
+	font-size: var(--ee-fs-xs);
 	font-weight: 600;
+	letter-spacing: var(--ee-tracking-caps);
+	text-transform: uppercase;
 	color: var(--ee-blue);
 }
 .eemts-portal-body .eemts-policy-short-list {
+	list-style: none;
 	margin: 0;
-	padding-inline-start: 1.2em;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	font-size: var(--ee-fs-sm);
+	line-height: 1.55;
 }
-.eemts-portal-body .eemts-policy-short-list li + li {
-	margin-block-start: 4px;
+.eemts-portal-body .eemts-policy-short-list li {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
 }
-.eemts-portal-body .eemts-policy-section + .eemts-policy-section {
-	margin-block-start: 18px;
+.eemts-portal-body .eemts-policy-short-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	margin-block-start: 3px;
+	color: var(--ee-blue);
+	flex-shrink: 0;
+}
+.eemts-portal-body .eemts-policy-section {
+	padding-block: 16px;
+	border-top: 1px solid var(--ee-border);
+}
+.eemts-portal-body .eemts-policy-section.is-highlight {
+	margin-block-start: 14px;
+	padding: 18px;
+	border-radius: 16px;
+	border: 1px solid var(--ee-blue-tint);
+	background: var(--ee-blue-soft);
+}
+.eemts-portal-body .eemts-policy-article-head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-block-end: 8px;
+}
+.eemts-portal-body .eemts-policy-num {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 28px;
+	height: 24px;
+	padding-inline: 6px;
+	border-radius: 8px;
+	background: var(--ee-bg);
+	border: 1px solid var(--ee-border);
+	font-size: var(--ee-fs-xs);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--ee-muted-text);
+	flex-shrink: 0;
+}
+.eemts-portal-body .eemts-policy-section.is-highlight .eemts-policy-num {
+	background: var(--ee-surface);
+	border-color: var(--ee-blue-tint);
+	color: var(--ee-blue);
 }
 .eemts-portal-body .eemts-policy-h {
-	margin: 0 0 6px;
-	font-size: var(--ee-fs-lg);
+	margin: 0;
+	font-size: var(--ee-fs-base);
 	letter-spacing: var(--ee-tracking-snug);
+	line-height: 1.35;
 	font-weight: 600;
 	color: var(--ee-text);
+	text-wrap: balance;
 }
-.eemts-portal-body .eemts-policy-section p {
+.eemts-portal-body .eemts-policy-body {
+	padding-inline-start: 38px;
+}
+.eemts-portal-body .eemts-policy-body p {
 	margin: 0 0 10px;
 }
-.eemts-portal-body .eemts-policy-section p:last-child {
+.eemts-portal-body .eemts-policy-body p:last-child {
 	margin-block-end: 0;
 }
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-policy-short {
+.eemts-portal-body .eemts-policy-body code {
+	font-size: var(--ee-fs-sm);
+	padding: 1px 6px;
+	border-radius: 6px;
+	background: var(--ee-bg);
+	border: 1px solid var(--ee-border);
+	color: var(--ee-text);
+}
+.eemts-portal-body .eemts-policy-section.is-highlight .eemts-policy-body code {
+	background: var(--ee-surface);
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-policy-short,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-policy-section.is-highlight {
 	background: #16223d;
 }
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-policy-short-title {
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-policy-short-title,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-policy-short-icon,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-policy-crest,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-policy-org,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-policy-section.is-highlight .eemts-policy-num {
 	color: #9db8ec;
+}
+@media (max-width: 639.98px) {
+	.eemts-portal-body .eemts-policy-body {
+		padding-inline-start: 0;
+	}
+	.eemts-portal-body .eemts-policy-section.is-highlight {
+		padding: 14px;
+	}
 }
 @media (prefers-reduced-motion: reduce) {
 	.eemts-portal-body .eemts-policy-panel {
@@ -4703,6 +4846,97 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-profile-subpanel {
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-profile-toggle-row {
 	background: #0b1120;
+}
+
+/* Executive Workspace Footer (6.11.3): zero dots, strict uniform font size (--ee-fs-xs), crisp hairline dividers. */
+.eemts-portal-body .eemts-footer {
+	font-size: var(--ee-fs-xs);
+	line-height: 1.5;
+	color: var(--ee-muted-text);
+	border-top: 1px solid var(--ee-border);
+}
+.eemts-portal-body .eemts-rx-footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 20px;
+	font-size: var(--ee-fs-xs);
+	line-height: 1.5;
+}
+.eemts-portal-body .eemts-footer-brand,
+.eemts-portal-body .eemts-footer-meta {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	font-size: inherit;
+	line-height: inherit;
+	font-variant-numeric: tabular-nums;
+	color: var(--ee-muted-text);
+}
+.eemts-portal-body .eemts-footer-org {
+	font-size: inherit;
+	line-height: inherit;
+	font-weight: 600;
+	color: var(--ee-text);
+}
+.eemts-portal-body .eemts-footer-app,
+.eemts-portal-body .eemts-footer-item {
+	font-size: inherit;
+	line-height: inherit;
+	font-weight: 400;
+	color: var(--ee-muted-text);
+}
+.eemts-portal-body .eemts-footer-sep {
+	display: inline-block;
+	width: 1px;
+	height: 11px;
+	background: var(--ee-border);
+	flex-shrink: 0;
+}
+.eemts-portal-body .eemts-footer-link {
+	appearance: none;
+	-webkit-appearance: none;
+	background: transparent;
+	border: 0;
+	padding: 0;
+	margin: 0;
+	font-family: inherit;
+	font-size: inherit;
+	line-height: inherit;
+	font-weight: 600;
+	color: var(--ee-blue);
+	cursor: pointer;
+	text-decoration: none;
+	border-radius: 4px;
+	transition: color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+.eemts-portal-body .eemts-footer-link:hover {
+	color: var(--ee-blue-hover);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.eemts-portal-body .eemts-footer-link:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 2px var(--ee-muted);
+}
+@media (max-width: 767.98px) {
+	.eemts-portal-body .eemts-rx-footer,
+	.eemts-portal-body .eemts-footer-brand,
+	.eemts-portal-body .eemts-footer-meta {
+		justify-content: center;
+		text-align: center;
+	}
+}
+@media (max-width: 520px) {
+	.eemts-portal-body .eemts-footer-brand,
+	.eemts-portal-body .eemts-footer-meta {
+		gap: 6px 14px;
+	}
+	.eemts-portal-body .eemts-footer-sep {
+		display: none;
+	}
 }
 
 @tailwind utilities;

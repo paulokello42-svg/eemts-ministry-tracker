@@ -208,8 +208,18 @@ describe('React Outer Workspace Chrome (TopNavbar, GreetingFilterBar, MobileBott
 		fireEvent.click(screen.getByRole('button', { name: /More: 2 pending/ }));
 		expect(openMobileMore).toHaveBeenCalledTimes(1);
 
-		// PortalFooter Policy button
-		fireEvent.click(screen.getByRole('button', { name: /Terms, Privacy & Safeguarding/ }));
+		// PortalFooter renders uniform dot-free layout and triggers Policy modal
+		const footerContainer = document.querySelector('.eemts-rx-footer') as HTMLElement | null;
+		expect(footerContainer).not.toBeNull();
+		expect(footerContainer!.textContent).not.toContain('·');
+		expect(footerContainer!.textContent).toContain('Evangelism Explosion International');
+		expect(footerContainer!.textContent).toContain('EE Ministry Tracking System');
+		expect(footerContainer!.textContent).toContain('Developed by EEI Tech');
+
+		const policyBtn = screen.getByRole('button', { name: /Terms, Privacy & Safeguarding/ });
+		expect(policyBtn.classList.contains('eemts-footer-link')).toBe(true);
+		expect(policyBtn.classList.contains('eemts-ui-btn-sm')).toBe(false);
+		fireEvent.click(policyBtn);
 		expect(openPolicy).toHaveBeenCalledTimes(1);
 
 		// Verify all 4 mount helpers attach OWNED_CLASS + ROOT_ATTR cleanly

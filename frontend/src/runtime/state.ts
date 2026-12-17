@@ -5,6 +5,7 @@
  */
 import { storyBodyToFormData } from './multipart';
 import { allTimeLabel, needsOlderYears, normalizeDataWindow } from './dataWindow';
+import { syncPortalUrlAndTitle } from './titleSync';
 
 // Keeps the static shell bottom bar (#eemts-mobile-bottom-nav, shown only if the React bar fails) in step
 // with the active tab and the restock badge. The React MobileBottomNav renders its own state, so its
@@ -966,6 +967,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		if (window.EEMTS_I18N && window.EEMTS_I18N.translateDomTree) {
 			window.EEMTS_I18N.translateDomTree(document.body);
 		}
+		syncPortalUrlAndTitle(state);
 	}
 
 	function renderTables() {}
@@ -2013,33 +2015,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 
 		// URL Deep-Linking (Tab & Geographic Scope Persistence + Browser Back/Forward)
-		const syncPortalUrl = () => {
-			try {
-				const url = new URL(window.location.href);
-				const activeTabBtn = document.querySelector('#eemtsMainTabs .eemts-tab-link.active');
-				const tabKey = activeTabBtn ? activeTabBtn.id.replace('tab-btn-', '') : 'analytics';
-				url.searchParams.set('tab', tabKey);
-				if (state.activeNation && state.activeNation !== 'ALL_REGION') {
-					url.searchParams.set('scope', 'nation');
-					url.searchParams.set('key', state.activeNation);
-				} else if (state.activeRegion && state.activeRegion !== 'ALL_CONTINENT') {
-					url.searchParams.set('scope', 'region');
-					url.searchParams.set('key', state.activeRegion);
-				} else if (state.activeContinent && state.activeContinent !== 'ALL_GLOBAL') {
-					url.searchParams.set('scope', 'continent');
-					url.searchParams.set('key', state.activeContinent);
-				} else {
-					url.searchParams.delete('scope');
-					url.searchParams.delete('key');
-				}
-				const tabTitle = activeTabBtn ? (activeTabBtn.textContent || '').trim() : 'Dashboard';
-				const scopeTitle = (state.activeNation && state.activeNation !== 'ALL_REGION')
-					? state.activeNation
-					: ((state.activeRegion && state.activeRegion !== 'ALL_CONTINENT') ? state.activeRegion : ((state.activeContinent && state.activeContinent !== 'ALL_GLOBAL') ? state.activeContinent : 'Global'));
-				document.title = `${scopeTitle} — ${tabTitle} | ${cfg.portalTitle || 'EEMTS'}`;
-				window.history.replaceState({}, '', url.toString());
-			} catch (e) {}
-		};
+		const syncPortalUrl = () => syncPortalUrlAndTitle(state);
 
 		document.querySelectorAll('#eemtsMainTabs button[role="tab"]').forEach((tabEl) => {
 			tabEl.addEventListener('eemts:tab-shown', syncPortalUrl);

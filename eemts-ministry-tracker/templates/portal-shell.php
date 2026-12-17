@@ -85,7 +85,7 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 <head>
 	<meta charset="<?php bloginfo( 'charset' ); ?>">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-	<title><?php echo esc_html( $portal_title ); ?> &mdash; <?php echo esc_html( $org_name ); ?></title>
+	<title>EEMTS &mdash; <?php echo esc_html( $org_name ); ?></title>
 	<meta name="description" content="Evangelism Explosion International global ministry intelligence portal for tracking training workshops, local church implementations, annual strategic plans, material inventory, and field stories.">
 	<link rel="canonical" href="<?php echo esc_url( \EEMTS\Pwa\PwaHandler::get_portal_url() ); ?>">
 	<meta property="og:type" content="website">
@@ -350,12 +350,15 @@ $default_svg_favicon = 'data:image/svg+xml,' . rawurlencode( '<svg xmlns="http:/
 	</nav>
 
 	<footer id="eemts-portal-footer" class="eemts-footer"<?php echo $server_authed ? '' : ' style="display:none;"'; ?>>
-		<div class="eemts-container eemts-footer-inner">
-			<span><?php echo esc_html( $org_name ); ?> &mdash; <?php echo esc_html( $portal_title ); ?></span>
-			<span class="eemts-footer-meta">
-				<button type="button" class="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-link tw-p-0 tw-me-2 tw-no-underline tw-font-semibold" data-eemts-open="policy">Terms, Privacy &amp; Safeguarding</button>
-				&middot; <?php echo esc_html( $portal_title ); ?>
-			</span>
+		<div class="eemts-container eemts-footer-inner eemts-rx-footer">
+			<div class="eemts-footer-brand">
+				<span class="eemts-footer-org">&copy; <?php echo esc_html( gmdate( 'Y' ) . ' ' . $org_name ); ?></span>
+				<span class="eemts-footer-sep" aria-hidden="true"></span>
+				<span class="eemts-footer-app"><?php echo esc_html( $portal_title ); ?></span>
+			</div>
+			<div class="eemts-footer-meta">
+				<button type="button" class="eemts-footer-link" data-eemts-open="policy">Terms, Privacy &amp; Safeguarding</button>
+			</div>
 		</div>
 	</footer>
 

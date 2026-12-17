@@ -21,6 +21,7 @@ import { Icon } from '../components/Icon';
 import { tr } from '../i18n';
 import { apiFetch, apiPost, getLegacy, LEGACY_EVENTS } from '../legacy';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
+import { formatAuthTitle, setDocumentTitle } from '../runtime/titleSync';
 import { maybeAutoRecover, RecoveryPanel } from '../ui/Recovery';
 import { Button } from '../ui';
 import { NdSetupWizard } from './NdSetupWizard';
@@ -210,6 +211,12 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 	const [errorMsg, setErrorMsg] = useState('');
 	const [securityAlertMsg, setSecurityAlertMsg] = useState('');
 	const [locale, setLocale] = useState<string>(() => window.EEMTS_I18N?.getLocale?.() || 'en-US');
+
+	useEffect(() => {
+		if (!document.documentElement.classList.contains('eemts-session-active') || step === 'setup-2fa' || step === 'nd-wizard' || step === 'ifw-pending') {
+			setDocumentTitle(formatAuthTitle(step));
+		}
+	}, [step]);
 
 	const pinInputRef = useRef<HTMLInputElement>(null);
 	const newPinRef = useRef<HTMLInputElement>(null);

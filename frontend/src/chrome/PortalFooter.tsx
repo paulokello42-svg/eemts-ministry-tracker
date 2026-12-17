@@ -1,11 +1,12 @@
 /**
  * React Workspace Footer (#eemts-portal-footer).
- * 0 Bootstrap classes; opens React PolicyModal directly without Bootstrap JS.
+ * 6.11.3: Zero dots between segments, 100% uniform typography (--ee-fs-xs), clean vertical dividers.
  */
 import { Component, StrictMode, useMemo, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { tr } from '../i18n';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
-import { Button } from '../ui';
+import { maybeAutoRecover, RecoveryPanel } from '../ui/Recovery';
 import { readFooterAuthorFallback } from './chromeHelpers';
 
 export function PortalFooter({ author }: { author?: string }) {
@@ -13,38 +14,60 @@ export function PortalFooter({ author }: { author?: string }) {
 	const portalTitle = window.EEMTS_CONFIG?.portalTitle || 'EE Ministry Tracking System';
 	const version = window.EEMTS_CONFIG?.version || '';
 	const developedBy = useMemo(() => author || readFooterAuthorFallback(), [author]);
+	const year = new Date().getUTCFullYear();
 
 	return (
 		<div className="eemts-container eemts-footer-inner eemts-rx-footer">
-			<span>
-				{orgName} — {portalTitle}
-			</span>
-			<span className="eemts-footer-meta">
-				<Button
-					size="sm"
-					variant="link"
-					className="tw-p-0 tw-me-2 tw-no-underline tw-font-semibold"
+			<div className="eemts-footer-brand">
+				<span className="eemts-footer-org">
+					&copy; {year} {orgName}
+				</span>
+				<span className="eemts-footer-sep" aria-hidden="true" />
+				<span className="eemts-footer-app">{portalTitle}</span>
+			</div>
+			<div className="eemts-footer-meta">
+				<button
+					type="button"
+					className="eemts-footer-link"
 					onClick={() => window.EEMTS_ReactOverlays?.openPolicy?.()}
 				>
-					Terms, Privacy &amp; Safeguarding
-				</Button>
-				{version ? <> · Version {version}</> : null} · Developed by {developedBy}
-			</span>
+					{tr('Terms, Privacy & Safeguarding')}
+				</button>
+				{version ? (
+					<>
+						<span className="eemts-footer-sep" aria-hidden="true" />
+						<span className="eemts-footer-item">
+							{tr('Version')} {version}
+						</span>
+					</>
+				) : null}
+				<span className="eemts-footer-sep" aria-hidden="true" />
+				<span className="eemts-footer-item">
+					{tr('Developed by')} {developedBy}
+				</span>
+			</div>
 		</div>
 	);
 }
 
-class FooterBoundary extends Component<{ hostEl: HTMLElement; children: ReactNode }, { failed: boolean }> {
+class FooterBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 	override state = { failed: false };
 	static getDerivedStateFromError(): { failed: boolean } {
 		return { failed: true };
 	}
 	override componentDidCatch(error: Error, info: ErrorInfo): void {
-		this.props.hostEl.classList.remove(OWNED_CLASS);
-		console.error('[EEMTS React] PortalFooter failed; showing legacy footer instead.', error, info.componentStack);
+		console.error('[EEMTS React] PortalFooter failed.', error, info.componentStack);
+		maybeAutoRecover(error);
 	}
 	override render(): ReactNode {
-		return this.state.failed ? null : this.props.children;
+		if (this.state.failed) {
+			return (
+				<div className="eemts-container">
+					<RecoveryPanel title={tr('Footer could not load')} />
+				</div>
+			);
+		}
+		return this.props.children;
 	}
 }
 
@@ -62,7 +85,7 @@ export function mountPortalFooter(doc: Document = document): Root | null {
 	const root = createRoot(host);
 	root.render(
 		<StrictMode>
-			<FooterBoundary hostEl={footer}>
+			<FooterBoundary>
 				<PortalFooter author={author} />
 			</FooterBoundary>
 		</StrictMode>,

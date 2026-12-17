@@ -27,6 +27,7 @@ import {
 } from '../stories/model';
 import { useStoryComments } from '../stories/useStoryComments';
 import { Alert, Button, Modal } from '../ui';
+import { formatStoryReaderTitle, setDocumentTitle } from '../runtime/titleSync';
 
 const WIDE_QUERY = '(min-width: 1024px)';
 
@@ -129,6 +130,16 @@ export function StoryReaderModal({
 	useEffect(() => {
 		if (storyId > 0) showRef.current(recordType, code, storyId);
 	}, [storyId, recordType, code]);
+
+	useEffect(() => {
+		if (!story) return;
+		const prevTitle = document.title;
+		const title = String(story.story_title || story.direct_quote || `${code} Story`);
+		setDocumentTitle(formatStoryReaderTitle(title));
+		return () => {
+			setDocumentTitle(prevTitle);
+		};
+	}, [story, code]);
 
 	// The floating "Comment" button goes away when the selection does.
 	useEffect(() => {
