@@ -6,11 +6,12 @@
  * Every write goes through the shared legacy actions (window.EEMTS_Legacy.actions), which open the
  * same modals, drawer and Story Studio and refresh the workspace afterwards.
  */
-import { useDeferredValue } from 'react';
+import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import { NationBadge } from '../components/NationBadge';
 import { KpiSkeletonStrip, TableSkeleton } from '../components/Skeleton';
 import { fmt, tr } from '../i18n';
-import { getLegacy } from '../legacy';
+import { getLegacy, LEGACY_EVENTS } from '../legacy';
+import { fetchPagedWorkshops } from '../runtime/scaleClient';
 import { readBootstrapCustomFields, type CustomFieldDef } from '../forms/customFields/model';
 import { customFieldColId, num, paginate, rowPermissions, tableCustomFields, todayIso, type RecordContext } from '../records/model';
 import { SortableTh, sortRows, useSort } from '../ui';
@@ -26,6 +27,7 @@ import {
 	StoriesCell,
 	VerificationCell,
 	inspectableRow,
+	toastError,
 	useRecordList,
 	type RecordListState,
 } from '../records/RecordTable';
@@ -152,14 +154,133 @@ export function WorkshopsScreen() {
 	const ctx = useLegacyState((s) => s.context) as RecordContext | null;
 	const pageSize = useLegacyState((s) => Number(s.pageSize) || 25);
 	const rawCustomFields = useLegacyState((s) => s.customFields);
+	const scaleMode = useLegacyState((s) => Boolean(s.scaleMode));
+	const activeNation = useLegacyState((s) => s.activeNation);
+	const activeYear = useLegacyState((s) => s.activeYear);
+	const activeProgramId = useLegacyState((s) => s.activeProgramId);
 	const list = useRecordList<WorkshopAlert>('ws-search', HIDDEN_COLS_KEY);
 	const deferredQuery = useDeferredValue(list.query);
 
+	const [debouncedQ, setDebouncedQ] = useState(list.query);
+	useEffect(() => {
+		if (!scaleMode) return undefined;
+		if (!list.query.trim()) {
+			setDebouncedQ('');
+			return undefined;
+		}
+		const t = window.setTimeout(() => setDebouncedQ(list.query), 250);
+		return () => window.clearTimeout(t);
+	}, [scaleMode, list.query]);
+
+	const [pagedRows, setPagedRows] = useState<Workshop[]>([]);
+	const [nextCursor, setNextCursor] = useState<string | null>(null);
+	const [hasMore, setHasMore] = useState(false);
+	const [pagedLoading, setPagedLoading] = useState(false);
+	const [loadingMore, setLoadingMore] = useState(false);
+	const [pagedError, setPagedError] = useState('');
+	const [reloadSeq, setReloadSeq] = useState(0);
+	const filterGenRef = useRef(0);
+	const loadMoreCtrlRef = useRef<AbortController | null>(null);
+
+	useEffect(() => {
+		if (!scaleMode) return undefined;
+		const onDataUpdated = (ev: Event) => {
+			const detail = (ev as CustomEvent<{ loading?: boolean }>).detail;
+			if (detail?.loading) return;
+			setReloadSeq((n) => n + 1);
+		};
+		window.addEventListener(LEGACY_EVENTS.dataUpdated, onDataUpdated);
+		return () => window.removeEventListener(LEGACY_EVENTS.dataUpdated, onDataUpdated);
+	}, [scaleMode]);
+
+	useEffect(() => {
+		if (!scaleMode) return undefined;
+		filterGenRef.current += 1;
+		const gen = filterGenRef.current;
+		loadMoreCtrlRef.current?.abort();
+		loadMoreCtrlRef.current = null;
+		setLoadingMore(false);
+
+		const ac = new AbortController();
+		setPagedLoading(true);
+		setPagedError('');
+		setPagedRows([]);
+		setNextCursor(null);
+		setHasMore(false);
+		const pid = Number(activeProgramId);
+		void fetchPagedWorkshops(
+			{
+				limit: Math.max(1, Math.min(200, pageSize || 50)),
+				nation: activeNation && activeNation !== 'ALL_REGION' ? activeNation : undefined,
+				year: activeYear && activeYear !== 'ALL' ? activeYear : undefined,
+				status: list.status !== 'ALL' ? list.status : undefined,
+				q: debouncedQ.trim() || undefined,
+				programId: Number.isFinite(pid) && pid > 0 ? pid : undefined,
+			},
+			{ signal: ac.signal },
+		)
+			.then((res) => {
+				if (ac.signal.aborted || gen !== filterGenRef.current) return;
+				setPagedRows(res.items);
+				setNextCursor(res.nextCursor);
+				setHasMore(res.hasMore);
+				setPagedLoading(false);
+			})
+			.catch((err: unknown) => {
+				if (ac.signal.aborted || gen !== filterGenRef.current || (err instanceof Error && err.name === 'AbortError')) return;
+				setPagedError(err instanceof Error && err.message ? err.message : 'Unable to load workshops.');
+				setPagedLoading(false);
+			});
+		return () => {
+			ac.abort();
+			loadMoreCtrlRef.current?.abort();
+		};
+	}, [scaleMode, activeNation, activeYear, activeProgramId, list.status, debouncedQ, pageSize, reloadSeq]);
+
+	const loadMore = async () => {
+		if (!scaleMode || !hasMore || !nextCursor || loadingMore) return;
+		const gen = filterGenRef.current;
+		loadMoreCtrlRef.current?.abort();
+		const ac = new AbortController();
+		loadMoreCtrlRef.current = ac;
+		setLoadingMore(true);
+		const pid = Number(activeProgramId);
+		try {
+			const res = await fetchPagedWorkshops(
+				{
+					limit: Math.max(1, Math.min(200, pageSize || 50)),
+					cursor: nextCursor,
+					nation: activeNation && activeNation !== 'ALL_REGION' ? activeNation : undefined,
+					year: activeYear && activeYear !== 'ALL' ? activeYear : undefined,
+					status: list.status !== 'ALL' ? list.status : undefined,
+					q: debouncedQ.trim() || undefined,
+					programId: Number.isFinite(pid) && pid > 0 ? pid : undefined,
+				},
+				{ signal: ac.signal },
+			);
+			if (ac.signal.aborted || gen !== filterGenRef.current) return;
+			setPagedRows((prev) => {
+				const seen = new Set(prev.map((r) => r.code));
+				return [...prev, ...res.items.filter((r) => !seen.has(r.code))];
+			});
+			setNextCursor(res.nextCursor);
+			setHasMore(res.hasMore);
+		} catch (err) {
+			if (ac.signal.aborted || gen !== filterGenRef.current || (err instanceof Error && err.name === 'AbortError')) return;
+			toastError(err, 'Could not load more workshops.');
+		} finally {
+			if (loadMoreCtrlRef.current === ac) loadMoreCtrlRef.current = null;
+			if (gen === filterGenRef.current) setLoadingMore(false);
+		}
+	};
+
 	const today = todayIso();
 	// Re-derived on every render: legacy rows are mutable, so memoising on identity could show stale data.
-	const timed = legacy.filterByTimeframe(all, 'startDate', 'endDate');
+	const timed = scaleMode ? pagedRows : legacy.filterByTimeframe(all, 'startDate', 'endDate');
 	const summary = summarize(timed, today);
-	const filtered = filterWorkshops(timed, { query: deferredQuery, status: list.status, alert: list.alert }, today);
+	const filtered = scaleMode
+		? filterWorkshops(timed, { query: '', status: 'ALL', alert: list.alert }, today)
+		: filterWorkshops(timed, { query: deferredQuery, status: list.status, alert: list.alert }, today);
 	const [sort, setSort] = useSort<SortKey>('workshops', SORT_KEYS, { key: null, dir: 'asc' }, firstDir);
 	const onSort = (k: SortKey) => {
 		setSort(k);
@@ -168,6 +289,7 @@ export function WorkshopsScreen() {
 	const sortKey = sort.key;
 	const ordered = sortKey ? sortRows(filtered, SORT_VALUE[sortKey], sort.dir) : filtered;
 	const pg = paginate(ordered, list.page, pageSize);
+	const visibleRows = scaleMode ? ordered : pg.rows;
 	const customFields = tableCustomFields(rawCustomFields ?? readBootstrapCustomFields(), 'workshop');
 	const toggleColumns = workshopToggleColumns(customFields);
 	const visibleCols = TOTAL_COLUMNS + customFields.length - toggleColumns.filter((c) => list.hidden.includes(c.id)).length;
@@ -175,7 +297,9 @@ export function WorkshopsScreen() {
 	const hasLocalFilters = Boolean(list.query.trim() || list.status !== 'ALL' || list.alert !== 'ALL');
 
 	const loadError = useLegacyState((s) => (s.hasLoadedData ? '' : s.loadError || ''));
-	if (loadError) return <LoadErrorAlert message={loadError} />;
+	const effectiveError = scaleMode ? (pagedRows.length ? '' : pagedError) : loadError;
+	if (effectiveError) return <LoadErrorAlert message={effectiveError} />;
+	const showSkeleton = scaleMode ? pagedLoading && !pagedRows.length : isLoading && !all.length;
 	return (
 		<div className="eemts-card tw-p-4 md:tw-p-6 eemts-rx-records eemts-rx-workshops">
 			<RecordToolbar
@@ -189,7 +313,7 @@ export function WorkshopsScreen() {
 				add={canEnter ? { label: 'Workshop', className: 'eemts-btn-primary', onClick: () => legacy.actions.addWorkshop() } : undefined}
 			/>
 
-			{isLoading && !all.length ? (
+			{showSkeleton ? (
 				<>
 					<KpiSkeletonStrip />
 					<TableSkeleton rows={5} cols={6} label="Loading workshops" />
@@ -242,8 +366,8 @@ export function WorkshopsScreen() {
 								</tr>
 							</thead>
 							<tbody>
-								{pg.rows.length ? (
-									pg.rows.map((w) => (
+								{visibleRows.length ? (
+									visibleRows.map((w) => (
 										<WorkshopRow
 											key={w.code}
 											w={w}
@@ -269,7 +393,25 @@ export function WorkshopsScreen() {
 						</table>
 					</div>
 
-					<Pagination total={filtered.length} page={pg.page} pageSize={pageSize} onPage={list.setPage} />
+					{scaleMode ? (
+						<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mt-4 eemts-ui-small">
+							<span className="tw-text-eemts-muted-text">
+								{`Showing ${visibleRows.length.toLocaleString()} ${visibleRows.length === 1 ? 'record' : 'records'}`}
+							</span>
+							{hasMore && nextCursor && (
+								<button
+									type="button"
+									className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-px-6"
+									disabled={loadingMore}
+									onClick={() => void loadMore()}
+								>
+									{loadingMore ? tr('Loading...') : tr('Load more')}
+								</button>
+							)}
+						</div>
+					) : (
+						<Pagination total={filtered.length} page={pg.page} pageSize={pageSize} onPage={list.setPage} />
+					)}
 				</>
 			)}
 		</div>

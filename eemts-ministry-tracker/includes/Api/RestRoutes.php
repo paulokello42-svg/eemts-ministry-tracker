@@ -32,7 +32,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class RestRoutes {
 
-	public const NAMESPACE = 'eemts/v1';
+	public const NAMESPACE            = 'eemts/v1';
+	public const SCALE_MODE_THRESHOLD = 5000;
+	public const SCALE_MODE_OPTION    = 'eemts_scale_mode_enabled';
 
 	/**
 	 * Routes exempt from the CSRF header check: pre-authentication endpoints (they never act on
@@ -941,6 +943,19 @@ class RestRoutes {
 			'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ AdminApiController::class, 'handle_cancel_job' ], $req ); },
 			'permission_callback' => [ __CLASS__, 'require_authenticated' ],
 		] );
+
+		register_rest_route( $ns, '/admin/scale-mode', [
+			[
+				'methods'             => 'GET',
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_get_scale_mode' ], $req ); },
+				'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
+			],
+			[
+				'methods'             => 'POST',
+				'callback'            => static function ( \WP_REST_Request $req ) { return self::safe_dispatch( [ __CLASS__, 'handle_set_scale_mode' ], $req ); },
+				'permission_callback' => [ __CLASS__, 'require_portal_admin' ],
+			],
+		] );
 	}
 
 	/**
@@ -1050,7 +1065,9 @@ class RestRoutes {
 			$email = '';
 		}
 
-		$programs = $wpdb->get_results( "SELECT * FROM {$wpdb->prefix}eemts_programs WHERE is_active = 1 ORDER BY name ASC" );
+		$programs = isset( $wpdb )
+			? $wpdb->get_results( "SELECT id, code_prefix, name, category, logo_url, description, data_collection_config, story_collection_config FROM {$wpdb->prefix}eemts_programs WHERE is_active = 1 ORDER BY name ASC" )
+			: [];
 		$prog_out = array_map( static function ( $p ): array {
 			return [
 				'id'                      => (int) $p->id,
@@ -1086,6 +1103,9 @@ class RestRoutes {
 			'customFields'          => [],
 			'dynamicTranslateReady' => false,
 			'pinnedRecordCodes'     => [],
+			'scaleMode'             => false,
+			'bootstrapMode'         => 'full',
+			'scopedRowCount'        => 0,
 		];
 
 		if ( $email !== '' ) {
@@ -1116,6 +1136,19 @@ class RestRoutes {
 						return in_array( (int) $pr['id'], $allowed_ids, true );
 					} ) );
 				}
+
+				$req_mode     = strtolower( sanitize_text_field( (string) ( $request->get_param( 'mode' ) ?? '' ) ) );
+				$admin_toggle = filter_var( get_option( self::SCALE_MODE_OPTION, false ), FILTER_VALIDATE_BOOLEAN );
+				$nids         = ScaleReadController::resolve_scoped_nation_ids( $ctx );
+				$scoped_count = self::count_scoped_records( $ctx, $nids );
+				$scale_mode   = ( 'thin' === $req_mode ) || ( 'full' !== $req_mode && ( $admin_toggle || $scoped_count > self::SCALE_MODE_THRESHOLD ) );
+
+				$payload['scaleMode']      = $scale_mode;
+				$payload['bootstrapMode']  = $scale_mode ? 'thin' : 'full';
+				$payload['scopedRowCount'] = $scoped_count;
+				if ( $scale_mode ) {
+					$payload['rollupSummary'] = RollupEngine::query_summary( $nids, [] );
+				}
 			}
 		}
 
@@ -1124,6 +1157,102 @@ class RestRoutes {
 		$resp->header( 'Pragma', 'no-cache' );
 		$resp->header( 'Expires', 'Wed, 11 Jan 1984 05:00:00 GMT' );
 		return $resp;
+	}
+
+	/**
+	 * Counts total scoped records across workshops, implementations, and stories for adaptive scaleMode.
+	 *
+	 * @param array<string, mixed> $ctx
+	 * @param int[]                $nids
+	 */
+	private static function count_scoped_records( array $ctx, array $nids ): int {
+		global $wpdb;
+		if ( empty( $nids ) || ! isset( $wpdb ) ) {
+			return 0;
+		}
+		$sub = ScaleReadController::subscope_sql_clause( $ctx, 'zone_id', 'church_id' );
+		if ( '1 = 0' === $sub['sql'] ) {
+			return 0;
+		}
+		$id_ph  = implode( ',', array_fill( 0, count( $nids ), '%d' ) );
+		$where  = "nation_id IN ({$id_ph})";
+		$params = $nids;
+		if ( '' !== $sub['sql'] ) {
+			$where .= " AND {$sub['sql']}";
+			$params = array_merge( $params, $sub['params'] );
+		}
+		$p = $wpdb->prefix;
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- dynamic IN list matches $params.
+		$ws_cnt = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$p}eemts_workshops WHERE {$where}", ...$params ) );
+		$im_cnt = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$p}eemts_implementations WHERE {$where}", ...$params ) );
+		$st_cnt = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$p}eemts_stories WHERE {$where}", ...$params ) );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+		return max( 0, $ws_cnt ) + max( 0, $im_cnt ) + max( 0, $st_cnt );
+	}
+
+	/**
+	 * GET /admin/scale-mode — returns current adaptive scaleMode toggle and threshold.
+	 */
+	public static function handle_get_scale_mode( \WP_REST_Request $request ): \WP_REST_Response {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			$ctx = self::current_context();
+			if ( isset( $ctx['error'] ) ) {
+				return new \WP_REST_Response( $ctx, 401 );
+			}
+			if ( empty( $ctx['isAdmin'] ) ) {
+				return new \WP_REST_Response( [ 'error' => 'Portal administrator permission required.' ], 403 );
+			}
+		}
+		$enabled = filter_var( get_option( self::SCALE_MODE_OPTION, false ), FILTER_VALIDATE_BOOLEAN );
+		return new \WP_REST_Response( [
+			'success'          => true,
+			'scaleModeEnabled' => $enabled,
+			'threshold'        => self::SCALE_MODE_THRESHOLD,
+		], 200 );
+	}
+
+	/**
+	 * POST /admin/scale-mode — updates the eemts_scale_mode_enabled portal option.
+	 */
+	public static function handle_set_scale_mode( \WP_REST_Request $request ): \WP_REST_Response {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			$ctx = self::current_context();
+			if ( isset( $ctx['error'] ) ) {
+				return new \WP_REST_Response( $ctx, 401 );
+			}
+			if ( empty( $ctx['isAdmin'] ) ) {
+				return new \WP_REST_Response( [ 'error' => 'Portal administrator permission required.' ], 403 );
+			}
+		}
+
+		$body    = $request->get_json_params() ?: $request->get_params();
+		$raw_val = is_array( $body ) ? ( $body['enabled'] ?? ( $body['scaleMode'] ?? null ) ) : null;
+		if ( null === $raw_val ) {
+			$raw_val = $request->get_param( 'enabled' ) ?? $request->get_param( 'scaleMode' );
+		}
+		if ( null === $raw_val ) {
+			return new \WP_REST_Response( [ 'error' => 'Boolean enabled or scaleMode value is required.' ], 400 );
+		}
+
+		$enabled = filter_var( $raw_val, FILTER_VALIDATE_BOOLEAN );
+		update_option( self::SCALE_MODE_OPTION, $enabled ? '1' : '0', false );
+
+		$ctx = self::current_context();
+		if ( ! isset( $ctx['error'] ) && function_exists( 'current_time' ) && function_exists( 'wp_kses_post' ) ) {
+			RbacGuard::log_audit(
+				(string) ( $ctx['email'] ?? 'wp-admin' ),
+				(string) ( $ctx['name'] ?? 'Administrator' ),
+				(string) ( $ctx['role'] ?? 'System Administrator' ),
+				'SET_SCALE_MODE',
+				( $enabled ? 'Enabled' : 'Disabled' ) . ' adaptive scale mode.'
+			);
+		}
+
+		return new \WP_REST_Response( [
+			'success'          => true,
+			'scaleModeEnabled' => $enabled,
+			'threshold'        => self::SCALE_MODE_THRESHOLD,
+		], 200 );
 	}
 
 

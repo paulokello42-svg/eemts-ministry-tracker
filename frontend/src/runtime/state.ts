@@ -113,6 +113,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		// 6.9.6 (audit P2-7): /data sends recent years unless the user asks for older ones.
 		dataWindow: { from: '', olderYears: [] },
 		loadAllYears: false,
+		scaleMode: false, bootstrapMode: 'full', scopedRowCount: 0,
 		workshops: [],
 		implementations: [],
 		inventory: { byProgram: [], totals: {} },
@@ -512,6 +513,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		const ySel = byId('filter-year');
 		if (!ySel) return;
 		const years = new Set<string>([String(new Date().getFullYear())]);
+		if (state.scaleMode) { const curY = new Date().getFullYear(); for (let y = curY - 5; y <= curY + 1; y++) years.add(String(y)); if (/^\d{4}$/.test(state.activeYear)) years.add(state.activeYear); }
 		state.workshops.forEach((w: any) => {
 			if (w.startDate && w.startDate.length >= 4) years.add(w.startDate.slice(0, 4));
 		});
@@ -826,7 +828,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		if (sProg) sProg.textContent = progLabel;
 		if (sPer) sPer.textContent = periodLabel;
 	}
-
 
 	function buildAnalyticsInput(wsTimed: any[], implTimed: any[]) {
 		const scopeLabel = state.activeNation !== 'ALL_REGION'
@@ -1549,8 +1550,9 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		const cacheKey = `${state.activeContinent}_${state.activeRegion}_${state.activeNation}_${state.activeProgramId}_${spYear}${state.loadAllYears ? '_all' : ''}`;
 
 		try {
+			const dataPromise = state.scaleMode ? Promise.resolve({ workshops: [], implementations: [], window: { from: '', olderYears: [] } }) : apiFetch(`/data?${dataQ.toString()}`);
 			const [dataRes, invRes, rsRes, spRes, dhRes] = await Promise.all([
-				apiFetch(`/data?${dataQ.toString()}`),
+				dataPromise,
 				apiFetch(`/inventory?${q.toString()}`),
 				apiFetch('/inventory/restock'),
 				apiFetch(`/strategic-plan?${spQ.toString()}`),
@@ -1604,7 +1606,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			win.EEMTS_I18N.translateDomTree(document.getElementById('eemts-workspace'));
 		}
 	}
-
 
 	function scopeStorageKey(email: string) {
 		return 'eemts_saved_scope_' + String(email || '').trim().toLowerCase();
@@ -1778,7 +1779,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		if (cdEl) cdEl.textContent = String(remaining);
 		if (fillEl) fillEl.style.width = '100%';
 
-
 		if (idleCountdownTimer !== null) clearInterval(idleCountdownTimer);
 		idleCountdownTimer = setInterval(() => {
 			if (!idlePromptOpen) {
@@ -1947,7 +1947,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				sendTelemetryBeacon('tab_view', targetName);
 			});
 		});
-
 
 		// URL Deep-Linking (Tab & Geographic Scope Persistence + Browser Back/Forward)
 		const syncPortalUrl = () => syncPortalUrlAndTitle(state);
@@ -2241,7 +2240,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		if (canAdmin) { loadAdminConsole(); loadSystemLogs(); }
 	}
 
-
 	function startNdSetupWizard(ctx: any) {
 		emitLegacyEvent('eemts:auth-state', { mode: 'nd-wizard', context: ctx });
 		if (document.getElementById('eemts-auth-screen')?.classList.contains('eemts-react-owned')) return;
@@ -2263,6 +2261,9 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		state.allPrograms = boot.allPrograms || boot.programs || [];
 		state.customFields = boot.customFields || [];
 		state.pinnedRecordCodes = Array.isArray(boot.pinnedRecordCodes) ? boot.pinnedRecordCodes : [];
+		state.scaleMode = Boolean(boot.scaleMode);
+		state.bootstrapMode = boot.bootstrapMode === 'thin' || boot.bootstrapMode === 'full' ? boot.bootstrapMode : (state.scaleMode ? 'thin' : 'full');
+		if (boot.scopedRowCount !== undefined) state.scopedRowCount = Number(boot.scopedRowCount) || 0;
 	}
 
 	async function reloadBootReferenceData() {
@@ -2510,7 +2511,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 			return win.EEMTS_isRecordPinned(up);
 		}
 	};
-
 
 		win.EEMTS_I18N.init(boot.locales || {}, boot.translations || {}, {
 			dynamicTranslateReady: !!boot.dynamicTranslateReady,

@@ -19,8 +19,12 @@ final class ScaleReadControllerTest extends TestCase {
 		$this->stubWordPressBasics();
 		$this->stubOptions();
 		Functions\stubs( [
-			'wp_cache_get' => false,
-			'wp_cache_set' => true,
+			'wp_cache_get'      => false,
+			'wp_cache_set'      => true,
+			'wp_upload_dir'     => [ 'basedir' => '/tmp/wp-uploads', 'baseurl' => 'https://portal.example.org/wp-content/uploads' ],
+			'trailingslashit'   => static fn ( string $s ): string => rtrim( $s, '/\\' ) . '/',
+			'wp_normalize_path' => static fn ( string $p ): string => str_replace( '\\', '/', $p ),
+			'rest_url'          => static fn ( string $p = '' ): string => 'https://portal.example.org/wp-json/' . ltrim( $p, '/' ),
 		] );
 	}
 
@@ -268,5 +272,379 @@ final class ScaleReadControllerTest extends TestCase {
 		$this->assertSame( [ 12 ], ScaleReadController::resolve_scoped_nation_ids( $scopedCtx, 'kenya' ) );
 		$this->assertSame( [ 12 ], ScaleReadController::resolve_scoped_nation_ids( $scopedCtx, 'KENYA' ) );
 		$this->assertSame( [], ScaleReadController::resolve_scoped_nation_ids( $scopedCtx, 'uganda' ) );
+	}
+
+	public function test_sec7_source_has_no_select_star_queries(): void {
+		$src = file_get_contents( dirname( __DIR__, 3 ) . '/eemts-ministry-tracker/includes/Api/Controllers/ScaleReadController.php' );
+		$this->assertIsString( $src );
+		$this->assertDoesNotMatchRegularExpression( '/SELECT\s+(?:[a-z]+\.)?\*/i', $src );
+	}
+
+	public function test_paged_workshops_and_implementations_return_camel_case_record_rows_omit_total_count_and_use_index_friendly_order(): void {
+		$_SERVER['HTTP_X_EEMTS_SESSION'] = self::TOKEN;
+		self::setPrivateStatic( SessionManager::class, 'email_memo', [ hash( 'sha256', self::TOKEN ) => self::EMAIL ] );
+		self::setPrivateStatic( RbacGuard::class, 'context_cache', [
+			self::EMAIL => [
+				'email'    => self::EMAIL,
+				'name'     => 'Global Leader',
+				'role'     => 'System Administrator',
+				'isAdmin'  => true,
+				'isGlobal' => true,
+			],
+		] );
+
+		$this->wpdb->on( 'get_col', '/FROM wp_eemts_nations/', [ 1 ] );
+		$this->wpdb->on(
+			'get_results',
+			'/FROM wp_eemts_workshops r/i',
+			[
+				[
+					'id'                 => 101,
+					'code'               => 'KEN-WS-101',
+					'program_id'         => 1,
+					'program_prefix'     => 'EE',
+					'program_name'       => 'EE Classic',
+					'program_category'   => 'adult',
+					'nation_id'          => 1,
+					'nation_name'        => 'Kenya',
+					'zone_id'            => 4,
+					'zone_name'          => 'Nairobi',
+					'church_id'          => 9,
+					'start_date'         => '2026-06-15',
+					'end_date'           => '2026-06-17',
+					'host'               => 'Grace Chapel',
+					'location'           => 'Nairobi',
+					'latitude'           => '-1.292100',
+					'longitude'          => '36.821900',
+					'churches'           => 5,
+					'participants_count' => 32,
+					'language'           => 'Swahili',
+					'status'             => 'Completed',
+					'tb_used'            => 10,
+					'ab_used'            => 22,
+					'ab_impl'            => 15,
+					'cancel_reason'      => '',
+					'comms_archived'     => 0,
+					'created_by_email'   => 'Coord@Example.ORG',
+					'custom_data_json'   => '{"approval_status":"Approved","trainee_paid_books":6,"custom_fields":{"partner_org":"Westlands"}}',
+				],
+			]
+		);
+		$this->wpdb->on(
+			'get_results',
+			'/FROM wp_eemts_stories\s+WHERE record_type/i',
+			[
+				[ 'record_code' => 'KEN-WS-101', 'cnt' => 3 ],
+			]
+		);
+
+		$wsRes  = ScaleReadController::handle_paged_workshops( new \WP_REST_Request( 'GET', '/eemts/v1/v2/workshops' ) );
+		$wsData = $wsRes->get_data();
+		$this->assertSame( 200, $wsRes->get_status() );
+		$this->assertArrayNotHasKey( 'totalCount', $wsData );
+		$this->assertFalse( $wsData['hasMore'] );
+		$this->assertNull( $wsData['nextCursor'] );
+		$wsRow = $wsData['items'][0];
+		$this->assertSame( 'KEN-WS-101', $wsRow['code'] );
+		$this->assertSame( 1, $wsRow['programId'] );
+		$this->assertSame( 'EE Classic', $wsRow['programName'] );
+		$this->assertSame( 'Kenya', $wsRow['nation'] );
+		$this->assertSame( '2026-06-15', $wsRow['startDate'] );
+		$this->assertSame( 'Grace Chapel', $wsRow['host'] );
+		$this->assertSame( 32, $wsRow['participants'] );
+		$this->assertSame( 3, $wsRow['storyCount'] );
+		$this->assertTrue( $wsRow['hasStory'] );
+		$this->assertSame( 'Approved', $wsRow['approvalStatus'] );
+		$this->assertSame( 6, $wsRow['traineePaidBooks'] );
+		$this->assertSame( [ 'partner_org' => 'Westlands' ], $wsRow['customFields'] );
+
+		$wsQueries = array_values( array_filter( $this->wpdb->calls, static fn ( array $c ): bool => str_contains( $c['query'], 'FROM wp_eemts_workshops r' ) ) );
+		$this->assertNotEmpty( $wsQueries );
+		$this->assertDoesNotMatchRegularExpression( '/\br\.\*/i', $wsQueries[0]['query'] );
+		$this->assertStringContainsString( 'ORDER BY r.start_date DESC, r.id DESC', $wsQueries[0]['query'] );
+		$this->assertDoesNotMatchRegularExpression( '/(?:WHERE|ORDER BY)[^;]*COALESCE\(/i', $wsQueries[0]['query'] );
+
+		$this->wpdb->calls = [];
+		$this->wpdb->on(
+			'get_results',
+			'/FROM wp_eemts_implementations r/i',
+			[
+				[
+					'id'                    => 202,
+					'code'                  => 'KEN-IM-202',
+					'program_id'            => 2,
+					'program_prefix'        => 'HFK',
+					'program_name'          => 'Hope for Kids',
+					'program_category'      => 'children',
+					'nation_id'             => 1,
+					'nation_name'           => 'Kenya',
+					'zone_id'               => 4,
+					'zone_name'             => 'Nairobi',
+					'church_id'             => 9,
+					'church'                => 'Bethel Church',
+					'location'              => 'Kisumu',
+					'coord_name'            => 'Jane Doe',
+					'coord_phone'           => '+254700000000',
+					'coord_email'           => 'jane@example.org',
+					'semester'              => '2',
+					'source_workshop_code'  => 'KEN-WS-101',
+					'curriculum_level_id'   => 1,
+					'level_name'            => 'Level 1',
+					'language'              => 'Swahili',
+					'status'                => 'Graduated',
+					'start_date'            => '2026-03-01',
+					'grad_date'             => '2026-06-01',
+					'target_participants'   => 50,
+					'enrolled_participants' => 45,
+					'grad_participants'     => 40,
+					'materials_issued'      => 50,
+					'materials_used'        => 44,
+					'continuing'            => 'Yes',
+					'reason_text'           => '',
+					'comms_archived'        => 0,
+					'created_by_email'      => 'jane@example.org',
+					'custom_data_json'      => '{"custom_fields":{"mentor_group":"North"}}',
+				],
+			]
+		);
+		$this->wpdb->on(
+			'get_results',
+			'/FROM wp_eemts_stories\s+WHERE record_type/i',
+			[]
+		);
+
+		$imRes  = ScaleReadController::handle_paged_implementations( new \WP_REST_Request( 'GET', '/eemts/v1/v2/implementations' ) );
+		$imData = $imRes->get_data();
+		$this->assertSame( 200, $imRes->get_status() );
+		$this->assertArrayNotHasKey( 'totalCount', $imData );
+		$imRow = $imData['items'][0];
+		$this->assertSame( 'KEN-IM-202', $imRow['code'] );
+		$this->assertSame( 2, $imRow['programId'] );
+		$this->assertSame( 'Hope for Kids', $imRow['programName'] );
+		$this->assertSame( 'Kenya', $imRow['nation'] );
+		$this->assertSame( '2026-03-01', $imRow['startDate'] );
+		$this->assertSame( 'Bethel Church', $imRow['church'] );
+		$this->assertSame( 0, $imRow['storyCount'] );
+		$this->assertFalse( $imRow['hasStory'] );
+		$this->assertSame( [ 'mentor_group' => 'North' ], $imRow['customFields'] );
+
+		$imQueries = array_values( array_filter( $this->wpdb->calls, static fn ( array $c ): bool => str_contains( $c['query'], 'FROM wp_eemts_implementations r' ) ) );
+		$this->assertNotEmpty( $imQueries );
+		$this->assertDoesNotMatchRegularExpression( '/\br\.\*/i', $imQueries[0]['query'] );
+		$this->assertStringContainsString( 'ORDER BY r.start_date DESC, r.id DESC', $imQueries[0]['query'] );
+		$this->assertDoesNotMatchRegularExpression( '/(?:WHERE|ORDER BY)[^;]*COALESCE\(/i', $imQueries[0]['query'] );
+	}
+
+	public function test_paged_stories_and_churches_use_explicit_columns_and_return_camel_case_outputs(): void {
+		$_SERVER['HTTP_X_EEMTS_SESSION'] = self::TOKEN;
+		self::setPrivateStatic( SessionManager::class, 'email_memo', [ hash( 'sha256', self::TOKEN ) => self::EMAIL ] );
+		self::setPrivateStatic( RbacGuard::class, 'context_cache', [
+			self::EMAIL => [
+				'email'    => self::EMAIL,
+				'name'     => 'Global Leader',
+				'role'     => 'System Administrator',
+				'isAdmin'  => true,
+				'isGlobal' => true,
+			],
+		] );
+
+		$this->wpdb->on( 'get_col', '/FROM wp_eemts_nations/', [ 1 ] );
+		$this->wpdb->on(
+			'get_results',
+			'/FROM wp_eemts_stories s/i',
+			[
+				[
+					'id'                    => 55,
+					'record_type'           => 'workshop',
+					'record_code'           => 'KEN-WS-101',
+					'program_id'            => 1,
+					'nation_id'             => 1,
+					'zone_id'               => 4,
+					'church_id'             => 9,
+					'story_date'            => '2026-06-20',
+					'location_label'        => 'Grace Chapel',
+					'story_category'        => 'testimony',
+					'status'                => 'published',
+					'story_title'           => 'New Believers in Nairobi',
+					'story_type'            => 'Decision for Christ',
+					'subject_role'          => 'Participant',
+					'direct_quote'          => 'God transformed our church.',
+					'caption_text'          => 'Twelve people prayed to receive Christ.',
+					'multiplication_depth'  => 2,
+					'structured_beats_json' => '{"submittedBy":"Samuel K."}',
+					'consent_status'        => 'yes',
+					'consent_notes'         => '',
+					'custom_data_json'      => '{"custom_fields":{"verified_by":"ND"}}',
+					'created_by_email'      => 'info@example.org',
+					'created_at'            => '2026-06-20 12:00:00',
+					'nation_name'           => 'Kenya',
+					'program_name'          => 'EE Classic',
+				],
+			]
+		);
+		$this->wpdb->on(
+			'get_results',
+			'/FROM wp_eemts_story_media/i',
+			[
+				[
+					'id'         => 801,
+					'story_id'   => 55,
+					'file_name'  => 'photo.jpg',
+					'local_path' => '/tmp/photo.jpg',
+					'local_url'  => 'https://portal.example.org/media/801',
+					'mime_type'  => 'image/jpeg',
+					'is_cover'   => 1,
+				],
+			]
+		);
+		$this->wpdb->on(
+			'get_results',
+			'/FROM wp_eemts_scope_profiles/i',
+			[
+				[ 'featured_story_ids_json' => '[55]' ],
+			]
+		);
+
+		$stRes  = ScaleReadController::handle_paged_stories( new \WP_REST_Request( 'GET', '/eemts/v1/v2/stories' ) );
+		$stData = $stRes->get_data();
+		$this->assertSame( 200, $stRes->get_status() );
+		$this->assertArrayNotHasKey( 'totalCount', $stData );
+		$stRow = $stData['items'][0];
+		$this->assertSame( 55, $stRow['id'] );
+		$this->assertSame( 'workshop', $stRow['recordType'] );
+		$this->assertSame( 'KEN-WS-101', $stRow['recordCode'] );
+		$this->assertSame( 'New Believers in Nairobi', $stRow['storyTitle'] );
+		$this->assertSame( 'Kenya', $stRow['nationName'] );
+		$this->assertSame( 'Samuel K.', $stRow['submittedBy'] );
+		$this->assertTrue( $stRow['isFeatured'] );
+		$this->assertSame( 'https://portal.example.org/media/801', $stRow['coverUrl'] );
+		$this->assertSame( [ 'verified_by' => 'ND' ], $stRow['customFields'] );
+
+		$stQueries = array_values( array_filter( $this->wpdb->calls, static fn ( array $c ): bool => str_contains( $c['query'], 'FROM wp_eemts_stories s' ) ) );
+		$this->assertNotEmpty( $stQueries );
+		$this->assertDoesNotMatchRegularExpression( '/\bs\.\*/i', $stQueries[0]['query'] );
+		$this->assertStringContainsString( 'ORDER BY s.created_at DESC, s.id DESC', $stQueries[0]['query'] );
+
+		$this->wpdb->calls = [];
+		$this->wpdb->on(
+			'get_results',
+			'/FROM wp_eemts_churches c/i',
+			[
+				[
+					'id'                   => 301,
+					'nation_id'            => 1,
+					'zone_id'              => 4,
+					'name'                 => 'Bethel Fellowship',
+					'denomination'         => 'Baptist',
+					'city_town'            => 'Kisumu',
+					'latitude'             => '-0.091700',
+					'longitude'            => '34.768000',
+					'pastor_name'          => 'Rev. Peter O.',
+					'pastor_phone'         => '+254711111111',
+					'coord_name'           => 'Mary A.',
+					'coord_phone'          => '+254722222222',
+					'coord_email'          => 'mary@bethel.org',
+					'source_workshop_code' => 'KEN-WS-101',
+					'is_active'            => 1,
+					'custom_data_json'     => '{"custom_fields":{"congregation_size":240}}',
+					'created_at'           => '2026-01-10 08:00:00',
+					'nation_name'          => 'Kenya',
+					'zone_name'            => 'Nyanza',
+				],
+			]
+		);
+
+		$chRes  = ScaleReadController::handle_paged_churches( new \WP_REST_Request( 'GET', '/eemts/v1/v2/churches' ) );
+		$chData = $chRes->get_data();
+		$this->assertSame( 200, $chRes->get_status() );
+		$this->assertArrayNotHasKey( 'totalCount', $chData );
+		$chRow = $chData['items'][0];
+		$this->assertSame( 301, $chRow['id'] );
+		$this->assertSame( 'Kenya', $chRow['nation'] );
+		$this->assertSame( 'Bethel Fellowship', $chRow['name'] );
+		$this->assertSame( 'Kisumu', $chRow['cityTown'] );
+		$this->assertSame( 'mary@bethel.org', $chRow['coordEmail'] );
+		$this->assertTrue( $chRow['isActive'] );
+		$this->assertSame( [ 'congregation_size' => 240 ], $chRow['customFields'] );
+
+		$chQueries = array_values( array_filter( $this->wpdb->calls, static fn ( array $c ): bool => str_contains( $c['query'], 'FROM wp_eemts_churches c' ) ) );
+		$this->assertNotEmpty( $chQueries );
+		$this->assertDoesNotMatchRegularExpression( '/\bc\.\*/i', $chQueries[0]['query'] );
+		$this->assertStringContainsString( 'ORDER BY c.name ASC, c.id ASC', $chQueries[0]['query'] );
+	}
+
+	public function test_handle_rollup_summary_accepts_weak_and_comma_separated_etags(): void {
+		$_SERVER['HTTP_X_EEMTS_SESSION'] = self::TOKEN;
+		self::setPrivateStatic( SessionManager::class, 'email_memo', [ hash( 'sha256', self::TOKEN ) => self::EMAIL ] );
+		self::setPrivateStatic( RbacGuard::class, 'context_cache', [
+			self::EMAIL => [
+				'email'    => self::EMAIL,
+				'name'     => 'Global Leader',
+				'role'     => 'System Administrator',
+				'isAdmin'  => true,
+				'isGlobal' => true,
+			],
+		] );
+		$this->options['eemts_data_version'] = '7';
+		$this->wpdb->on( 'get_col', '/FROM wp_eemts_nations/', [ 1, 2 ] );
+		$this->wpdb->on( 'get_results', '/FROM wp_eemts_rollup_monthly/', [] );
+
+		$first = ScaleReadController::handle_rollup_summary( new \WP_REST_Request( 'GET', '/eemts/v1/v2/rollups/summary' ) );
+		$etag  = (string) $first->get_headers()['ETag'];
+
+		$weakReq = new \WP_REST_Request( 'GET', '/eemts/v1/v2/rollups/summary' );
+		$weakReq->set_header( 'If-None-Match', '"stale-etag", W/' . $etag );
+		$weakRes = ScaleReadController::handle_rollup_summary( $weakReq );
+		$this->assertSame( 304, $weakRes->get_status() );
+	}
+
+	public function test_dated_cursor_uses_bounded_range_and_separate_null_tail_without_or_is_null(): void {
+		$_SERVER['HTTP_X_EEMTS_SESSION'] = self::TOKEN;
+		self::setPrivateStatic( SessionManager::class, 'email_memo', [ hash( 'sha256', self::TOKEN ) => self::EMAIL ] );
+		self::setPrivateStatic( RbacGuard::class, 'context_cache', [
+			self::EMAIL => [
+				'email'    => self::EMAIL,
+				'name'     => 'Global Leader',
+				'role'     => 'System Administrator',
+				'isAdmin'  => true,
+				'isGlobal' => true,
+			],
+		] );
+
+		$this->wpdb->on( 'get_col', '/FROM wp_eemts_nations/', [ 1 ] );
+		$this->wpdb->on(
+			'get_results',
+			'/FROM wp_eemts_workshops r.*r\.start_date IS NULL/is',
+			[
+				[ 'id' => 2, 'code' => 'KEN-WS-NULL-2', 'nation_name' => 'Kenya', 'program_name' => 'EE', 'start_date' => null ],
+				[ 'id' => 1, 'code' => 'KEN-WS-NULL-1', 'nation_name' => 'Kenya', 'program_name' => 'EE', 'start_date' => null ],
+			]
+		);
+		$this->wpdb->on(
+			'get_results',
+			'/FROM wp_eemts_workshops r.*r\.start_date <=/is',
+			[
+				[ 'id' => 10, 'code' => 'KEN-WS-010', 'nation_name' => 'Kenya', 'program_name' => 'EE', 'start_date' => '2025-01-10' ],
+			]
+		);
+
+		$req = new \WP_REST_Request( 'GET', '/eemts/v1/v2/workshops' );
+		$req->set_param( 'limit', 2 );
+		$req->set_param( 'cursor', \EEMTS\Database\RollupEngine::encode_cursor( '2026-01-01', 50 ) );
+
+		$res  = ScaleReadController::handle_paged_workshops( $req );
+		$data = $res->get_data();
+
+		$this->assertSame( 200, $res->get_status() );
+		$this->assertSame( [ 'KEN-WS-010', 'KEN-WS-NULL-2' ], array_column( $data['items'], 'code' ) );
+		$this->assertTrue( $data['hasMore'] );
+		$decoded = \EEMTS\Database\RollupEngine::decode_cursor( (string) $data['nextCursor'] );
+		$this->assertSame( [ 'sort' => '0000-00-00', 'id' => 2 ], $decoded );
+
+		$wsQueries = array_values( array_filter( $this->wpdb->calls, static fn ( array $c ): bool => str_contains( $c['query'], 'FROM wp_eemts_workshops r' ) ) );
+		$this->assertCount( 2, $wsQueries );
+		$this->assertStringContainsString( "r.start_date <= '2026-01-01'", $wsQueries[0]['query'] );
+		$this->assertStringNotContainsString( 'OR r.start_date IS NULL', $wsQueries[0]['query'] );
+		$this->assertStringContainsString( 'r.start_date IS NULL', $wsQueries[1]['query'] );
 	}
 }

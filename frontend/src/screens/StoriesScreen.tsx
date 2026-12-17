@@ -12,10 +12,12 @@
 import { memo, useDeferredValue, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { FlagImg } from '../components/FlagImg';
 import { Icon } from '../components/Icon';
+import { LoadErrorAlert } from '../components/LoadErrorAlert';
 import { getGovernanceHub, type GovernanceScope, type GovernanceStory, type StoryKind } from '../governance';
 import { tr } from '../i18n';
 import { Drawer, SearchField, Segmented } from '../ui';
-import { apiPost } from '../legacy';
+import { apiPost, LEGACY_EVENTS } from '../legacy';
+import { fetchPagedStories } from '../runtime/scaleClient';
 import { toastError } from '../records/RecordTable';
 import { useLegacyState } from '../useLegacyState';
 import { usePaneOpened } from '../usePaneOpened';
@@ -329,12 +331,157 @@ export function StoriesScreen() {
 
 	// Ensure the governance scope loads when a signed-in user first opens Stories.
 	const signedIn = useLegacyState((s) => Boolean(s.context));
+	const ctx = useLegacyState((s) => s.context);
+	const scaleMode = useLegacyState((s) => Boolean(s.scaleMode));
+	const activeNation = useLegacyState((s) => s.activeNation);
+	const activeYear = useLegacyState((s) => s.activeYear);
+	const activeProgramId = useLegacyState((s) => s.activeProgramId);
 	const opened = usePaneOpened('stories');
 	useEffect(() => {
-		if (signedIn && opened && !scope && !load.loading && !load.error) {
+		if (!scaleMode && signedIn && opened && !scope && !load.loading && !load.error) {
 			void getGovernanceHub()?.ensureLoaded?.();
 		}
-	}, [signedIn, opened, scope, load.loading, load.error]);
+	}, [scaleMode, signedIn, opened, scope, load.loading, load.error]);
+
+	const [debouncedQ, setDebouncedQ] = useState(filters.search);
+	useEffect(() => {
+		if (!scaleMode) return undefined;
+		if (!filters.search.trim()) {
+			setDebouncedQ('');
+			return undefined;
+		}
+		const t = window.setTimeout(() => setDebouncedQ(filters.search), 250);
+		return () => window.clearTimeout(t);
+	}, [scaleMode, filters.search]);
+
+	const [pagedStories, setPagedStories] = useState<GovernanceStory[]>([]);
+	const [nextCursor, setNextCursor] = useState<string | null>(null);
+	const [hasMore, setHasMore] = useState(false);
+	const [pagedLoading, setPagedLoading] = useState(false);
+	const [loadingMore, setLoadingMore] = useState(false);
+	const [pagedError, setPagedError] = useState('');
+	const [reloadSeq, setReloadSeq] = useState(0);
+	const filterGenRef = useRef(0);
+	const loadMoreCtrlRef = useRef<AbortController | null>(null);
+
+	useEffect(() => {
+		if (!scaleMode) return undefined;
+		const onDataUpdated = (ev: Event) => {
+			const detail = (ev as CustomEvent<{ loading?: boolean }>).detail;
+			if (detail?.loading) return;
+			setReloadSeq((n) => n + 1);
+		};
+		window.addEventListener(LEGACY_EVENTS.dataUpdated, onDataUpdated);
+		return () => window.removeEventListener(LEGACY_EVENTS.dataUpdated, onDataUpdated);
+	}, [scaleMode]);
+
+	const recordTypeFilter =
+		filters.kind === 'workshop' || filters.kind === 'implementation' || filters.kind === 'standalone'
+			? filters.kind
+			: undefined;
+
+	useEffect(() => {
+		if (!scaleMode) return undefined;
+		filterGenRef.current += 1;
+		const gen = filterGenRef.current;
+		loadMoreCtrlRef.current?.abort();
+		loadMoreCtrlRef.current = null;
+		setLoadingMore(false);
+
+		const ac = new AbortController();
+		setPagedLoading(true);
+		setPagedError('');
+		setPagedStories([]);
+		setNextCursor(null);
+		setHasMore(false);
+		const effectiveNation =
+			filters.nation !== 'ALL'
+				? filters.nation
+				: activeNation && activeNation !== 'ALL_REGION'
+					? activeNation
+					: undefined;
+		const effectiveProgram =
+			filters.programId > 0
+				? filters.programId
+				: Number(activeProgramId) > 0
+					? Number(activeProgramId)
+					: undefined;
+		void fetchPagedStories(
+			{
+				limit: PAGE_SIZE,
+				nation: effectiveNation,
+				year: activeYear && activeYear !== 'ALL' ? activeYear : undefined,
+				programId: effectiveProgram,
+				q: debouncedQ.trim() || undefined,
+				recordType: recordTypeFilter,
+			},
+			{ signal: ac.signal },
+		)
+			.then((res) => {
+				if (ac.signal.aborted || gen !== filterGenRef.current) return;
+				setPagedStories(res.items);
+				setNextCursor(res.nextCursor);
+				setHasMore(res.hasMore);
+				setPagedLoading(false);
+			})
+			.catch((err: unknown) => {
+				if (ac.signal.aborted || gen !== filterGenRef.current || (err instanceof Error && err.name === 'AbortError')) return;
+				setPagedError(err instanceof Error && err.message ? err.message : 'Unable to load stories.');
+				setPagedLoading(false);
+			});
+		return () => {
+			ac.abort();
+			loadMoreCtrlRef.current?.abort();
+		};
+	}, [scaleMode, filters.nation, filters.programId, recordTypeFilter, debouncedQ, activeNation, activeYear, activeProgramId, reloadSeq]);
+
+	const loadMoreStories = async () => {
+		if (!scaleMode || !hasMore || !nextCursor || loadingMore) return;
+		const gen = filterGenRef.current;
+		loadMoreCtrlRef.current?.abort();
+		const ac = new AbortController();
+		loadMoreCtrlRef.current = ac;
+		setLoadingMore(true);
+		const effectiveNation =
+			filters.nation !== 'ALL'
+				? filters.nation
+				: activeNation && activeNation !== 'ALL_REGION'
+					? activeNation
+					: undefined;
+		const effectiveProgram =
+			filters.programId > 0
+				? filters.programId
+				: Number(activeProgramId) > 0
+					? Number(activeProgramId)
+					: undefined;
+		try {
+			const res = await fetchPagedStories(
+				{
+					limit: PAGE_SIZE,
+					cursor: nextCursor,
+					nation: effectiveNation,
+					year: activeYear && activeYear !== 'ALL' ? activeYear : undefined,
+					programId: effectiveProgram,
+					q: debouncedQ.trim() || undefined,
+					recordType: recordTypeFilter,
+				},
+				{ signal: ac.signal },
+			);
+			if (ac.signal.aborted || gen !== filterGenRef.current) return;
+			setPagedStories((prev) => {
+				const seen = new Set(prev.map((s) => String(s.id)));
+				return [...prev, ...res.items.filter((s) => !seen.has(String(s.id)))];
+			});
+			setNextCursor(res.nextCursor);
+			setHasMore(res.hasMore);
+		} catch (err) {
+			if (ac.signal.aborted || gen !== filterGenRef.current || (err instanceof Error && err.name === 'AbortError')) return;
+			toastError(err, 'Could not load more stories.');
+		} finally {
+			if (loadMoreCtrlRef.current === ac) loadMoreCtrlRef.current = null;
+			if (gen === filterGenRef.current) setLoadingMore(false);
+		}
+	};
 
 	// Like loadScope(): a new scope shows all stories again. A nation or program picked in the old
 	// scope may not exist in the new one (it showed 0 stories and a wrong title), so those reset too.
@@ -357,7 +504,7 @@ export function StoriesScreen() {
 		setLimit(PAGE_SIZE);
 	}, [seq, request]);
 
-	if (!scope) {
+	if (!scaleMode && !scope) {
 		if (load.error) {
 			return (
 				<div className="eemts-rx-stories">
@@ -390,18 +537,28 @@ export function StoriesScreen() {
 		);
 	}
 
-	const all = (scope.stories ?? []).map((s) => (String(s.id) in pendingStars ? { ...s, isFeatured: pendingStars[String(s.id)] } : s));
-	const filtered = filterStories(all, deferredSearch === filters.search ? filters : { ...filters, search: deferredSearch });
+	const effectiveScope: GovernanceScope = scope ?? {
+		scopeType: activeNation && activeNation !== 'ALL_REGION' ? 'nation' : 'global',
+		scopeKey: activeNation && activeNation !== 'ALL_REGION' ? activeNation : 'Global',
+		displayName: activeNation && activeNation !== 'ALL_REGION' ? activeNation : 'Global',
+		canEdit: Boolean(ctx?.isAdmin || ctx?.canEnterRecords),
+		stories: [],
+	};
+	const rawStories = scaleMode ? pagedStories : (effectiveScope.stories ?? []);
+	const all = rawStories.map((s) => (String(s.id) in pendingStars ? { ...s, isFeatured: pendingStars[String(s.id)] } : s));
+	const filtered = scaleMode
+		? filterStories(all, { ...filters, search: '', nation: 'ALL', programId: 0, kind: filters.kind === 'featured' ? 'featured' : 'all' })
+		: filterStories(all, deferredSearch === filters.search ? filters : { ...filters, search: deferredSearch });
 	const facets = storyFacets(all);
-	const title = wallTitle(scope, filters.nation);
+	const title = wallTitle(effectiveScope, filters.nation);
 	const firstView = !hasActiveFilters(filters) && filters.sort === 'newest';
-	const cover = firstView ? pickCover(all, scope.storyCover) : null;
+	const cover = firstView ? pickCover(all, effectiveScope.storyCover) : null;
 	const featuredRow = firstView ? all.filter((s) => s.isFeatured && s.id !== cover?.story.id).slice(0, 3) : [];
 	const lead = new Set([cover?.story.id, ...featuredRow.map((s) => s.id)].filter((v) => v !== undefined).map(String));
 	const latest = filtered.filter((s) => !lead.has(String(s.id)));
-	const visible = latest.slice(0, limit);
+	const visible = scaleMode ? latest : latest.slice(0, limit);
 	const filterCount = activeFilterCount(filters);
-	const showFlag = scope.scopeType === 'nation' || filters.nation !== 'ALL';
+	const showFlag = effectiveScope.scopeType === 'nation' || filters.nation !== 'ALL';
 
 	const update = (patch: Partial<StoryFilters>, resetPage = true): void => {
 		setFilters((f) => ({ ...f, ...patch }));
@@ -418,9 +575,12 @@ export function StoriesScreen() {
 		setPendingStars((p) => ({ ...p, [id]: next }));
 		const h = getGovernanceHub();
 		try {
-			const res = await apiPost<{ featured?: boolean }>('/governance/feature-story', { scopeType: scope!.scopeType, scopeKey: scope!.scopeKey, storyId: Number(story.id) });
+			const res = await apiPost<{ featured?: boolean }>('/governance/feature-story', { scopeType: effectiveScope.scopeType, scopeKey: effectiveScope.scopeKey, storyId: Number(story.id) });
 			const confirmed = typeof res?.featured === 'boolean' ? res.featured : next;
 			h?.setStoryFeatured(story.id, confirmed);
+			if (scaleMode) {
+				setPagedStories((prev) => prev.map((s) => (String(s.id) === id ? { ...s, isFeatured: confirmed } : s)));
+			}
 			toast(confirmed ? 'Story pinned as Featured.' : 'Story removed from Featured.');
 		} catch (err) {
 			toastError(err, 'Could not update featured story.');
@@ -472,14 +632,14 @@ export function StoriesScreen() {
 	if (filters.consent !== 'all') chips.push({ key: 'consent', label: CONSENT_LABEL[filters.consent], clear: () => update({ consent: 'all' }) });
 
 	const grid = (list: GovernanceStory[], offset = 0) =>
-		list.map((st, i) => <StoryCard key={String(st.id)} story={st} index={i + offset} scope={scope} onStar={() => void toggleStar(st)} starBusy={String(st.id) in pendingStars} />);
+		list.map((st, i) => <StoryCard key={String(st.id)} story={st} index={i + offset} scope={effectiveScope} onStar={() => void toggleStar(st)} starBusy={String(st.id) in pendingStars} />);
 
 	return (
 		<div className="eemts-rx-stories">
 			<section className="eemts-card eemts-mag tw-mb-6 eemts-scope-entering" key={scopeId}>
 				<header className="eemts-mag-masthead">
 					<h2 className="eemts-mag-title">
-						{showFlag && <FlagImg nation={title} iso2={filters.nation === 'ALL' ? scope.iso2 : undefined} className="eemts-real-flag-xs" decorative />}
+						{showFlag && <FlagImg nation={title} iso2={filters.nation === 'ALL' ? effectiveScope.iso2 : undefined} className="eemts-real-flag-xs" decorative />}
 						<span>{`${title} Stories`}</span>
 					</h2>
 					<p className="eemts-mag-sub">{mastheadLine(all, filtered.length)}</p>
@@ -508,45 +668,77 @@ export function StoriesScreen() {
 					</div>
 				)}
 
-				{cover && <CoverStory story={cover.story} photo={cover.photo} scope={scope} onStar={() => void toggleStar(cover.story)} starBusy={String(cover.story.id) in pendingStars} />}
+				{scaleMode && pagedError && !pagedStories.length ? (
+					<LoadErrorAlert message={pagedError} />
+				) : scaleMode && pagedLoading && !pagedStories.length ? (
+					<div className="eemts-mag-grid" aria-busy="true" aria-label="Loading stories">
+						{[0, 1, 2].map((k) => (
+							<div key={k}>
+								<div className="eemts-skel tw-mb-2" style={{ aspectRatio: '3 / 2', width: '100%', height: 'auto' }} />
+								<div className="eemts-skel tw-mb-2" style={{ width: '72%' }} />
+								<div className="eemts-skel" style={{ width: '48%' }} />
+							</div>
+						))}
+					</div>
+				) : (
+					<>
+						{cover && <CoverStory story={cover.story} photo={cover.photo} scope={effectiveScope} onStar={() => void toggleStar(cover.story)} starBusy={String(cover.story.id) in pendingStars} />}
 
-				{featuredRow.length > 0 && (
-					<section className="eemts-mag-section" aria-label="Featured stories">
-						<h3 className="eemts-mag-section-head">Featured</h3>
-						<div className="eemts-mag-grid">{grid(featuredRow)}</div>
-					</section>
-				)}
+						{featuredRow.length > 0 && (
+							<section className="eemts-mag-section" aria-label="Featured stories">
+								<h3 className="eemts-mag-section-head">Featured</h3>
+								<div className="eemts-mag-grid">{grid(featuredRow)}</div>
+							</section>
+						)}
 
-				{visible.length ? (
-					<section className="eemts-mag-section" aria-label="Latest stories">
-						{(cover || featuredRow.length > 0) && <h3 className="eemts-mag-section-head">Latest stories</h3>}
-						<div className="eemts-mag-grid">{grid(visible, featuredRow.length)}</div>
-						{latest.length > visible.length && (
-							<div className="tw-text-center tw-mt-6">
-								<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-px-6" onClick={() => setLimit((l) => l + PAGE_SIZE)}>
-									{`Show More Stories (${visible.length.toLocaleString()} of ${latest.length.toLocaleString()})`}
-								</button>
+						{visible.length ? (
+							<section className="eemts-mag-section" aria-label="Latest stories">
+								{(cover || featuredRow.length > 0) && <h3 className="eemts-mag-section-head">Latest stories</h3>}
+								<div className="eemts-mag-grid">{grid(visible, featuredRow.length)}</div>
+								{scaleMode ? (
+									hasMore &&
+									nextCursor && (
+										<div className="tw-text-center tw-mt-6">
+											<button
+												type="button"
+												className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-px-6"
+												disabled={loadingMore}
+												onClick={() => void loadMoreStories()}
+											>
+												{loadingMore ? tr('Loading...') : tr('Load more')}
+											</button>
+										</div>
+									)
+								) : (
+									latest.length > visible.length && (
+										<div className="tw-text-center tw-mt-6">
+											<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-px-6" onClick={() => setLimit((l) => l + PAGE_SIZE)}>
+												{`Show More Stories (${visible.length.toLocaleString()} of ${latest.length.toLocaleString()})`}
+											</button>
+										</div>
+									)
+								)}
+							</section>
+						) : cover ? null : (
+							<div className="eemts-gov-empty">
+								{hasActiveFilters(filters) ? (
+									<>
+										<div>No stories match the selected search or filters.</div>
+										<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-mt-2" onClick={resetAll}>
+											Clear Search &amp; Filters
+										</button>
+									</>
+								) : (
+									<>
+										<div>
+											No stories from <span translate="no">{title}</span> yet. Stories appear here when a workshop or class adds one.
+										</div>
+										{effectiveScope.canEdit && <div className="tw-mt-1">Add one from a record&apos;s Stories button in the Workshops or Implementations tab.</div>}
+									</>
+								)}
 							</div>
 						)}
-					</section>
-				) : cover ? null : (
-					<div className="eemts-gov-empty">
-						{hasActiveFilters(filters) ? (
-							<>
-								<div>No stories match the selected search or filters.</div>
-								<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold tw-mt-2" onClick={resetAll}>
-									Clear Search &amp; Filters
-								</button>
-							</>
-						) : (
-							<>
-								<div>
-									No stories from <span translate="no">{title}</span> yet. Stories appear here when a workshop or class adds one.
-								</div>
-								{scope.canEdit && <div className="tw-mt-1">Add one from a record&apos;s Stories button in the Workshops or Implementations tab.</div>}
-							</>
-						)}
-					</div>
+					</>
 				)}
 			</section>
 

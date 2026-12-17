@@ -65,6 +65,8 @@ export interface LegacyState {
 	activeNation: string;
 	activeYear: string;
 	activeProgramId: number | string | null;
+	dateFrom?: string;
+	dateTo?: string;
 	/** Upper-case record codes pinned on the calendar. */
 	pinnedRecordCodes?: string[];
 	/** True while refreshWorkspace() is fetching /data. */
@@ -77,6 +79,12 @@ export interface LegacyState {
 	dataWindow?: { from: string; olderYears: string[] };
 	/** 6.9.6: true once the user asked for every year (window=all). */
 	loadAllYears?: boolean;
+	/** True when workspace is running in thin-bootstrap / server-paged scale mode. */
+	scaleMode?: boolean;
+	/** Server bootstrap mode ('thin' omits bulk arrays; 'full' includes them). */
+	bootstrapMode?: 'thin' | 'full';
+	/** Approximate scoped record count reported by /bootstrap. */
+	scopedRowCount?: number;
 	/** Admin-configured custom field definitions from /bootstrap. */
 	customFields?: CustomFieldDef[];
 	[key: string]: unknown;

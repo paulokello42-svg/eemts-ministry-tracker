@@ -452,46 +452,133 @@ class RollupEngine {
 		$by_prog   = [];
 
 		foreach ( $rows as $r ) {
-			$ym  = (string) $r['year_month'];
-			$nid = (int) $r['nation_id'];
-			$p_i = (int) $r['program_id'];
+			$ym  = (string) ( $r['year_month'] ?? '' );
+			$nid = (int) ( $r['nation_id'] ?? 0 );
+			$p_i = (int) ( $r['program_id'] ?? 0 );
 
 			foreach ( array_keys( $kpis ) as $k ) {
 				$kpis[ $k ] += (int) ( $r[ $k ] ?? 0 );
 			}
 
-			if ( ! isset( $by_month[ $ym ] ) ) {
-				$by_month[ $ym ] = [ 'yearMonth' => $ym, 'wsCompleted' => 0, 'wsParticipants' => 0, 'wsChurches' => 0, 'implGraduated' => 0, 'implGraduatedPax' => 0 ];
+			if ( '' !== $ym ) {
+				if ( ! isset( $by_month[ $ym ] ) ) {
+					$by_month[ $ym ] = [
+						'yearMonth'        => $ym,
+						'wsTotal'          => 0,
+						'wsCompleted'      => 0,
+						'wsParticipants'   => 0,
+						'wsChurches'       => 0,
+						'implTotal'        => 0,
+						'implOngoing'      => 0,
+						'implGraduated'    => 0,
+						'implGraduatedPax' => 0,
+						'storiesTotal'     => 0,
+					];
+				}
+				$by_month[ $ym ]['wsTotal']          += (int) ( $r['ws_total'] ?? 0 );
+				$by_month[ $ym ]['wsCompleted']      += (int) ( $r['ws_completed'] ?? 0 );
+				$by_month[ $ym ]['wsParticipants']   += (int) ( $r['ws_participants'] ?? 0 );
+				$by_month[ $ym ]['wsChurches']       += (int) ( $r['ws_churches'] ?? 0 );
+				$by_month[ $ym ]['implTotal']        += (int) ( $r['impl_total'] ?? 0 );
+				$by_month[ $ym ]['implOngoing']      += (int) ( $r['impl_ongoing'] ?? 0 );
+				$by_month[ $ym ]['implGraduated']    += (int) ( $r['impl_graduated'] ?? 0 );
+				$by_month[ $ym ]['implGraduatedPax'] += (int) ( $r['impl_graduated_pax'] ?? 0 );
+				$by_month[ $ym ]['storiesTotal']     += (int) ( $r['stories_total'] ?? 0 );
 			}
-			$by_month[ $ym ]['wsCompleted']      += (int) ( $r['ws_completed'] ?? 0 );
-			$by_month[ $ym ]['wsParticipants']   += (int) ( $r['ws_participants'] ?? 0 );
-			$by_month[ $ym ]['wsChurches']       += (int) ( $r['ws_churches'] ?? 0 );
-			$by_month[ $ym ]['implGraduated']    += (int) ( $r['impl_graduated'] ?? 0 );
-			$by_month[ $ym ]['implGraduatedPax'] += (int) ( $r['impl_graduated_pax'] ?? 0 );
 
-			if ( ! isset( $by_nation[ $nid ] ) ) {
-				$by_nation[ $nid ] = [ 'nationId' => $nid, 'wsCompleted' => 0, 'wsChurches' => 0, 'wsParticipants' => 0, 'implGraduated' => 0, 'storiesTotal' => 0 ];
+			if ( $nid > 0 ) {
+				if ( ! isset( $by_nation[ $nid ] ) ) {
+					$by_nation[ $nid ] = [
+						'nationId'         => $nid,
+						'nationName'       => '',
+						'wsTotal'          => 0,
+						'wsCompleted'      => 0,
+						'wsChurches'       => 0,
+						'wsParticipants'   => 0,
+						'implTotal'        => 0,
+						'implOngoing'      => 0,
+						'implGraduated'    => 0,
+						'implGraduatedPax' => 0,
+						'storiesTotal'     => 0,
+					];
+				}
+				$by_nation[ $nid ]['wsTotal']          += (int) ( $r['ws_total'] ?? 0 );
+				$by_nation[ $nid ]['wsCompleted']      += (int) ( $r['ws_completed'] ?? 0 );
+				$by_nation[ $nid ]['wsChurches']       += (int) ( $r['ws_churches'] ?? 0 );
+				$by_nation[ $nid ]['wsParticipants']   += (int) ( $r['ws_participants'] ?? 0 );
+				$by_nation[ $nid ]['implTotal']        += (int) ( $r['impl_total'] ?? 0 );
+				$by_nation[ $nid ]['implOngoing']      += (int) ( $r['impl_ongoing'] ?? 0 );
+				$by_nation[ $nid ]['implGraduated']    += (int) ( $r['impl_graduated'] ?? 0 );
+				$by_nation[ $nid ]['implGraduatedPax'] += (int) ( $r['impl_graduated_pax'] ?? 0 );
+				$by_nation[ $nid ]['storiesTotal']     += (int) ( $r['stories_total'] ?? 0 );
 			}
-			$by_nation[ $nid ]['wsCompleted']    += (int) ( $r['ws_completed'] ?? 0 );
-			$by_nation[ $nid ]['wsChurches']     += (int) ( $r['ws_churches'] ?? 0 );
-			$by_nation[ $nid ]['wsParticipants'] += (int) ( $r['ws_participants'] ?? 0 );
-			$by_nation[ $nid ]['implGraduated']  += (int) ( $r['impl_graduated'] ?? 0 );
-			$by_nation[ $nid ]['storiesTotal']   += (int) ( $r['stories_total'] ?? 0 );
 
-			if ( ! isset( $by_prog[ $p_i ] ) ) {
-				$by_prog[ $p_i ] = [ 'programId' => $p_i, 'wsTotal' => 0, 'wsParticipants' => 0, 'implTotal' => 0, 'implGraduatedPax' => 0 ];
+			if ( $p_i > 0 ) {
+				if ( ! isset( $by_prog[ $p_i ] ) ) {
+					$by_prog[ $p_i ] = [
+						'programId'        => $p_i,
+						'programName'      => '',
+						'wsTotal'          => 0,
+						'wsCompleted'      => 0,
+						'wsParticipants'   => 0,
+						'implTotal'        => 0,
+						'implOngoing'      => 0,
+						'implGraduated'    => 0,
+						'implGraduatedPax' => 0,
+					];
+				}
+				$by_prog[ $p_i ]['wsTotal']          += (int) ( $r['ws_total'] ?? 0 );
+				$by_prog[ $p_i ]['wsCompleted']      += (int) ( $r['ws_completed'] ?? 0 );
+				$by_prog[ $p_i ]['wsParticipants']   += (int) ( $r['ws_participants'] ?? 0 );
+				$by_prog[ $p_i ]['implTotal']        += (int) ( $r['impl_total'] ?? 0 );
+				$by_prog[ $p_i ]['implOngoing']      += (int) ( $r['impl_ongoing'] ?? 0 );
+				$by_prog[ $p_i ]['implGraduated']    += (int) ( $r['impl_graduated'] ?? 0 );
+				$by_prog[ $p_i ]['implGraduatedPax'] += (int) ( $r['impl_graduated_pax'] ?? 0 );
 			}
-			$by_prog[ $p_i ]['wsTotal']          += (int) ( $r['ws_total'] ?? 0 );
-			$by_prog[ $p_i ]['wsParticipants']   += (int) ( $r['ws_participants'] ?? 0 );
-			$by_prog[ $p_i ]['implTotal']        += (int) ( $r['impl_total'] ?? 0 );
-			$by_prog[ $p_i ]['implGraduatedPax'] += (int) ( $r['impl_graduated_pax'] ?? 0 );
 		}
+
+		if ( ! empty( $by_nation ) ) {
+			$n_keys = array_keys( $by_nation );
+			$n_ph   = implode( ',', array_fill( 0, count( $n_keys ), '%d' ) );
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- dynamic IN list.
+			$n_rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, name FROM {$p}eemts_nations WHERE id IN ({$n_ph})", ...$n_keys ), ARRAY_A );
+			foreach ( $n_rows as $nr ) {
+				$nid = (int) ( $nr['id'] ?? 0 );
+				if ( $nid > 0 && isset( $by_nation[ $nid ] ) ) {
+					$by_nation[ $nid ]['nationName'] = (string) ( $nr['name'] ?? '' );
+				}
+			}
+		}
+		if ( ! empty( $by_prog ) ) {
+			$p_keys = array_keys( $by_prog );
+			$p_ph   = implode( ',', array_fill( 0, count( $p_keys ), '%d' ) );
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- dynamic IN list.
+			$p_rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, name FROM {$p}eemts_programs WHERE id IN ({$p_ph})", ...$p_keys ), ARRAY_A );
+			foreach ( $p_rows as $pr ) {
+				$pid = (int) ( $pr['id'] ?? 0 );
+				if ( $pid > 0 && isset( $by_prog[ $pid ] ) ) {
+					$by_prog[ $pid ]['programName'] = (string) ( $pr['name'] ?? '' );
+				}
+			}
+		}
+
+		ksort( $by_month );
+		$nation_list = array_values( $by_nation );
+		usort(
+			$nation_list,
+			static fn ( array $a, array $b ): int => ( ( $b['wsParticipants'] + $b['implGraduatedPax'] ) <=> ( $a['wsParticipants'] + $a['implGraduatedPax'] ) ) ?: ( $a['nationId'] <=> $b['nationId'] )
+		);
+		$prog_list = array_values( $by_prog );
+		usort(
+			$prog_list,
+			static fn ( array $a, array $b ): int => ( ( $b['wsParticipants'] + $b['implGraduatedPax'] ) <=> ( $a['wsParticipants'] + $a['implGraduatedPax'] ) ) ?: ( $a['programId'] <=> $b['programId'] )
+		);
 
 		$result = [
 			'kpis'         => $kpis,
 			'monthlyTrend' => array_values( $by_month ),
-			'byNation'     => array_values( $by_nation ),
-			'byProgram'    => array_values( $by_prog ),
+			'byNation'     => $nation_list,
+			'byProgram'    => $prog_list,
 			'source'       => 'rollup',
 		];
 

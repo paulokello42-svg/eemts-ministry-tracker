@@ -11,8 +11,9 @@ import { Icon } from '../components/Icon';
 import { NationBadge } from '../components/NationBadge';
 import { KpiSkeletonStrip, TableSkeleton } from '../components/Skeleton';
 import { currentLocale, requestTranslations, tr } from '../i18n';
-import { getLegacy, type DrilldownSpec } from '../legacy';
+import { getLegacy, LEGACY_EVENTS, type DrilldownSpec } from '../legacy';
 import { LoadErrorAlert } from '../components/LoadErrorAlert';
+import { fetchRollupSummary, type RollupSummaryResponse } from '../runtime/scaleClient';
 import { useLegacyState } from '../useLegacyState';
 import { Button, Segmented, SortableTh, sortRows, useSort, type SortDir } from '../ui';
 import { CHART_TEXTS, chartTheme, churchConfig, compareConfig, isDarkTheme, statusConfig, trajectoryConfig } from './analytics/charts';
@@ -28,6 +29,7 @@ import {
 	computeAnalytics,
 	gaugeSegments,
 	leaderboardCsv,
+	rollupSummaryToAnalytics,
 	scoreBarPct,
 	trajectoryEmptyHint,
 	type OutOfRangeDates,
@@ -440,6 +442,87 @@ export function AnalyticsScreen() {
 	const input = useLegacyState(() => getLegacy().getAnalyticsInput());
 	const isLoading = useLegacyState((s) => Boolean(s.isLoading && !s.hasLoadedData));
 	const ctx = useLegacyState((s) => s.context);
+	const scaleMode = useLegacyState((s) => Boolean(s.scaleMode));
+	const activeNation = useLegacyState((s) => s.activeNation);
+	const activeYear = useLegacyState((s) => s.activeYear);
+	const dateFrom = useLegacyState((s) => String(s.dateFrom || ''));
+	const dateTo = useLegacyState((s) => String(s.dateTo || ''));
+	const hierarchy = useLegacyState((s) => s.hierarchy as { continents?: Array<{ regions?: Array<{ nations?: Array<{ id?: number; name?: string }> }>; nations?: Array<{ id?: number; name?: string }> }> } | undefined);
+	const rawPrograms = useLegacyState((s) => s.allPrograms || s.programs);
+
+	const [rollupSummary, setRollupSummary] = useState<RollupSummaryResponse | null>(null);
+	const [scaleLoading, setScaleLoading] = useState(false);
+	const [scaleError, setScaleError] = useState('');
+	const [reloadSeq, setReloadSeq] = useState(0);
+
+	useEffect(() => {
+		if (!scaleMode) return undefined;
+		const onDataUpdated = (ev: Event) => {
+			const detail = (ev as CustomEvent<{ loading?: boolean }>).detail;
+			if (detail?.loading) return;
+			setReloadSeq((n) => n + 1);
+		};
+		window.addEventListener(LEGACY_EVENTS.dataUpdated, onDataUpdated);
+		return () => window.removeEventListener(LEGACY_EVENTS.dataUpdated, onDataUpdated);
+	}, [scaleMode]);
+
+	const nationNamesById = useMemo(() => {
+		const map: Record<number, string> = {};
+		const continents = hierarchy?.continents || [];
+		for (const c of continents) {
+			for (const n of c.nations || []) {
+				if (n.id && n.name) map[Number(n.id)] = n.name;
+			}
+			for (const r of c.regions || []) {
+				for (const n of r.nations || []) {
+					if (n.id && n.name) map[Number(n.id)] = n.name;
+				}
+			}
+		}
+		return map;
+	}, [hierarchy]);
+
+	const programNamesById = useMemo(() => {
+		const map: Record<number, string> = {};
+		for (const p of rawPrograms || []) {
+			const id = Number(p.id || 0);
+			const name = String(p.name || '');
+			if (id > 0 && name) map[id] = name;
+		}
+		return map;
+	}, [rawPrograms]);
+
+	const { workshops, implementations, categoryLabels: labels, activeProgramId } = input;
+
+	useEffect(() => {
+		if (!scaleMode) return undefined;
+		const ac = new AbortController();
+		setScaleLoading(true);
+		setScaleError('');
+		const pid = Number(activeProgramId);
+		void fetchRollupSummary(
+			{
+				nation: activeNation && activeNation !== 'ALL_REGION' ? activeNation : undefined,
+				year: activeYear && activeYear !== 'ALL' ? activeYear : undefined,
+				fromMonth: dateFrom ? dateFrom.slice(0, 7) : undefined,
+				toMonth: dateTo ? dateTo.slice(0, 7) : undefined,
+				programId: Number.isFinite(pid) && pid > 0 ? pid : undefined,
+			},
+			{ signal: ac.signal },
+		)
+			.then((res) => {
+				if (ac.signal.aborted) return;
+				setRollupSummary(res);
+				setScaleLoading(false);
+			})
+			.catch((err: unknown) => {
+				if (ac.signal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
+				setScaleError(err instanceof Error && err.message ? err.message : 'Unable to load analytics summary.');
+				setScaleLoading(false);
+			});
+		return () => ac.abort();
+	}, [scaleMode, activeNation, activeYear, dateFrom, dateTo, activeProgramId, reloadSeq]);
+
 	const [isDark, setIsDark] = useState(() => isDarkTheme());
 	useEffect(() => {
 		const sync = () => setIsDark(isDarkTheme());
@@ -448,20 +531,55 @@ export function AnalyticsScreen() {
 		obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-eemts-theme'] });
 		return () => obs.disconnect();
 	}, []);
-	const { workshops, implementations, categoryLabels: labels, activeProgramId } = input;
 	const locale = currentLocale();
 	const peakImpactLabel = tr('peak impact');
 	const noObstaclesLabel = tr('No obstacles logged');
-	const m = useMemo(
-		() =>
-			computeAnalytics(
-				{ workshops, implementations, categoryLabels: labels, activeProgramId },
-				new Date(),
-				(s) => (s === 'peak impact' ? peakImpactLabel : s === 'No obstacles logged' ? noObstaclesLabel : tr(s)),
+
+	const m = useMemo(() => {
+		const translateAnalytics = (s: string): string =>
+			s === 'peak impact' ? peakImpactLabel : s === 'No obstacles logged' ? noObstaclesLabel : tr(s);
+		if (scaleMode) {
+			const emptyRollup: RollupSummaryResponse = {
+				kpis: {
+					ws_total: 0,
+					ws_completed: 0,
+					ws_cancelled: 0,
+					ws_churches: 0,
+					ws_participants: 0,
+					ws_tb_used: 0,
+					ws_ab_used: 0,
+					impl_total: 0,
+					impl_ongoing: 0,
+					impl_graduated: 0,
+					impl_halted: 0,
+					impl_enrolled: 0,
+					impl_graduated_pax: 0,
+					impl_materials_issued: 0,
+					impl_materials_used: 0,
+					stories_total: 0,
+					standalone_stories: 0,
+				},
+				monthlyTrend: [],
+				byNation: [],
+				byProgram: [],
+			};
+			return rollupSummaryToAnalytics(rollupSummary ?? emptyRollup, {
+				categoryLabels: labels,
+				activeProgramId,
+				nationNamesById,
+				programNamesById,
+				now: new Date(),
+				translate: translateAnalytics,
 				locale,
-			),
-		[workshops, implementations, labels, activeProgramId, locale, peakImpactLabel, noObstaclesLabel],
-	);
+			});
+		}
+		return computeAnalytics(
+			{ workshops, implementations, categoryLabels: labels, activeProgramId },
+			new Date(),
+			translateAnalytics,
+			locale,
+		);
+	}, [scaleMode, rollupSummary, nationNamesById, programNamesById, workshops, implementations, labels, activeProgramId, locale, peakImpactLabel, noObstaclesLabel]);
 
 	const [gaugeMode, setGaugeMode] = useState<GaugeMode>('activation');
 	const [storyBarOpen, setStoryBarOpen] = useState(false);
@@ -517,11 +635,13 @@ export function AnalyticsScreen() {
 	const compareTitle = tr(contributors.groupByProgram ? 'Top EE Programs' : 'Top Nations');
 	const hasChurchActivity = m.monthly.churchesTrained.some((v) => v > 0) || m.monthly.churchesLaunching.some((v) => v > 0);
 	const trajEmpty = m.heroMonthly.maxMonthVal === 0;
-	const trajHint = trajEmpty ? trajectoryEmptyHint(input.workshops, input.implementations, localIsoDate(new Date())) : null;
+	const trajHint = !scaleMode && trajEmpty ? trajectoryEmptyHint(input.workshops, input.implementations, localIsoDate(new Date())) : null;
 
 	const loadError = useLegacyState((s) => (s.hasLoadedData ? '' : s.loadError || ''));
-	if (loadError) return <LoadErrorAlert message={loadError} />;
-	if (isLoading && !input.workshops.length && !input.implementations.length) {
+	const effectiveError = scaleMode ? (rollupSummary ? '' : scaleError) : loadError;
+	if (effectiveError) return <LoadErrorAlert message={effectiveError} />;
+	const showSkeleton = scaleMode ? scaleLoading && !rollupSummary : isLoading && !input.workshops.length && !input.implementations.length;
+	if (showSkeleton) {
 		return (
 			<div className="eemts-rx-analytics">
 				<KpiSkeletonStrip />

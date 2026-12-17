@@ -8,6 +8,7 @@
  */
 import type { AnalyticsInput, CategoryLabels } from '../../legacy';
 import { num, todayIso } from '../../records/model';
+import type { RollupSummaryResponse } from '../../runtime/scaleClient';
 
 type Row = Record<string, unknown>;
 
@@ -691,5 +692,281 @@ export function computeAnalytics(
 		totalImpl: implList.length,
 		contributors: { groupByProgram, entries },
 		leaderboard: computeLeaderboard(completedWs, implList, todayIso(now)),
+	};
+}
+
+export interface RollupAnalyticsOptions {
+	categoryLabels: CategoryLabels;
+	activeProgramId: number | string | null;
+	nationNamesById?: Record<number, string>;
+	programNamesById?: Record<number, string>;
+	now?: Date;
+	translate?: (text: string) => string;
+	locale?: string;
+}
+
+/**
+ * Converts a pre-aggregated /v2/rollups/summary response into the exact AnalyticsModel
+ * used by AnalyticsScreen without iterating raw workshop or implementation arrays.
+ */
+export function rollupSummaryToAnalytics(
+	summary: RollupSummaryResponse,
+	options: RollupAnalyticsOptions,
+): AnalyticsModel {
+	const now = options.now ?? new Date();
+	const translate = options.translate ?? ((t: string) => t);
+	const locale = options.locale ?? 'en-US';
+	const labels = options.categoryLabels;
+	const k = summary.kpis;
+	const nationNames = options.nationNamesById ?? {};
+	const programNames = options.programNamesById ?? {};
+
+	const wsTotal = num(k.ws_total);
+	const wsCompleted = num(k.ws_completed);
+	const wsCancelled = num(k.ws_cancelled);
+	const activeWsCount = Math.max(0, wsTotal - wsCancelled);
+	const wsChurches = num(k.ws_churches);
+	const leadersTrained = num(k.ws_participants);
+	const storiesCount = num(k.stories_total);
+
+	const implTotal = num(k.impl_total);
+	const implOngoing = num(k.impl_ongoing);
+	const implGraduated = num(k.impl_graduated);
+	const implHalted = num(k.impl_halted);
+	const implScheduled = Math.max(0, implTotal - implOngoing - implGraduated - implHalted);
+	const implEnrolled = num(k.impl_enrolled);
+	const gradReached = num(k.impl_graduated_pax);
+	const ongoingReached = Math.max(0, implEnrolled - gradReached);
+	const reachedCount = ongoingReached + gradReached;
+	const implMaterialsIssued = num(k.impl_materials_issued);
+	const activeImplCount = Math.max(0, implTotal - implHalted);
+	const wsCompRate = activeWsCount > 0 ? Math.round((wsCompleted / activeWsCount) * 100) : 0;
+
+	const kpis: Kpi[] = [
+		{ key: 'ws', icon: 'presentation', value: activeWsCount, label: `Active workshops (${wsCompleted} completed)` },
+		{ key: 'ldr', icon: 'users', value: leadersTrained, label: `${labels.participant_term} equipped` },
+		{ key: 'chr', icon: 'building', value: wsChurches, label: 'Local churches mobilized' },
+		{ key: 'rch', icon: 'bookOpenCheck', value: reachedCount, label: `${labels.reached_label} (${storiesCount} stories)` },
+	];
+
+	const trend = Array.isArray(summary.monthlyTrend) ? summary.monthlyTrend : [];
+	const monthNums = trend.map((pt) => monthNumberOf(pt.yearMonth)).filter((n) => n >= 0);
+	const buckets = timeBuckets(monthNums, now);
+	const trained = Array<number>(buckets.count).fill(0);
+	const churchesTrained = Array<number>(buckets.count).fill(0);
+	const reached = Array<number>(buckets.count).fill(0);
+	const churchesLaunching = Array<number>(buckets.count).fill(0);
+	const heroTrained = Array<number>(12).fill(0);
+	const heroReached = Array<number>(12).fill(0);
+
+	trend.forEach((pt) => {
+		const mNum = monthNumberOf(pt.yearMonth);
+		const b = bucketIndex(buckets, mNum);
+		const tVal = num(pt.wsParticipants);
+		const rVal = num(pt.implGraduatedPax);
+		if (b >= 0) {
+			trained[b] = (trained[b] ?? 0) + tVal;
+			churchesTrained[b] = (churchesTrained[b] ?? 0) + num(pt.wsChurches);
+			reached[b] = (reached[b] ?? 0) + rVal;
+			churchesLaunching[b] = (churchesLaunching[b] ?? 0) + num(pt.implGraduated);
+		}
+		if (mNum >= 0) {
+			heroTrained[mNum % 12] = (heroTrained[mNum % 12] ?? 0) + tVal;
+			heroReached[mNum % 12] = (heroReached[mNum % 12] ?? 0) + rVal;
+		}
+	});
+
+	const bucketLabels = Array.from({ length: buckets.count }, (_, i) => bucketLabel(buckets, i, locale));
+	const maxMonthVal = Math.max(0, ...trained, ...reached);
+	let bestIdx = 0;
+	trained.forEach((v, idx) => {
+		if (v > (trained[bestIdx] ?? 0) || (v === (trained[bestIdx] ?? 0) && (reached[idx] ?? 0) > (reached[bestIdx] ?? 0))) {
+			bestIdx = idx;
+		}
+	});
+	const peakIdx = maxMonthVal > 0 ? bestIdx : bucketIndex(buckets, monthNumber({ year: now.getFullYear(), month: now.getMonth() }));
+
+	const heroBucketSpec: TimeBuckets = { mode: 'months', start: now.getFullYear() * 12, span: 1, count: 12 };
+	const heroLabels = Array.from({ length: 12 }, (_, i) => bucketLabel(heroBucketSpec, i, locale));
+	let heroBestIdx = 0;
+	let heroMaxVal = 0;
+	for (let i = 0; i < 12; i += 1) {
+		const total = (heroReached[i] ?? 0) + (heroTrained[i] ?? 0);
+		if (total > heroMaxVal || (total === heroMaxVal && total > 0 && (heroTrained[i] ?? 0) > (heroTrained[heroBestIdx] ?? 0))) {
+			heroMaxVal = total;
+			heroBestIdx = i;
+		}
+	}
+	const heroPeakIdx = heroMaxVal > 0 ? heroBestIdx : now.getMonth();
+	const heroPeakMonthIdx = heroMaxVal > 0 ? heroPeakIdx : -1;
+
+	const emptyOut = (): OutOfRangeDates => ({ count: 0, codes: [], items: [] });
+	const gradShare = reachedCount > 0 ? Math.round((gradReached / reachedCount) * 100) : 0;
+
+	const totalDoneEvents = wsCompleted + implGraduated;
+	const coveragePct = totalDoneEvents > 0 ? Math.min(100, Math.round((storiesCount / totalDoneEvents) * 100)) : 0;
+	const storyStatus =
+		totalDoneEvents === 0
+			? 'No completed training events in this period'
+			: coveragePct >= 100
+				? '100% of completed events have stories'
+				: `${storiesCount.toLocaleString()} stories across ${totalDoneEvents.toLocaleString()} completed events`;
+
+	const healthActivation = wsChurches > 0 ? Math.min(100, Math.round((activeImplCount / wsChurches) * 100)) : 0;
+	const healthDiscipleship = implEnrolled > 0 ? Math.min(100, Math.round((gradReached / implEnrolled) * 100)) : 0;
+	const finishedCount = implGraduated + implHalted;
+	const healthRetention = finishedCount > 0 ? Math.round((implGraduated / finishedCount) * 100) : 0;
+	const leaderMultiplier = leadersTrained > 0 ? (gradReached / leadersTrained).toFixed(2) : '0.00';
+	const materialRatio = reachedCount > 0 ? (implMaterialsIssued / reachedCount).toFixed(2) : '0.00';
+
+	const gauge: Record<GaugeMode, GaugeMetric> = {
+		activation: {
+			title: 'Church Activation',
+			sub: 'Trained churches launching classes',
+			pct: healthActivation,
+			centerSub: `${activeImplCount}/${wsChurches} churches`,
+			note: `${activeImplCount.toLocaleString()} active classes across ${wsChurches.toLocaleString()} mobilized churches.`,
+		},
+		discipleship: {
+			title: `${labels.participant_term} Discipleship`,
+			sub: 'Graduation rate vs. enrolled target',
+			pct: healthDiscipleship,
+			centerSub: `${implGraduated} grad. classes`,
+			note: `${gradReached.toLocaleString()} graduated out of ${implEnrolled.toLocaleString()} enrolled target.`,
+		},
+		retention: {
+			title: 'Church Retention',
+			sub: 'Returning for subsequent semesters',
+			pct: healthRetention,
+			centerSub: `${implGraduated}/${finishedCount} completed`,
+			note: `Primary obstacle: ${translate('No obstacles logged')}`,
+		},
+	};
+
+	const health: HealthPanel[] = [
+		{
+			metric: 'activation',
+			big: `${healthActivation}%`,
+			title: 'Church Activation',
+			math: `${activeImplCount.toLocaleString()} / ${wsChurches.toLocaleString()} launched`,
+			detail: 'Aggregated rollup metric',
+			icon: 'rocket',
+		},
+		{
+			metric: 'discipleship',
+			big: `${healthDiscipleship}%`,
+			title: `${labels.participant_term} Discipleship`,
+			math: `${gradReached.toLocaleString()} / ${implEnrolled.toLocaleString()} graduated`,
+			detail: `${implGraduated} graduated semesters`,
+			icon: 'graduation',
+		},
+		{
+			metric: 'retention',
+			big: `${healthRetention}%`,
+			title: 'Church Retention',
+			math: `${implGraduated} / ${finishedCount} graduated`,
+			detail: translate('No obstacles logged'),
+			icon: 'shieldAlert',
+		},
+		{
+			metric: 'multiplier',
+			big: `${leaderMultiplier}x`,
+			title: 'Leader Multiplier',
+			math: `${gradReached.toLocaleString()} grads / ${leadersTrained.toLocaleString()} leaders`,
+			detail: `Material Ratio: ${materialRatio}:1`,
+			icon: 'trendingUp',
+		},
+	];
+
+	const groupByProgram = !options.activeProgramId;
+	const byProgramRows = Array.isArray(summary.byProgram) ? summary.byProgram : [];
+	const byNationRows = Array.isArray(summary.byNation) ? summary.byNation : [];
+
+	const entries: ContributorEntry[] = groupByProgram
+		? byProgramRows
+				.map((p) => ({
+					label: p.programName || programNames[p.programId] || `Program #${p.programId}`,
+					trained: num(p.wsParticipants),
+					reached: num(p.implGraduatedPax),
+				}))
+				.filter((e) => e.trained > 0 || e.reached > 0)
+				.sort((a, b) => b.trained + b.reached - (a.trained + a.reached))
+				.slice(0, 6)
+		: byNationRows
+				.map((n) => ({
+					label: n.nationName || nationNames[n.nationId] || `Nation #${n.nationId}`,
+					trained: num(n.wsParticipants),
+					reached: num(n.implGraduatedPax ?? n.implGraduated),
+				}))
+				.filter((e) => e.trained > 0 || e.reached > 0)
+				.sort((a, b) => b.trained + b.reached - (a.trained + a.reached))
+				.slice(0, 6);
+
+	const leaderboard: LeaderRow[] = byNationRows
+		.map((n) => {
+			const nation = n.nationName || nationNames[n.nationId] || `Nation #${n.nationId}`;
+			const ws = num(n.wsCompleted);
+			const chImpl = num(n.wsChurches);
+			const beingTaught = num(n.wsParticipants);
+			const graduated = num(n.implGraduatedPax ?? n.implGraduated);
+			const dueGrad = 0;
+			const penalty = 0;
+			const score = chImpl * 100 + beingTaught * 10 + graduated * 5 + ws;
+			return { nation, ws, chImpl, beingTaught, graduated, dueGrad, penalty, score };
+		})
+		.filter((r) => r.ws > 0 || r.beingTaught > 0 || r.chImpl > 0 || r.graduated > 0)
+		.sort((a, b) => b.score - a.score)
+		.slice(0, 10);
+
+	return {
+		kpis,
+		peakMonth: heroPeakMonthIdx >= 0 ? heroLabels[heroPeakMonthIdx]! : '—',
+		peakText: heroMaxVal > 0 ? `${heroMaxVal.toLocaleString()} ${translate('peak impact')}` : translate('No monthly peak yet'),
+		wsCompRate,
+		secondaryText: reachedCount > 0 ? `${gradShare}% graduated` : `${implOngoing} ongoing`,
+		story: {
+			status: storyStatus,
+			coveragePct,
+			isLow: totalDoneEvents > 0 && coveragePct < 50,
+			headline: `${storiesCount.toLocaleString()} ${storiesCount === 1 ? 'Story' : 'Stories'} Submitted`,
+			wsCount: `${storiesCount.toLocaleString()} stories`,
+			wsSub: `${wsCompleted} completed`,
+			implCount: `${num(k.standalone_stories).toLocaleString()} field`,
+			implSub: `${implGraduated} graduated`,
+		},
+		gauge,
+		ongoingReached,
+		gradReached,
+		health,
+		monthly: {
+			buckets,
+			labels: bucketLabels,
+			trained,
+			churchesTrained,
+			reached,
+			churchesLaunching,
+			peakIdx,
+			maxMonthVal,
+			outOfRange: emptyOut(),
+			churchOutOfRange: emptyOut(),
+		},
+		heroMonthly: {
+			labels: heroLabels,
+			reached: heroReached,
+			trained: heroTrained,
+			peakIdx: heroPeakIdx,
+			peakTotal: heroMaxVal,
+			maxMonthVal: heroMaxVal,
+			outOfRange: emptyOut(),
+		},
+		statusCounts: {
+			Scheduled: implScheduled,
+			'Currently Ongoing': implOngoing,
+			Graduated: implGraduated,
+			Halted: implHalted,
+		},
+		totalImpl: implTotal,
+		contributors: { groupByProgram, entries },
+		leaderboard,
 	};
 }
