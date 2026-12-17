@@ -132,7 +132,11 @@ function stringTexts(file: string): string[] {
 	return out;
 }
 
+/** Static i18n dictionary files hold translated prose strings, not CSS classes (bootstrap-free.test.ts still guards them for real class/selector/data-bs-* tokens). */
+const STATIC_I18N_DICTIONARY = /[\\/]frontend[\\/]src[\\/]i18n[\\/](?:tier\d+-[^\\/]+|dictionaries)\.ts$/;
+
 export function countBootstrap(file: string): number {
+	if (STATIC_I18N_DICTIONARY.test(file)) return 0;
 	return stringTexts(file)
 		.flatMap((s) => s.split(/\s+/))
 		.filter((t) => BOOTSTRAP_CLASS.test(t)).length;

@@ -20,6 +20,8 @@ final class DataEndpointTest extends TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 		$this->stubWordPressBasics();
+		$this->stubOptions();
+		$this->stubTransients();
 		$_SERVER['HTTP_X_EEMTS_SESSION'] = self::TOKEN;
 		self::setPrivateStatic( SessionManager::class, 'email_memo', [ hash( 'sha256', self::TOKEN ) => self::EMAIL ] );
 		self::setPrivateStatic(
@@ -114,5 +116,63 @@ final class DataEndpointTest extends TestCase {
 		$this->assertSame( 2, $row['storyCount'] );
 		$this->assertSame( 'a@x.org', $row['createdByEmail'] );
 		$this->assertStringContainsString( "record_code IN ('WS-1')", $this->queries( 'get_results', 'FROM wp_eemts_stories' )[0] );
+	}
+
+	public function test_handle_get_data_sets_etag_cache_control_and_returns_304_on_if_none_match(): void {
+		$this->options['eemts_data_version'] = '42';
+		$first                               = self::get();
+		$this->assertSame( 200, $first->get_status() );
+		$headers = $first->get_headers();
+		$this->assertArrayHasKey( 'ETag', $headers );
+		$this->assertSame( 'private, max-age=30, must-revalidate', $headers['Cache-Control'] ?? '' );
+		$this->assertSame( '42', $first->get_data()['dataVersion'] ?? '' );
+
+		$this->wpdb->calls = [];
+		$req304            = new \WP_REST_Request( 'GET', '/eemts/v1/data' );
+		$req304->set_header( 'If-None-Match', (string) $headers['ETag'] );
+		$res304 = RestRoutes::handle_get_data( $req304 );
+		$this->assertSame( 304, $res304->get_status() );
+		$this->assertNull( $res304->get_data() );
+		$this->assertSame( (string) $headers['ETag'], $res304->get_headers()['ETag'] ?? '' );
+		$this->assertSame( 'private, max-age=30, must-revalidate', $res304->get_headers()['Cache-Control'] ?? '' );
+		$this->assertSame( [], $this->wpdb->calls );
+
+		$reqWeak = new \WP_REST_Request( 'GET', '/eemts/v1/data' );
+		$reqWeak->set_header( 'If-None-Match', '"stale-tag", W/' . (string) $headers['ETag'] );
+		$resWeak = RestRoutes::handle_get_data( $reqWeak );
+		$this->assertSame( 304, $resWeak->get_status() );
+		$this->assertSame( [], $this->wpdb->calls );
+	}
+
+	public function test_handle_get_data_uses_transient_cache_and_invalidates_on_bump_data_version(): void {
+		$this->options['eemts_data_version'] = '10';
+		$this->wpdb->on(
+			'get_results',
+			'/SELECT w\.code, /',
+			[ (object) [ 'code' => 'WS-CACHE', 'program_id' => 1, 'zone_id' => 0, 'church_id' => 0, 'start_date' => '2026-04-01', 'end_date' => '2026-04-02', 'host' => 'H', 'location' => 'L', 'churches' => 1, 'participants_count' => 10, 'language' => 'English', 'status' => 'Scheduled', 'tb_used' => 0, 'ab_used' => 0, 'ab_impl' => 0, 'cancel_reason' => null, 'custom_data_json' => '', 'comms_archived' => 0, 'created_by_email' => 'a@x.org', 'nation_name' => 'Kenya', 'zone_name' => '', 'program_name' => 'XP', 'program_prefix' => 'XP', 'program_category' => 'adult' ] ]
+		);
+
+		$first = self::get();
+		$this->assertSame( 200, $first->get_status() );
+		$this->assertNotEmpty( $this->wpdb->calls );
+		$this->assertNotEmpty( $this->transients );
+		$etag_v1 = (string) $first->get_headers()['ETag'];
+
+		// Second request without If-None-Match hits transient cache with zero DB queries.
+		$this->wpdb->calls = [];
+		$second            = self::get();
+		$this->assertSame( 200, $second->get_status() );
+		$this->assertSame( [], $this->wpdb->calls );
+		$this->assertSame( 'WS-CACHE', $second->get_data()['workshops'][0]['code'] );
+		$this->assertSame( $etag_v1, $second->get_headers()['ETag'] ?? '' );
+
+		// Bumping data version invalidates both ETag and transient cache.
+		RestRoutes::bump_data_version();
+		$reqAfterBump = new \WP_REST_Request( 'GET', '/eemts/v1/data' );
+		$reqAfterBump->set_header( 'If-None-Match', $etag_v1 );
+		$third = RestRoutes::handle_get_data( $reqAfterBump );
+		$this->assertSame( 200, $third->get_status() );
+		$this->assertNotSame( $etag_v1, $third->get_headers()['ETag'] ?? '' );
+		$this->assertNotEmpty( $this->wpdb->calls );
 	}
 }

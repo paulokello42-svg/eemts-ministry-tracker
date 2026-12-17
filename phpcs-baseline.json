@@ -1,9 +1,4 @@
 {
-    "eemts-ministry-tracker/includes/Admin/AdminMenu.php :: WordPress.DB.PreparedSQL.InterpolatedNotPrepared": 6,
-    "eemts-ministry-tracker/includes/Admin/AdminMenu.php :: WordPress.Security.NonceVerification.Missing": 2,
-    "eemts-ministry-tracker/includes/Admin/AdminMenu.php :: WordPress.Security.NonceVerification.Recommended": 49,
-    "eemts-ministry-tracker/includes/Admin/AdminMenu.php :: WordPress.Security.ValidatedSanitizedInput.InputNotSanitized": 25,
-    "eemts-ministry-tracker/includes/Admin/AdminMenu.php :: WordPress.Security.ValidatedSanitizedInput.MissingUnslash": 20,
     "eemts-ministry-tracker/includes/Admin/SmartImporter.php :: WordPress.DB.PreparedSQL.InterpolatedNotPrepared": 25,
     "eemts-ministry-tracker/includes/Api/Controllers/GisController.php :: WordPress.DB.PreparedSQL.InterpolatedNotPrepared": 16,
     "eemts-ministry-tracker/includes/Api/Controllers/GisController.php :: WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare": 3,
@@ -14,7 +9,6 @@
     "eemts-ministry-tracker/includes/Api/RestRoutes.php :: WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber": 3,
     "eemts-ministry-tracker/includes/Api/RestRoutes.php :: WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare": 32,
     "eemts-ministry-tracker/includes/Api/RestRoutes.php :: WordPress.Security.ValidatedSanitizedInput.InputNotSanitized": 1,
-    "eemts-ministry-tracker/includes/Api/RestRoutes.php :: WordPress.Security.ValidatedSanitizedInput.MissingUnslash": 1,
     "eemts-ministry-tracker/includes/Auth/RbacGuard.php :: WordPress.DB.PreparedSQL.InterpolatedNotPrepared": 4,
     "eemts-ministry-tracker/includes/Auth/SessionManager.php :: WordPress.DB.PreparedSQL.InterpolatedNotPrepared": 4,
     "eemts-ministry-tracker/includes/Auth/UserManager.php :: WordPress.DB.PreparedSQL.InterpolatedNotPrepared": 24,
@@ -32,12 +26,10 @@
     "eemts-ministry-tracker/includes/Mail/EmailTemplate.php :: WordPress.DB.PreparedSQL.InterpolatedNotPrepared": 1,
     "eemts-ministry-tracker/includes/Mail/SmtpMailer.php :: WordPress.DB.PreparedSQL.InterpolatedNotPrepared": 6,
     "eemts-ministry-tracker/includes/Notifications/PushNotificationService.php :: WordPress.DB.PreparedSQL.InterpolatedNotPrepared": 3,
-    "eemts-ministry-tracker/includes/Pwa/PwaHandler.php :: WordPress.Security.NonceVerification.Recommended": 2,
     "eemts-ministry-tracker/includes/Quality/DataQualityEngine.php :: WordPress.DB.PreparedSQL.InterpolatedNotPrepared": 13,
     "eemts-ministry-tracker/includes/Quality/DataQualityEngine.php :: WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare": 5,
     "eemts-ministry-tracker/includes/Storage/DriveBackupWorker.php :: WordPress.DB.PreparedSQL.InterpolatedNotPrepared": 24,
     "eemts-ministry-tracker/includes/Storage/DriveBackupWorker.php :: WordPress.DB.PreparedSQL.NotPrepared": 2,
     "eemts-ministry-tracker/includes/Storage/LocalMediaStore.php :: WordPress.DB.PreparedSQL.InterpolatedNotPrepared": 3,
-    "eemts-ministry-tracker/uninstall.php :: WordPress.DB.PreparedSQL.InterpolatedNotPrepared": 1,
-    "eemts-ministry-tracker/uninstall.php :: WordPress.WP.GlobalVariablesOverride.Prohibited": 1
+    "eemts-ministry-tracker/uninstall.php :: WordPress.DB.PreparedSQL.InterpolatedNotPrepared": 1
 }

@@ -589,6 +589,10 @@ class DriveBackupWorker {
 		delete_transient( $lock_key );
 		$existing_media = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$media_table} WHERE story_id = %d", $story_id ) );
 
+		if ( ( $imported_media > 0 || $updated_text ) && class_exists( '\EEMTS\Api\RestRoutes' ) ) {
+			\EEMTS\Api\RestRoutes::bump_data_version();
+		}
+
 		return [
 			'imported_media' => $imported_media,
 			'existing_media' => $existing_media,
@@ -645,6 +649,9 @@ class DriveBackupWorker {
 				);
 				$updated++;
 			}
+		}
+		if ( $updated > 0 && class_exists( '\EEMTS\Api\RestRoutes' ) ) {
+			\EEMTS\Api\RestRoutes::bump_data_version();
 		}
 		return $updated;
 	}
@@ -1021,6 +1028,9 @@ class DriveBackupWorker {
 
 		$dedup = self::deduplicate_story_media();
 		update_option( self::OPTION_ENABLED, 1 );
+		if ( ( $linked_existing > 0 || $dedup > 0 ) && class_exists( '\EEMTS\Api\RestRoutes' ) ) {
+			\EEMTS\Api\RestRoutes::bump_data_version();
+		}
 
 		return [
 			'connectedFolderId' => $master_id,
@@ -1270,6 +1280,9 @@ class DriveBackupWorker {
 			],
 			[ 'id' => $story_id ]
 		);
+		if ( class_exists( '\EEMTS\Api\RestRoutes' ) ) {
+			\EEMTS\Api\RestRoutes::bump_data_version();
+		}
 	}
 
 	public static function sync_pending_backups_batch( int $limit = 15 ): int {

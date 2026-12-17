@@ -63,11 +63,11 @@ foreach ( $tables as $tbl ) {
 }
 
 // Delete dedicated EEMTS Portal page
-$pages = get_pages( [
+$eemts_pages = get_pages( [
 	'meta_key'   => '_eemts_full_portal',
 	'meta_value' => '1',
 ] );
-foreach ( (array) $pages as $pg ) {
+foreach ( (array) $eemts_pages as $pg ) {
 	wp_delete_post( (int) $pg->ID, true );
 }
 

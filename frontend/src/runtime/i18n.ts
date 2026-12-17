@@ -3,6 +3,8 @@
  * Manages portal locale, RTL direction mirroring, static dictionary lookups, and batched dynamic translation.
  */
 
+import { getStaticDictionary, SUPPORTED_LOCALE_CODES } from '../i18n/dictionaries';
+
 export interface LocaleMeta {
 	label?: string;
 	dir?: 'ltr' | 'rtl' | string;
@@ -16,7 +18,7 @@ export interface I18nInitOptions {
 }
 
 export interface I18nRuntime {
-	init: (metaLocales?: Record<string, LocaleMeta>, dict?: Record<string, Record<string, string>>, opts?: I18nInitOptions) => void;
+	init: (metaLocales?: Record<string, LocaleMeta>, dict?: Record<string, Record<string, string>> | unknown[], opts?: I18nInitOptions) => void;
 	t: (text: string) => string;
 	d: (rawText: unknown) => string;
 	translateDynamic: (texts?: unknown[]) => Promise<void>;
@@ -40,11 +42,24 @@ export function createI18nRuntime(): I18nRuntime {
 
 	function init(
 		metaLocales?: Record<string, LocaleMeta>,
-		dict?: Record<string, Record<string, string>>,
+		dict?: Record<string, Record<string, string>> | unknown[],
 		{ translateEndpoint, onLocaleChanged, dynamicTranslateReady }: I18nInitOptions = {}
 	): void {
 		locales = metaLocales || {};
-		dictionary = dict || {};
+		const callerDict: Record<string, Record<string, string>> =
+			dict && typeof dict === 'object' && !Array.isArray(dict) ? dict : {};
+		const merged: Record<string, Record<string, string>> = {};
+		for (const [loc, entries] of Object.entries(callerDict)) {
+			if (entries && typeof entries === 'object') {
+				merged[loc] = { ...entries };
+			}
+		}
+		for (const loc of SUPPORTED_LOCALE_CODES) {
+			if (!Object.prototype.hasOwnProperty.call(callerDict, loc)) {
+				merged[loc] = { ...getStaticDictionary(loc) };
+			}
+		}
+		dictionary = merged;
 		translateEndpointFn = translateEndpoint || null;
 		onLocaleChangedFn = onLocaleChanged || null;
 		serverReady = Boolean(dynamicTranslateReady);
@@ -161,12 +176,13 @@ export function createI18nRuntime(): I18nRuntime {
 		if (showOriginal || currentLocale === 'en-US') {
 			return;
 		}
+		const staticMap = dictionary[currentLocale] || {};
 		const locMap = dynamicCache[currentLocale] || (dynamicCache[currentLocale] = {});
 
 		const missing = Array.from(new Set(
 			(texts || [])
 				.map((s) => String(s ?? '').trim())
-				.filter((s) => s.length >= 2 && !/^[\d\s.,:%+\-–—/()]+$/.test(s) && !locMap[s])
+				.filter((s) => s.length >= 2 && !/^[\d\s.,:%+\-–—/()]+$/.test(s) && !locMap[s] && !staticMap[s])
 		));
 
 		if (!missing.length) return;

@@ -57,8 +57,20 @@ export function focusFirstInvalid(): void {
 		const el =
 			modal?.querySelector<HTMLElement>('[aria-invalid="true"], input.is-invalid, select.is-invalid, textarea.is-invalid') ??
 			modal?.querySelector<HTMLElement>('[role="alert"]');
-		el?.focus?.();
-		if (typeof el?.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		if (!el) return;
+		const isNativeFocusable =
+			el.matches('input:not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), a[href], summary, [contenteditable="true"]') ||
+			(el.hasAttribute('tabindex') && el.getAttribute('tabindex') !== '-1');
+		const target =
+			el.getAttribute('role') === 'radiogroup' || !isNativeFocusable
+				? el.querySelector<HTMLInputElement>('input[type="radio"]:checked:not(:disabled)') ??
+				  el.querySelector<HTMLInputElement>('input[type="radio"]:not(:disabled)') ??
+				  el.querySelector<HTMLElement>('input:not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])') ??
+				  el
+				: el;
+		target?.focus?.();
+		const scrollEl = el.getAttribute('role') === 'radiogroup' ? el : target ?? el;
+		if (typeof scrollEl?.scrollIntoView === 'function') scrollEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
 	}, 0);
 }
 

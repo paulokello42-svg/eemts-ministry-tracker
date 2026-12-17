@@ -102,7 +102,10 @@ final class InstallerSchemaTest extends TestCase {
 		$root          = dirname( __DIR__, 3 );
 		$installerSrc  = (string) file_get_contents( $root . '/eemts-ministry-tracker/includes/Database/Installer.php' );
 		$uninstallSrc  = (string) file_get_contents( $root . '/eemts-ministry-tracker/uninstall.php' );
-		$adminMenuSrc  = (string) file_get_contents( $root . '/eemts-ministry-tracker/includes/Admin/AdminMenu.php' );
+		$adminSrc = (string) file_get_contents( $root . '/eemts-ministry-tracker/includes/Admin/AdminMenu.php' );
+		foreach ( glob( $root . '/eemts-ministry-tracker/includes/Admin/Tabs/*.php' ) ?: [] as $tabFile ) {
+			$adminSrc .= "\n" . (string) file_get_contents( $tabFile );
+		}
 
 		// 1. DB_VERSION === '6.13.0'
 		$ref = new \ReflectionClass( \EEMTS\Database\Installer::class );
@@ -129,8 +132,8 @@ final class InstallerSchemaTest extends TestCase {
 		$this->assertCount( 34, $uninstallTables );
 		$this->assertSame( $installerTables, $uninstallTables );
 
-		// 5. AdminMenu.php System Health 34-table parity
-		$this->assertTrue( (bool) preg_match( '/DEDICATED SYSTEM HEALTH[\s\S]*?\$tables\s*=\s*\[([\s\S]*?)\];/', $adminMenuSrc, $amMatch ) );
+		// 5. System Health 34-table parity (AdminMenu + Tabs/*Tab.php)
+		$this->assertTrue( (bool) preg_match( '/DEDICATED SYSTEM HEALTH[\s\S]*?\$tables\s*=\s*\[([\s\S]*?)\];/', $adminSrc, $amMatch ) );
 		preg_match_all( '/\'(eemts_[a-z0-9_]+)\'/', $amMatch[1], $amTables );
 		$adminTables = array_values( array_unique( $amTables[1] ) );
 		sort( $adminTables );

@@ -229,16 +229,133 @@ class LocalMediaStore {
 	}
 
 	/**
-	 * Inspects actual binary bytes via finfo (never trusts client-supplied MIME header).
+	 * Strips an optional `data:...;base64,` URI prefix and strictly decodes a base64 payload.
+	 * Returns '' when the payload is empty or invalid base64.
+	 */
+	public static function decode_base64_payload( string $raw ): string {
+		$clean = trim( $raw );
+		if ( '' === $clean ) {
+			return '';
+		}
+		if ( 0 === stripos( $clean, 'data:' ) ) {
+			$comma_pos = strpos( $clean, ',' );
+			if ( false !== $comma_pos ) {
+				$meta = substr( $clean, 0, $comma_pos );
+				if ( false !== stripos( $meta, ';base64' ) ) {
+					$clean = substr( $clean, $comma_pos + 1 );
+				}
+			}
+		}
+		$clean = (string) preg_replace( '/\s+/', '', $clean );
+		if ( '' === $clean ) {
+			return '';
+		}
+		$decoded = base64_decode( $clean, true );
+		return false === $decoded ? '' : $decoded;
+	}
+
+	/**
+	 * Sanitizes the filename stem for stored media so inner dots (e.g. `shell.php.jpg`)
+	 * are replaced with `-` before assembling the final unique filename.
+	 */
+	public static function sanitize_media_stem( string $filename, string $fallback = 'media' ): string {
+		$raw_stem  = (string) pathinfo( $filename, PATHINFO_FILENAME );
+		$base_stem = sanitize_file_name( $raw_stem );
+		$base_stem = trim( (string) preg_replace( '/[^A-Za-z0-9_-]+/', '-', $base_stem ), '-_' );
+		return '' !== $base_stem ? $base_stem : $fallback;
+	}
+
+	/**
+	 * Inspects an incoming upload entry (`tmp_path` or `base64`) and returns its binary-verified
+	 * allowed MIME type (`image/*` or `video/*`), or '' when invalid, unsafe, or non-uploaded.
+	 *
+	 * @param array<string, mixed> $file
+	 */
+	public static function detect_safe_upload_mime( array $file ): string {
+		$filename = '';
+		if ( array_key_exists( 'filename', $file ) ) {
+			if ( ! is_string( $file['filename'] ) ) {
+				return '';
+			}
+			$filename = trim( $file['filename'] );
+		}
+		if ( array_key_exists( 'name', $file ) ) {
+			if ( ! is_string( $file['name'] ) ) {
+				return '';
+			}
+			if ( '' === $filename ) {
+				$filename = trim( $file['name'] );
+			}
+		}
+		if ( self::has_dangerous_extension( $filename ) ) {
+			return '';
+		}
+
+		$bytes = '';
+		if ( ! empty( $file['tmp_path'] ) ) {
+			$tmp = $file['tmp_path'];
+			if ( ! is_string( $tmp ) || ! self::is_php_upload( $tmp ) || ! is_readable( $tmp ) ) {
+				return '';
+			}
+			$bytes = (string) @file_get_contents( $tmp, false, null, 0, 65536 );
+		} elseif ( ! empty( $file['base64'] ) ) {
+			if ( ! is_string( $file['base64'] ) ) {
+				return '';
+			}
+			$bytes = self::decode_base64_payload( $file['base64'] );
+		}
+
+		if ( '' === $bytes ) {
+			return '';
+		}
+
+		return self::detect_safe_mime( $bytes, $filename );
+	}
+
+	private static function has_dangerous_extension( string $filename ): bool {
+		$pattern = '/^(php|php3|php4|php5|php7|php8|pht|phps|phtml|phar|cgi|pl|js|html|htm|svg|exe|sh)$/i';
+		$trimmed = rtrim( trim( $filename ), " \t\n\r\0\x0B." );
+		if ( '' === $trimmed ) {
+			return false;
+		}
+		$base     = basename( str_replace( '\\', '/', $trimmed ) );
+		$segments = explode( '.', $base );
+		if ( count( $segments ) > 1 ) {
+			foreach ( array_slice( $segments, 1 ) as $seg ) {
+				$seg_clean = trim( $seg );
+				if ( '' !== $seg_clean && 1 === preg_match( $pattern, $seg_clean ) ) {
+					return true;
+				}
+			}
+		}
+		$ext = trim( strtolower( (string) pathinfo( $trimmed, PATHINFO_EXTENSION ) ) );
+		if ( '' !== $ext && 1 === preg_match( $pattern, $ext ) ) {
+			return true;
+		}
+		if ( function_exists( 'wp_check_filetype' ) ) {
+			$check = wp_check_filetype( $trimmed );
+			if ( ! empty( $check['ext'] ) && 1 === preg_match( $pattern, trim( (string) $check['ext'] ) ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Inspects actual binary bytes via finfo + getimagesizefromstring (never trusts client-supplied MIME header).
 	 */
 	private static function detect_safe_mime( string $binary, string $filename ): string {
+		if ( '' === $binary || self::has_dangerous_extension( $filename ) ) {
+			return '';
+		}
+
 		$detected = '';
 		if ( class_exists( '\finfo' ) ) {
 			$finfo    = new \finfo( FILEINFO_MIME_TYPE );
 			$detected = (string) $finfo->buffer( $binary );
 		} elseif ( function_exists( 'getimagesizefromstring' ) ) {
 			$img = @getimagesizefromstring( $binary );
-			if ( is_array( $img ) && ! empty( $img['mime'] ) ) {
+			if ( is_array( $img ) && (int) $img[0] > 0 && (int) $img[1] > 0 && '' !== $img['mime'] ) {
 				$detected = (string) $img['mime'];
 			}
 		}
@@ -248,11 +365,21 @@ class LocalMediaStore {
 			return '';
 		}
 
-		// Secondary filename/extension sanity check via WordPress
-		if ( function_exists( 'wp_check_filetype' ) ) {
-			$check = wp_check_filetype( $filename );
-			if ( ! empty( $check['ext'] ) && preg_match( '/^(php|phtml|phar|js|html|htm|svg|exe|sh)$/i', (string) $check['ext'] ) ) {
+		if ( 0 === strpos( $detected, 'image/' ) ) {
+			if ( 1 === preg_match( '/<\?=/', substr( $binary, 0, 512 ) )
+				|| 1 === preg_match( '/<\?php|<script\b/i', substr( $binary, 0, 65536 ) ) ) {
 				return '';
+			}
+			if ( function_exists( 'getimagesizefromstring' ) ) {
+				$img = @getimagesizefromstring( $binary );
+				if ( ! is_array( $img ) || (int) $img[0] <= 0 || (int) $img[1] <= 0 ) {
+					return '';
+				}
+				$img_mime = strtolower( trim( (string) $img['mime'] ) );
+				if ( ! isset( self::ALLOWED_MIME_EXT[ $img_mime ] ) || 0 !== strpos( $img_mime, 'image/' ) ) {
+					return '';
+				}
+				$detected = $img_mime;
 			}
 		}
 
@@ -261,11 +388,18 @@ class LocalMediaStore {
 
 	/** Real size of one incoming story file (multipart temp file, or decoded base64). */
 	public static function incoming_file_size( array $f ): int {
-		$tmp = (string) ( $f['tmp_path'] ?? '' );
+		$tmp = is_string( $f['tmp_path'] ?? null ) ? $f['tmp_path'] : '';
 		if ( '' !== $tmp ) {
 			return self::is_php_upload( $tmp ) ? (int) filesize( $tmp ) : 0;
 		}
-		$b64 = (string) ( $f['base64'] ?? '' );
+		$b64 = is_string( $f['base64'] ?? null ) ? trim( $f['base64'] ) : '';
+		if ( 0 === stripos( $b64, 'data:' ) ) {
+			$comma_pos = strpos( $b64, ',' );
+			if ( false !== $comma_pos && false !== stripos( substr( $b64, 0, $comma_pos ), ';base64' ) ) {
+				$b64 = substr( $b64, $comma_pos + 1 );
+			}
+		}
+		$b64 = (string) preg_replace( '/\s+/', '', $b64 );
 		return (int) floor( strlen( rtrim( $b64, '=' ) ) * 3 / 4 );
 	}
 
@@ -442,9 +576,12 @@ class LocalMediaStore {
 		file_put_contents( trailingslashit( $abs_dir ) . sanitize_file_name( $record_code . '_Story_Context.txt' ), $context_text );
 
 		foreach ( $files as $idx => $f ) {
+			if ( ! is_array( $f ) ) {
+				continue;
+			}
 			// 6.9.6 (audit P2-8): a multipart upload arrives as a PHP temp file and is moved into place
 			// without loading it into memory. Base64 in JSON still works (offline queue replays).
-			$tmp_path = (string) ( $f['tmp_path'] ?? '' );
+			$tmp_path = is_string( $f['tmp_path'] ?? null ) ? $f['tmp_path'] : '';
 			$binary   = '';
 			if ( '' !== $tmp_path ) {
 				if ( ! self::is_php_upload( $tmp_path ) ) {
@@ -453,12 +590,12 @@ class LocalMediaStore {
 				}
 				$sniff = (string) file_get_contents( $tmp_path, false, null, 0, 65536 );
 			} else {
-				$raw_b64 = (string) ( $f['base64'] ?? '' );
-				if ( $raw_b64 === '' ) {
+				$raw_b64 = is_string( $f['base64'] ?? null ) ? $f['base64'] : '';
+				if ( '' === $raw_b64 ) {
 					continue;
 				}
-				$binary = base64_decode( $raw_b64, true );
-				if ( false === $binary || strlen( $binary ) === 0 ) {
+				$binary = self::decode_base64_payload( $raw_b64 );
+				if ( '' === $binary ) {
 					continue;
 				}
 				$sniff = $binary;
@@ -467,7 +604,11 @@ class LocalMediaStore {
 				continue;
 			}
 
-			$orig_name = sanitize_file_name( (string) ( $f['filename'] ?? ( 'media_' . ( $idx + 1 ) ) ) );
+			$raw_name_val = $f['filename'] ?? ( $f['name'] ?? null );
+			if ( null !== $raw_name_val && ! is_string( $raw_name_val ) ) {
+				continue;
+			}
+			$orig_name = sanitize_file_name( is_string( $raw_name_val ) ? $raw_name_val : ( 'media_' . ( $idx + 1 ) ) );
 			$real_mime = self::detect_safe_mime( $sniff, $orig_name );
 			if ( $real_mime === '' ) {
 				SystemLogger::caution( 'media', "Rejected unsupported or spoofed file upload '{$orig_name}' on {$record_code}", [ 'record_code' => $record_code, 'filename' => $orig_name ] );
@@ -475,7 +616,7 @@ class LocalMediaStore {
 			}
 
 			$safe_ext  = self::ALLOWED_MIME_EXT[ $real_mime ];
-			$base_stem = pathinfo( $orig_name, PATHINFO_FILENAME ) ?: ( 'media_' . ( $idx + 1 ) );
+			$base_stem = self::sanitize_media_stem( $orig_name, 'media_' . ( $idx + 1 ) );
 			// Unguessable component (128-bit) so files cannot be enumerated even where .htaccess is ignored.
 			$dest_name = sanitize_file_name( $record_code . '_' . bin2hex( random_bytes( 16 ) ) . '_' . $idx . '_' . $base_stem . '.' . $safe_ext );
 			$dest_path = trailingslashit( $abs_dir ) . $dest_name;
@@ -493,7 +634,7 @@ class LocalMediaStore {
 						'local_url'     => $dest_url,
 						'mime_type'     => $real_mime,
 						'file_size'     => '' !== $tmp_path ? (int) filesize( $dest_path ) : strlen( $binary ),
-						'photo_caption' => sanitize_text_field( (string) ( $f['photo_caption'] ?? '' ) ),
+						'photo_caption' => sanitize_text_field( is_string( $f['photo_caption'] ?? null ) ? $f['photo_caption'] : '' ),
 						'is_cover'      => ! empty( $f['is_cover'] ) ? 1 : 0,
 						'width'         => $img_w,
 						'height'        => $img_h,
@@ -653,8 +794,8 @@ class LocalMediaStore {
 	 * Saves a verified profile photo into wp-content/uploads/eemts-avatars/ using finfo binary inspection.
 	 */
 	public static function save_user_avatar( string $email, string $base64, string $filename ): array {
-		$binary = base64_decode( $base64, true );
-		if ( false === $binary || strlen( $binary ) === 0 ) {
+		$binary = self::decode_base64_payload( $base64 );
+		if ( '' === $binary ) {
 			return [ 'error' => 'Invalid image data.' ];
 		}
 		if ( strlen( $binary ) > 5242880 ) { // 5 MB max for avatar

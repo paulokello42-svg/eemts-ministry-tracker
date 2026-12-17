@@ -124,7 +124,7 @@ function WorkshopRow({
 				type="workshop"
 				row={w}
 				perms={perms}
-				quick={perms.canEdit && w.status === 'Scheduled' ? { label: 'Complete', nextStatus: 'Completed', title: 'Mark Completed' } : undefined}
+				quick={perms.canEdit && ['Scheduled', 'Confirmed', 'Ongoing'].includes(String(w.status)) ? { label: 'Complete', nextStatus: 'Completed', title: 'Mark Completed' } : undefined}
 				onEdit={() => getLegacy().actions.editWorkshop(w.code)}
 			/>
 		</tr>

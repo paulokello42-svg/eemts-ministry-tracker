@@ -483,4 +483,103 @@ describe('AdminScreen', () => {
 		expect(screen.queryByText('Data Quality & Completeness Scorecard')).toBeNull();
 		expect(api).not.toHaveBeenCalledWith(expect.stringContaining('/quality/scorecard'), expect.anything());
 	});
+
+	it('renders all 7 cards expanded by default on desktop (>= 1024px) with responsive spacing (R1.2 / R2-8)', async () => {
+		const origMatchMedia = window.matchMedia;
+		window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+			matches: false,
+			media: query,
+			onchange: null,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+			addListener: vi.fn(),
+			removeListener: vi.fn(),
+			dispatchEvent: vi.fn(),
+		}));
+		try {
+			const { container } = setup({ context: { isAdmin: true } });
+			await screen.findByText('grace@ee.org');
+			expect(await screen.findByText('Slow /data')).toBeTruthy();
+			expect(await screen.findByRole('heading', { name: 'Data Quality & Completeness Scorecard' })).toBeTruthy();
+			expect(screen.getByRole('heading', { name: 'Recent System Audit Log' })).toBeTruthy();
+			expect(screen.getByRole('heading', { name: 'Custom Ministry Fields' })).toBeTruthy();
+			expect(screen.getByRole('heading', { name: 'Google Workspace (@eeworks.org) OAuth 2.0' })).toBeTruthy();
+			expect(screen.getByRole('heading', { name: 'Background Jobs' })).toBeTruthy();
+
+			const root = container.querySelector('.eemts-rx-admin')!;
+			expect(root.className).toContain('tw-gap-4');
+			expect(root.className).toContain('md:tw-gap-6');
+			expect(screen.getByText('EEMTS System Logs & Performance Telemetry').closest('.eemts-card')!.className).toContain('tw-p-4 md:tw-p-6');
+			expect(screen.getByText('Google Workspace (@eeworks.org) OAuth 2.0').closest('.eemts-card')!.className).toContain('tw-p-4 md:tw-p-6');
+			expect(container.querySelectorAll('.eemts-admin-sec-toggle')).toHaveLength(0);
+		} finally {
+			window.matchMedia = origMatchMedia;
+		}
+	});
+
+	it('collapses secondary cards and wires quick-jump pills on narrow viewports (< 1024px) (R1.2 / R2-8)', async () => {
+		const origMatchMedia = window.matchMedia;
+		window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+			matches: query.includes('1023.98px'),
+			media: query,
+			onchange: null,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+			addListener: vi.fn(),
+			removeListener: vi.fn(),
+			dispatchEvent: vi.fn(),
+		}));
+		try {
+			setup({ context: { isAdmin: true } });
+			await screen.findByText('grace@ee.org');
+
+			const nav = screen.getByRole('navigation', { name: 'Admin sections' });
+			expect(nav.className).toContain('lg:tw-hidden');
+			expect(nav.className).toContain('eemts-admin-jump-bar');
+			const pills = within(nav).getAllByRole('button');
+			expect(pills.map((b) => b.textContent)).toEqual([
+				'Users',
+				'Audit',
+				'Custom Fields',
+				'Workspace SSO',
+				'System Logs',
+				'Data Quality',
+				'Background Jobs',
+			]);
+
+			// Users starts expanded; secondary sections start collapsed.
+			const usersToggle = screen.getByRole('button', { name: 'Grant / Update User Access' });
+			const auditToggle = screen.getByRole('button', { name: 'Recent System Audit Log' });
+			const logsToggle = screen.getByRole('button', { name: 'EEMTS System Logs & Performance Telemetry' });
+			expect(usersToggle.getAttribute('aria-expanded')).toBe('true');
+			expect(auditToggle.getAttribute('aria-expanded')).toBe('false');
+			expect(logsToggle.getAttribute('aria-expanded')).toBe('false');
+			expect(screen.queryByText('USER_SAVE', { selector: 'span' })).toBeNull();
+			expect(screen.queryByText('Slow /data')).toBeNull();
+
+			// Toggle Audit open and closed via its header control.
+			fireEvent.click(auditToggle);
+			expect(auditToggle.getAttribute('aria-expanded')).toBe('true');
+			const auditPanel = document.getElementById(auditToggle.getAttribute('aria-controls')!)!;
+			expect(auditPanel.hidden).toBe(false);
+			expect(screen.getByText('USER_SAVE', { selector: 'span' })).toBeTruthy();
+
+			fireEvent.click(auditToggle);
+			expect(auditToggle.getAttribute('aria-expanded')).toBe('false');
+			expect(auditPanel.hidden).toBe(true);
+
+			// Clicking a quick-jump pill expands that section, scrolls to it, and moves focus to its toggle.
+			const logsSection = document.getElementById('eemts-admin-sec-system-logs')!;
+			const scrollSpy = vi.fn();
+			logsSection.scrollIntoView = scrollSpy;
+
+			fireEvent.click(within(nav).getByRole('button', { name: 'System Logs' }));
+			expect(logsToggle.getAttribute('aria-expanded')).toBe('true');
+			expect(document.activeElement).toBe(logsToggle);
+			expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+			expect(await screen.findByText('Slow /data')).toBeTruthy();
+		} finally {
+			window.matchMedia = origMatchMedia;
+		}
+	});
 });

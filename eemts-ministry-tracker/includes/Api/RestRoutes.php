@@ -255,7 +255,12 @@ class RestRoutes {
 	}
 
 	public static function bump_data_version(): void {
-		update_option( 'eemts_data_version', (string) microtime( true ), false );
+		static $seq = 0;
+		++$seq;
+		$next = sprintf( '%.6f.%d', microtime( true ), $seq );
+		if ( function_exists( 'update_option' ) ) {
+			update_option( 'eemts_data_version', $next, false );
+		}
 	}
 
 	private static function data_version(): string {
@@ -274,7 +279,7 @@ class RestRoutes {
 	}
 
 	public static function allow_otp_session_rest_auth( $errors ) {
-		$uri = isset( $_SERVER['REQUEST_URI'] ) ? rawurldecode( (string) $_SERVER['REQUEST_URI'] ) : '';
+		$uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( rawurldecode( wp_unslash( (string) $_SERVER['REQUEST_URI'] ) ) ) : '';
 		if ( strpos( $uri, '/eemts/v1/' ) === false ) {
 			return $errors;
 		}
@@ -1709,7 +1714,43 @@ class RestRoutes {
 		}
 
 		// 6.9.6 (audit P2-7): filter, window and page in SQL, and read only the columns the portal uses.
-		$window_from  = self::data_window_from( $request );
+		$window_from = self::data_window_from( $request );
+		$page        = max( 1, (int) $request->get_param( 'page' ) );
+		$per_page    = (int) $request->get_param( 'per_page' );
+		$limit       = '';
+		if ( $per_page > 0 ) {
+			$per_page = min( 250, max( 10, $per_page ) );
+			$limit    = sprintf( ' LIMIT %d OFFSET %d', $per_page, ( $page - 1 ) * $per_page );
+		}
+
+		$data_ver = (string) ( function_exists( 'get_option' ) ? get_option( 'eemts_data_version', '1' ) : '1' );
+		$hash_key = md5( wp_json_encode( [ $data_ver, $allowed_nations, $program_id, $window_from, $page, $per_page ] ) ?: '' );
+		$etag     = '"eemts-d-' . $data_ver . '-' . substr( $hash_key, 0, 12 ) . '"';
+		$if_none  = trim( (string) $request->get_header( 'If-None-Match' ) );
+		if ( '' !== $if_none ) {
+			foreach ( explode( ',', $if_none ) as $candidate ) {
+				$cand_norm = trim( (string) preg_replace( '/^W\//', '', trim( $candidate ) ) );
+				if ( $cand_norm === $etag ) {
+					$not_mod = new \WP_REST_Response( null, 304 );
+					$not_mod->header( 'ETag', $etag );
+					$not_mod->header( 'Cache-Control', 'private, max-age=30, must-revalidate' );
+					return $not_mod;
+				}
+			}
+		}
+
+		$cache_key = 'eemts_data_c_' . $hash_key;
+		if ( function_exists( 'get_transient' ) ) {
+			$cached_payload = get_transient( $cache_key );
+			if ( is_array( $cached_payload ) ) {
+				$cached_payload['dataVersion'] = $data_ver;
+				$cached_resp                   = new \WP_REST_Response( $cached_payload, 200 );
+				$cached_resp->header( 'ETag', $etag );
+				$cached_resp->header( 'Cache-Control', 'private, max-age=30, must-revalidate' );
+				return $cached_resp;
+			}
+		}
+
 		$placeholders = implode( ',', array_fill( 0, count( $allowed_nations ), '%s' ) );
 
 		$w_where  = "FROM {$w_table} w
@@ -1727,14 +1768,6 @@ class RestRoutes {
 			$i_where   .= " AND ( i.start_date IS NULL OR i.start_date >= %s OR i.grad_date >= %s OR i.status NOT IN ('Graduated', 'Halted', 'Cancelled', 'Completed') )";
 			$i_params[] = $window_from;
 			$i_params[] = $window_from;
-		}
-
-		$page     = max( 1, (int) $request->get_param( 'page' ) );
-		$per_page = (int) $request->get_param( 'per_page' );
-		$limit    = '';
-		if ( $per_page > 0 ) {
-			$per_page = min( 250, max( 10, $per_page ) );
-			$limit    = sprintf( ' LIMIT %d OFFSET %d', $per_page, ( $page - 1 ) * $per_page );
 		}
 
 		$w_cols = 'w.code, w.program_id, w.zone_id, w.church_id, w.start_date, w.end_date, w.host, w.location, w.latitude, w.longitude, w.churches,
@@ -1948,7 +1981,7 @@ class RestRoutes {
 			$older_years = array_values( array_filter( $older_years, static fn ( string $y ): bool => (bool) preg_match( '/^\d{4}$/', $y ) && '0000' !== $y ) );
 		}
 
-		return new \WP_REST_Response( [
+		$payload = [
 			'workshops'        => $ws_out,
 			'implementations'  => $impl_out,
 			'pagination'       => [
@@ -1964,7 +1997,16 @@ class RestRoutes {
 			'serverAggregates' => [
 				'monthly' => $monthly_rollups,
 			],
-		], 200 );
+			'dataVersion'      => $data_ver,
+		];
+		if ( function_exists( 'set_transient' ) ) {
+			set_transient( $cache_key, $payload, 300 );
+		}
+
+		$resp = new \WP_REST_Response( $payload, 200 );
+		$resp->header( 'ETag', $etag );
+		$resp->header( 'Cache-Control', 'private, max-age=30, must-revalidate' );
+		return $resp;
 	}
 
 	/** Default /data window in years (6.9.6). Filter `eemts_data_window_years`; 0 loads every year. */
@@ -2713,19 +2755,8 @@ class RestRoutes {
 	 * @param array<string, mixed> $file
 	 */
 	public static function is_image_upload_entry( array $file ): bool {
-		$has_payload = ! empty( $file['base64'] ) || ! empty( $file['tmp_path'] );
-		if ( ! $has_payload ) {
-			return false;
-		}
-		$mime = strtolower( trim( (string) ( $file['mimeType'] ?? $file['mime_type'] ?? '' ) ) );
-		if ( 0 === strpos( $mime, 'image/' ) ) {
-			return true;
-		}
-		if ( 0 === strpos( $mime, 'video/' ) ) {
-			return false;
-		}
-		$filename = strtolower( trim( (string) ( $file['filename'] ?? $file['name'] ?? '' ) ) );
-		return '' !== $filename && 1 === preg_match( '/\.(jpe?g|png|webp|gif)$/', $filename );
+		$mime = LocalMediaStore::detect_safe_upload_mime( $file );
+		return in_array( $mime, [ 'image/jpeg', 'image/png', 'image/webp', 'image/gif' ], true );
 	}
 
 	/**

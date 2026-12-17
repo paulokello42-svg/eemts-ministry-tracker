@@ -21,10 +21,11 @@ class PwaHandler {
 	}
 
 	public static function maybe_serve_pwa_asset(): void {
-		if ( ! isset( $_GET['eemts_pwa'] ) ) {
+		$raw_type = filter_input( INPUT_GET, 'eemts_pwa', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+		if ( ! is_string( $raw_type ) || '' === $raw_type ) {
 			return;
 		}
-		$type = sanitize_key( wp_unslash( $_GET['eemts_pwa'] ) );
+		$type = sanitize_key( $raw_type );
 
 		if ( 'manifest' === $type ) {
 			self::serve_manifest();

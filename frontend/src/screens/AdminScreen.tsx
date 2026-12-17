@@ -3,7 +3,7 @@
  * #eemts-portal-user-form handler in state.js. Talks to the REST API only through the shared
  * legacy apiFetch (auth header, CSRF, retries); the server still enforces require_user_manager.
  */
-import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Icon } from '../components/Icon';
 import { TableBodySkeleton } from '../components/Skeleton';
 import { apiFetch, apiPost } from '../legacy';
@@ -589,7 +589,7 @@ function SystemLogsCard() {
 	}, [level, refresh]);
 
 	return (
-		<div className="eemts-card tw-p-6">
+		<div className="eemts-card tw-p-4 md:tw-p-6">
 			<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-4">
 				<div>
 					<h6 className="eemts-card-title tw-mb-0">{tr('EEMTS System Logs & Performance Telemetry')}</h6>
@@ -747,7 +747,7 @@ function GoogleWorkspaceSsoCard() {
 	const origin = load.status === 'ready' ? load.data.origin : window.location.origin;
 
 	return (
-		<div className="eemts-card tw-p-6">
+		<div className="eemts-card tw-p-4 md:tw-p-6">
 			<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-start tw-gap-2 tw-mb-4">
 				<div>
 					<h6 className="eemts-card-title tw-mb-1">{tr('Google Workspace (@eeworks.org) OAuth 2.0')}</h6>
@@ -846,10 +846,94 @@ function GoogleWorkspaceSsoCard() {
 	);
 }
 
+type AdminSectionId = 'users' | 'audit' | 'custom-fields' | 'google-sso' | 'system-logs' | 'data-quality' | 'background-jobs';
+
+const NARROW_MEDIA_QUERY = '(max-width: 1023.98px)';
+
+const ADMIN_SECTIONS: ReadonlyArray<{
+	id: AdminSectionId;
+	pillLabel: string;
+	title: string;
+	adminOnly?: boolean;
+}> = [
+	{ id: 'users', pillLabel: 'Users', title: 'Grant / Update User Access' },
+	{ id: 'audit', pillLabel: 'Audit', title: 'Recent System Audit Log' },
+	{ id: 'custom-fields', pillLabel: 'Custom Fields', title: 'Custom Ministry Fields', adminOnly: true },
+	{ id: 'google-sso', pillLabel: 'Workspace SSO', title: 'Google Workspace (@eeworks.org) OAuth 2.0', adminOnly: true },
+	{ id: 'system-logs', pillLabel: 'System Logs', title: 'EEMTS System Logs & Performance Telemetry', adminOnly: true },
+	{ id: 'data-quality', pillLabel: 'Data Quality', title: 'Data Quality & Completeness Scorecard', adminOnly: true },
+	{ id: 'background-jobs', pillLabel: 'Background Jobs', title: 'Background Jobs', adminOnly: true },
+];
+
+function getIsNarrowViewport(): boolean {
+	return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+		? window.matchMedia(NARROW_MEDIA_QUERY).matches
+		: false;
+}
+
+function CollapsibleAdminSection({
+	id,
+	title,
+	colClass,
+	isNarrow,
+	expanded,
+	onToggle,
+	sectionRef,
+	toggleRef,
+	children,
+}: {
+	id: AdminSectionId;
+	title: string;
+	colClass: string;
+	isNarrow: boolean;
+	expanded: boolean;
+	onToggle: () => void;
+	sectionRef: (el: HTMLElement | null) => void;
+	toggleRef: (el: HTMLButtonElement | null) => void;
+	children: ReactNode;
+}) {
+	const panelId = `eemts-admin-sec-panel-${id}`;
+	const showBody = !isNarrow || expanded;
+	return (
+		<section id={`eemts-admin-sec-${id}`} ref={sectionRef} className={colClass}>
+			{isNarrow && (
+				<button
+					ref={toggleRef}
+					type="button"
+					className="eemts-admin-sec-toggle"
+					aria-expanded={expanded}
+					aria-controls={panelId}
+					onClick={onToggle}
+				>
+					<span>{tr(title)}</span>
+					<Icon name={expanded ? 'chevronUp' : 'chevronDown'} className="eemts-icon-xs" />
+				</button>
+			)}
+			<div id={panelId} className="eemts-admin-sec-body" hidden={!showBody}>
+				{showBody ? children : null}
+			</div>
+		</section>
+	);
+}
+
 export function AdminScreen() {
 	const ctx = useLegacyState((s) => s.context);
 	const isLoadingCtx = useLegacyState((s) => Boolean(s.isLoading && !s.context));
 	const allowed = canManageUsers(ctx);
+	const isAdmin = Boolean(ctx?.isAdmin);
+	const [isNarrow, setIsNarrow] = useState<boolean>(getIsNarrowViewport);
+	const [expanded, setExpanded] = useState<Record<AdminSectionId, boolean>>({
+		users: true,
+		audit: false,
+		'custom-fields': false,
+		'google-sso': false,
+		'system-logs': false,
+		'data-quality': false,
+		'background-jobs': false,
+	});
+	const [jumpTarget, setJumpTarget] = useState<{ id: AdminSectionId; seq: number } | null>(null);
+	const sectionRefs = useRef<Partial<Record<AdminSectionId, HTMLElement | null>>>({});
+	const toggleRefs = useRef<Partial<Record<AdminSectionId, HTMLButtonElement | null>>>({});
 	const [users, setUsers] = useState<Load<AdminUser[]>>({ status: 'loading' });
 	const [roles, setRoles] = useState<AdminRole[]>([]);
 	const [rolesError, setRolesError] = useState('');
@@ -858,6 +942,36 @@ export function AdminScreen() {
 	const [editing, setEditing] = useState<AdminUser | null>(null);
 	const [supportBusy, setSupportBusy] = useState<SupportAction | null>(null);
 	const consoleSeq = useRef(0);
+
+	useEffect(() => {
+		if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+		const mql = window.matchMedia(NARROW_MEDIA_QUERY);
+		const update = () => setIsNarrow(mql.matches);
+		update();
+		if (typeof mql.addEventListener === 'function') {
+			mql.addEventListener('change', update);
+			return () => mql.removeEventListener('change', update);
+		}
+		mql.addListener?.(update);
+		return () => mql.removeListener?.(update);
+	}, []);
+
+	useEffect(() => {
+		if (!jumpTarget) return;
+		const secEl = sectionRefs.current[jumpTarget.id];
+		const btnEl = toggleRefs.current[jumpTarget.id];
+		secEl?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+		btnEl?.focus?.({ preventScroll: true });
+	}, [jumpTarget]);
+
+	const toggleSection = (id: AdminSectionId) => {
+		setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
+	};
+
+	const jumpToSection = (id: AdminSectionId) => {
+		setExpanded((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+		setJumpTarget((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
+	};
 
 	const loadConsole = useCallback(async () => {
 		const mine = ++consoleSeq.current;
@@ -938,9 +1052,36 @@ export function AdminScreen() {
 		);
 	}
 
+	const visibleSections = ADMIN_SECTIONS.filter((s) => !s.adminOnly || (isAdmin && opened));
+
 	return (
-		<div className="tw-grid tw-grid-cols-12 tw-gap-6 eemts-rx-admin">
-			<div className="tw-col-span-12 lg:tw-col-span-6">
+		<div className="tw-grid tw-grid-cols-12 tw-gap-4 md:tw-gap-6 eemts-rx-admin">
+			<nav aria-label={tr('Admin sections')} className="tw-col-span-12 lg:tw-hidden eemts-admin-jump-bar">
+				{visibleSections.map((sec) => (
+					<button
+						key={sec.id}
+						type="button"
+						className={`eemts-admin-jump-pill tw-rounded-eemts-pill tw-text-fs-xs tw-font-semibold${expanded[sec.id] ? ' is-active' : ''}`}
+						onClick={() => jumpToSection(sec.id)}
+					>
+						{tr(sec.pillLabel)}
+					</button>
+				))}
+			</nav>
+			<CollapsibleAdminSection
+				id="users"
+				title="Grant / Update User Access"
+				colClass="tw-col-span-12 lg:tw-col-span-6"
+				isNarrow={isNarrow}
+				expanded={expanded.users}
+				onToggle={() => toggleSection('users')}
+				sectionRef={(el) => {
+					sectionRefs.current.users = el;
+				}}
+				toggleRef={(el) => {
+					toggleRefs.current.users = el;
+				}}
+			>
 				<div className="eemts-card tw-p-4 md:tw-p-6">
 					<h6 className="eemts-card-title tw-mb-4">{tr('Grant / Update User Access')}</h6>
 					<UserAccessCard
@@ -964,34 +1105,112 @@ export function AdminScreen() {
 						editingId={editing ? String(editing.id) : null}
 					/>
 				</div>
-			</div>
-			<div className="tw-col-span-12 lg:tw-col-span-6">
+			</CollapsibleAdminSection>
+			<CollapsibleAdminSection
+				id="audit"
+				title="Recent System Audit Log"
+				colClass="tw-col-span-12 lg:tw-col-span-6"
+				isNarrow={isNarrow}
+				expanded={expanded.audit}
+				onToggle={() => toggleSection('audit')}
+				sectionRef={(el) => {
+					sectionRefs.current.audit = el;
+				}}
+				toggleRef={(el) => {
+					toggleRefs.current.audit = el;
+				}}
+			>
 				<AuditCard load={audit} onRetry={() => void loadConsole()} />
-			</div>
-			{Boolean(ctx?.isAdmin) && opened && (
-				<div className="tw-col-span-12">
+			</CollapsibleAdminSection>
+			{isAdmin && opened && (
+				<CollapsibleAdminSection
+					id="custom-fields"
+					title="Custom Ministry Fields"
+					colClass="tw-col-span-12"
+					isNarrow={isNarrow}
+					expanded={expanded['custom-fields']}
+					onToggle={() => toggleSection('custom-fields')}
+					sectionRef={(el) => {
+						sectionRefs.current['custom-fields'] = el;
+					}}
+					toggleRef={(el) => {
+						toggleRefs.current['custom-fields'] = el;
+					}}
+				>
 					<CustomFieldsCard />
-				</div>
+				</CollapsibleAdminSection>
 			)}
-			{Boolean(ctx?.isAdmin) && opened && (
-				<div className="tw-col-span-12">
+			{isAdmin && opened && (
+				<CollapsibleAdminSection
+					id="google-sso"
+					title="Google Workspace (@eeworks.org) OAuth 2.0"
+					colClass="tw-col-span-12"
+					isNarrow={isNarrow}
+					expanded={expanded['google-sso']}
+					onToggle={() => toggleSection('google-sso')}
+					sectionRef={(el) => {
+						sectionRefs.current['google-sso'] = el;
+					}}
+					toggleRef={(el) => {
+						toggleRefs.current['google-sso'] = el;
+					}}
+				>
 					<GoogleWorkspaceSsoCard />
-				</div>
+				</CollapsibleAdminSection>
 			)}
-			{Boolean(ctx?.isAdmin) && (
-				<div className="tw-col-span-12">
-					{opened ? <SystemLogsCard /> : null}
-				</div>
+			{isAdmin && opened && (
+				<CollapsibleAdminSection
+					id="system-logs"
+					title="EEMTS System Logs & Performance Telemetry"
+					colClass="tw-col-span-12"
+					isNarrow={isNarrow}
+					expanded={expanded['system-logs']}
+					onToggle={() => toggleSection('system-logs')}
+					sectionRef={(el) => {
+						sectionRefs.current['system-logs'] = el;
+					}}
+					toggleRef={(el) => {
+						toggleRefs.current['system-logs'] = el;
+					}}
+				>
+					<SystemLogsCard />
+				</CollapsibleAdminSection>
 			)}
-			{Boolean(ctx?.isAdmin) && opened && (
-				<div className="tw-col-span-12">
+			{isAdmin && opened && (
+				<CollapsibleAdminSection
+					id="data-quality"
+					title="Data Quality & Completeness Scorecard"
+					colClass="tw-col-span-12"
+					isNarrow={isNarrow}
+					expanded={expanded['data-quality']}
+					onToggle={() => toggleSection('data-quality')}
+					sectionRef={(el) => {
+						sectionRefs.current['data-quality'] = el;
+					}}
+					toggleRef={(el) => {
+						toggleRefs.current['data-quality'] = el;
+					}}
+				>
 					<DataQualityScorecardCard />
-				</div>
+				</CollapsibleAdminSection>
 			)}
-			{Boolean(ctx?.isAdmin) && opened && (
-				<div className="tw-col-span-12">
-					<BackgroundJobsPanel canRebuildRollups={Boolean(ctx?.isAdmin)} />
-				</div>
+			{isAdmin && opened && (
+				<CollapsibleAdminSection
+					id="background-jobs"
+					title="Background Jobs"
+					colClass="tw-col-span-12"
+					isNarrow={isNarrow}
+					expanded={expanded['background-jobs']}
+					onToggle={() => toggleSection('background-jobs')}
+					sectionRef={(el) => {
+						sectionRefs.current['background-jobs'] = el;
+					}}
+					toggleRef={(el) => {
+						toggleRefs.current['background-jobs'] = el;
+					}}
+				>
+					<BackgroundJobsPanel canRebuildRollups={isAdmin} />
+				</CollapsibleAdminSection>
 			)}
 		</div>
 	);

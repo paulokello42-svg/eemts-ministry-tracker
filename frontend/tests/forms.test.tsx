@@ -342,6 +342,31 @@ describe('Workshop form (React, served through EEMTS_ReactForms)', () => {
 		expect(ui.toast).toHaveBeenCalledWith('Workshop & story saved successfully!', 'success');
 	});
 
+	it('focusFirstInvalid() moves focus directly onto the radio input inside an invalid consent radiogroup (R1.1 / R2-2)', async () => {
+		setup();
+		await open();
+		await screen.findByRole('dialog');
+		fillRequired();
+		type(/Workshop Status/, 'Completed');
+		fireEvent.click(within(dialog()!).getByRole('button', { name: 'Next: Story' }));
+		type(/Authentic Written Story/, words(31));
+		fireEvent.change(field(/Step 2: Photos/), { target: { files: [new File(['p'], 'p.jpg', { type: 'image/jpeg' })] } });
+
+		const radiogroup = within(dialog()!).getByRole('radiogroup');
+		const scrollSpy = vi.fn();
+		radiogroup.scrollIntoView = scrollSpy;
+
+		await save();
+		await waitFor(() => {
+			expect(radiogroup.getAttribute('aria-invalid')).toBe('true');
+			const firstRadio = within(radiogroup).getAllByRole('radio')[0] as HTMLInputElement;
+			expect(document.activeElement).toBe(firstRadio);
+			expect(document.activeElement?.tagName).toBe('INPUT');
+			expect((document.activeElement as HTMLInputElement).type).toBe('radio');
+		});
+		expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
+	});
+
 	it('stays on the numbers step until the workshop fields are valid, and Back returns to them (6.11.1)', async () => {
 		setup();
 		await open();

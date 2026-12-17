@@ -262,4 +262,32 @@ describe('WorkshopsScreen', () => {
 		setup({ workshops: [ws({ programName: 'Hope for Kids', tbUsed: 4, abUsed: 6, abImpl: 2 })] });
 		expect(screen.getByText('AB Impl: 2')).toBeTruthy();
 	});
+
+	it('offers the quick Complete action for Scheduled, Confirmed and Ongoing workshops, and not Completed/Cancelled (R2-5)', async () => {
+		setup({
+			context: { email: 'nd@example.org', editableNations: ['Kenya'], ndNations: ['Kenya'], canEnterRecords: true },
+			workshops: [
+				ws({ code: 'W-SCHED', status: 'Scheduled' }),
+				ws({ code: 'W-CONF', status: 'Confirmed' }),
+				ws({ code: 'W-ONG', status: 'Ongoing' }),
+				ws({ code: 'W-DONE', status: 'Completed' }),
+				ws({ code: 'W-CANC', status: 'Cancelled' }),
+			],
+		});
+
+		const rows = bodyRows();
+		const rowFor = (code: string) => rows.find((r) => r.cells[0]?.textContent === code)!;
+
+		for (const code of ['W-SCHED', 'W-CONF', 'W-ONG']) {
+			const btn = within(rowFor(code)).getByRole('button', { name: 'Complete' });
+			expect(btn).toBeTruthy();
+			await act(async () => {
+				fireEvent.click(btn);
+			});
+			expect(fake.actions.quickStatus).toHaveBeenCalledWith('workshop', code, 'Completed');
+		}
+
+		expect(within(rowFor('W-DONE')).queryByRole('button', { name: 'Complete' })).toBeNull();
+		expect(within(rowFor('W-CANC')).queryByRole('button', { name: 'Complete' })).toBeNull();
+	});
 });

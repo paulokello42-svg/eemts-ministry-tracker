@@ -4,6 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEGACY_EVENTS } from '../src/legacy';
 import { initI18nRuntime } from '../src/runtime/i18n';
+import {
+	getStaticDictionary,
+	SUPPORTED_LOCALE_CODES,
+	TIER1_CHROME,
+	TIER2_DOMAIN,
+	TIER3_ADMIN,
+	TIERED_DICTIONARIES,
+} from '../src/i18n/dictionaries';
 
 /**
  * Runs the native TypeScript i18n runtime (frontend/src/runtime/i18n.ts): its page-wide
@@ -89,5 +97,84 @@ describe('6.9.5: record fields sent for machine translation', () => {
 		for (const field of ['host', 'location', 'church', 'haltReason']) {
 			expect(fn).not.toMatch(new RegExp(`\\b[wi]\\.${field}\\b`));
 		}
+	});
+});
+
+describe('R1.6 & R2-4: 3-tier static dictionaries and zero duplicate /translate calls', () => {
+	it('provides full Tier 1-3 parity across all 9 canonical locales without fuzzy prefix aliasing', () => {
+		expect([...SUPPORTED_LOCALE_CODES]).toEqual(['en-GB', 'en-US', 'fr-AF', 'sw', 'fr', 'es', 'pt', 'zh', 'ar']);
+		const baseKeys = Object.keys(TIERED_DICTIONARIES['en-US']).sort();
+		expect(baseKeys.length).toBeGreaterThanOrEqual(600);
+
+		for (const loc of SUPPORTED_LOCALE_CODES) {
+			expect(Object.keys(TIERED_DICTIONARIES[loc]).sort()).toEqual(baseKeys);
+			expect(Object.keys(TIER1_CHROME[loc]).length).toBeGreaterThan(100);
+			expect(Object.keys(TIER2_DOMAIN[loc]).length).toBeGreaterThan(150);
+			expect(Object.keys(TIER3_ADMIN[loc]).length).toBeGreaterThan(50);
+			expect(getStaticDictionary(loc)['Dashboard']).toBeTruthy();
+		}
+
+		// Non-canonical variants must never alias canonical dictionaries.
+		expect(getStaticDictionary('es-ES')).toEqual({});
+		expect(getStaticDictionary('fr-CA')).toEqual({});
+		expect(getStaticDictionary('en-AU')).toEqual({});
+	});
+
+	it('seeds Tier 1-3 static translations pre-auth when /bootstrap sends translations: []', () => {
+		localStorage.setItem('eemts_locale', 'fr');
+		const preAuth = initI18nRuntime(true);
+		preAuth.init({ fr: { label: 'French', dir: 'ltr' } }, []);
+
+		// Tier 1 (chrome/auth)
+		expect(preAuth.d('Dashboard')).toBe('Tableau de bord');
+		expect(preAuth.d('Enter Portal')).toBe('Entrer dans le portail');
+		// Tier 2 (domain)
+		expect(preAuth.d('EE Story Studio')).toBe('Studio de Témoignages EE');
+		// Tier 3 (admin)
+		expect(preAuth.d('Background Jobs')).toBe('Tâches en arrière-plan');
+		expect(preAuth.d('Custom Ministry Fields')).toBe('Champs personnalisés ministériels');
+	});
+
+	it('R2-4: skips POST /translate for keys already present in the bundled static dictionary', async () => {
+		localStorage.setItem('eemts_locale', 'sw');
+		const mockTranslate = vi.fn(async (_loc: string, texts: string[]) => ({
+			translations: Object.fromEntries(texts.map((t) => [t, `SW:${t}`])),
+		}));
+		const runtime = initI18nRuntime(true);
+		runtime.init({ sw: { label: 'Swahili', dir: 'ltr' } }, [], {
+			translateEndpoint: mockTranslate,
+			dynamicTranslateReady: true,
+		});
+
+		await runtime.translateDynamic(['Dashboard', 'EE Story Studio', 'Background Jobs', 'Custom Unbundled Program XYZ']);
+
+		expect(mockTranslate).toHaveBeenCalledTimes(1);
+		expect(mockTranslate).toHaveBeenCalledWith('sw', ['Custom Unbundled Program XYZ']);
+		expect(runtime.d('Dashboard')).toBe('Dashibodi');
+		expect(runtime.d('EE Story Studio')).toBe('Studio ya Shuhuda za EE');
+		expect(runtime.d('Background Jobs')).toBe('Kazi za Chinichini');
+		expect(runtime.d('Custom Unbundled Program XYZ')).toBe('SW:Custom Unbundled Program XYZ');
+	});
+
+	it('R2-4: translateDomTree resolves static dictionary strings synchronously with zero network calls', async () => {
+		localStorage.setItem('eemts_locale', 'es');
+		const mockTranslate = vi.fn(async () => ({ translations: {} }));
+		const runtime = initI18nRuntime(true);
+		runtime.init({ es: { label: 'Spanish', dir: 'ltr' } }, [], {
+			translateEndpoint: mockTranslate,
+			dynamicTranslateReady: true,
+		});
+
+		document.body.innerHTML = `
+			<h2 id="t1">Dashboard</h2>
+			<h3 id="t2">EE Story Studio</h3>
+			<h4 id="t3">Background Jobs</h4>`;
+
+		await runtime.translateDomTree(document.body);
+
+		expect(mockTranslate).not.toHaveBeenCalled();
+		expect(document.getElementById('t1')!.textContent).toBe('Panel principal');
+		expect(document.getElementById('t2')!.textContent).toBe('Estudio de Testimonios EE');
+		expect(document.getElementById('t3')!.textContent).toBe('Tareas en segundo plano');
 	});
 });

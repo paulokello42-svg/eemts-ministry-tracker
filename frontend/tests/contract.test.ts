@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -9,6 +9,15 @@ import { SCREEN_IDS } from '../src/screens';
 const pluginDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../eemts-ministry-tracker');
 const runtimeDir = resolve(dirname(fileURLToPath(import.meta.url)), '../src/runtime');
 const plugin = (rel: string): string => readFileSync(resolve(pluginDir, rel), 'utf8');
+const adminPhp = (): string => {
+	const tabFiles = readdirSync(resolve(pluginDir, 'includes/Admin/Tabs'))
+		.filter((f) => f.endsWith('.php') && f !== 'index.php')
+		.sort();
+	return [
+		plugin('includes/Admin/AdminMenu.php'),
+		...tabFiles.map((f) => plugin(`includes/Admin/Tabs/${f}`)),
+	].join('\n');
+};
 const runtime = (rel: string): string => readFileSync(resolve(runtimeDir, rel), 'utf8');
 
 /**
@@ -194,12 +203,7 @@ describe('UI audit P1 regression guards (auth and Story Studio)', () => {
 
 describe('UI audit P1 regression guards (admin console and service worker)', () => {
 	it('AdminMenu never prints a stored secret back into the page and shows err / drive_err / authors_mapped notices', () => {
-		const php = [
-			plugin('includes/Admin/AdminMenu.php'),
-			plugin('includes/Admin/Tabs/BrandingTab.php'),
-			plugin('includes/Admin/Tabs/TranslationTab.php'),
-			plugin('includes/Admin/Tabs/BackupTab.php'),
-		].join('\n');
+		const php = adminPhp();
 		for (const field of ['webhook_secret', 'bi_api_key', 'translate_api_key']) {
 			expect(php, field).not.toMatch(new RegExp(`name="${field}"[^>]*value="<\\?php echo esc_attr\\( Crypto::get_secret_option`));
 			expect(php, field).toContain(`self::save_secret_field( `);
@@ -245,7 +249,7 @@ describe('UI audit P1-14 accessibility guards (portal shell and WP Admin)', () =
 
 	it('every label in the portal shell and admin console names its control', () => {
 		expect(unnamedLabels(plugin('templates/portal-shell.php'))).toEqual([]);
-		expect(unnamedLabels(plugin('includes/Admin/AdminMenu.php'))).toEqual([]);
+		expect(unnamedLabels(adminPhp())).toEqual([]);
 	});
 
 	it('retired legacy Bootstrap modals and legacy UI renderer scripts are absent from portal-shell.php and PwaHandler.php', () => {
@@ -311,7 +315,7 @@ describe('UI audit P1-14 accessibility guards (command palette and record drawer
 
 describe('UI audit P1-15 guard (WP Admin email preview)', () => {
 	it('keeps the server render until an edit, follows resolve_callout, and themes with the email\'s own CSS', () => {
-		const php = plugin('includes/Admin/AdminMenu.php');
+		const php = adminPhp();
 		expect(php).not.toMatch(/\}, 60\);/);
 		expect(php).not.toContain('eemts-preview-forced-theme');
 		expect(php).toMatch(/rule\.media\.mediaText = currentDark \? 'all' : 'not all'/);
