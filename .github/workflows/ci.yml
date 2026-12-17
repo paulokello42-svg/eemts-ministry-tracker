@@ -1,16 +1,16 @@
-# EEMTS continuous integration: every push and pull request to main runs the same gates as a
-# release (see eemts-ministry-tracker/CLAUDE.md): frontend typecheck/lint/build/tests, PHP lint,
+# EEMTS continuous integration: every push and pull request to main or master runs the same gates as
+# a release (see eemts-ministry-tracker/CLAUDE.md): frontend typecheck/lint/build/tests, PHP lint,
 # PHPStan, PHPCS (WordPress security sniffs, baseline-gated), PHP unit tests, the self-checking
-# plugin ZIP build, and a Playwright end-to-end run against WordPress in wp-env. Turn on branch
-# protection for main in the GitHub repository settings and require the "Frontend" and "PHP"
-# checks so only green changes merge.
+# plugin ZIP build, and the zero-Docker Playwright E2E suite (desktop, mobile-touch, PWA). Turn on
+# branch protection for main/master in the GitHub repository settings and require "Frontend",
+# "PHP", and "End-to-end" checks so only green changes merge.
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   pull_request:
-    branches: [main]
+    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -104,13 +104,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # Real browser against real WordPress (audit P2-11): sign in, create a record, offline queue, sign out.
-  # Not yet a required check: make it required once it has passed on main.
+  # Zero-Docker Chromium Playwright suite (desktop-chrome, mobile-touch, pwa-capabilities).
   e2e:
     name: End-to-end
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
@@ -122,12 +120,6 @@ jobs:
       - run: npm ci
 
       - run: npx playwright install --with-deps chromium
-
-      - name: Start WordPress (wp-env)
-        run: |
-          npx wp-env start
-          npx wp-env run cli wp rewrite structure '/%postname%/' --hard
-          npx wp-env run cli wp eval-file wp-content/e2e/setup/setup.php
 
       - run: npm run e2e
 

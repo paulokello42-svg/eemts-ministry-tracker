@@ -57,7 +57,8 @@ class TelemetrySupportController {
 		}
 		foreach ( [ 'HTTP_CF_IPCITY', 'HTTP_X_VERCEL_IP_CITY', 'HTTP_X_APPENGINE_CITY', 'HTTP_GEOIP_CITY' ] as $ck ) {
 			if ( ! empty( $_SERVER[ $ck ] ) ) {
-				$edge_city = sanitize_text_field( rawurldecode( wp_unslash( $_SERVER[ $ck ] ) ) );
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Decoded via rawurldecode() immediately before sanitize_text_field().
+				$edge_city = sanitize_text_field( rawurldecode( (string) wp_unslash( $_SERVER[ $ck ] ) ) );
 				break;
 			}
 		}

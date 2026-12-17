@@ -4,7 +4,7 @@ Tags: evangelism explosion, ministry tracking, analytics, leaderboard, strategic
 Requires at least: 6.2
 Tested up to: 6.7
 Requires PHP: 8.1
-Stable tag: 6.12.0
+Stable tag: 6.13.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -21,6 +21,16 @@ Full documentation included inside the plugin package:
 * `LICENSE.txt` & `THIRD-PARTY-NOTICES.md` — GPLv2 License & Open-Source Attributions
 
 == Installation ==
-1. Upload `eemts-ministry-tracker-v6.12.0.zip` via WordPress Admin -> Plugins -> Add New -> Upload Plugin.
-2. Activate the plugin. Activation creates all 32 custom database tables, seeds 7 continents, Africa regions, 202 world nations with flags, 14 EE training programs, 12 official EE leadership roles + System Administrator, and creates `/eemts-portal/`.
+1. Upload `eemts-ministry-tracker-v6.13.0.zip` via WordPress Admin -> Plugins -> Add New -> Upload Plugin.
+2. Activate the plugin. Activation creates all 34 custom database tables, seeds 7 continents, Africa regions, 202 world nations with flags, 14 EE training programs, 12 official EE leadership roles + System Administrator, and creates `/eemts-portal/`.
 3. Open WordPress Admin -> EEMTS Portal to upload your logos, favicon, and 512x512 App Icon, configure Authenticated SMTP, verify LLM Translation, and manually authorize affiliated EE leaders.
+
+== Changelog ==
+
+= 6.13.0 =
+* Wave E: Mobile Story form layout fixes (`SelectField` & `fieldset` clipping resolved at 360px-430px), `+ New` -> `New Field Story` menu placement, Cover Story photo priority, Custom Fields dynamic table columns & CSV export parity, and per-trigger Web Push notification preferences + `/push/test` dispatch.
+* Wave F: Real Natural Earth 110m country choropleth map (`world-countries-110m.topo.json`), 161 Admin-1 TopoJSON packs (`assets/geo/admin1/`), highest-impact default nation selection, 2-row mobile map HUD, Apache `.htaccess` shield v4 `.topo.json` exemption, and `eemts_zones.geo_code`.
+* Wave G: Async chunked background job queue (`eemts_background_jobs`, `BackgroundJobRunner`) for 2,000-row keyset formula-safe CSV exports and multi-year `eemts_rollup_monthly` rebuilds with shielded export downloads and 24h expiry cleanup.
+* Wave H: Adaptive `scaleMode` / thin `/bootstrap` (>5,000 scoped rows), `v2/*` keyset-paginated screens (`WorkshopsScreen`, `ImplementationsScreen`, `StoriesScreen`) and `/v2/rollups/summary` `AnalyticsScreen`, plus 1M-row `EXPLAIN` & latency benchmark (`bin/bench-million.php`).
+* Wave I: Zero-Docker Playwright multi-project CI suite (`desktop-chrome`, `mobile-touch`, `pwa-capabilities`) and CI workflow updates.
+* Security Hardening (SEC-1 through SEC-7): Closed nation-scope fail-open in `ScaleReadController`, story media stream/delete sub-scope & draft protections, church profile sub-scope enforcement, pinned record nation checks, SSRF/rate-limit hardening on push endpoints, shielded export downloads with CSV formula escaping, and explicit column lists on `v2` queries.

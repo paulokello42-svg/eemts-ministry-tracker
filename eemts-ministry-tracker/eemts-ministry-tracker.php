@@ -3,7 +3,7 @@
  * Plugin Name:       EE Ministry Tracking System (EEMTS)
  * Plugin URI:        https://www.eeafrica.org
  * Description:       Evangelism Explosion International's global ministry intelligence portal for tracking training workshops, local church implementations, annual strategic plans, material inventory, and field testimonies across 4 tiers (Global, Continent, Region, Nation) with 6-digit OTP security, offline low-connectivity support, and 9-language LLM translation.
- * Version:           6.12.0
+ * Version:           6.13.0
  * Requires at least: 6.2
  * Requires PHP:      8.1
  * Author:            Paul Okello
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'EEMTS_VERSION', '6.12.0' );
+define( 'EEMTS_VERSION', '6.13.0' );
 define( 'EEMTS_AUTHOR', 'Paul Okello' );
 define( 'EEMTS_PLUGIN_FILE', __FILE__ );
 define( 'EEMTS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
@@ -73,6 +73,7 @@ add_filter( 'template_include', function ( string $template ): string {
  * - Block unauthenticated WP user enumeration and hide EEMTS routes from the public REST discovery index.
  */
 add_action( 'load-plugin-editor.php', function (): void {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only plugin-editor block check before WP renders the editor.
 	$target = strtolower( sanitize_text_field( wp_unslash( $_REQUEST['file'] ?? ( $_REQUEST['plugin'] ?? '' ) ) ) );
 	if ( false !== strpos( $target, 'eemts-ministry-tracker' ) ) {
 		wp_die( 'Direct source code editing for EEMTS is disabled for security.', 'Access Restricted', [ 'response' => 403 ] );

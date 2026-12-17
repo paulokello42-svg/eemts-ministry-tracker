@@ -358,8 +358,9 @@ class ScaleReadController {
 			$s_table = "{$p}eemts_stories";
 			foreach ( array_chunk( $codes, 500 ) as $code_chunk ) {
 				$c_ph = implode( ',', array_fill( 0, count( $code_chunk ), '%s' ) );
-				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- dynamic IN list.
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- dynamic IN list.
 				$s_rows = (array) $wpdb->get_results(
+					// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- dynamic IN ({$c_ph}) variadic spread.
 					$wpdb->prepare(
 						"SELECT record_code, COUNT(id) AS cnt FROM {$s_table}
 						 WHERE record_type = %s AND record_code IN ({$c_ph})

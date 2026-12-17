@@ -132,11 +132,15 @@ class CodeGenerator {
 		);
 
 		if ( ! $seq_row ) {
-			$existing_codes = $wpdb->get_col(
-				'story' === $entity_type
-					? $wpdb->prepare( "SELECT {$code_col} FROM {$data_table} WHERE nation_id = %d AND record_type = 'standalone'", $nation_id )
-					: $wpdb->prepare( "SELECT {$code_col} FROM {$data_table} WHERE nation_id = %d", $nation_id )
-			);
+			if ( 'story' === $entity_type ) {
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal plugin table/column identifiers.
+				$existing_sql = $wpdb->prepare( "SELECT {$code_col} FROM {$data_table} WHERE nation_id = %d AND record_type = 'standalone'", $nation_id );
+			} else {
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal plugin table/column identifiers.
+				$existing_sql = $wpdb->prepare( "SELECT {$code_col} FROM {$data_table} WHERE nation_id = %d", $nation_id );
+			}
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- prepared above.
+			$existing_codes = $wpdb->get_col( $existing_sql );
 			$max_found = 0;
 			foreach ( (array) $existing_codes as $existing_code ) {
 				$parts = explode( '-', (string) $existing_code );

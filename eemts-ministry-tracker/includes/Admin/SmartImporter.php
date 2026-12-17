@@ -673,6 +673,7 @@ class SmartImporter {
 		}
 
 		$sql  = "SELECT * FROM {$t_inv} {$where} ORDER BY id ASC";
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql is prepared above when $params is non-empty.
 		$rows = ! empty( $params ) ? $wpdb->get_results( $wpdb->prepare( $sql, ...$params ) ) : $wpdb->get_results( $sql );
 
 		foreach ( (array) $rows as $row ) {
@@ -750,15 +751,18 @@ class SmartImporter {
 		global $wpdb;
 
 		$dataset    = sanitize_key( wp_unslash( $_POST['target_dataset'] ?? 'workshops' ) );
-		$def_prog   = max( 1, (int) ( $_POST['default_program_id'] ?? 0 ) );
+		$def_prog   = max( 1, absint( wp_unslash( $_POST['default_program_id'] ?? 0 ) ) );
 		$def_nation = sanitize_text_field( wp_unslash( $_POST['default_nation'] ?? '' ) );
 		$inv_mode   = sanitize_key( wp_unslash( $_POST['inventory_import_mode'] ?? 'replace' ) );
 		$drive_mode = sanitize_key( wp_unslash( $_POST['drive_story_mode'] ?? 'link_and_record' ) );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Raw CSV payload is parsed structurally into cells and sanitized per-field.
 		$raw_csv    = (string) wp_unslash( $_POST['raw_csv_data'] ?? '' );
 		$col_map    = isset( $_POST['col_map'] ) && is_array( $_POST['col_map'] ) ? array_map( 'sanitize_key', $_POST['col_map'] ) : [];
 
-		if ( ! empty( $_FILES['csv_file']['tmp_name'] ) && is_uploaded_file( $_FILES['csv_file']['tmp_name'] ) ) {
-			$uploaded_txt = file_get_contents( (string) $_FILES['csv_file']['tmp_name'] );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated via is_uploaded_file() before reading temporary upload path.
+		$csv_tmp_name = isset( $_FILES['csv_file']['tmp_name'] ) ? (string) $_FILES['csv_file']['tmp_name'] : '';
+		if ( '' !== $csv_tmp_name && is_uploaded_file( $csv_tmp_name ) ) {
+			$uploaded_txt = file_get_contents( $csv_tmp_name );
 			if ( is_string( $uploaded_txt ) && '' !== trim( $uploaded_txt ) ) {
 				$raw_csv = $uploaded_txt;
 			}

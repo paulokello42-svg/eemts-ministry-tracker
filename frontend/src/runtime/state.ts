@@ -51,7 +51,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	const win: any = window;
 	const byId = (id: string): any => document.getElementById(id);
 	const cfg: PortalConfigRef = window.EEMTS_CONFIG || {};
-	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.12.0');
+	if (window.EEMTS_registerModuleVersion) window.EEMTS_registerModuleVersion('state', '6.13.0');
 	let deferredPwaPrompt: BeforeInstallPromptEventLike | null = null;
 	if (!window.__eemtsBeforeInstallBound) { window.__eemtsBeforeInstallBound = true; window.addEventListener('beforeinstallprompt', (e) => {
 		e.preventDefault();

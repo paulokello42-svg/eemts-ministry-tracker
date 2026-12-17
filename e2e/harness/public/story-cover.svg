@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#003595"/>
+      <stop offset="60%" stop-color="#4f87a9"/>
+      <stop offset="100%" stop-color="#34635c"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fbf6e2"/>
+      <stop offset="100%" stop-color="#d3b337"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="540" fill="url(#sky)"/>
+  <circle cx="760" cy="120" r="56" fill="url(#sun)" opacity="0.92"/>
+  <path d="M0 370 Q240 310 480 355 T960 330 L960 540 L0 540 Z" fill="#34635c" opacity="0.72"/>
+  <path d="M0 430 Q300 385 620 420 T960 400 L960 540 L0 540 Z" fill="#231f20" opacity="0.28"/>
+  <g fill="#ffffff" opacity="0.92">
+    <circle cx="290" cy="310" r="22"/>
+    <path d="M258 395 C258 352 322 352 322 395 Z"/>
+    <circle cx="370" cy="298" r="24"/>
+    <path d="M334 395 C334 345 406 345 406 395 Z"/>
+    <circle cx="452" cy="314" r="21"/>
+    <path d="M420 395 C420 354 484 354 484 395 Z"/>
+  </g>
+  <text x="64" y="108" fill="#ffffff" font-family="system-ui, sans-serif" font-size="30" font-weight="700">Kisumu OJT Field Fellowship</text>
+  <text x="64" y="148" fill="#ebf0f9" font-family="system-ui, sans-serif" font-size="18" font-weight="500">Kenya · Hope for Kids &amp; Classic EE Multiplication</text>
+</svg>

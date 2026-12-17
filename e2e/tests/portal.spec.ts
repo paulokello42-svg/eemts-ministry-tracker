@@ -63,6 +63,7 @@ async function serverHosts(page: Page): Promise<string[]> {
 }
 
 test.describe.configure({ mode: 'serial' });
+test.skip(!process.env.EEMTS_E2E_URL, 'Requires live WP via EEMTS_E2E_URL');
 
 test('signs in with a PIN and creates a workshop', async ({ page }) => {
 	const host = `E2E Online Church ${Date.now()}`;
