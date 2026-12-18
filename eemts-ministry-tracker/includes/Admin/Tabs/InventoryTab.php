@@ -115,7 +115,7 @@ class InventoryTab {
 					<thead><tr><th>Nation</th><th>Program</th><th>Type</th><th>Language</th><th>Initial Qty</th></tr></thead>
 					<tbody>
 						<?php if ( empty( $inv_rows ) ) : ?>
-							<tr><td colspan="5" style="text-align:center;color:#7b858b;">No stock allocations recorded yet.</td></tr>
+							<tr><td colspan="5" style="text-align:center;color:#5f686d;">No stock allocations recorded yet.</td></tr>
 						<?php else : ?>
 							<?php foreach ( (array) $inv_rows as $ir ) : ?>
 								<tr>

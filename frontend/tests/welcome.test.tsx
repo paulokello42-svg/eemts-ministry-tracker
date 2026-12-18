@@ -311,7 +311,7 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 
 		const deckStage = container.querySelector('.eemts-welcome-deck-stage');
 		expect(deckStage?.getAttribute('aria-hidden')).toBe('true');
-		expect(deckStage?.getAttribute('translate')).toBe('no');
+		expect(deckStage?.getAttribute('translate')).toBeNull();
 		expect(container.querySelectorAll('.eemts-welcome-bar')).toHaveLength(2);
 		expect(container.querySelector('.eemts-welcome-accent-bar')).not.toBeNull();
 		expect(deckStage?.textContent).toContain('Active');

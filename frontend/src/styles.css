@@ -5632,67 +5632,57 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-gis-region {
 	align-items: center;
 	gap: 7px;
 	min-height: 38px;
-	padding: 6px 12px;
+	padding: 6px 14px;
 	white-space: nowrap;
 	border-radius: 12px;
-	border: 1px solid var(--ee-border, #e4e8ec);
-	background: var(--ee-surface, #ffffff);
-	color: var(--ee-text, #231f20);
+	border: 0;
+	background: var(--ee-gis-chip-all-bg, #eef2f6);
+	color: var(--ee-gis-chip-all-fg, #231f20);
 	font-size: var(--ee-fs-xs);
 	font-weight: 600;
 	line-height: 1.3;
 	cursor: pointer;
-	transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1), border-color 150ms cubic-bezier(0.2, 0, 0, 1), color 150ms cubic-bezier(0.2, 0, 0, 1), box-shadow 150ms cubic-bezier(0.2, 0, 0, 1), transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+	transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1), color 150ms cubic-bezier(0.2, 0, 0, 1), filter 150ms cubic-bezier(0.2, 0, 0, 1), box-shadow 150ms cubic-bezier(0.2, 0, 0, 1), transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .eemts-portal-body .eemts-gis-chip:hover {
-	background: var(--ee-bg, #f3f5f7);
-	border-color: #c7c8ca;
+	filter: brightness(0.965);
 }
 .eemts-portal-body .eemts-gis-chip:active {
 	transform: scale(0.975);
-}
-.eemts-portal-body .eemts-gis-chip.is-active {
-	background: var(--ee-blue-soft, #ebf0f9);
-	border-color: var(--ee-blue, #003595);
-	color: var(--ee-blue, #003595);
-	box-shadow: 0 0 0 1px var(--ee-blue, #003595);
 }
 .eemts-portal-body .eemts-gis-chip:focus-visible {
 	outline: none;
 	box-shadow: 0 0 0 2px var(--ee-muted, #7b858b);
 }
-.eemts-portal-body .eemts-gis-chip-dot {
-	display: inline-block;
-	width: 8px;
-	height: 8px;
-	border-radius: 50%;
-	flex-shrink: 0;
-}
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-gis-chip {
-	background: #131c31;
-	border-color: #253452;
-	color: #f1f5f9;
-}
+.eemts-portal-body .eemts-gis-chip.eemts-gis-chip--all { background: var(--ee-gis-chip-all-bg, #eef2f6); color: var(--ee-gis-chip-all-fg, #231f20); }
+.eemts-portal-body .eemts-gis-chip.eemts-gis-chip--all.is-active { background: var(--ee-gis-chip-all-active-bg, #231f20); color: var(--ee-gis-chip-all-active-fg, #ffffff); }
+.eemts-portal-body .eemts-gis-chip.eemts-gis-chip--africa { background: var(--ee-gis-chip-africa-bg, #eef5f4); color: var(--ee-gis-chip-africa-fg, #2c6e63); }
+.eemts-portal-body .eemts-gis-chip.eemts-gis-chip--africa.is-active { background: var(--ee-gis-chip-africa-active-bg, #2c6e63); color: var(--ee-gis-chip-africa-active-fg, #ffffff); }
+.eemts-portal-body .eemts-gis-chip.eemts-gis-chip--asia { background: var(--ee-gis-chip-asia-bg, #ebf0f9); color: var(--ee-gis-chip-asia-fg, #003595); }
+.eemts-portal-body .eemts-gis-chip.eemts-gis-chip--asia.is-active { background: var(--ee-gis-chip-asia-active-bg, #003595); color: var(--ee-gis-chip-asia-active-fg, #ffffff); }
+.eemts-portal-body .eemts-gis-chip.eemts-gis-chip--eurasia { background: var(--ee-gis-chip-eurasia-bg, #f3effd); color: var(--ee-gis-chip-eurasia-fg, #544aa6); }
+.eemts-portal-body .eemts-gis-chip.eemts-gis-chip--eurasia.is-active { background: var(--ee-gis-chip-eurasia-active-bg, #544aa6); color: var(--ee-gis-chip-eurasia-active-fg, #ffffff); }
+.eemts-portal-body .eemts-gis-chip.eemts-gis-chip--europe { background: var(--ee-gis-chip-europe-bg, #eef4f7); color: var(--ee-gis-chip-europe-fg, #356f91); }
+.eemts-portal-body .eemts-gis-chip.eemts-gis-chip--europe.is-active { background: var(--ee-gis-chip-europe-active-bg, #356f91); color: var(--ee-gis-chip-europe-active-fg, #ffffff); }
+.eemts-portal-body .eemts-gis-chip.eemts-gis-chip--latin-america { background: var(--ee-gis-chip-latin-america-bg, #fbf6e2); color: var(--ee-gis-chip-latin-america-fg, #7a5a08); }
+.eemts-portal-body .eemts-gis-chip.eemts-gis-chip--latin-america.is-active { background: var(--ee-gis-chip-latin-america-active-bg, #8f6a0b); color: var(--ee-gis-chip-latin-america-active-fg, #ffffff); }
+.eemts-portal-body .eemts-gis-chip.eemts-gis-chip--north-america { background: var(--ee-gis-chip-north-america-bg, #fdf0f0); color: var(--ee-gis-chip-north-america-fg, #a82429); }
+.eemts-portal-body .eemts-gis-chip.eemts-gis-chip--north-america.is-active { background: var(--ee-gis-chip-north-america-active-bg, #a82429); color: var(--ee-gis-chip-north-america-active-fg, #ffffff); }
+.eemts-portal-body .eemts-gis-chip.eemts-gis-chip--oceania { background: var(--ee-gis-chip-oceania-bg, #edf6f8); color: var(--ee-gis-chip-oceania-fg, #1e7b85); }
+.eemts-portal-body .eemts-gis-chip.eemts-gis-chip--oceania.is-active { background: var(--ee-gis-chip-oceania-active-bg, #1e7b85); color: var(--ee-gis-chip-oceania-active-fg, #ffffff); }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-gis-chip:hover {
-	background: #18233c;
-	border-color: #3b4d70;
-}
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-gis-chip.is-active {
-	background: #16223d;
-	border-color: #5896ff;
-	color: #9db8ec;
-	box-shadow: 0 0 0 1px #5896ff;
+	filter: brightness(1.1);
 }
 .eemts-portal-body .eemts-gis-data-card {
-	background: #ffffff;
-	border: 1px solid var(--ee-border, #e4e8ec);
+	background: var(--ee-gis-data-bg, #ebf0f9);
+	border: 1px solid var(--ee-blue-tint, #d6e2f5);
 	border-radius: 16px;
 	padding: 18px 20px;
 	box-shadow: 0 2px 12px rgba(16, 24, 40, 0.045);
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-gis-data-card {
-	background: #131c31;
-	border-color: #253452;
+	background: var(--ee-gis-data-bg, #18233c);
+	border-color: transparent;
 	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
 }
 .eemts-portal-body .eemts-gis-legend-row {

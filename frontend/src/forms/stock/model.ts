@@ -2,6 +2,7 @@
  * Rules for the three stock forms (React versions of the Restock, Add Books and Hope for Kids
  * Guidance modals in modals.js). Pure functions, so the forms and the tests share them.
  */
+import { fmt, tr } from '../../i18n';
 import { findProgram, isHfkProgram, type FormProgram } from '../workshop/model';
 
 export type StockKind = 'restock' | 'addBooks';
@@ -112,7 +113,7 @@ export function validateStock(v: StockValues, kind: StockKind): StockErrors {
 	if (!v.language.trim()) e.language = 'Choose a language.';
 	const q = v.quantity.trim();
 	if (!/^\d+$/.test(q) || Number(q) < 1) e.quantity = 'Enter a whole number of 1 or more.';
-	else if (Number(q) > MAX_STOCK_QUANTITY) e.quantity = `Enter ${MAX_STOCK_QUANTITY.toLocaleString('en-US')} or fewer.`;
+	else if (Number(q) > MAX_STOCK_QUANTITY) e.quantity = `${tr('Enter')} ${fmt(MAX_STOCK_QUANTITY)} ${tr('or fewer.')}`;
 	if (!v.notes.trim()) e.notes = kind === 'restock' ? 'Describe the workshops or implementations these materials are for.' : 'Enter where these books came from (for example a local print run).';
 	return e;
 }

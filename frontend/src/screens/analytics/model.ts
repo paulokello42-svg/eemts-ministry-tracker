@@ -161,12 +161,20 @@ export function bucketIndex(b: TimeBuckets, n: number): number {
 	return i >= 0 && i < b.count ? i : -1;
 }
 
-/** The axis label of a bucket in the given locale: "Mar", "Mar 25" or "Q1 2025". */
+/** The axis label of a bucket in the given locale: "Mar", "Mar 25" or localized quarter ("Q1 2025", "T1 2025", etc.). */
 export function bucketLabel(b: TimeBuckets, i: number, locale = 'en-US'): string {
 	const n = b.start + i * b.span;
 	const year = Math.floor(n / 12);
 	const month = n % 12;
-	if (b.mode === 'quarters') return `Q${Math.floor(month / 3) + 1} ${year}`;
+	if (b.mode === 'quarters') {
+		const q = Math.floor(month / 3) + 1;
+		const low = locale.toLowerCase();
+		if (low.startsWith('fr') || low.startsWith('es') || low.startsWith('pt')) return `T${q} ${year}`;
+		if (low === 'sw') return `R${q} ${year}`;
+		if (low.startsWith('zh')) return `第${q}季度 ${year}`;
+		if (low.startsWith('ar')) return `الربع ${q} ${year}`;
+		return `Q${q} ${year}`;
+	}
 	const opts: Intl.DateTimeFormatOptions = b.mode === 'months' ? { month: 'short' } : { month: 'short', year: '2-digit' };
 	try {
 		return new Intl.DateTimeFormat(locale, { ...opts, timeZone: 'UTC' }).format(new Date(Date.UTC(year, month, 15)));
@@ -367,18 +375,28 @@ export function gaugeSegments(pct: number, total = 15): Array<{ x1: string; y1: 
 	});
 }
 
-const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+const fmtNumLoc = (val: number, locale: string): string => {
+	try {
+		return Number(val).toLocaleString(locale);
+	} catch {
+		return Number(val).toLocaleString('en-US');
+	}
+};
 
 /**
  * Everything the Analytics screen shows. `translate` is applied where analytics.js translated text
- * before inserting it as HTML (the obstacle name in the retention card).
+ * before inserting it as HTML (the obstacle name in the retention card), while `fullTranslate`
+ * localizes every dynamic KPI, gauge, health panel, and Story Tracker string for the UI.
  */
 export function computeAnalytics(
 	input: Pick<AnalyticsInput, 'workshops' | 'implementations' | 'categoryLabels' | 'activeProgramId'>,
 	now: Date = new Date(),
 	translate: (text: string) => string = (t) => t,
 	locale = 'en-US',
+	fullTranslate: (text: string) => string = (t) => t,
 ): AnalyticsModel {
+	const tx = fullTranslate;
+	const fn = (val: number) => fmtNumLoc(val, locale);
 	const labels: CategoryLabels = input.categoryLabels;
 	const wsList = input.workshops || [];
 	const implList = input.implementations || [];
@@ -398,10 +416,10 @@ export function computeAnalytics(
 	const wsCompRate = activeWs.length > 0 ? Math.round((completedWs.length / activeWs.length) * 100) : 0;
 
 	const kpis: Kpi[] = [
-		{ key: 'ws', icon: 'presentation', value: activeWs.length, label: `Active workshops (${completedWs.length} completed)` },
-		{ key: 'ldr', icon: 'users', value: leadersTrained, label: `${labels.participant_term} equipped` },
-		{ key: 'chr', icon: 'building', value: churchesTrained, label: 'Local churches mobilized' },
-		{ key: 'rch', icon: 'bookOpenCheck', value: reachedCount, label: `${labels.reached_label} (${storiesCount} stories)` },
+		{ key: 'ws', icon: 'presentation', value: activeWs.length, label: `${tx('Active workshops')} (${fn(completedWs.length)} ${tx('completed')})` },
+		{ key: 'ldr', icon: 'users', value: leadersTrained, label: `${tx(labels.participant_term)} ${tx('equipped')}` },
+		{ key: 'chr', icon: 'building', value: churchesTrained, label: tx('Local churches mobilized') },
+		{ key: 'rch', icon: 'bookOpenCheck', value: reachedCount, label: `${tx(labels.reached_label)} (${fn(storiesCount)} ${tx('stories')})` },
 	];
 
 	// Monthly series (the trajectory headline and the charts share them), bucketed by period.
@@ -524,14 +542,14 @@ export function computeAnalytics(
 	const missingImpl = Math.max(0, gradImpl.length - implWithStories);
 	let storyStatus: string;
 	if (totalDoneEvents === 0) {
-		storyStatus = 'No completed training events in this period';
+		storyStatus = tx('No completed training events in this period');
 	} else if (missingStoryEvents > 0) {
 		const parts: string[] = [];
-		if (missingWs > 0) parts.push(plural(missingWs, 'workshop'));
-		if (missingImpl > 0) parts.push(plural(missingImpl, 'implementation'));
-		storyStatus = `${parts.join(' & ')} missing stories`;
+		if (missingWs > 0) parts.push(`${fn(missingWs)} ${tx(missingWs === 1 ? 'workshop' : 'workshops')}`);
+		if (missingImpl > 0) parts.push(`${fn(missingImpl)} ${tx(missingImpl === 1 ? 'implementation' : 'implementations')}`);
+		storyStatus = `${parts.join(' & ')} ${tx('missing stories')}`;
 	} else {
-		storyStatus = '100% of completed events have stories';
+		storyStatus = tx('100% of completed events have stories');
 	}
 
 	// Ministry health.
@@ -585,25 +603,25 @@ export function computeAnalytics(
 
 	const gauge: Record<GaugeMode, GaugeMetric> = {
 		activation: {
-			title: 'Church Activation',
-			sub: 'Trained churches launching classes',
+			title: tx('Church Activation'),
+			sub: tx('Trained churches launching classes'),
 			pct: healthActivation,
-			centerSub: launchCount > 0 ? `Avg. ${avgVelocity}d launch` : `${uniqueImplChurches}/${churchesTrained} churches`,
-			note: `${uniqueImplChurches.toLocaleString()} of ${churchesTrained.toLocaleString()} trained churches have launched active implementations.`,
+			centerSub: launchCount > 0 ? `${tx('Avg.')} ${fn(avgVelocity)}${tx('d launch')}` : `${fn(uniqueImplChurches)}/${fn(churchesTrained)} ${tx('churches')}`,
+			note: `${fn(uniqueImplChurches)} ${tx('of')} ${fn(churchesTrained)} ${tx('trained churches have launched active implementations.')}`,
 		},
 		discipleship: {
-			title: `${labels.participant_term} Discipleship`,
-			sub: 'Graduation rate vs. enrolled target',
+			title: `${tx(labels.participant_term)} ${tx('Discipleship')}`,
+			sub: tx('Graduation rate vs. enrolled target'),
 			pct: healthDiscipleship,
-			centerSub: `${gradImpl.length} grad. classes`,
-			note: `${gradReached.toLocaleString()} graduated out of ${gradTargetBase.toLocaleString()} enrolled target.`,
+			centerSub: `${fn(gradImpl.length)} ${tx('grad. classes')}`,
+			note: `${fn(gradReached)} ${tx('graduated out of')} ${fn(gradTargetBase)} ${tx('enrolled target.')}`,
 		},
 		retention: {
-			title: 'Church Retention',
-			sub: 'Returning for subsequent semesters',
+			title: tx('Church Retention'),
+			sub: tx('Returning for subsequent semesters'),
 			pct: healthRetention,
-			centerSub: `${continuingYes}/${finishedChoices.length} returning`,
-			note: `Primary obstacle: ${topObstacle ? topObstacle[0] : 'None logged'}`,
+			centerSub: `${fn(continuingYes)}/${fn(finishedChoices.length)} ${tx('returning')}`,
+			note: `${tx('Primary obstacle')}: ${topObstacle ? translate(topObstacle[0]) : tx('None logged')}`,
 		},
 	};
 
@@ -611,33 +629,33 @@ export function computeAnalytics(
 		{
 			metric: 'activation',
 			big: `${healthActivation}%`,
-			title: 'Church Activation',
-			math: `${uniqueImplChurches.toLocaleString()} / ${churchesTrained.toLocaleString()} launched`,
-			detail: launchCount > 0 ? `Avg. ${avgVelocity} days to launch` : 'Launch velocity awaiting dates',
+			title: tx('Church Activation'),
+			math: `${fn(uniqueImplChurches)} / ${fn(churchesTrained)} ${tx('launched')}`,
+			detail: launchCount > 0 ? `${tx('Avg.')} ${fn(avgVelocity)} ${tx('days to launch')}` : tx('Launch velocity awaiting dates'),
 			icon: 'rocket',
 		},
 		{
 			metric: 'discipleship',
 			big: `${healthDiscipleship}%`,
-			title: `${labels.participant_term} Discipleship`,
-			math: `${gradReached.toLocaleString()} / ${gradTargetBase.toLocaleString()} graduated`,
-			detail: `${gradImpl.length} graduated semesters`,
+			title: `${tx(labels.participant_term)} ${tx('Discipleship')}`,
+			math: `${fn(gradReached)} / ${fn(gradTargetBase)} ${tx('graduated')}`,
+			detail: `${fn(gradImpl.length)} ${tx('graduated semesters')}`,
 			icon: 'graduation',
 		},
 		{
 			metric: 'retention',
 			big: `${healthRetention}%`,
-			title: 'Church Retention',
-			math: `${continuingYes} / ${finishedChoices.length} continuing`,
-			detail: `Obstacle: ${topObstacle ? `${translate(topObstacle[0])} (${topObstacle[1]})` : translate('No obstacles logged')}`,
+			title: tx('Church Retention'),
+			math: `${fn(continuingYes)} / ${fn(finishedChoices.length)} ${tx('continuing')}`,
+			detail: `${tx('Obstacle')}: ${topObstacle ? `${translate(topObstacle[0])} (${topObstacle[1]})` : translate('No obstacles logged')}`,
 			icon: 'shieldAlert',
 		},
 		{
 			metric: 'multiplier',
 			big: `${leaderMultiplier}x`,
-			title: 'Leader Multiplier',
-			math: `${gradReached.toLocaleString()} grads / ${leadersTrained.toLocaleString()} leaders`,
-			detail: `Material Ratio: ${materialRatio}:1`,
+			title: tx('Leader Multiplier'),
+			math: `${fn(gradReached)} ${tx('grads')} / ${fn(leadersTrained)} ${tx('leaders')}`,
+			detail: `${tx('Material Ratio')}: ${materialRatio}:1`,
 			icon: 'trendingUp',
 		},
 	];
@@ -669,18 +687,18 @@ export function computeAnalytics(
 	return {
 		kpis,
 		peakMonth: heroPeakMonthIdx >= 0 ? heroLabels[heroPeakMonthIdx]! : '—',
-		peakText: heroMaxVal > 0 ? `${heroMaxVal.toLocaleString()} ${translate('peak impact')}` : translate('No monthly peak yet'),
+		peakText: heroMaxVal > 0 ? `${fn(heroMaxVal)} ${translate('peak impact')}` : translate('No monthly peak yet'),
 		wsCompRate,
-		secondaryText: reachedCount > 0 ? `${gradShare}% graduated` : `${ongoingImpl.length} ongoing`,
+		secondaryText: reachedCount > 0 ? `${gradShare}% ${tx('graduated')}` : `${fn(ongoingImpl.length)} ${tx('ongoing')}`,
 		story: {
 			status: storyStatus,
 			coveragePct,
 			isLow: totalDoneEvents > 0 && coveragePct < 50,
-			headline: `${storiesCount.toLocaleString()} ${storiesCount === 1 ? 'Story' : 'Stories'} Submitted`,
-			wsCount: `${wsStories.toLocaleString()} stories`,
-			wsSub: `${wsWithStories} / ${completedWs.length} completed`,
-			implCount: `${implStories.toLocaleString()} stories`,
-			implSub: `${implWithStories} / ${gradImpl.length} graduated`,
+			headline: `${fn(storiesCount)} ${tx(storiesCount === 1 ? 'Story Submitted' : 'Stories Submitted')}`,
+			wsCount: `${fn(wsStories)} ${tx('stories')}`,
+			wsSub: `${fn(wsWithStories)} / ${fn(completedWs.length)} ${tx('completed')}`,
+			implCount: `${fn(implStories)} ${tx('stories')}`,
+			implSub: `${fn(implWithStories)} / ${fn(gradImpl.length)} ${tx('graduated')}`,
 		},
 		gauge,
 		ongoingReached,
@@ -702,6 +720,7 @@ export interface RollupAnalyticsOptions {
 	programNamesById?: Record<number, string>;
 	now?: Date;
 	translate?: (text: string) => string;
+	fullTranslate?: (text: string) => string;
 	locale?: string;
 }
 
@@ -715,7 +734,9 @@ export function rollupSummaryToAnalytics(
 ): AnalyticsModel {
 	const now = options.now ?? new Date();
 	const translate = options.translate ?? ((t: string) => t);
+	const tx = options.fullTranslate ?? ((t: string) => t);
 	const locale = options.locale ?? 'en-US';
+	const fn = (val: number) => fmtNumLoc(val, locale);
 	const labels = options.categoryLabels;
 	const k = summary.kpis;
 	const nationNames = options.nationNamesById ?? {};
@@ -743,10 +764,10 @@ export function rollupSummaryToAnalytics(
 	const wsCompRate = activeWsCount > 0 ? Math.round((wsCompleted / activeWsCount) * 100) : 0;
 
 	const kpis: Kpi[] = [
-		{ key: 'ws', icon: 'presentation', value: activeWsCount, label: `Active workshops (${wsCompleted} completed)` },
-		{ key: 'ldr', icon: 'users', value: leadersTrained, label: `${labels.participant_term} equipped` },
-		{ key: 'chr', icon: 'building', value: wsChurches, label: 'Local churches mobilized' },
-		{ key: 'rch', icon: 'bookOpenCheck', value: reachedCount, label: `${labels.reached_label} (${storiesCount} stories)` },
+		{ key: 'ws', icon: 'presentation', value: activeWsCount, label: `${tx('Active workshops')} (${fn(wsCompleted)} ${tx('completed')})` },
+		{ key: 'ldr', icon: 'users', value: leadersTrained, label: `${tx(labels.participant_term)} ${tx('equipped')}` },
+		{ key: 'chr', icon: 'building', value: wsChurches, label: tx('Local churches mobilized') },
+		{ key: 'rch', icon: 'bookOpenCheck', value: reachedCount, label: `${tx(labels.reached_label)} (${fn(storiesCount)} ${tx('stories')})` },
 	];
 
 	const trend = Array.isArray(summary.monthlyTrend) ? summary.monthlyTrend : [];
@@ -807,10 +828,10 @@ export function rollupSummaryToAnalytics(
 	const coveragePct = totalDoneEvents > 0 ? Math.min(100, Math.round((storiesCount / totalDoneEvents) * 100)) : 0;
 	const storyStatus =
 		totalDoneEvents === 0
-			? 'No completed training events in this period'
+			? tx('No completed training events in this period')
 			: coveragePct >= 100
-				? '100% of completed events have stories'
-				: `${storiesCount.toLocaleString()} stories across ${totalDoneEvents.toLocaleString()} completed events`;
+				? tx('100% of completed events have stories')
+				: `${fn(storiesCount)} ${tx('stories across')} ${fn(totalDoneEvents)} ${tx('completed events')}`;
 
 	const healthActivation = wsChurches > 0 ? Math.min(100, Math.round((activeImplCount / wsChurches) * 100)) : 0;
 	const healthDiscipleship = implEnrolled > 0 ? Math.min(100, Math.round((gradReached / implEnrolled) * 100)) : 0;
@@ -821,25 +842,25 @@ export function rollupSummaryToAnalytics(
 
 	const gauge: Record<GaugeMode, GaugeMetric> = {
 		activation: {
-			title: 'Church Activation',
-			sub: 'Trained churches launching classes',
+			title: tx('Church Activation'),
+			sub: tx('Trained churches launching classes'),
 			pct: healthActivation,
-			centerSub: `${activeImplCount}/${wsChurches} churches`,
-			note: `${activeImplCount.toLocaleString()} active classes across ${wsChurches.toLocaleString()} mobilized churches.`,
+			centerSub: `${fn(activeImplCount)}/${fn(wsChurches)} ${tx('churches')}`,
+			note: `${fn(activeImplCount)} ${tx('active classes across')} ${fn(wsChurches)} ${tx('mobilized churches.')}`,
 		},
 		discipleship: {
-			title: `${labels.participant_term} Discipleship`,
-			sub: 'Graduation rate vs. enrolled target',
+			title: `${tx(labels.participant_term)} ${tx('Discipleship')}`,
+			sub: tx('Graduation rate vs. enrolled target'),
 			pct: healthDiscipleship,
-			centerSub: `${implGraduated} grad. classes`,
-			note: `${gradReached.toLocaleString()} graduated out of ${implEnrolled.toLocaleString()} enrolled target.`,
+			centerSub: `${fn(implGraduated)} ${tx('grad. classes')}`,
+			note: `${fn(gradReached)} ${tx('graduated out of')} ${fn(implEnrolled)} ${tx('enrolled target.')}`,
 		},
 		retention: {
-			title: 'Church Retention',
-			sub: 'Returning for subsequent semesters',
+			title: tx('Church Retention'),
+			sub: tx('Returning for subsequent semesters'),
 			pct: healthRetention,
-			centerSub: `${implGraduated}/${finishedCount} completed`,
-			note: `Primary obstacle: ${translate('No obstacles logged')}`,
+			centerSub: `${fn(implGraduated)}/${fn(finishedCount)} ${tx('completed')}`,
+			note: `${tx('Primary obstacle')}: ${translate('No obstacles logged')}`,
 		},
 	};
 
@@ -847,33 +868,33 @@ export function rollupSummaryToAnalytics(
 		{
 			metric: 'activation',
 			big: `${healthActivation}%`,
-			title: 'Church Activation',
-			math: `${activeImplCount.toLocaleString()} / ${wsChurches.toLocaleString()} launched`,
-			detail: 'Aggregated rollup metric',
+			title: tx('Church Activation'),
+			math: `${fn(activeImplCount)} / ${fn(wsChurches)} ${tx('launched')}`,
+			detail: tx('Aggregated rollup metric'),
 			icon: 'rocket',
 		},
 		{
 			metric: 'discipleship',
 			big: `${healthDiscipleship}%`,
-			title: `${labels.participant_term} Discipleship`,
-			math: `${gradReached.toLocaleString()} / ${implEnrolled.toLocaleString()} graduated`,
-			detail: `${implGraduated} graduated semesters`,
+			title: `${tx(labels.participant_term)} ${tx('Discipleship')}`,
+			math: `${fn(gradReached)} / ${fn(implEnrolled)} ${tx('graduated')}`,
+			detail: `${fn(implGraduated)} ${tx('graduated semesters')}`,
 			icon: 'graduation',
 		},
 		{
 			metric: 'retention',
 			big: `${healthRetention}%`,
-			title: 'Church Retention',
-			math: `${implGraduated} / ${finishedCount} graduated`,
+			title: tx('Church Retention'),
+			math: `${fn(implGraduated)} / ${fn(finishedCount)} ${tx('graduated')}`,
 			detail: translate('No obstacles logged'),
 			icon: 'shieldAlert',
 		},
 		{
 			metric: 'multiplier',
 			big: `${leaderMultiplier}x`,
-			title: 'Leader Multiplier',
-			math: `${gradReached.toLocaleString()} grads / ${leadersTrained.toLocaleString()} leaders`,
-			detail: `Material Ratio: ${materialRatio}:1`,
+			title: tx('Leader Multiplier'),
+			math: `${fn(gradReached)} ${tx('grads')} / ${fn(leadersTrained)} ${tx('leaders')}`,
+			detail: `${tx('Material Ratio')}: ${materialRatio}:1`,
 			icon: 'trendingUp',
 		},
 	];
@@ -921,18 +942,18 @@ export function rollupSummaryToAnalytics(
 	return {
 		kpis,
 		peakMonth: heroPeakMonthIdx >= 0 ? heroLabels[heroPeakMonthIdx]! : '—',
-		peakText: heroMaxVal > 0 ? `${heroMaxVal.toLocaleString()} ${translate('peak impact')}` : translate('No monthly peak yet'),
+		peakText: heroMaxVal > 0 ? `${fn(heroMaxVal)} ${translate('peak impact')}` : translate('No monthly peak yet'),
 		wsCompRate,
-		secondaryText: reachedCount > 0 ? `${gradShare}% graduated` : `${implOngoing} ongoing`,
+		secondaryText: reachedCount > 0 ? `${gradShare}% ${tx('graduated')}` : `${fn(implOngoing)} ${tx('ongoing')}`,
 		story: {
 			status: storyStatus,
 			coveragePct,
 			isLow: totalDoneEvents > 0 && coveragePct < 50,
-			headline: `${storiesCount.toLocaleString()} ${storiesCount === 1 ? 'Story' : 'Stories'} Submitted`,
-			wsCount: `${storiesCount.toLocaleString()} stories`,
-			wsSub: `${wsCompleted} completed`,
-			implCount: `${num(k.standalone_stories).toLocaleString()} field`,
-			implSub: `${implGraduated} graduated`,
+			headline: `${fn(storiesCount)} ${tx(storiesCount === 1 ? 'Story Submitted' : 'Stories Submitted')}`,
+			wsCount: `${fn(storiesCount)} ${tx('stories')}`,
+			wsSub: `${fn(wsCompleted)} ${tx('completed')}`,
+			implCount: `${fn(num(k.standalone_stories))} ${tx('field')}`,
+			implSub: `${fn(implGraduated)} ${tx('graduated')}`,
 		},
 		gauge,
 		ongoingReached,

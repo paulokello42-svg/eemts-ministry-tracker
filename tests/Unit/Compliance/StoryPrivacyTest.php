@@ -54,4 +54,31 @@ final class StoryPrivacyTest extends TestCase {
 		$this->assertStringContainsString( "SET body = '[removed]', author_name = 'Former user', author_email = '' WHERE author_email = 'mary@example.org'", $sql );
 		$this->assertStringContainsString( "SET resolved_by = '' WHERE resolved_by = 'mary@example.org'", $sql );
 	}
+
+	public function test_privacy_policy_discloses_azure_and_exports_erases_push_mail_and_nation_contacts(): void {
+		$captured = '';
+		Functions\when( 'wp_add_privacy_policy_content' )->alias(
+			static function ( string $plugin_name, string $content ) use ( &$captured ): void {
+				$captured = $content;
+			}
+		);
+		Functions\when( 'wp_kses_post' )->returnArg();
+		Functions\when( 'wp_json_encode' )->alias( static fn ( $v ) => json_encode( $v ) );
+
+		PrivacyCompliance::register_privacy_policy_content();
+		$this->assertStringContainsString( 'Azure AI Translator', $captured );
+
+		$this->wpdb->on( 'get_results', '/FROM wp_eemts_push_subscriptions/', [ (object) [ 'id' => 9, 'device_label' => 'Pixel 8', 'user_agent' => 'Chrome', 'is_active' => 1, 'created_at' => '2026-04-01', 'last_sent_at' => null ] ] );
+		$this->wpdb->on( 'get_results', '/FROM wp_eemts_mail_logs/', [ (object) [ 'id' => 14, 'template_key' => 'welcome', 'subject' => 'Welcome', 'status' => 'sent', 'created_at' => '2026-04-02' ] ] );
+		$this->wpdb->on( 'get_results', '/FROM wp_eemts_nations WHERE LOWER\(nd_email\)/', [ (object) [ 'id' => 3, 'name' => 'Kenya', 'nd_name' => 'Mary Wanjiru', 'nd_email' => 'mary@example.org', 'coord_name' => '', 'coord_email' => '' ] ] );
+
+		$groups = array_column( PrivacyCompliance::export_personal_data( self::EMAIL )['data'], 'group_id' );
+		$this->assertContains( 'eemts-push-subscriptions', $groups );
+		$this->assertContains( 'eemts-mail-logs', $groups );
+		$this->assertContains( 'eemts-nation-contacts', $groups );
+
+		PrivacyCompliance::erase_personal_data( self::EMAIL );
+		$sql = implode( "\n", array_column( $this->wpdb->calls, 'query' ) );
+		$this->assertStringContainsString( "UPDATE wp_eemts_mail_logs SET recipient_email = 'redacted@invalid'", $sql );
+	}
 }

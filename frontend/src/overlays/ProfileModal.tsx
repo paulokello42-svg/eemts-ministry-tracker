@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useId, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Icon } from '../components/Icon';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { apiFetch, apiPost, getLegacy } from '../legacy';
 import {
 	fetchVapidStatus,
@@ -131,6 +131,7 @@ export function ProfileModal({
 	onClose: () => void;
 	onOpenBugReport: () => void;
 }) {
+	useLocaleVersion();
 	const context = useLegacyState((s) => s.context);
 	// 6.9.5: roles that must use 2FA (admin, global, continent, user managers) cannot turn it off.
 	const mfaRequired = Boolean(context?.requiresMfa);
@@ -310,7 +311,7 @@ export function ProfileModal({
 				setAvatarPreview(`data:${mimeType};base64,${encoded.base64}`);
 			}
 		} catch (err) {
-			window.EEMTS_UI?.toast(err instanceof Error ? err.message : 'Unable to process image.', 'danger');
+			window.EEMTS_UI?.toast(err instanceof Error ? err.message : tr('Unable to process image.'), 'danger');
 		}
 	};
 
@@ -318,11 +319,11 @@ export function ProfileModal({
 		e.preventDefault();
 		let bad = false;
 		if (!firstName.trim()) {
-			setFirstErr('First name is required.');
+			setFirstErr(tr('First name is required.'));
 			bad = true;
 		} else setFirstErr('');
 		if (!lastName.trim()) {
-			setLastErr('Last name is required.');
+			setLastErr(tr('Last name is required.'));
 			bad = true;
 		} else setLastErr('');
 		if (bad) return;
@@ -354,9 +355,9 @@ export function ProfileModal({
 				window.dispatchEvent(new CustomEvent('eemts:data-updated'));
 			}
 			onClose();
-			window.EEMTS_UI?.toast('Profile updated successfully.', 'success');
+			window.EEMTS_UI?.toast(tr('Profile updated successfully.'), 'success');
 		} catch (err) {
-			window.EEMTS_UI?.toast(err instanceof Error ? err.message : 'Failed to save profile.', 'danger');
+			window.EEMTS_UI?.toast(err instanceof Error ? err.message : tr('Failed to save profile.'), 'danger');
 		} finally {
 			setSavingProfile(false);
 		}
@@ -368,9 +369,9 @@ export function ProfileModal({
 			await apiPost('/auth/pin/change', { currentPin: curPin.trim(), newPin: newPin.trim() });
 			setCurPin('');
 			setNewPin('');
-			window.EEMTS_UI?.toast('4-digit Login PIN updated successfully.', 'success');
+			window.EEMTS_UI?.toast(tr('4-digit Login PIN updated successfully.'), 'success');
 		} catch (err) {
-			window.EEMTS_UI?.toast(err instanceof Error ? err.message : 'Unable to update PIN.', 'danger');
+			window.EEMTS_UI?.toast(err instanceof Error ? err.message : tr('Unable to update PIN.'), 'danger');
 		} finally {
 			setSavingPin(false);
 		}
@@ -379,7 +380,7 @@ export function ProfileModal({
 	const handleAddPasskey = async () => {
 		const em = String(context?.email || email || '');
 		if (!em || !navigator.credentials) {
-			window.EEMTS_UI?.toast('Biometric Fingerprint / Face ID is not available on this browser.', 'warning');
+			window.EEMTS_UI?.toast(tr('Biometric Fingerprint / Face ID is not available on this browser.'), 'warning');
 			return;
 		}
 		try {
@@ -408,11 +409,11 @@ export function ProfileModal({
 				} catch {
 					/* storage unavailable */
 				}
-				window.EEMTS_UI?.toast('Fingerprint / Face ID enabled for this device!', 'success');
+				window.EEMTS_UI?.toast(tr('Fingerprint / Face ID enabled for this device!'), 'success');
 				await loadSecurityAndPrefs();
 			}
 		} catch (err) {
-			window.EEMTS_UI?.toast(err instanceof Error ? err.message : 'Unable to enroll biometric device.', 'danger');
+			window.EEMTS_UI?.toast(err instanceof Error ? err.message : tr('Unable to enroll biometric device.'), 'danger');
 		}
 	};
 
@@ -424,10 +425,10 @@ export function ProfileModal({
 			} catch {
 				/* storage unavailable */
 			}
-			window.EEMTS_UI?.toast('Biometric passkey revoked.', 'success');
+			window.EEMTS_UI?.toast(tr('Biometric passkey revoked.'), 'success');
 			await loadSecurityAndPrefs();
 		} catch (err) {
-			window.EEMTS_UI?.toast(err instanceof Error ? err.message : 'Unable to revoke passkey.', 'danger');
+			window.EEMTS_UI?.toast(err instanceof Error ? err.message : tr('Unable to revoke passkey.'), 'danger');
 		}
 	};
 
@@ -438,7 +439,7 @@ export function ProfileModal({
 			setTotpSetup({ secret: res.secret || '', otpauthUri: res.otpauthUri || '' });
 			setDisableOpen(false);
 		} catch (err) {
-			window.EEMTS_UI?.toast(err instanceof Error ? err.message : 'Unable to initialize Authenticator 2FA.', 'danger');
+			window.EEMTS_UI?.toast(err instanceof Error ? err.message : tr('Unable to initialize Authenticator 2FA.'), 'danger');
 		} finally {
 			setTotpBusy(false);
 		}
@@ -448,7 +449,7 @@ export function ProfileModal({
 		if (!totpSetup?.secret) return;
 		try {
 			await navigator.clipboard.writeText(totpSetup.secret);
-			window.EEMTS_UI?.toast('Setup key copied to clipboard.', 'success');
+			window.EEMTS_UI?.toast(tr('Setup key copied to clipboard.'), 'success');
 		} catch {
 			/* clipboard unavailable */
 		}
@@ -462,9 +463,9 @@ export function ProfileModal({
 			setTotpCode('');
 			setTotpEnabled(true);
 			setBackupCodes(Array.isArray(res.backupCodes) ? res.backupCodes : []);
-			window.EEMTS_UI?.toast('Authenticator App 2FA is now active on your account!', 'success');
+			window.EEMTS_UI?.toast(tr('Authenticator App 2FA is now active on your account!'), 'success');
 		} catch (err) {
-			window.EEMTS_UI?.toast(err instanceof Error ? err.message : 'Invalid 6-digit code.', 'danger');
+			window.EEMTS_UI?.toast(err instanceof Error ? err.message : tr('Invalid 6-digit code.'), 'danger');
 		} finally {
 			setTotpBusy(false);
 		}
@@ -478,9 +479,9 @@ export function ProfileModal({
 			setDisablePin('');
 			setBackupCodes([]);
 			setTotpEnabled(false);
-			window.EEMTS_UI?.toast('Two-Factor Authenticator App has been disabled.', 'success');
+			window.EEMTS_UI?.toast(tr('Two-Factor Authenticator App has been disabled.'), 'success');
 		} catch (err) {
-			window.EEMTS_UI?.toast(err instanceof Error ? err.message : 'Unable to disable 2FA.', 'danger');
+			window.EEMTS_UI?.toast(err instanceof Error ? err.message : tr('Unable to disable 2FA.'), 'danger');
 		} finally {
 			setTotpBusy(false);
 		}
@@ -544,9 +545,9 @@ export function ProfileModal({
 				pushOverdue,
 				pushWeeklyDigest,
 			});
-			window.EEMTS_UI?.toast('Workspace & notification preferences saved.', 'success');
+			window.EEMTS_UI?.toast(tr('Workspace & notification preferences saved.'), 'success');
 		} catch (err) {
-			window.EEMTS_UI?.toast(err instanceof Error ? err.message : 'Failed to save preferences.', 'danger');
+			window.EEMTS_UI?.toast(err instanceof Error ? err.message : tr('Failed to save preferences.'), 'danger');
 		} finally {
 			setSavingPrefs(false);
 		}
@@ -560,9 +561,9 @@ export function ProfileModal({
 			const res = await subscribeDevicePush(navigator.platform || 'Browser Device');
 			setPushSubscribed(true);
 			setPushSubCount(Number(res.subscriptionCount || 1));
-			window.EEMTS_UI?.toast('Browser push alerts enabled on this device.', 'success');
+			window.EEMTS_UI?.toast(tr('Browser push alerts enabled on this device.'), 'success');
 		} catch (err) {
-			setPushError(err instanceof Error ? err.message : 'Unable to enable push notifications.');
+			setPushError(err instanceof Error ? err.message : tr('Unable to enable push notifications.'));
 		} finally {
 			setPushBusy(false);
 		}
@@ -576,9 +577,9 @@ export function ProfileModal({
 			const res = await unsubscribeDevicePush();
 			setPushSubscribed(false);
 			setPushSubCount(Number(res.subscriptionCount || 0));
-			window.EEMTS_UI?.toast('Browser push alerts disabled on this device.', 'primary');
+			window.EEMTS_UI?.toast(tr('Browser push alerts disabled on this device.'), 'primary');
 		} catch (err) {
-			setPushError(err instanceof Error ? err.message : 'Unable to disable push notifications.');
+			setPushError(err instanceof Error ? err.message : tr('Unable to disable push notifications.'));
 		} finally {
 			setPushBusy(false);
 		}
@@ -594,20 +595,20 @@ export function ProfileModal({
 			const failed = typeof res?.failed === 'number' ? res.failed : 0;
 			if (sent !== null) {
 				if (sent > 0 && failed === 0) {
-					setPushTestStatus({ tone: 'success', message: `Test notification sent (${sent} delivered).` });
+					setPushTestStatus({ tone: 'success', message: `${tr('Test notification sent')} (${sent} ${tr('delivered')}).` });
 				} else if (sent > 0 && failed > 0) {
-					setPushTestStatus({ tone: 'warning', message: `Test notification partially sent (${sent} sent, ${failed} failed).` });
+					setPushTestStatus({ tone: 'warning', message: `${tr('Test notification partially sent')} (${sent} ${tr('sent')}, ${failed} ${tr('failed')}).` });
 				} else if (failed > 0) {
-					setPushTestStatus({ tone: 'danger', message: `Test notification failed (${failed} failed).` });
+					setPushTestStatus({ tone: 'danger', message: `${tr('Test notification failed')} (${failed} ${tr('failed')}).` });
 				} else {
-					setPushTestStatus({ tone: 'warning', message: 'No active push subscriptions found for your account.' });
+					setPushTestStatus({ tone: 'warning', message: tr('No active push subscriptions found for your account.') });
 				}
 			} else {
-				setPushTestStatus({ tone: 'success', message: 'Test notification sent.' });
+				setPushTestStatus({ tone: 'success', message: tr('Test notification sent.') });
 			}
-			window.EEMTS_UI?.toast('Test push notification dispatched.', 'success');
+			window.EEMTS_UI?.toast(tr('Test push notification dispatched.'), 'success');
 		} catch (err) {
-			const msg = err instanceof Error && err.message ? err.message : 'Failed to send test notification.';
+			const msg = err instanceof Error && err.message ? err.message : tr('Failed to send test notification.');
 			setPushTestStatus({ tone: 'danger', message: msg });
 		} finally {
 			setTestingPush(false);
@@ -625,9 +626,9 @@ export function ProfileModal({
 					)
 				: null;
 			if (summary?.offline && !summary.synced) {
-				window.EEMTS_UI?.toast('You are offline. Queued items stay on this device and sync when the connection returns.', 'warning');
+				window.EEMTS_UI?.toast(tr('You are offline. Queued items stay on this device and sync when the connection returns.'), 'warning');
 			} else if (!summary || (!summary.synced && !summary.refused && !summary.failed && !summary.pausedForAuth)) {
-				window.EEMTS_UI?.toast('Nothing is waiting to sync.', 'success');
+				window.EEMTS_UI?.toast(tr('Nothing is waiting to sync.'), 'success');
 			}
 		} finally {
 			setSyncingQueue(false);
@@ -818,7 +819,7 @@ export function ProfileModal({
 									onChange={(e) => setNation(e.target.value)}
 									disabled={savingProfile}
 								>
-									<option value="">— Select Nation —</option>
+									<option value="">{`— ${tr('Select Nation')} —`}</option>
 									{worldNations.map((n) => (
 										<option key={n.name} value={n.name}>
 											{`${flagPrefix(n.flag)}${n.name}`}
@@ -924,7 +925,7 @@ export function ProfileModal({
 								<div>
 									<div className="eemts-profile-card-title tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
 										<span>{tr('Fingerprint & Face ID (Biometric Passkeys)')}</span>
-										{passkeys.length > 0 && <span className="eemts-badge-green-soft eemts-tabular">{passkeys.length} Enrolled</span>}
+										{passkeys.length > 0 && <span className="eemts-badge-green-soft eemts-tabular">{passkeys.length} {tr('Enrolled')}</span>}
 									</div>
 									<div className="eemts-profile-card-sub">
 										{tr('Enable touch/face sign-in on supported phones, tablets, and laptops.')}
@@ -944,7 +945,7 @@ export function ProfileModal({
 											<span className="eemts-ui-small tw-truncate">
 												<strong>{pk.deviceLabel}</strong>
 												{pk.createdAt ? (
-													<span className="tw-text-eemts-muted-text">{` · Added ${String(pk.createdAt).slice(0, 10)}`}</span>
+													<span className="tw-text-eemts-muted-text">{` · ${tr('Added')} ${String(pk.createdAt).slice(0, 10)}`}</span>
 												) : null}
 											</span>
 										</div>
@@ -969,12 +970,11 @@ export function ProfileModal({
 								<div>
 									<div className="eemts-profile-card-title tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
 										<span>{tr('Two-Factor Authenticator App (2FA)')}</span>
-										<span className={totpEnabled ? 'eemts-badge-green-soft' : 'eemts-soft-badge'}>{totpEnabled ? 'Active' : 'Off'}</span>
+										<span className={totpEnabled ? 'eemts-badge-green-soft' : 'eemts-soft-badge'}>{totpEnabled ? tr('Active') : tr('Off')}</span>
 										{mfaRequired && <span className="eemts-badge-blue">{tr('Required for your role')}</span>}
 									</div>
 									<div className="eemts-profile-card-sub">
-										Compatible with <strong>Google Authenticator</strong>, <strong>Microsoft Authenticator</strong>, and{' '}
-										<strong>1Password</strong>.
+										{tr('Compatible with Google Authenticator, Microsoft Authenticator, and 1Password.')}
 									</div>
 								</div>
 							</div>
@@ -1000,13 +1000,13 @@ export function ProfileModal({
 												dangerouslySetInnerHTML={{ __html: qrSvg }}
 											/>
 											<div className="tw-text-eemts-muted-text tw-mt-1 tw-text-fs-xs">
-												Scan with Authenticator App
+												{tr('Scan with Authenticator App')}
 											</div>
 										</div>
 									)}
 									<div className={qrSvg ? 'tw-col-span-12 sm:tw-col-span-8' : 'tw-col-span-12'}>
 										<div className="eemts-ui-small tw-font-semibold tw-text-eemts-text tw-mb-1">
-											1. Scan QR Code or Copy Setup Key:
+											{tr('1. Scan QR Code or Copy Setup Key:')}
 										</div>
 										<div className="tw-flex tw-items-center tw-gap-2 tw-mb-3">
 											<code
@@ -1019,7 +1019,7 @@ export function ProfileModal({
 												{tr('Copy')}
 											</Button>
 										</div>
-										<Label htmlFor={ids.totpCode}>2. Enter the 6-digit verification code to activate:</Label>
+										<Label htmlFor={ids.totpCode}>{tr('2. Enter the 6-digit verification code to activate:')}</Label>
 										<div className="tw-flex tw-gap-2">
 											<input
 												id={ids.totpCode}
@@ -1043,9 +1043,9 @@ export function ProfileModal({
 
 						{backupCodes.length > 0 && (
 							<Alert tone="warning" className="tw-mt-4 tw-mb-0">
-								<div className="tw-font-semibold eemts-ui-small tw-mb-1">Save Your Single-Use Backup Recovery Codes</div>
+								<div className="tw-font-semibold eemts-ui-small tw-mb-1">{tr('Save Your Single-Use Backup Recovery Codes')}</div>
 								<div className="eemts-ui-small tw-mb-2">
-									Store these 8 codes safely. Each code can sign you in once if you lose access to your authenticator app.
+									{tr('Store these 8 codes safely. Each code can sign you in once if you lose access to your authenticator app.')}
 								</div>
 								<div className="tw-grid tw-grid-cols-12 tw-gap-2 eemts-tabular eemts-ui-small tw-font-semibold">
 									{backupCodes.map((c) => (
@@ -1061,7 +1061,7 @@ export function ProfileModal({
 
 						{disableOpen && (
 							<div className="eemts-profile-subpanel tw-mt-4">
-								<Label htmlFor={ids.disablePin}>Enter your current 4-digit Login PIN to disable 2FA:</Label>
+								<Label htmlFor={ids.disablePin}>{tr('Enter your current 4-digit Login PIN to disable 2FA:')}</Label>
 								<div className="tw-flex tw-gap-2">
 									<input
 										id={ids.disablePin}
@@ -1102,8 +1102,8 @@ export function ProfileModal({
 									value={landingScopeMode}
 									onChange={(e) => setLandingScopeMode(e.target.value)}
 								>
-									<option value="remember">Remember Last Selected Jurisdiction</option>
-									<option value="highest">Always Open at Highest Assigned Jurisdiction</option>
+									<option value="remember">{tr('Remember Last Selected Jurisdiction')}</option>
+									<option value="highest">{tr('Always Open at Highest Assigned Jurisdiction')}</option>
 								</select>
 							</div>
 							<div className="tw-col-span-12 md:tw-col-span-6">
@@ -1144,7 +1144,7 @@ export function ProfileModal({
 									checked={notifyMilestones}
 									onChange={(e) => setNotifyMilestones(e.target.checked)}
 								/>
-								<span>Receive instant Story &amp; Milestone completion alerts</span>
+								<span>{tr('Receive instant Story & Milestone completion alerts')}</span>
 							</label>
 							<label className="eemts-profile-toggle-row">
 								<input
@@ -1153,7 +1153,7 @@ export function ProfileModal({
 									checked={notifyDigest}
 									onChange={(e) => setNotifyDigest(e.target.checked)}
 								/>
-								<span>Receive Monday Weekly Operational Briefing</span>
+								<span>{tr('Receive Monday Weekly Operational Briefing')}</span>
 							</label>
 						</div>
 						<div className="tw-pt-3 tw-mb-4 tw-border-0 tw-border-t tw-border-solid tw-border-eemts-border">

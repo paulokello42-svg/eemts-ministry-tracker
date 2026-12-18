@@ -126,6 +126,8 @@ class RbacGuard {
 			 LEFT JOIN {$c_table} c ON n.continent_id = c.id
 			 LEFT JOIN {$r_table} r ON n.region_id = r.id
 			 WHERE n.is_active = 1
+			   AND (n.continent_id = 0 OR c.id IS NULL OR c.is_active = 1)
+			   AND (n.region_id = 0 OR r.id IS NULL OR r.is_active = 1)
 			 ORDER BY c.sort_order ASC, r.sort_order ASC, n.name ASC"
 		);
 

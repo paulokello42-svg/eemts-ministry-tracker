@@ -241,7 +241,7 @@ class DiagnosticsTab {
 				<p><span class="eemts-adm-pill eemts-adm-pill-err">Interface files missing</span> Run <code>npm run build</code> or reinstall the plugin ZIP to restore <code>assets/react/</code>.</p>
 			<?php endif; ?>
 			<div class="eemts-adm-field" style="margin-bottom:12px;">
-				<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#7b858b;margin-bottom:8px;">Active React Screens &amp; Features</div>
+				<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#5f686d;margin-bottom:8px;">Active React Screens &amp; Features</div>
 				<div style="display:flex;flex-wrap:wrap;gap:8px;">
 					<?php foreach ( ReactScreens::all_ids() as $react_id ) :
 						$react_label = ReactScreens::LABELS[ $react_id ] ?? $react_id;
@@ -273,7 +273,7 @@ class DiagnosticsTab {
 				<div class="eemts-adm-field">
 					<label style="display:flex;align-items:flex-start;gap:10px;font-size:13px;cursor:pointer;">
 						<input type="checkbox" name="delete_on_uninstall" value="1" <?php checked( (bool) get_option( PrivacyCompliance::OPTION_DELETE_ON_UNINSTALL, false ) ); ?> style="margin-top:3px;">
-						<span><strong>Delete all EEMTS database tables and settings if plugin is uninstalled</strong><br><span style="color:#7b858b;font-size:12px;">Keep this <strong>unchecked</strong> (default) to protect global ministry records during updates or troubleshooting.</span></span>
+						<span><strong>Delete all EEMTS database tables and settings if plugin is uninstalled</strong><br><span style="color:#5f686d;font-size:12px;">Keep this <strong>unchecked</strong> (default) to protect global ministry records during updates or troubleshooting.</span></span>
 					</label>
 				</div>
 				<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">

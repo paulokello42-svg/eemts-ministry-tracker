@@ -3,6 +3,7 @@
  * assets/js/governance-hub.js: renderHeroAndKpis, renderUpcomingEventsCard, renderDirectorySection
  * and renderAnnualTargetsCard. Dates are local calendar dates, as in the hub.
  */
+import { fmt, fmtDate, tr } from '../../i18n';
 import type {
 	DirectoryContinent,
 	DirectoryNation,
@@ -156,7 +157,7 @@ export function stripDays(view: EventView, events: UpcomingEvent[], today: Date)
 		const isToday = iso === todayIso;
 		return {
 			iso,
-			weekday: isToday ? 'Today' : dt.toLocaleDateString('en-US', { weekday: 'short' }),
+			weekday: isToday ? tr('Today') : fmtDate(dt, { weekday: 'short' }),
 			day: pad2(dt.getDate()),
 			isToday,
 			isSelected: view.selectedDate ? view.selectedDate === iso : isToday,
@@ -214,7 +215,7 @@ export function toneClass(e: UpcomingEvent): string {
 	return 'is-tone-workshop';
 }
 
-const shortDate = (dt: Date): string => dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const shortDate = (dt: Date): string => fmtDate(dt, { month: 'short', day: 'numeric' });
 
 export interface EventDates {
 	/** "Mar 4" */

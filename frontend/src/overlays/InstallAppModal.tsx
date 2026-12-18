@@ -3,10 +3,11 @@
  * Replaces legacy Bootstrap #eemtsInstallModal in state.js + portal-shell.php.
  */
 import { Icon } from '../components/Icon';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { Button, Modal } from '../ui';
 
 export function InstallAppModal({ spec, onClose }: { spec: EemtsInstallGuideSpec | null; onClose: () => void }) {
+	useLocaleVersion();
 	const open = Boolean(spec);
 
 	const handleCopy = async () => {

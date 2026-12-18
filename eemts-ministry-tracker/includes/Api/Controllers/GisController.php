@@ -80,10 +80,29 @@ class GisController {
 		$nids = ScaleReadController::resolve_scoped_nation_ids( $ctx, $nation_filter );
 		$p    = $wpdb->prefix;
 
-		$empty_response = static function (): \WP_REST_Response {
+		$continent_rows = (array) $wpdb->get_results(
+			"SELECT id, name, slug, sort_order
+			 FROM {$p}eemts_continents
+			 WHERE is_active = 1
+			 ORDER BY sort_order ASC, name ASC",
+			ARRAY_A
+		);
+		$continents_out = array_values(
+			array_map(
+				static fn ( array $cr ): array => [
+					'id'        => (int) ( $cr['id'] ?? 0 ),
+					'name'      => (string) ( $cr['name'] ?? '' ),
+					'slug'      => (string) ( $cr['slug'] ?? '' ),
+					'sortOrder' => (int) ( $cr['sort_order'] ?? 0 ),
+				],
+				array_filter( $continent_rows, static fn ( $cr ): bool => is_array( $cr ) && '' !== trim( (string) ( $cr['name'] ?? '' ) ) )
+			)
+		);
+
+		$empty_response = static function () use ( $continents_out ): \WP_REST_Response {
 			return new \WP_REST_Response( [
-				'success'  => true,
-				'scope'    => [
+				'success'    => true,
+				'scope'      => [
 					'level'     => 'global',
 					'label'     => 'Global Ministry',
 					'continent' => '',
@@ -91,10 +110,11 @@ class GisController {
 					'nation'    => '',
 					'iso2'      => '',
 				],
-				'nations'  => [],
-				'zones'    => [],
-				'pins'     => [],
-				'coverage' => [
+				'continents' => $continents_out,
+				'nations'    => [],
+				'zones'      => [],
+				'pins'       => [],
+				'coverage'   => [
 					'totalWorkshops'    => 0,
 					'totalChurches'     => 0,
 					'geocodedWorkshops' => 0,
@@ -140,7 +160,9 @@ class GisController {
 				 LEFT JOIN {$p}eemts_continents c ON n.continent_id = c.id
 				 LEFT JOIN {$p}eemts_regions r ON n.region_id = r.id
 				 WHERE n.id IN ({$ph_n}) AND n.is_active = 1
-				 ORDER BY n.name ASC",
+				   AND (n.continent_id = 0 OR c.id IS NULL OR c.is_active = 1)
+				   AND (n.region_id = 0 OR r.id IS NULL OR r.is_active = 1)
+				 ORDER BY COALESCE(c.sort_order, 999) ASC, n.name ASC",
 				...$nids
 			),
 			ARRAY_A
@@ -497,8 +519,8 @@ class GisController {
 		}
 
 		return new \WP_REST_Response( [
-			'success'  => true,
-			'scope'    => [
+			'success'    => true,
+			'scope'      => [
 				'level'     => $level,
 				'label'     => $label,
 				'continent' => is_array( $first_nat ) && '' === $eff_cont ? (string) $first_nat['continent'] : $eff_cont,
@@ -506,7 +528,8 @@ class GisController {
 				'nation'    => 'nation' === $level && is_array( $first_nat ) ? (string) $first_nat['nation'] : '',
 				'iso2'      => 'nation' === $level && is_array( $first_nat ) ? (string) $first_nat['iso2'] : '',
 			],
-			'nations'  => $nations_out,
+			'continents' => $continents_out,
+			'nations'    => $nations_out,
 			'zones'    => $zones_out,
 			'pins'     => $pins,
 			'coverage' => [

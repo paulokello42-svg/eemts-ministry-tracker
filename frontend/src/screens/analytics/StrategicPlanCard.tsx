@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { canManageStrategicTools } from '../../chrome/chromeHelpers';
 import { Icon } from '../../components/Icon';
-import { tr } from '../../i18n';
+import { currentLocale, fmt, tr } from '../../i18n';
 import { getLegacy } from '../../legacy';
 import { Alert } from '../../ui';
 import { useLegacyState } from '../../useLegacyState';
@@ -74,11 +74,13 @@ export function StrategicPlanCard() {
 		<section className="eemts-card tw-p-6 tw-mb-6 xl:tw-mb-12 tw-flex tw-flex-col tw-justify-between" aria-label={tr('Annual Strategic Plan')}>
 			<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-start tw-gap-2 tw-mb-4">
 				<div>
-					<h5 className="eemts-card-title tw-mb-0">{`${sp.year} ${tr('Strategic Plan')}`}</h5>
+					<h5 className="eemts-card-title tw-mb-0">
+						{currentLocale().startsWith('en') ? `${sp.year} ${tr('Strategic Plan')}` : `${tr('Strategic Plan')} ${sp.year}`}
+					</h5>
 				</div>
 				<div className="tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
 					<span className={`eemts-period-chip${reachedGoal ? ' eemts-gold-pill' : ''}`}>
-						{`${totalCompleted.toLocaleString()} / ${totalTarget.toLocaleString()} Events (${overallPct}%)`}
+						{`${fmt(totalCompleted)} / ${fmt(totalTarget)} ${tr('Events')} (${overallPct}%)`}
 					</span>
 					<button
 						type="button"
@@ -125,7 +127,7 @@ export function StrategicPlanCard() {
 							<span className="tw-inline-flex tw-items-center tw-gap-1 tw-align-middle">
 								<Icon name="alertTriangle" className="eemts-icon-xs tw-shrink-0" />
 								<span>
-									<strong>Action Required (National Director):</strong> Please enter your {sp.year} planned training event targets for {missingPrograms.length} offered program(s):{' '}
+									<strong>{tr('Action Required (National Director):')}</strong> {tr('Please enter your')} {sp.year} {tr('planned training event targets for')} {missingPrograms.length} {tr('offered program(s):')}{' '}
 									<span className="tw-font-medium">
 										{missingPrograms.slice(0, 5).join(', ')}
 										{missingPrograms.length > 5 ? '…' : ''}
@@ -157,7 +159,7 @@ export function StrategicPlanCard() {
 										<button
 											type="button"
 											className="eemts-sp-prog tw-w-full tw-text-start"
-											title={`Filter dashboard by ${p.programName}`}
+											title={`${tr('Filter dashboard by')} ${p.programName}`}
 											onClick={() => {
 												const pid = Number(p.programId) || 0;
 												if (pid > 0) {
@@ -170,7 +172,7 @@ export function StrategicPlanCard() {
 												<span className="tw-font-semibold eemts-text-blue tw-shrink-0">{`${pct}%`}</span>
 											</div>
 											<div className="eemts-card-sub tw-text-fs-xs">
-												{`${Number(p.completed) || 0} / ${Number(p.target) || 0} events`}
+												{`${fmt(Number(p.completed) || 0)} / ${fmt(Number(p.target) || 0)} ${tr('events')}`}
 											</div>
 											<div className="eemts-sp-bar-track">
 												<div className="eemts-sp-bar-fill" style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />

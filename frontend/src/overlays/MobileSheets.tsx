@@ -4,7 +4,7 @@
  */
 import { canAccessNationHub, canUserAdmin, countPendingRestocks, deriveScopeInfo } from '../chrome/chromeHelpers';
 import { Icon, type IconName } from '../components/Icon';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { Drawer } from '../ui';
 import { useLegacyState } from '../useLegacyState';
 import { activatePortalTab } from './chromeController';
@@ -19,6 +19,7 @@ function isSelectorVisible(selector: string): boolean {
 }
 
 export function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+	useLocaleVersion();
 	const state = useLegacyState((s) => s);
 	const activeTabId = document.querySelector('#eemtsMainTabs .eemts-tab-link.active')?.id || 'tab-btn-analytics';
 
@@ -91,6 +92,7 @@ export function MobileMoreSheet({ open, onClose }: { open: boolean; onClose: () 
 }
 
 export function MobileQuickSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+	useLocaleVersion();
 	const state = useLegacyState((s) => s);
 	const ctx = state.context as Record<string, unknown> | null;
 	const canEnter = ctx ? Boolean(ctx.canEnterRecords || ctx.isAdmin) : isSelectorVisible('#btn-hero-add-ws');

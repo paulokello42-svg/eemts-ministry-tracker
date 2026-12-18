@@ -9,6 +9,7 @@
  */
 import { useCallback, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { FieldError, Modal } from '../ui';
+import { fmt, tr, useLocaleVersion } from '../i18n';
 import { getLegacy } from '../legacy';
 import { afterSave, confirmAsk as confirm, focusFirstInvalid } from './common';
 import { StockDeltaCard, useNationStock } from './stock/StockDeltaCard';
@@ -33,6 +34,7 @@ export interface GuidanceRequest {
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 
 export function HfkGuidanceForm({ request, onClose }: { request: GuidanceRequest; onClose: () => void }) {
+	useLocaleVersion();
 	const uid = useId();
 	const legacy = getLegacy();
 	const row = request.row;
@@ -87,7 +89,7 @@ export function HfkGuidanceForm({ request, onClose }: { request: GuidanceRequest
 		const fieldErrors = validateGuidance(values);
 		setErrors(fieldErrors);
 		if (Object.keys(fieldErrors).length) {
-			setFormError('Please fix the highlighted fields.');
+			setFormError(tr('Please fix the highlighted fields.'));
 			focusFirstInvalid();
 			return;
 		}
@@ -136,13 +138,13 @@ export function HfkGuidanceForm({ request, onClose }: { request: GuidanceRequest
 		onChange: (e: { target: { value: string } }) => set(f, e.target.value),
 	});
 
-	const projectedLabel = values.action === 'Completed' ? 'After crediting' : 'After delivery';
+	const projectedLabel = tr(values.action === 'Completed' ? 'After crediting' : 'After delivery');
 	const cardNote =
 		values.action === 'Completed'
-			? 'Saving this decision credits the nation’s stock now. Counts cover all languages.'
+			? tr('Saving this decision credits the nation’s stock now. Counts cover all languages.')
 			: values.action === 'Denied'
-				? 'Declining closes the request without changing the stock.'
-				: 'Stock is credited later, when you confirm delivery. Counts cover all languages.';
+				? tr('Declining closes the request without changing the stock.')
+				: tr('Stock is credited later, when you confirm delivery. Counts cover all languages.');
 
 	return (
 		<Modal
@@ -150,14 +152,14 @@ export function HfkGuidanceForm({ request, onClose }: { request: GuidanceRequest
 			size="lg"
 			onClose={() => void requestClose()}
 			onKeyDown={onKeyDown}
-			title="Continental Hope for Kids — Approval & Next-Steps Guidance Tool"
+			title={tr('Continental Hope for Kids — Approval & Next-Steps Guidance Tool')}
 			actions={
 				<>
 					<button type="button" className="eemts-ui-btn eemts-btn-outline" onClick={() => void requestClose()} disabled={busy}>
-						Cancel
+						{tr('Cancel')}
 					</button>
 					<button type="button" className="eemts-ui-btn eemts-btn-primary" onClick={() => void submit()} disabled={busy} aria-busy={busy}>
-						{busy ? 'Sending Guidance...' : 'Save Decision & Send Next Steps'}
+						{busy ? tr('Sending Guidance...') : tr('Save Decision & Send Next Steps')}
 					</button>
 				</>
 			}
@@ -175,18 +177,18 @@ export function HfkGuidanceForm({ request, onClose }: { request: GuidanceRequest
 						<strong>
 							{reqCode} • {nation}
 						</strong>
-						<span className="eemts-soft-badge">{str(row.status)}</span>
+						<span className="eemts-soft-badge">{tr(str(row.status))}</span>
 					</div>
 					<div className="tw-text-eemts-muted-text">
-						Requested{' '}
+						{tr('Requested')}{' '}
 						<strong>
-							{quantity.toLocaleString()} {str(row.material_type)} ({str(row.language)})
+							{fmt(quantity)} {str(row.material_type)} ({str(row.language)})
 						</strong>{' '}
-						by {str(row.requester_name)}
+						{tr('by')} <span translate="no">{str(row.requester_name)}</span>
 					</div>
 					{str(row.notes) ? (
 						<div className="tw-mt-1">
-							<span className="tw-font-medium">Note: {str(row.notes)}</span>
+							<span className="tw-font-medium">{tr('Note')}: <span translate="no">{str(row.notes)}</span></span>
 						</div>
 					) : null}
 				</div>
@@ -200,24 +202,24 @@ export function HfkGuidanceForm({ request, onClose }: { request: GuidanceRequest
 					<div className="tw-grid tw-grid-cols-12 tw-gap-4 tw-mb-4">
 						<div className="tw-col-span-12 md:tw-col-span-6">
 							<label className="eemts-ui-label" htmlFor={id('action')}>
-								Approval Decision / Stage *
+								{tr('Approval Decision / Stage')} *
 							</label>
 							<select {...ctl('action', 'eemts-ui-control eemts-ui-select')} onChange={(e) => set('action', e.target.value as GuidanceAction)}>
 								{GUIDANCE_ACTIONS.map((a) => (
 									<option key={a.value} value={a.value}>
-										{a.label}
+										{tr(a.label)}
 									</option>
 								))}
 							</select>
 						</div>
 						<div className="tw-col-span-12 md:tw-col-span-6">
 							<label className="eemts-ui-label" htmlFor={id('pathway')}>
-								Fulfillment Pathway Template
+								{tr('Fulfillment Pathway Template')}
 							</label>
 							<select {...ctl('pathway', 'eemts-ui-control eemts-ui-select')}>
 								{GUIDANCE_PATHWAY_NAMES.map((p, i) => (
 									<option key={p} value={p}>
-										{i + 1}. {p}
+										{i + 1}. {tr(p)}
 									</option>
 								))}
 							</select>
@@ -226,27 +228,27 @@ export function HfkGuidanceForm({ request, onClose }: { request: GuidanceRequest
 					<div className="tw-grid tw-grid-cols-12 tw-gap-4 tw-mb-4">
 						<div className="tw-col-span-12 md:tw-col-span-6">
 							<label className="eemts-ui-label" htmlFor={id('deliveryWindow')}>
-								Expected Delivery / Fulfillment Window
+								{tr('Expected Delivery / Fulfillment Window')}
 							</label>
-							<input type="text" placeholder="e.g., 2–3 weeks (By 20 Dec 2026)" {...ctl('deliveryWindow')} />
+							<input type="text" placeholder={tr('e.g., 2–3 weeks (By 20 Dec 2026)')} {...ctl('deliveryWindow')} />
 						</div>
 						<div className="tw-col-span-12 md:tw-col-span-6">
 							<label className="eemts-ui-label" htmlFor={id('trackingInfo')}>
-								Waybill / Print Batch / Reference Code
+								{tr('Waybill / Print Batch / Reference Code')}
 							</label>
-							<input type="text" placeholder="e.g., DHL-88412 or HFK-PRINT-UG04" {...ctl('trackingInfo')} />
+							<input type="text" placeholder={tr('e.g., DHL-88412 or HFK-PRINT-UG04')} {...ctl('trackingInfo')} />
 						</div>
 					</div>
 					<div className="tw-mb-2">
 						<div className="tw-flex tw-justify-between tw-items-center tw-mb-1 tw-gap-2">
 							<label className="eemts-ui-label tw-mb-0" htmlFor={id('nextSteps')}>
-								Next-Steps Guidance for the Nation *
+								{tr('Next-Steps Guidance for the Nation')} *
 							</label>
 							<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-py-0 tw-px-2" onClick={insertTemplate}>
-								Insert Pathway Template
+								{tr('Insert Pathway Template')}
 							</button>
 						</div>
-						<textarea rows={4} placeholder="Provide clear action steps for the National Director and Fieldworker (customs clearance, local printer contact, pickup coordinator, accountability report)..." {...ctl('nextSteps')} />
+						<textarea rows={4} placeholder={tr('Provide clear action steps for the National Director and Fieldworker (customs clearance, local printer contact, pickup coordinator, accountability report)...')} {...ctl('nextSteps')} />
 						{err('nextSteps')}
 					</div>
 				</fieldset>

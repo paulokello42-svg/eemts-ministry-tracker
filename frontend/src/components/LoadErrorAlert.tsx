@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { tr, useLocaleVersion } from '../i18n';
 import { getLegacy } from '../legacy';
 import { Alert, Button } from '../ui';
 
@@ -7,6 +8,7 @@ import { Alert, Button } from '../ui';
  * instead of an empty state that would wrongly say there are no records.
  */
 export function LoadErrorAlert({ message }: { message: string }) {
+	useLocaleVersion();
 	const [retrying, setRetrying] = useState(false);
 	const retry = async () => {
 		setRetrying(true);
@@ -21,10 +23,10 @@ export function LoadErrorAlert({ message }: { message: string }) {
 	return (
 		<Alert tone="danger" className="tw-my-4 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2">
 			<span>
-				<strong>Ministry data could not be loaded.</strong> {message}
+				<strong>{tr('Ministry data could not be loaded.')}</strong> {message}
 			</span>
 			<Button variant="primary" size="sm" onClick={() => void retry()} disabled={retrying}>
-				{retrying ? 'Retrying...' : 'Retry'}
+				{retrying ? tr('Retrying...') : tr('Retry')}
 			</Button>
 		</Alert>
 	);

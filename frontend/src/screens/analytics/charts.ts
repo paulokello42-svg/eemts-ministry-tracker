@@ -2,7 +2,7 @@
  * Chart.js configurations for the Analytics screen, first ported from renderCharts() in
  * assets/js/analytics.js. Colours come from palette.ts. Chart.js itself is the global loaded from the CDN by portal-shell.php.
  */
-import { tr } from '../../i18n';
+import { fmt, tr } from '../../i18n';
 import { FONT_STACK } from '../../ui/font';
 import { LIFECYCLE_STATUSES, type AnalyticsModel } from './model';
 import { chartPalette, type ChartPalette } from './palette';
@@ -308,16 +308,16 @@ export function trajectoryConfig(m: AnalyticsModel, reachedLabel: string, traine
 					},
 				},
 				tooltip: tooltip(t, {
-					label: (ctx: TooltipItem) => `${ctx.dataset?.label || ''}: ${Number(typeof ctx.parsed === 'object' ? (ctx.parsed?.y ?? 0) : (ctx.parsed ?? 0)).toLocaleString()}`,
+					label: (ctx: TooltipItem) => `${ctx.dataset?.label || ''}: ${fmt(Number(typeof ctx.parsed === 'object' ? (ctx.parsed?.y ?? 0) : (ctx.parsed ?? 0)))}`,
 					footer: (items: TooltipItem[]) => {
 						const idx = items[0]?.dataIndex;
 						if (typeof idx !== 'number') return '';
 						const total = (reached[idx] ?? 0) + (trained[idx] ?? 0);
 						if (maxMonthVal > 0 && total > 0) {
 							const pct = Math.round((total / maxMonthVal) * 100);
-							return `${tr('Total')}: ${total.toLocaleString()} (${pct}% ${tr('of peak')})`;
+							return `${tr('Total')}: ${fmt(total)} (${pct}% ${tr('of peak')})`;
 						}
-						return `${tr('Total')}: ${total.toLocaleString()}`;
+						return `${tr('Total')}: ${fmt(total)}`;
 					},
 				}),
 			},
@@ -363,13 +363,13 @@ export function statusConfig(m: AnalyticsModel, statusLabels: string[], t: Chart
 						label: (ctx: TooltipItem) => {
 							const count = Number(typeof ctx.parsed === 'number' ? ctx.parsed : 0);
 							const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-							return `${ctx.label || ''}: ${count.toLocaleString()} ${tr(count === 1 ? 'class' : 'classes')} (${pct}%)`;
+							return `${ctx.label || ''}: ${fmt(count)} ${tr(count === 1 ? 'class' : 'classes')} (${pct}%)`;
 						},
 					},
 					{ eemtsEmpty: total === 0 },
 				),
 				// Light text on the dark card (analytics.js drew dark text in both themes).
-				eemtsCenterText: { text: total.toLocaleString(), sub: tr('Classes'), color: t.tipTxt, subColor: t.tick },
+				eemtsCenterText: { text: fmt(total), sub: tr('Classes'), color: t.tipTxt, subColor: t.tick },
 			},
 		},
 	};
@@ -395,16 +395,16 @@ export function churchConfig(m: AnalyticsModel, t: ChartTheme): Config {
 			plugins: {
 				legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: legendFont } },
 				tooltip: tooltip(t, {
-					label: (ctx: TooltipItem) => `${ctx.dataset?.label || ''}: ${Number(typeof ctx.parsed === 'object' ? (ctx.parsed?.y ?? 0) : (ctx.parsed ?? 0)).toLocaleString()}`,
+					label: (ctx: TooltipItem) => `${ctx.dataset?.label || ''}: ${fmt(Number(typeof ctx.parsed === 'object' ? (ctx.parsed?.y ?? 0) : (ctx.parsed ?? 0)))}`,
 					footer: (items: TooltipItem[]) => {
 						const idx = items[0]?.dataIndex;
 						if (typeof idx !== 'number') return '';
 						const trained = churchesTrained[idx] ?? 0;
 						const launching = churchesLaunching[idx] ?? 0;
 						if (trained > 0) {
-							return `${tr('Activation')}: ${Math.round((launching / trained) * 100)}% (${launching.toLocaleString()} / ${trained.toLocaleString()})`;
+							return `${tr('Activation')}: ${Math.round((launching / trained) * 100)}% (${fmt(launching)} / ${fmt(trained)})`;
 						}
-						return launching > 0 ? `${launching.toLocaleString()} ${tr('launching classes')}` : '';
+						return launching > 0 ? `${fmt(launching)} ${tr('launching classes')}` : '';
 					},
 				}),
 			},
@@ -441,12 +441,12 @@ export function compareConfig(m: AnalyticsModel, t: ChartTheme): Config {
 			plugins: {
 				legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: legendFont } },
 				tooltip: tooltip(t, {
-					label: (ctx: TooltipItem) => `${ctx.dataset?.label || ''}: ${Number(typeof ctx.parsed === 'object' ? (ctx.parsed?.x ?? 0) : (ctx.parsed ?? 0)).toLocaleString()}`,
+					label: (ctx: TooltipItem) => `${ctx.dataset?.label || ''}: ${fmt(Number(typeof ctx.parsed === 'object' ? (ctx.parsed?.x ?? 0) : (ctx.parsed ?? 0)))}`,
 					footer: (items: TooltipItem[]) => {
 						const idx = items[0]?.dataIndex;
 						const picked = typeof idx === 'number' ? entries[idx] : undefined;
 						if (!picked) return '';
-						return `${tr('Combined')}: ${(picked.trained + picked.reached).toLocaleString()}`;
+						return `${tr('Combined')}: ${fmt(picked.trained + picked.reached)}`;
 					},
 				}),
 			},

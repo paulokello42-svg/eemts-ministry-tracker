@@ -126,7 +126,7 @@ class LogsTab {
 					</thead>
 					<tbody>
 						<?php if ( empty( $log_rows ) ) : ?>
-							<tr><td colspan="6" style="text-align:center;color:#7b858b;padding:24px;">No EEMTS log entries match the current filter.</td></tr>
+							<tr><td colspan="6" style="text-align:center;color:#5f686d;padding:24px;">No EEMTS log entries match the current filter.</td></tr>
 						<?php else : ?>
 							<?php foreach ( $log_rows as $lr ) :
 								$pill_cls = [
@@ -137,20 +137,20 @@ class LogsTab {
 								][ $lr->level ] ?? 'eemts-adm-pill-neutral';
 							?>
 								<tr>
-									<td style="white-space:nowrap;font-size:12px;color:#7b858b;"><?php echo esc_html( (string) $lr->logged_at ); ?></td>
+									<td style="white-space:nowrap;font-size:12px;color:#5f686d;"><?php echo esc_html( (string) $lr->logged_at ); ?></td>
 									<td><span class="eemts-adm-pill <?php echo esc_attr( $pill_cls ); ?>"><?php echo esc_html( (string) $lr->level ); ?></span></td>
 									<td><code><?php echo esc_html( (string) $lr->category ); ?></code></td>
 									<td>
 										<div style="font-weight:600;"><?php echo esc_html( (string) $lr->message ); ?></div>
 										<?php if ( ! empty( $lr->context_json ) ) : ?>
-											<details style="margin-top:4px;font-size:11.5px;color:#7b858b;">
+											<details style="margin-top:4px;font-size:11.5px;color:#5f686d;">
 												<summary style="cursor:pointer;">View Context</summary>
 												<pre class="eemts-adm-trace-pre"><?php echo esc_html( (string) $lr->context_json ); ?></pre>
 											</details>
 										<?php endif; ?>
 									</td>
 									<td style="white-space:nowrap;font-weight:600;"><?php echo (int) $lr->duration_ms > 0 ? esc_html( $lr->duration_ms . ' ms' ) : '&mdash;'; ?></td>
-									<td style="font-size:12px;color:#7b858b;"><?php echo esc_html( (string) ( $lr->user_email ?: 'system' ) ); ?></td>
+									<td style="font-size:12px;color:#5f686d;"><?php echo esc_html( (string) ( $lr->user_email ?: 'system' ) ); ?></td>
 								</tr>
 							<?php endforeach; ?>
 						<?php endif; ?>

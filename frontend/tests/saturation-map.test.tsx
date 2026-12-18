@@ -196,11 +196,15 @@ describe('SaturationMapCard (v6.12.1 Layered GIS Map)', () => {
 		expect(screen.getByText('Leaders Trained')).toBeTruthy();
 		expect(screen.getByText('Graduated')).toBeTruthy();
 
-		// All 7 EE continents + Global rendered as tabs with continent swatch dots.
+		// All 7 EE continents + Global rendered as borderless distinct-background tabs with zero swatch dots.
 		const expectedTabs = ['Global', 'Africa', 'Asia', 'Eurasia', 'Europe', 'Latin America', 'North America', 'Oceania'];
+		const expectedClasses = ['eemts-gis-chip--all', 'eemts-gis-chip--africa', 'eemts-gis-chip--asia', 'eemts-gis-chip--eurasia', 'eemts-gis-chip--europe', 'eemts-gis-chip--latin-america', 'eemts-gis-chip--north-america', 'eemts-gis-chip--oceania'];
 		const tabs = screen.getAllByRole('tab');
 		expect(tabs.map((t) => t.textContent)).toEqual(expectedTabs);
-		expect(tabs.every((t) => Boolean(t.querySelector('.eemts-gis-chip-dot')))).toBe(true);
+		expect(container.querySelectorAll('.eemts-gis-chip-dot')).toHaveLength(0);
+		expectedClasses.forEach((cls, idx) => {
+			expect(tabs[idx]!.classList.contains(cls)).toBe(true);
+		});
 
 		// Clicking a nation node updates inline inspector and does not open any drawer.
 		const brazilNode = screen.getByRole('button', { name: 'Brazil: 8 Active Churches, 2 Completed Workshops' });
@@ -733,5 +737,44 @@ describe('SaturationMapCard Choropleth, Drill-Down & 2-Row Mobile HUD (Wave F)',
 		expect(screen.getByRole('button', { name: 'Rift Valley Zone: 3 Active Churches, 4 Completed Workshops' }).tagName.toLowerCase()).toBe('g');
 		expect(screen.getByRole('button', { name: 'Frontier North Zone: 1 Active Churches, 0 Completed Workshops' }).tagName.toLowerCase()).toBe('g');
 		expect(screen.getByRole('button', { name: 'Eldoret Workshop (Kenya)' })).toBeTruthy();
+	});
+
+	it('renders ordered active continents from API, removes dot spans, and styles data card with light brand background', async () => {
+		const legacy = makeLegacy({ activeNation: 'ALL_REGION', context: { isGlobal: true, isAdmin: true } });
+		legacy.bridge.apiFetch = vi.fn(async () => ({
+			success: true,
+			scope: { level: 'global', label: 'Global Ministry' },
+			continents: [
+				{ id: 5, name: 'Eurasia', slug: 'eurasia', sortOrder: 1 },
+				{ id: 1, name: 'Africa', slug: 'africa', sortOrder: 2 },
+			],
+			nations: [
+				{
+					nationId: 12,
+					nation: 'Kenya',
+					iso2: 'KE',
+					continent: 'Africa',
+					activeChurches: 2,
+					completedWorkshops: 1,
+					upcomingWorkshops: 1,
+					traineesEquipped: 12,
+					graduatedCount: 5,
+				},
+			],
+			zones: [],
+			pins: [],
+		})) as unknown as typeof legacy.bridge.apiFetch;
+		window.EEMTS_Legacy = legacy.bridge;
+		window.EEMTS_UI = makeUi();
+
+		const { container } = render(<SaturationMapCard />);
+		await waitFor(() => {
+			expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Global', 'Eurasia', 'Africa']);
+		});
+		expect(container.querySelectorAll('.eemts-gis-chip-dot')).toHaveLength(0);
+
+		const stylesCss = readFileSync(resolve(__dirname, '../src/styles.css'), 'utf8');
+		expect(stylesCss).toMatch(/\.eemts-portal-body \.eemts-gis-chip\s*\{[^}]*border:\s*0/);
+		expect(stylesCss).toMatch(/\.eemts-portal-body \.eemts-gis-data-card\s*\{[^}]*var\(--ee-gis-data-bg,\s*#ebf0f9\)/);
 	});
 });

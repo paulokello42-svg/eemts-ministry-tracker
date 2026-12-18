@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { Icon } from '../components/Icon';
 import { NationBadge } from '../components/NationBadge';
 import { KpiSkeletonStrip, TableSkeleton } from '../components/Skeleton';
-import { currentLocale, requestTranslations, tr } from '../i18n';
+import { currentLocale, fmt, requestTranslations, tr, useLocaleVersion } from '../i18n';
 import { getLegacy, LEGACY_EVENTS, type DrilldownSpec } from '../legacy';
 import { LoadErrorAlert } from '../components/LoadErrorAlert';
 import { fetchRollupSummary, type RollupSummaryResponse } from '../runtime/scaleClient';
@@ -99,7 +99,7 @@ function CountUp({ value, suffix = '', className }: { value: number; suffix?: st
 		const el = spanRef.current;
 		if (!el) return undefined;
 		if (start === end || !prefersMotion()) {
-			el.textContent = `${end.toLocaleString()}${suffix}`;
+			el.textContent = `${fmt(end)}${suffix}`;
 			return undefined;
 		}
 		let frame = 0;
@@ -108,13 +108,13 @@ function CountUp({ value, suffix = '', className }: { value: number; suffix?: st
 			const progress = Math.min(1, (now - t0) / 380);
 			const eased = 1 - Math.pow(1 - progress, 3);
 			const current = Math.round(start + (end - start) * eased);
-			el.textContent = `${current.toLocaleString()}${suffix}`;
+			el.textContent = `${fmt(current)}${suffix}`;
 			if (progress < 1) frame = requestAnimationFrame(step);
 		};
 		frame = requestAnimationFrame(step);
 		return () => cancelAnimationFrame(frame);
 	}, [end, suffix]);
-	return <span ref={spanRef} className={className}>{`${end.toLocaleString()}${suffix}`}</span>;
+	return <span ref={spanRef} className={className}>{`${fmt(end)}${suffix}`}</span>;
 }
 
 function CollapseButton({ collapsed, onToggle, show, hide, label }: { collapsed: boolean; onToggle: () => void; show?: string; hide?: string; label?: string }) {
@@ -281,7 +281,7 @@ function ChartCanvas({
 							<tr key={i}>
 								<th scope="row">{r.label}</th>
 								{r.values.map((v, j) => (
-									<td key={j}>{v.toLocaleString()}</td>
+									<td key={j}>{fmt(v)}</td>
 								))}
 							</tr>
 						))}
@@ -319,7 +319,7 @@ function Gauge({ metric, isDark }: { metric: GaugeMetric; isDark: boolean }) {
 			{gaugeSegments(metric.pct).map((s, i) => (
 				<line key={i} x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke={s.active ? gaugeOn : gaugeOff} strokeWidth="10" strokeLinecap="round" className={s.active ? 'is-on' : 'is-off'} />
 			))}
-			<text className="eemts-rx-gauge-val" x="120" y="96" textAnchor="middle" fill="#231f20" fontFamily={FONT_STACK} fontSize="28" fontWeight="700">{`${Number(metric.pct).toLocaleString()}%`}</text>
+			<text className="eemts-rx-gauge-val" x="120" y="96" textAnchor="middle" fill="#231f20" fontFamily={FONT_STACK} fontSize="28" fontWeight="700">{`${fmt(Number(metric.pct))}%`}</text>
 			<text className="eemts-rx-gauge-sub" x="120" y="117" textAnchor="middle" fill="#5f686d" fontFamily={FONT_STACK} fontSize="12" fontWeight="600">{metric.centerSub}</text>
 		</svg>
 	);
@@ -542,6 +542,7 @@ export function AnalyticsScreen() {
 		obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-eemts-theme'] });
 		return () => obs.disconnect();
 	}, []);
+	const localeVer = useLocaleVersion();
 	const locale = currentLocale();
 	const peakImpactLabel = tr('peak impact');
 	const noObstaclesLabel = tr('No obstacles logged');
@@ -581,6 +582,7 @@ export function AnalyticsScreen() {
 				programNamesById,
 				now: new Date(),
 				translate: translateAnalytics,
+				fullTranslate: tr,
 				locale,
 			});
 		}
@@ -589,8 +591,9 @@ export function AnalyticsScreen() {
 			new Date(),
 			translateAnalytics,
 			locale,
+			tr,
 		);
-	}, [scaleMode, rollupSummary, nationNamesById, programNamesById, workshops, implementations, labels, activeProgramId, locale, peakImpactLabel, noObstaclesLabel]);
+	}, [scaleMode, rollupSummary, nationNamesById, programNamesById, workshops, implementations, labels, activeProgramId, locale, localeVer, peakImpactLabel, noObstaclesLabel]);
 
 	const [gaugeMode, setGaugeMode] = useState<GaugeMode>('activation');
 	const [storyBarOpen, setStoryBarOpen] = useState(false);
@@ -686,7 +689,7 @@ export function AnalyticsScreen() {
 									<div className="eemts-mini-kpi-val" data-kpi-key={k.key}>
 										<CountUp value={k.value} />
 									</div>
-									<div className="eemts-mini-kpi-lbl">{tr(k.label)}</div>
+									<div className="eemts-mini-kpi-lbl">{k.label}</div>
 								</button>
 							</div>
 						))}
@@ -695,11 +698,13 @@ export function AnalyticsScreen() {
 					<div className="eemts-card tw-p-6 tw-grow tw-flex tw-flex-col">
 						<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-start tw-gap-2 tw-mb-4">
 							<div>
-								<h5 className="eemts-card-title tw-mb-1">{`${input.scopeLabel} Ministry`}</h5>
+								<h5 className="eemts-card-title tw-mb-1">
+									{input.scopeLabel === 'Global' ? tr('Global Ministry') : `${tr(input.scopeLabel)} ${tr('Ministry')}`}
+								</h5>
 							</div>
 							<div className="tw-flex tw-items-center tw-gap-2">
 								<span className="eemts-period-chip">
-									<Icon name="calendar" className="eemts-icon-xs tw-me-1" /> {input.periodLabel || tr('All Time')}
+									<Icon name="calendar" className="eemts-icon-xs tw-me-1" /> {tr(input.periodLabel || 'All Time')}
 								</span>
 								<button type="button" className="eemts-corner-arrow" title={tr('View Workshops')} aria-label={tr('View Workshops')} onClick={() => actions.showTab('workshops')}>
 									<Icon name="arrowUpRight" className="eemts-icon-sm" />
@@ -726,13 +731,13 @@ export function AnalyticsScreen() {
 
 						<ChartCanvas
 							wrapClass="eemts-chart-wrap-hero tw-grow tw-relative"
-							label="Monthly ministry trajectory"
+							label={tr('Monthly ministry trajectory')}
 							dataKey={trajKey}
 							rebuildKey={rebuildKey}
 							table={trajTable}
 							config={() => trajectoryConfig(m, reachedLabel, trainedLabel, chartTheme(isDark))}
 							empty={trajEmpty}
-							emptyMsg="No completed workshops or active classes in this period"
+							emptyMsg={tr('No completed workshops or active classes in this period')}
 							emptyNote={trajHint && <TrajectoryEmptyNote hint={trajHint} onOpenWorkshops={() => actions.showTab('workshops')} />}
 						/>
 						<OutOfRangeNote
@@ -860,12 +865,12 @@ export function AnalyticsScreen() {
 						</div>
 						<div className="tw-grid tw-grid-cols-2 tw-gap-2 tw-text-center tw-pt-4 tw-border-0 tw-border-t tw-border-solid tw-border-eemts-border">
 							<div>
-								<div className="eemts-card-sub">{labels.ongoing_label}</div>
-								<div className="tw-text-xl tw-font-bold tw-text-eemts-text">{m.ongoingReached.toLocaleString()}</div>
+								<div className="eemts-card-sub">{tr(labels.ongoing_label)}</div>
+								<div className="tw-text-xl tw-font-bold tw-text-eemts-text">{fmt(m.ongoingReached)}</div>
 							</div>
 							<div className="tw-border-0 tw-border-s tw-border-solid tw-border-eemts-border">
-								<div className="eemts-card-sub">{labels.graduated_label}</div>
-								<div className="tw-text-xl tw-font-bold tw-text-eemts-text">{m.gradReached.toLocaleString()}</div>
+								<div className="eemts-card-sub">{tr(labels.graduated_label)}</div>
+								<div className="tw-text-xl tw-font-bold tw-text-eemts-text">{fmt(m.gradReached)}</div>
 							</div>
 						</div>
 					</div>
@@ -880,7 +885,7 @@ export function AnalyticsScreen() {
 			<div className="tw-grid tw-grid-cols-12 tw-gap-4 md:tw-gap-6 tw-mb-6 xl:tw-mb-12" style={healthCollapsed ? { display: 'none' } : undefined} data-section="health">
 				{m.health.map((p) => (
 					<div className="tw-col-span-6 xl:tw-col-span-3" key={p.metric}>
-						<button type="button" className="eemts-health-card is-interactive tw-w-full tw-text-start" title={`Inspect ${p.title} cohort`} onClick={() => drill({ kind: 'health', metric: p.metric })}>
+						<button type="button" className="eemts-health-card is-interactive tw-w-full tw-text-start" title={tr('Inspect {label} cohort').replace('{label}', p.title)} onClick={() => drill({ kind: 'health', metric: p.metric })}>
 							<div className="tw-flex tw-justify-between tw-items-center tw-mb-2">
 								<span className="eemts-health-badge">{p.big}</span>
 								<Icon name={p.icon} className="eemts-icon-sm tw-text-eemts-muted-text" />
@@ -907,7 +912,7 @@ export function AnalyticsScreen() {
 						</div>
 						<ChartCanvas
 							wrapClass="eemts-chart-wrap-sm tw-relative"
-							label="Implementation lifecycle"
+							label={tr('Implementation lifecycle')}
 							dataKey={statusKey}
 							rebuildKey={rebuildKey}
 							table={statusTable}
@@ -918,18 +923,18 @@ export function AnalyticsScreen() {
 				<div className="tw-col-span-12 lg:tw-col-span-4">
 					<div className="eemts-card tw-p-6 tw-h-full">
 						<div className="tw-mb-4">
-							<h6 className="eemts-card-title tw-mb-0">{tr('Monthly Church Mobilization')}</h6>
+							<h6 className="eemts-card-title tw-mb-0">{tr(m.monthly.buckets.mode === 'quarters' ? 'Quarterly Church Mobilization' : 'Monthly Church Mobilization')}</h6>
 							<div className="eemts-card-sub">{tr('Churches trained vs. launching classes')}</div>
 						</div>
 						<ChartCanvas
 							wrapClass="eemts-chart-wrap-sm tw-relative"
-							label="Monthly church mobilization"
+							label={tr(m.monthly.buckets.mode === 'quarters' ? 'Quarterly church mobilization' : 'Monthly church mobilization')}
 							dataKey={churchKey}
 							rebuildKey={rebuildKey}
 							table={churchTable}
 							config={() => churchConfig(m, chartTheme(isDark))}
 							empty={!hasChurchActivity}
-							emptyMsg="No church mobilization logged in this period"
+							emptyMsg={tr('No church mobilization logged in this period')}
 						/>
 						<OutOfRangeNote
 							dates={m.monthly.churchOutOfRange}
@@ -950,13 +955,13 @@ export function AnalyticsScreen() {
 						</div>
 						<ChartCanvas
 							wrapClass="eemts-chart-wrap-sm tw-relative"
-							label={contributors.groupByProgram ? 'Top EE Programs' : 'Top Nations'}
+							label={tr(contributors.groupByProgram ? 'Top EE Programs' : 'Top Nations')}
 							dataKey={compareKey}
 							rebuildKey={rebuildKey}
 							table={compareTable}
 							config={() => compareConfig(m, chartTheme(isDark))}
 							empty={contributors.entries.length === 0}
-							emptyMsg="No impact records in this period"
+							emptyMsg={tr('No impact records in this period')}
 						/>
 					</div>
 				</div>
@@ -967,7 +972,7 @@ export function AnalyticsScreen() {
 				<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-4 tw-mb-4">
 					<div>
 						<h5 className="eemts-card-title tw-mb-1">{tr('Top 10 nations')}</h5>
-						<div className="eemts-card-sub">{input.scopeLabel}</div>
+						<div className="eemts-card-sub">{tr(input.scopeLabel)}</div>
 					</div>
 					<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
 						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" aria-expanded={showFormula} onClick={() => setShowFormula((v) => !v)}>
@@ -1004,16 +1009,16 @@ export function AnalyticsScreen() {
 												<NationBadge nation={r.nation} className="is-podium" />
 											</div>
 											<div className="tw-text-end" title={tr('Performance score')}>
-												<div className="tw-text-xl tw-font-bold eemts-text-blue">{r.score.toLocaleString()}</div>
+												<div className="tw-text-xl tw-font-bold eemts-text-blue">{fmt(r.score)}</div>
 												<div className="tw-sr-only">{tr('Performance score')}</div>
 											</div>
 										</div>
 										<div className="tw-grid tw-grid-cols-4 tw-gap-1 tw-text-center tw-rounded-eemts-seg tw-p-2 eemts-ui-small tw-border tw-border-solid tw-border-eemts-border eemts-rx-podium-stats">
 											{[
-												[r.chImpl.toLocaleString(), tr('Churches')],
-												[r.beingTaught.toLocaleString(), tr('Ongoing')],
-												[r.graduated.toLocaleString(), tr('Grad.')],
-												[r.ws.toLocaleString(), tr('WS')],
+												[fmt(r.chImpl), tr('Churches')],
+												[fmt(r.beingTaught), tr('Ongoing')],
+												[fmt(r.graduated), tr('Grad.')],
+												[fmt(r.ws), tr('WS')],
 											].map(([v, l]) => (
 												<div key={l}>
 													<div className="tw-font-semibold">{v}</div>
@@ -1042,10 +1047,10 @@ export function AnalyticsScreen() {
 										{tr('Churches Impl.')} <span className="eemts-th-w">×100</span>
 									</SortableTh>
 									<SortableTh sortKey="beingTaught" sort={sort} onSort={setSort} className="tw-text-center" align="center">
-										{labels.ongoing_label} <span className="eemts-th-w">×10</span>
+										{tr(labels.ongoing_label)} <span className="eemts-th-w">×10</span>
 									</SortableTh>
 									<SortableTh sortKey="graduated" sort={sort} onSort={setSort} className="tw-text-center" align="center">
-										{labels.graduated_label} <span className="eemts-th-w">×5</span>
+										{tr(labels.graduated_label)} <span className="eemts-th-w">×5</span>
 									</SortableTh>
 									<SortableTh sortKey="ws" sort={sort} onSort={setSort} className="tw-text-center" align="center">
 										{tr('Completed WS')} <span className="eemts-th-w">×1</span>

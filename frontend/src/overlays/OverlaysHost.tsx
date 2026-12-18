@@ -3,8 +3,9 @@
  * Mounted once in main.tsx alongside ConfirmHost; registers window.EEMTS_ReactOverlays so both
  * React screens and legacy scripts open native React modals & drawers (0 Bootstrap JS).
  */
-import { lazy, StrictMode, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Component, lazy, StrictMode, Suspense, useCallback, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { maybeAutoRecover, RecoveryPanel } from '../ui/Recovery';
 import { canManageStrategicTools } from '../chrome/chromeHelpers';
 import type { GovernanceScope, TeamMemberRecord, UpcomingEvent } from '../governance';
 import type { DrilldownSpec, RecordType } from '../legacy';
@@ -298,6 +299,26 @@ export function OverlaysHost() {
 	);
 }
 
+class OverlaysBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+	override state = { failed: false };
+	static getDerivedStateFromError(): { failed: boolean } {
+		return { failed: true };
+	}
+	override componentDidCatch(error: Error, info: ErrorInfo): void {
+		console.error('[EEMTS React] OverlaysHost failed.', error, info.componentStack);
+		maybeAutoRecover(error);
+	}
+	override render(): ReactNode {
+		return this.state.failed ? (
+			<div className="eemts-container tw-my-4">
+				<RecoveryPanel title="Dialog host could not load" />
+			</div>
+		) : (
+			this.props.children
+		);
+	}
+}
+
 /** Mounts the portal overlays host once on document.body (called by main.tsx). */
 export function mountOverlays(doc: Document = document): Root {
 	const host = doc.createElement('div');
@@ -306,7 +327,9 @@ export function mountOverlays(doc: Document = document): Root {
 	const root = createRoot(host);
 	root.render(
 		<StrictMode>
-			<OverlaysHost />
+			<OverlaysBoundary>
+				<OverlaysHost />
+			</OverlaysBoundary>
 		</StrictMode>,
 	);
 	return root;

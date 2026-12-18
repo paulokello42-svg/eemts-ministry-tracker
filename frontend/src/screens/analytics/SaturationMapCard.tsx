@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
-import { tr } from '../../i18n';
+import { tr, useLocaleVersion } from '../../i18n';
 import { apiFetch, getLegacy } from '../../legacy';
 import { Alert, Button, Modal } from '../../ui';
 import { RecoveryPanel } from '../../ui/Recovery';
@@ -26,7 +26,6 @@ import {
 	clampViewBox,
 	clusterMapPins,
 	computeJurisdictionViewBox,
-	continentDotColor,
 	continentSlug,
 	formatViewBox,
 	getNationCoords,
@@ -39,6 +38,7 @@ import {
 	pickDefaultNation,
 	type ClusteredPin,
 	type GeoJsonFetcher,
+	type MapContinentPreset,
 	type RawMapPin,
 	type ViewBoxRect,
 } from './worldMapData';
@@ -89,9 +89,17 @@ export interface GisCoverageMeta {
 	geocodedChurches: number;
 }
 
+export interface GisContinentMeta {
+	id: number;
+	name: string;
+	slug: string;
+	sortOrder: number;
+}
+
 interface GisMapResponse {
 	success?: boolean;
 	scope?: GisScopeMeta;
+	continents?: GisContinentMeta[];
 	nations: GisNationEntry[];
 	zones: GisZoneEntry[];
 	pins: GisPinEntry[];
@@ -148,6 +156,7 @@ export function SaturationMapCard({
 	onToggleCollapse?: () => void;
 	fetchGeoJson?: GeoJsonFetcher;
 }) {
+	useLocaleVersion();
 	const activeContinent = useLegacyState((s) => s.activeContinent);
 	const activeRegion = useLegacyState((s) => s.activeRegion);
 	const activeNation = useLegacyState((s) => s.activeNation);
@@ -207,11 +216,13 @@ export function SaturationMapCard({
 			const res = await apiFetch<Partial<GisMapResponse>>(`/v2/gis/saturation${qs ? `?${qs}` : ''}`);
 			if (!mountedRef.current) return;
 			const nations = Array.isArray(res?.nations) ? res.nations : [];
+			const continents = Array.isArray(res?.continents) ? res.continents : undefined;
 			const zones = Array.isArray(res?.zones) ? res.zones : [];
 			const pins = Array.isArray(res?.pins) ? res.pins : [];
 			const normalized: GisMapResponse = {
 				success: Boolean(res?.success),
 				scope: res?.scope,
+				continents,
 				nations,
 				zones,
 				pins,
@@ -275,10 +286,42 @@ export function SaturationMapCard({
 		void loadWorldGeo();
 	}, [collapsed, worldTopo, loadWorldGeo]);
 
+	const continentPresets: ReadonlyArray<MapContinentPreset> = useMemo(() => {
+		const backendConts = data?.continents;
+		if (!backendConts || backendConts.length === 0) {
+			return CONTINENT_PRESETS;
+		}
+		const globalPreset = CONTINENT_PRESETS[0]!;
+		const mapped = backendConts.map((bc): MapContinentPreset => {
+			const name = String(bc.name || '').trim();
+			const known = CONTINENT_PRESETS.find(
+				(p) =>
+					p.id.toLowerCase() === name.toLowerCase() ||
+					p.matchContinents.some((m) => m.toLowerCase() === name.toLowerCase()),
+			);
+			if (known) {
+				return {
+					...known,
+					id: name,
+					label: name,
+					matchContinents: Array.from(new Set([name, ...known.matchContinents])),
+				};
+			}
+			return {
+				id: name,
+				label: name,
+				viewBox: GLOBAL_VIEWBOX,
+				fallbackLatLng: [10, 15],
+				matchContinents: [name],
+			};
+		});
+		return [globalPreset, ...mapped];
+	}, [data?.continents]);
+
 	// Keep local continent selector synced when portal-wide continent filter changes.
 	useEffect(() => {
 		if (queryContinent) {
-			const hit = CONTINENT_PRESETS.find(
+			const hit = continentPresets.find(
 				(c) =>
 					c.id.toLowerCase() === queryContinent.toLowerCase() ||
 					c.matchContinents.some((m) => m.toLowerCase() === queryContinent.toLowerCase()),
@@ -287,7 +330,7 @@ export function SaturationMapCard({
 		} else {
 			setContinent('ALL');
 		}
-	}, [queryContinent]);
+	}, [queryContinent, continentPresets]);
 
 	const resolvedScopeLevel: GisScopeMeta['level'] = useMemo(() => {
 		if (forcedNation) return 'nation';
@@ -303,8 +346,8 @@ export function SaturationMapCard({
 	const isMultiNationOverview = resolvedScopeLevel === 'global' || resolvedScopeLevel === 'continent';
 
 	const activePreset = useMemo(
-		() => CONTINENT_PRESETS.find((c) => c.id === continent) ?? CONTINENT_PRESETS[0]!,
-		[continent],
+		() => continentPresets.find((c) => c.id === continent) ?? continentPresets[0]!,
+		[continentPresets, continent],
 	);
 
 	const visibleNations = useMemo(() => {
@@ -1257,11 +1300,11 @@ export function SaturationMapCard({
 							<div className="tw-flex tw-justify-between tw-items-start tw-gap-2 tw-mb-3">
 								<div>
 									<div className="tw-font-semibold tw-text-eemts-text" translate="no">{selected.nation}</div>
-									<div className="eemts-ui-small tw-text-eemts-muted-text" translate="no">
-										{selected.regionName || selected.continent}
+									<div className="eemts-ui-small tw-text-eemts-muted-text">
+										{selected.regionName || (selected.continent ? tr(selected.continent) : '')}
 									</div>
 								</div>
-								{selected.continent ? <span className="eemts-soft-badge" translate="no">{selected.continent}</span> : null}
+								{selected.continent ? <span className="eemts-soft-badge">{tr(selected.continent)}</span> : null}
 							</div>
 
 							<dl className="tw-grid tw-grid-cols-2 tw-gap-3 tw-mb-3">
@@ -1339,26 +1382,24 @@ export function SaturationMapCard({
 			<div className="eemts-gis-filter-strip">
 				{isMultiNationOverview ? (
 					<div className="eemts-gis-tablist" role="tablist" aria-label={tr('Map region')}>
-						{CONTINENT_PRESETS.map((p) => (
-							<button
-								key={p.id}
-								type="button"
-								role="tab"
-								aria-selected={continent === p.id}
-								className={`eemts-gis-chip${continent === p.id ? ' is-active' : ''}`}
-								onClick={() => {
-									setContinent(p.id);
-									setZoomFactor(1);
-								}}
-							>
-								<span
-									className="eemts-gis-chip-dot"
-									style={{ backgroundColor: continentDotColor(p.id) }}
-									aria-hidden="true"
-								/>
-								<span>{tr(p.label)}</span>
-							</button>
-						))}
+						{continentPresets.map((p) => {
+							const slug = p.id === 'ALL' ? 'all' : continentSlug(p.id);
+							return (
+								<button
+									key={p.id}
+									type="button"
+									role="tab"
+									aria-selected={continent === p.id}
+									className={`eemts-gis-chip eemts-gis-chip--${slug}${continent === p.id ? ' is-active' : ''}`}
+									onClick={() => {
+										setContinent(p.id);
+										setZoomFactor(1);
+									}}
+								>
+									<span>{tr(p.label)}</span>
+								</button>
+							);
+						})}
 					</div>
 				) : null}
 			</div>

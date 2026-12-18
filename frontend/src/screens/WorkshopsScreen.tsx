@@ -9,7 +9,7 @@
 import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import { NationBadge } from '../components/NationBadge';
 import { KpiSkeletonStrip, TableSkeleton } from '../components/Skeleton';
-import { fmt, tr } from '../i18n';
+import { fmt, tr, useLocaleVersion } from '../i18n';
 import { getLegacy, LEGACY_EVENTS } from '../legacy';
 import { fetchPagedWorkshops } from '../runtime/scaleClient';
 import { readBootstrapCustomFields, type CustomFieldDef } from '../forms/customFields/model';
@@ -148,6 +148,7 @@ const SORT_VALUE: Record<SortKey, (w: Workshop) => string | number> = {
 const firstDir = (k: SortKey) => (k === 'dates' || k === 'churches' || k === 'trainees' ? 'desc' : 'asc');
 
 export function WorkshopsScreen() {
+	useLocaleVersion();
 	const legacy = getLegacy();
 	const all = useLegacyState((s) => s.workshops) as Workshop[];
 	const isLoading = useLegacyState((s) => Boolean(s.isLoading && !s.hasLoadedData));
@@ -322,7 +323,7 @@ export function WorkshopsScreen() {
 				<>
 					<KpiStrip
 						items={[
-							{ key: 'total', value: summary.total, label: `Workshops (${summary.completed} Completed)` },
+							{ key: 'total', value: summary.total, label: `${tr('Workshops')} (${fmt(summary.completed)} ${tr('Completed')})` },
 							{ key: 'churches', value: summary.churches, label: 'Churches Trained' },
 							{ key: 'trainees', value: summary.trainees, label: 'Trainees Equipped' },
 							{ key: 'books', value: summary.books, label: 'National Books Given' },

@@ -1070,9 +1070,10 @@ class AdminMenu {
 		$active = ! empty( $_POST['active'] ) ? 1 : 0;
 
 		$map = [
-			'program' => [ $wpdb->prefix . 'eemts_programs', 'programs' ],
-			'region'  => [ $wpdb->prefix . 'eemts_regions', 'geography' ],
-			'nation'  => [ $wpdb->prefix . 'eemts_nations', 'geography' ],
+			'program'   => [ $wpdb->prefix . 'eemts_programs', 'programs' ],
+			'continent' => [ $wpdb->prefix . 'eemts_continents', 'geography' ],
+			'region'    => [ $wpdb->prefix . 'eemts_regions', 'geography' ],
+			'nation'    => [ $wpdb->prefix . 'eemts_nations', 'geography' ],
 		];
 		if ( isset( $map[ $entity ] ) && $id > 0 ) {
 			$wpdb->update( $map[ $entity ][0], [ 'is_active' => $active ], [ 'id' => $id ], [ '%d' ], [ '%d' ] );

@@ -55,6 +55,7 @@ delay or block it.
 | Button (first time) | `Get Started` | `<button type="button">` + arrow icon |
 | Button (returning) | `Sign In` | same button |
 | Language picker | `Select Language`, `Language`, `Active` | Shared `AuthLanguagePicker` (`tr(...)` + `requestTranslations(...)`) |
+| 3-Bar preview deck | `Active`, `Events`, `Training Events`, `Workshops & implementations`, `Live`, `4 Tiers`, `Analytics`, `National to global impact`, `EE Story Coaching` | Wrapped in `tr(...)` across all 9 locales (with `dir="auto"` on numeric sub-labels for RTL bidi safety) |
 
 * Every string goes through `tr()` from `frontend/src/i18n.ts`, each as one whole string, and `WelcomeScreen` requests missing/custom translations via `requestTranslations(...)` keyed on `locale`. Never split a sentence into translated fragments.
 * `AuthLanguagePicker` and `runtime/i18n.ts` pre-seed all 9 canonical locales (`DEFAULT_LOGIN_LOCALES` / `DEFAULT_LOCALES`) before `/bootstrap` settles so early/offline menu opens and returning RTL sessions render in the active locale immediately without flashing English.
@@ -98,13 +99,13 @@ export function isReturningDevice(): boolean {
 * **Top Bar (`max-width: 680px`):**
   * Inline-start: **Strictly ONE official EE logo** (`40px` desktop, `38px` at `max-height: 700px`, `36px` in compact landscape phones; `src` in light mode, `data-dark-src` in dark mode, with `view-transition-name: eemts-auth-logo`, falling back to inline World Fish SVG on `onError`).
   * Inline-end: Shared language picker (`.eemts-welcome-lang-btn`, `>= 48px` hit target, softened light-mode chrome with hover border/background transition, borderless in dark mode, globe icon + 2-letter locale badge `.eemts-welcome-lang-code` in `--ee-fs-xs` weight `600` `--ee-tracking-caps`; mobile RTL/LTR menu renders full-width sheet respecting `env(safe-area-inset-top)`, `body.admin-bar`, logical `transform-origin`, and `useMenu` dynamic `MutationObserver` + fixed clamping).
-* **Upper Stage — Video 2 3-Bar Deck (`aria-hidden="true"`, `translate="no"`):**
+* **Upper Stage — Video 2 3-Bar Deck (`aria-hidden="true"`, translated via `tr(...)`):**
   * Centered portrait-proportioned deck (`max-width: 440px`) matching Video 2's exact silhouette:
     1. Subtle muted ghost card (`.eemts-welcome-peek`) peeking cleanly behind Bar 1 (`opacity: 0.72 -> 0.42` resting card-stack edge in `--ee-surface` / `--ee-border`, borderless `#131c31` dark).
     2. **Bar 1 (full-width 3-column bar, `16px` radius):** Col 1 **`Active`** *(sub: `Events`)* in EE Blue |
        Col 2 **`Training Events`** *(sub: `Workshops & implementations`)* | Col 3 circular (`42px`) EE Blue
        medallion with an animated Calendar + drawing Checkmark inline SVG.
-    3. **Bar 2 (full-width 3-column bar, `16px` radius):** Col 1 **`Live`** *(sub: `4 Tiers`)* in EE Green |
+    3. **Bar 2 (full-width 3-column bar, `16px` radius):** Col 1 **`Live`** *(sub: `4 Tiers`, `dir="auto"`)* in EE Green |
        Col 2 **`Analytics`** *(sub: `National to global impact`)* | Col 3 circular (`42px`) EE Green medallion
        with an animated rising Bar Chart inline SVG.
     4. **Bar 3 (compact centered EE Gold accent bar, `12px` radius):** Animated Story Book / Sparkle SVG +

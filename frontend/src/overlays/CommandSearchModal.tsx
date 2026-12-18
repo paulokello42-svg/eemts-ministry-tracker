@@ -4,7 +4,7 @@
  */
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { canAccessNationHub } from '../chrome/chromeHelpers';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { getLegacy } from '../legacy';
 import { Modal, SearchField } from '../ui';
 import { useLegacyState } from '../useLegacyState';
@@ -23,6 +23,7 @@ interface CommandItem {
 }
 
 export function CommandSearchModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+	useLocaleVersion();
 	const context = useLegacyState((s) => s.context);
 	const programs = useLegacyState((s) => s.programs);
 	const workshops = useLegacyState((s) => s.workshops);

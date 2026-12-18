@@ -419,4 +419,40 @@ final class GisControllerTest extends TestCase {
 		// Completed ws + upcoming ws + implementations + ws pins + zone completed ws + zone upcoming ws + zone implementations = 7 queries.
 		$this->assertCount( 7, $date_filtered );
 	}
+
+	public function test_ordered_continents_and_active_hierarchy_filter_are_returned(): void {
+		$email = 'gis-cont@example.org';
+		$token = 'gis-tok-cont';
+		$_SERVER['HTTP_X_EEMTS_SESSION'] = $token;
+		self::setPrivateStatic( SessionManager::class, 'email_memo', [ hash( 'sha256', $token ) => $email ] );
+		self::setPrivateStatic(
+			RbacGuard::class,
+			'context_cache',
+			[
+				$email => [
+					'email'    => $email,
+					'name'     => 'Global Geo Admin',
+					'role'     => 'System Administrator',
+					'isAdmin'  => true,
+					'isGlobal' => true,
+				],
+			]
+		);
+
+		$this->wpdb->on( 'get_results', '/FROM wp_eemts_continents/', [
+			[ 'id' => 5, 'name' => 'Eurasia', 'slug' => 'eurasia', 'sort_order' => 1 ],
+			[ 'id' => 1, 'name' => 'Africa', 'slug' => 'africa', 'sort_order' => 2 ],
+		] );
+		$this->wpdb->on( 'get_col', '/FROM wp_eemts_nations/', [ 12 ] );
+		$this->wpdb->on( 'get_results', '/FROM wp_eemts_nations n/', [ [ 'id' => 12, 'name' => 'Kenya', 'iso_code' => 'KEN', 'continent_id' => 1, 'region_id' => 1, 'continent_name' => 'Africa', 'region_name' => 'East Africa' ] ] );
+
+		$res = GisController::handle_saturation_map( new \WP_REST_Request( 'GET', '/eemts/v1/v2/gis/saturation' ) );
+		$this->assertSame( 200, $res->get_status() );
+		$data = $res->get_data();
+		$this->assertSame( [ 'Eurasia', 'Africa' ], array_column( $data['continents'], 'name' ) );
+
+		$queries = implode( "\n", array_column( $this->wpdb->calls, 'query' ) );
+		$this->assertStringContainsString( 'c.is_active = 1', $queries );
+		$this->assertStringContainsString( 'r.is_active = 1', $queries );
+	}
 }

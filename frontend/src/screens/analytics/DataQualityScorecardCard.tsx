@@ -3,7 +3,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../../components/Icon';
-import { tr } from '../../i18n';
+import { tr, useLocaleVersion } from '../../i18n';
 import { apiFetch, apiPost } from '../../legacy';
 import { useLegacyState } from '../../useLegacyState';
 import { Button } from '../../ui';
@@ -61,6 +61,7 @@ export interface DqScorecardPayload {
 }
 
 export function DataQualityScorecardCard() {
+	useLocaleVersion();
 	const activeNation = useLegacyState((s) => s.activeNation);
 	const ctx = useLegacyState((s) => s.context);
 	const canResolve = Boolean(ctx?.isAdmin);

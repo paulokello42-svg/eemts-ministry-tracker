@@ -489,9 +489,13 @@ export function computeJurisdictionViewBox(
 				p.id.toLowerCase() === target.toLowerCase() ||
 				p.matchContinents.some((m) => m.toLowerCase() === target.toLowerCase()),
 		);
-		return parseViewBox(preset?.viewBox ?? GLOBAL_VIEWBOX);
-	}
-	if (level === 'global' || nations.length === 0) {
+		if (preset) {
+			return parseViewBox(preset.viewBox);
+		}
+		if (nations.length === 0 && pins.length === 0) {
+			return parseViewBox(GLOBAL_VIEWBOX);
+		}
+	} else if (level === 'global' || nations.length === 0) {
 		return parseViewBox(GLOBAL_VIEWBOX);
 	}
 

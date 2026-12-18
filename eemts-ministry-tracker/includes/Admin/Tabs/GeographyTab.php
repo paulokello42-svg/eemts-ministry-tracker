@@ -131,9 +131,103 @@ class GeographyTab {
 			</div>
 		</div>
 
+		<?php
+		$all_continents = $wpdb->get_results( "SELECT id, name, slug, sort_order, is_active FROM {$wpdb->prefix}eemts_continents ORDER BY sort_order ASC, name ASC", ARRAY_A ) ?: [];
+		$all_regions    = $wpdb->get_results(
+			"SELECT r.id, r.name, r.sort_order, r.is_active, COALESCE(c.name, '—') AS continent_name
+			 FROM {$wpdb->prefix}eemts_regions r
+			 LEFT JOIN {$wpdb->prefix}eemts_continents c ON r.continent_id = c.id
+			 ORDER BY c.sort_order ASC, r.sort_order ASC, r.name ASC",
+			ARRAY_A
+		) ?: [];
+		$all_nations    = $wpdb->get_results(
+			"SELECT n.*, COALESCE(c.name, '—') AS continent_name, COALESCE(r.name, 'General Region') AS region_name
+			 FROM {$wpdb->prefix}eemts_nations n
+			 LEFT JOIN {$wpdb->prefix}eemts_continents c ON n.continent_id = c.id
+			 LEFT JOIN {$wpdb->prefix}eemts_regions r ON n.region_id = r.id
+			 ORDER BY c.sort_order ASC, r.sort_order ASC, n.name ASC",
+			ARRAY_A
+		) ?: [];
+		?>
+		<div class="eemts-adm-grid-2" style="margin-bottom:20px;">
+			<div class="eemts-adm-card" style="margin-bottom:0;">
+				<div class="eemts-adm-card-head">
+					<h3 class="eemts-adm-card-title">Continents (<?php echo esc_html( (string) count( $all_continents ) ); ?>)</h3>
+				</div>
+				<div class="eemts-adm-table-wrap">
+					<table class="eemts-adm-table">
+						<thead>
+							<tr>
+								<th>Continent</th>
+								<th>Order</th>
+								<th>Status</th>
+								<th>Action</th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $all_continents as $c_row ) : ?>
+								<tr>
+									<td><strong><?php echo esc_html( (string) $c_row['name'] ); ?></strong></td>
+									<td><?php echo esc_html( (string) ( $c_row['sort_order'] ?? 0 ) ); ?></td>
+									<td><span class="eemts-adm-pill <?php echo ! empty( $c_row['is_active'] ) ? 'eemts-adm-pill-green' : 'eemts-adm-pill-neutral'; ?>"><?php echo ! empty( $c_row['is_active'] ) ? 'Active' : 'Inactive'; ?></span></td>
+									<td style="white-space:nowrap;">
+										<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;margin:0;">
+											<input type="hidden" name="action" value="eemts_toggle_entity">
+											<input type="hidden" name="entity" value="continent">
+											<input type="hidden" name="id" value="<?php echo esc_attr( (string) $c_row['id'] ); ?>">
+											<input type="hidden" name="active" value="<?php echo ! empty( $c_row['is_active'] ) ? '0' : '1'; ?>">
+											<?php wp_nonce_field( 'eemts_toggle_entity_nonce' ); ?>
+											<button type="submit" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm"><?php echo ! empty( $c_row['is_active'] ) ? 'Deactivate' : 'Activate'; ?></button>
+										</form>
+									</td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+			</div>
+
+			<div class="eemts-adm-card" style="margin-bottom:0;">
+				<div class="eemts-adm-card-head">
+					<h3 class="eemts-adm-card-title">Regions (<?php echo esc_html( (string) count( $all_regions ) ); ?>)</h3>
+				</div>
+				<div class="eemts-adm-table-wrap">
+					<table class="eemts-adm-table">
+						<thead>
+							<tr>
+								<th>Region</th>
+								<th>Continent</th>
+								<th>Status</th>
+								<th>Action</th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $all_regions as $r_row ) : ?>
+								<tr>
+									<td><strong><?php echo esc_html( (string) $r_row['name'] ); ?></strong></td>
+									<td><?php echo esc_html( (string) $r_row['continent_name'] ); ?></td>
+									<td><span class="eemts-adm-pill <?php echo ! empty( $r_row['is_active'] ) ? 'eemts-adm-pill-green' : 'eemts-adm-pill-neutral'; ?>"><?php echo ! empty( $r_row['is_active'] ) ? 'Active' : 'Inactive'; ?></span></td>
+									<td style="white-space:nowrap;">
+										<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;margin:0;">
+											<input type="hidden" name="action" value="eemts_toggle_entity">
+											<input type="hidden" name="entity" value="region">
+											<input type="hidden" name="id" value="<?php echo esc_attr( (string) $r_row['id'] ); ?>">
+											<input type="hidden" name="active" value="<?php echo ! empty( $r_row['is_active'] ) ? '0' : '1'; ?>">
+											<?php wp_nonce_field( 'eemts_toggle_entity_nonce' ); ?>
+											<button type="submit" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm"><?php echo ! empty( $r_row['is_active'] ) ? 'Deactivate' : 'Activate'; ?></button>
+										</form>
+									</td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+			</div>
+		</div>
+
 		<div class="eemts-adm-card">
 			<div class="eemts-adm-card-head">
-				<h3 class="eemts-adm-card-title">Configured Nations (<?php echo esc_html( (string) count( $flat_nations ) ); ?>)</h3>
+				<h3 class="eemts-adm-card-title">Configured Nations (<?php echo esc_html( (string) count( $all_nations ) ); ?>)</h3>
 			</div>
 			<div class="eemts-adm-table-wrap">
 				<table class="eemts-adm-table">
@@ -149,14 +243,15 @@ class GeographyTab {
 						</tr>
 					</thead>
 					<tbody>
-						<?php foreach ( $flat_nations as $fn ) : ?>
+						<?php foreach ( $all_nations as $fn ) : ?>
+							<?php $n_flag = WorldNations::get_flag( (string) $fn['name'] ); ?>
 							<tr>
-								<td><?php echo esc_html( $fn['continent_name'] ); ?></td>
-								<td><?php echo esc_html( $fn['region_name'] ); ?></td>
-								<td><strong><?php echo esc_html( $fn['flag'] . ' ' . $fn['name'] ); ?></strong></td>
-								<td><span class="eemts-adm-pill eemts-adm-pill-neutral"><?php echo esc_html( $fn['iso_code'] ); ?></span></td>
-								<td><?php echo esc_html( $fn['nd_name'] ?: '—' ); ?><div style="font-size:11.5px;color:#7b858b;"><?php echo esc_html( $fn['nd_email'] ); ?></div></td>
-								<td><?php echo esc_html( $fn['coord_name'] ?: '—' ); ?><div style="font-size:11.5px;color:#7b858b;"><?php echo esc_html( $fn['coord_email'] ); ?></div></td>
+								<td><?php echo esc_html( (string) $fn['continent_name'] ); ?></td>
+								<td><?php echo esc_html( (string) $fn['region_name'] ); ?></td>
+								<td><strong><?php echo esc_html( $n_flag . ' ' . $fn['name'] ); ?></strong></td>
+								<td><span class="eemts-adm-pill eemts-adm-pill-neutral"><?php echo esc_html( (string) $fn['iso_code'] ); ?></span></td>
+								<td><?php echo esc_html( $fn['nd_name'] ?: '—' ); ?><div style="font-size:11.5px;color:#5f686d;"><?php echo esc_html( (string) $fn['nd_email'] ); ?></div></td>
+								<td><?php echo esc_html( $fn['coord_name'] ?: '—' ); ?><div style="font-size:11.5px;color:#5f686d;"><?php echo esc_html( (string) $fn['coord_email'] ); ?></div></td>
 								<td style="white-space:nowrap;">
 									<a class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=geography&edit_nation=' . (int) $fn['id'] ) ); ?>">Edit</a>
 									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;margin:0;">

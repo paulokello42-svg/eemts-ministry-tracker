@@ -44,7 +44,7 @@ class MailTab {
 				</div>
 
 				<div class="eemts-adm-preset-bar">
-					<span style="font-size:12px;font-weight:700;color:#7b858b;margin-right:4px;">Quick Presets:</span>
+					<span style="font-size:12px;font-weight:700;color:#5f686d;margin-right:4px;">Quick Presets:</span>
 					<button type="button" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm eemts-smtp-preset" data-host="smtp.gmail.com" data-port="587" data-enc="tls">Gmail / Workspace</button>
 					<button type="button" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm eemts-smtp-preset" data-host="smtp.office365.com" data-port="587" data-enc="tls">Microsoft 365</button>
 					<button type="button" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm eemts-smtp-preset" data-host="smtp-relay.brevo.com" data-port="587" data-enc="tls">Brevo</button>
@@ -173,7 +173,7 @@ class MailTab {
 					</button>
 				</form>
 
-				<div style="margin-top:18px;padding:14px;background:#f7f9fa;border:1px solid #e4e8ec;border-radius:14px;font-size:12.5px;color:#7b858b;line-height:1.55;">
+				<div style="margin-top:18px;padding:14px;background:#f7f9fa;border:1px solid #e4e8ec;border-radius:14px;font-size:12.5px;color:#5f686d;line-height:1.55;">
 					<div style="font-weight:700;color:#231f20;margin-bottom:4px;">Active Transport Summary</div>
 					<?php if ( $smtp_ready ) : ?>
 						<div>Host: <code><?php echo esc_html( $mail_cfg['host'] . ':' . $mail_cfg['port'] . ' (' . strtoupper( $mail_cfg['encryption'] ) . ')' ); ?></code></div>
@@ -215,7 +215,7 @@ class MailTab {
 					</thead>
 					<tbody>
 						<?php if ( empty( $mail_logs ) ) : ?>
-							<tr><td colspan="6" style="text-align:center;color:#7b858b;padding:20px;">No outbound emails logged yet. Send a test email above to verify delivery.</td></tr>
+							<tr><td colspan="6" style="text-align:center;color:#5f686d;padding:20px;">No outbound emails logged yet. Send a test email above to verify delivery.</td></tr>
 						<?php else : ?>
 							<?php foreach ( $mail_logs as $ml ) : ?>
 								<tr>

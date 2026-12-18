@@ -2,6 +2,7 @@
  * Stories wall rules, ported 1:1 from renderStoriesWall() in assets/js/governance-hub.js
  * (filters, search, sort, facets, badges, paging).
  */
+import { fmtDate } from '../../i18n';
 import type { GovernanceScope, GovernanceStory, StoryKind } from '../../governance';
 
 export type MediaFilter = 'all' | 'photo' | 'video' | 'quote';
@@ -114,7 +115,7 @@ export function fmtStoryDate(dateStr: unknown): string {
 	const parts = raw.slice(0, 10).split('-');
 	if (parts.length !== 3) return raw;
 	const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-	return Number.isNaN(dt.getTime()) ? raw : dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+	return Number.isNaN(dt.getTime()) ? raw : fmtDate(dt, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 export function excerpt(text: unknown, max = 210): string {

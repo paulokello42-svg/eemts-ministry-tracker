@@ -5,6 +5,7 @@
  */
 import { StrictMode, useEffect, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { tr, useLocaleVersion } from '../i18n';
 import { Button } from './Button';
 import { Modal } from './Modal';
 
@@ -17,6 +18,7 @@ interface ConfirmRequest {
 }
 
 export function ConfirmHost() {
+	useLocaleVersion();
 	const [current, setCurrent] = useState<ConfirmRequest | null>(null);
 	const queue = useRef<ConfirmRequest[]>([]);
 	const activeRef = useRef<ConfirmRequest | null>(null);
@@ -71,21 +73,21 @@ export function ConfirmHost() {
 		<Modal
 			open={current !== null}
 			onClose={() => settle(false)}
-			title={current?.title ?? ''}
+			title={current ? tr(current.title) : ''}
 			layer="top"
 			role="alertdialog"
 			actions={
 				<>
 					<Button size="sm" variant="outline" onClick={() => settle(false)}>
-						Cancel
+						{tr('Cancel')}
 					</Button>
 					<Button size="sm" variant={current?.isDanger ? 'danger' : 'primary'} onClick={() => settle(true)}>
-						{current?.confirmLabel ?? 'Confirm'}
+						{tr(current?.confirmLabel ?? 'Confirm')}
 					</Button>
 				</>
 			}
 		>
-			<p className="tw-mb-0 tw-text-eemts-text eemts-ui-small">{current?.message ?? ''}</p>
+			<p className="tw-mb-0 tw-text-eemts-text eemts-ui-small">{current?.message ? tr(current.message) : ''}</p>
 		</Modal>
 	);
 }

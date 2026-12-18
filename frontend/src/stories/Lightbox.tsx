@@ -6,10 +6,12 @@
 import { useEffect, useId, useRef, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../components/Icon';
+import { tr, useLocaleVersion } from '../i18n';
 import { REACT_MODAL_ATTR } from '../ui';
 import type { StoryMediaFile } from './model';
 
 export function Lightbox({ items, index, onIndex, onClose }: { items: StoryMediaFile[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
+	useLocaleVersion();
 	const ref = useRef<HTMLDivElement>(null);
 	const startX = useRef<number | null>(null);
 	const labelId = useId();
@@ -81,13 +83,13 @@ export function Lightbox({ items, index, onIndex, onClose }: { items: StoryMedia
 			}}
 		>
 			<div className="eemts-lightbox-bar">
-				<span id={labelId} className="eemts-lightbox-count">{count > 1 ? `Photo ${index + 1} of ${count}` : 'Photo'}</span>
-				<button type="button" className="eemts-lightbox-btn" aria-label="Close photo" onClick={onClose}>
+				<span id={labelId} className="eemts-lightbox-count">{count > 1 ? `${tr('Photo')} ${index + 1} ${tr('of')} ${count}` : tr('Photo')}</span>
+				<button type="button" className="eemts-lightbox-btn" aria-label={tr('Close photo')} onClick={onClose}>
 					<Icon name="x" className="eemts-icon-sm" />
 				</button>
 			</div>
 			<figure className="eemts-lightbox-stage" aria-roledescription="slide" onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
-				<img src={String(item.url || '')} alt={cap || 'Story photo'} draggable={false} />
+				<img src={String(item.url || '')} alt={cap || tr('Story photo')} draggable={false} />
 				{cap && (
 					<figcaption className="eemts-lightbox-caption" translate="no">
 						{cap}
@@ -96,10 +98,10 @@ export function Lightbox({ items, index, onIndex, onClose }: { items: StoryMedia
 			</figure>
 			{count > 1 && (
 				<>
-					<button type="button" className="eemts-lightbox-btn eemts-lightbox-prev" aria-label="Previous photo" onClick={() => go(-1)}>
+					<button type="button" className="eemts-lightbox-btn eemts-lightbox-prev" aria-label={tr('Previous photo')} onClick={() => go(-1)}>
 						<Icon name="chevronLeft" className="eemts-icon-sm" />
 					</button>
-					<button type="button" className="eemts-lightbox-btn eemts-lightbox-next" aria-label="Next photo" onClick={() => go(1)}>
+					<button type="button" className="eemts-lightbox-btn eemts-lightbox-next" aria-label={tr('Next photo')} onClick={() => go(1)}>
 						<Icon name="chevronRight" className="eemts-icon-sm" />
 					</button>
 				</>

@@ -5,7 +5,7 @@
  * EmailInput gives every email box the same keyboard, autofill and no-autocorrect settings.
  */
 import { useId, useMemo, useState, type InputHTMLAttributes } from 'react';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { cx } from './cx';
 import { controlClass } from './Field';
 
@@ -79,6 +79,7 @@ export function PhoneField({
 	small?: boolean;
 	placeholder?: string;
 }) {
+	useLocaleVersion();
 	const codeId = useId();
 	const nations = useMemo(worldNations, []);
 	const nationIso = useMemo(() => nations.find((n) => n.name.toLowerCase() === nation.trim().toLowerCase())?.iso2 ?? '', [nations, nation]);

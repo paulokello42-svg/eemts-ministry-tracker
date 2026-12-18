@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { NationBadge } from '../components/NationBadge';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { apiFetch } from '../legacy';
 import { Alert, Modal } from '../ui';
 
@@ -34,6 +34,7 @@ interface ChurchProfilePayload {
 }
 
 export function ChurchProfileModal({ churchId, onClose }: { churchId: number | null; onClose: () => void }) {
+	useLocaleVersion();
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState('');
 	const [data, setData] = useState<ChurchProfilePayload | null>(null);

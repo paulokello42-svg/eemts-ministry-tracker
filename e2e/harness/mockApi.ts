@@ -1063,7 +1063,9 @@ export async function handleMockApiRequest(req: IncomingMessage, res: ServerResp
 			scopedRowCount: WORKSHOPS.length + IMPLEMENTATIONS.length,
 			locales: {
 				'en-US': { label: 'English (US)', dir: 'ltr' },
-				'fr-FR': { label: 'Français', dir: 'ltr' },
+				fr: { label: 'Français', dir: 'ltr' },
+				es: { label: 'Español', dir: 'ltr' },
+				ar: { label: 'العربية', dir: 'rtl' },
 			},
 			translations: {},
 			dynamicTranslateReady: false,

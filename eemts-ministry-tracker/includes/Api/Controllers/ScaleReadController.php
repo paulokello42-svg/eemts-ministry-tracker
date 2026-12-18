@@ -94,22 +94,26 @@ class ScaleReadController {
 			return [];
 		}
 
+		$active_hierarchy_sql = "is_active = 1 AND (continent_id = 0 OR NOT EXISTS (SELECT 1 FROM {$p}eemts_continents c WHERE c.id = {$p}eemts_nations.continent_id AND c.is_active = 0)) AND (region_id = 0 OR NOT EXISTS (SELECT 1 FROM {$p}eemts_regions r WHERE r.id = {$p}eemts_nations.region_id AND r.is_active = 0))";
+
 		$filter_nation = trim( $filter_nation );
 		if ( '' !== $filter_nation && 'ALL_REGION' !== $filter_nation ) {
 			if ( ! $is_unscoped && ! in_array( strtolower( $filter_nation ), array_map( 'strtolower', $allow ), true ) ) {
 				return [];
 			}
-			$nid = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$p}eemts_nations WHERE LOWER(name) = LOWER(%s) LIMIT 1", $filter_nation ) );
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed table & active hierarchy clause.
+			$nid = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$p}eemts_nations WHERE LOWER(name) = LOWER(%s) AND {$active_hierarchy_sql} LIMIT 1", $filter_nation ) );
 			return $nid > 0 ? [ $nid ] : [];
 		}
 
 		if ( ! empty( $allow ) ) {
 			$ph = implode( ',', array_fill( 0, count( $allow ), '%s' ) );
 			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- dynamic IN list.
-			return array_values( array_filter( array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$p}eemts_nations WHERE name IN ({$ph})", ...$allow ) ) ) ) );
+			return array_values( array_filter( array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$p}eemts_nations WHERE name IN ({$ph}) AND {$active_hierarchy_sql}", ...$allow ) ) ) ) );
 		}
 
-		return array_values( array_filter( array_map( 'intval', (array) $wpdb->get_col( "SELECT id FROM {$p}eemts_nations WHERE is_active = 1" ) ) ) );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed table & active hierarchy clause.
+		return array_values( array_filter( array_map( 'intval', (array) $wpdb->get_col( "SELECT id FROM {$p}eemts_nations WHERE {$active_hierarchy_sql}" ) ) ) );
 	}
 
 	/**

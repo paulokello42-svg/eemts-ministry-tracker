@@ -4,7 +4,7 @@
  */
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { getGovernanceHub, type GovernanceScope } from '../governance';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { apiPost } from '../legacy';
 import { Alert, Button, Label, Modal, controlClass } from '../ui';
 
@@ -24,6 +24,7 @@ const REG_STATUSES = [
 ] as const;
 
 export function GovProfileModal({ scope, onClose }: { scope: GovernanceScope | null; onClose: () => void }) {
+	useLocaleVersion();
 	const [eeStartedYear, setEeStartedYear] = useState('');
 	const [multiplyingStatus, setMultiplyingStatus] = useState('Emerging Nation');
 	const [multiplyingYear, setMultiplyingYear] = useState('');

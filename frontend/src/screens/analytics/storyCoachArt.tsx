@@ -9,7 +9,7 @@
  */
 import { useId, type ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
-import { tr } from '../../i18n';
+import { tr, useLocaleVersion } from '../../i18n';
 
 export type CoachArtId =
 	| 'spot_one'
@@ -778,6 +778,7 @@ const LABELS: Record<CoachArtId, string> = {
 };
 
 export function StoryCoachArt({ id }: { id: CoachArtId }) {
+	useLocaleVersion();
 	const uid = useId().replace(/:/g, '');
 	if (PAIRS.has(id)) {
 		return (

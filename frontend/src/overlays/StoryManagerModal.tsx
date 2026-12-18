@@ -7,7 +7,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEv
 import { Icon } from '../components/Icon';
 import { focusFirstInvalid } from '../forms/common';
 import { countWords, weaveBeats, type ConsentChoice } from '../forms/story/model';
-import { tr } from '../i18n';
+import { fmt, tr, useLocaleVersion } from '../i18n';
 import { apiFetch } from '../legacy';
 import { CommentsPanel } from '../stories/CommentsPanel';
 import { StoryArticle } from '../stories/StoryArticle';
@@ -75,9 +75,9 @@ function formatMb(bytes: number): string {
 }
 
 function ConsentBadge({ status }: { status?: string }) {
-	if (status === 'no') return <span className="eemts-badge-red">Private / Internal Only</span>;
-	if (status === 'context') return <span className="eemts-badge-gold">Conditional Permission</span>;
-	return <span className="eemts-badge-green-soft">Permission Granted</span>;
+	if (status === 'no') return <span className="eemts-badge-red">{tr('Private / Internal Only')}</span>;
+	if (status === 'context') return <span className="eemts-badge-gold">{tr('Conditional Permission')}</span>;
+	return <span className="eemts-badge-green-soft">{tr('Permission Granted')}</span>;
 }
 
 /** 6.11 (STORIES_MAGAZINE_SPEC §5.3): authors answer review comments where they fix the story. */
@@ -106,6 +106,7 @@ function StudioComments({ story, id }: { story: LoadedStory; id: string }) {
 }
 
 export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSpec | null; onClose: () => void }) {
+	useLocaleVersion();
 	const open = Boolean(spec);
 	const recordType = spec?.type === 'implementation' ? 'implementation' : 'workshop';
 	const code = spec?.code ?? '';
@@ -162,7 +163,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 	const storiesApi = window.EEMTS_Stories;
 	const archetypes = useMemo(() => storiesApi?.getArchetypes(recordType) ?? [FALLBACK_ARCH], [storiesApi, recordType]);
 	const subjectRoles = useMemo(
-		() => storiesApi?.getSubjectRoles(parentMeta.program_category || 'adult', recordType) ?? [{ key: 'trainee', label: 'Trainee' }],
+		() => storiesApi?.getSubjectRoles(parentMeta.program_category || 'adult', recordType) ?? [{ key: 'trainee', label: tr('Trainee') }],
 		[storiesApi, parentMeta.program_category, recordType],
 	);
 	const activeArch = useMemo(
@@ -228,7 +229,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 				}
 			}
 		} catch (err) {
-			setLoadError(err instanceof Error && err.message ? err.message : 'Unable to load stories.');
+			setLoadError(err instanceof Error && err.message ? err.message : tr('Unable to load stories.'));
 		} finally {
 			setLoading(false);
 		}
@@ -315,13 +316,13 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 				{ method: 'POST' },
 			);
 			window.EEMTS_UI?.toast(
-				res?.message || `Synced ${Number(res?.importedMedia || 0)} media file(s) from Google Drive.`,
+				res?.message || tr('Synced {count} media file(s) from Google Drive.').replace('{count}', fmt(Number(res?.importedMedia || 0))),
 				'success',
 			);
 			spec?.onSaved?.();
 			await fetchStories();
 		} catch (err) {
-			window.EEMTS_UI?.toast(err instanceof Error ? err.message : 'Drive sync failed.', 'danger');
+			window.EEMTS_UI?.toast(err instanceof Error ? err.message : tr('Drive sync failed.'), 'danger');
 		} finally {
 			setSyncingDrive(false);
 		}
@@ -329,7 +330,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 
 	const handleDeleteMedia = async (storyId: number, mediaId: number) => {
 		const ask = window.EEMTS_UI?.confirmDialog;
-		const ok = ask ? await ask('Delete Media', 'Remove this photo/video from the story?', 'Delete', true) : true;
+		const ok = ask ? await ask(tr('Delete Media'), tr('Remove this photo/video from the story?'), tr('Delete'), true) : true;
 		if (!ok) return;
 		try {
 			if (spec?.deleteMediaFn) await spec.deleteMediaFn(mediaId);
@@ -339,9 +340,9 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 					s.story_id === storyId ? { ...s, media_files: (s.media_files || []).filter((m) => Number(m.id) !== mediaId) } : s,
 				),
 			);
-			window.EEMTS_UI?.toast('Media removed.', 'success');
+			window.EEMTS_UI?.toast(tr('Media removed.'), 'success');
 		} catch (err) {
-			window.EEMTS_UI?.toast(err instanceof Error ? err.message : 'Unable to delete media.', 'danger');
+			window.EEMTS_UI?.toast(err instanceof Error ? err.message : tr('Unable to delete media.'), 'danger');
 		}
 	};
 
@@ -383,7 +384,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 			if (!txt || countWords(txt) < minWords) {
 				setWizardErrors((prev) => ({
 					...prev,
-					caption: `Please share at least ${minWords} words in your own voice before moving on.`,
+					caption: tr('Please share at least {minWords} words in your own voice before moving on.').replace('{minWords}', fmt(minWords)),
 				}));
 				if (step !== 2) setStep(2);
 				focusFirstInvalid();
@@ -394,12 +395,12 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 		if (targetStep === 3) {
 			const nextErrs: WizardErrors = {};
 			if (photos.length === 0) {
-				nextErrs.photos = 'Please upload at least 1 photo for this story.';
+				nextErrs.photos = tr('Please upload at least 1 photo for this story.');
 			}
 			if (!consent) {
-				nextErrs.consent = 'Please select Yes, No, or Conditional for photo/video and name sharing.';
+				nextErrs.consent = tr('Please select Yes, No, or Conditional for photo/video and name sharing.');
 			} else if (consent === 'context' && !consentNotes.trim()) {
-				nextErrs.consentNotes = 'Please enter the permission context before saving.';
+				nextErrs.consentNotes = tr('Please enter the permission context before saving.');
 			}
 			if (nextErrs.photos || nextErrs.consent || nextErrs.consentNotes) {
 				setWizardErrors((prev) => ({ ...prev, ...nextErrs }));
@@ -429,10 +430,10 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 			};
 			const stErr: EditStoryErrors = {};
 			if (!ed.caption.trim()) {
-				stErr.caption = 'Story testimony cannot be empty.';
+				stErr.caption = tr('Story testimony cannot be empty.');
 			}
 			if (ed.consent_status === 'context' && !ed.consent_notes.trim()) {
-				stErr.consentNotes = 'Please enter permission context notes when Conditional is selected.';
+				stErr.consentNotes = tr('Please enter permission context notes when Conditional is selected.');
 			}
 			if (stErr.caption || stErr.consentNotes) {
 				nextEditErrs[st.story_id] = stErr;
@@ -469,7 +470,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 				: [];
 
 			setSaving(true);
-			setSaveLabel('Compressing & Saving...');
+			setSaveLabel(tr('Compressing & Saving...'));
 			try {
 				const compressedPhotos: EemtsEncodedFile[] = [];
 				for (const pObj of photos) {
@@ -484,10 +485,10 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 				if (totalBytes > maxMb * 1024 * 1024) {
 					setWizardErrors((prev) => ({
 						...prev,
-						photos: `Selected photos exceed the ${maxMb} MB limit. Please upload fewer photos at once.`,
+						photos: tr('Selected photos exceed the {maxMb} MB limit. Please upload fewer photos at once.').replace('{maxMb}', fmt(maxMb)),
 					}));
 					setSaving(false);
-					setSaveLabel('Save Story');
+					setSaveLabel(tr('Save Story'));
 					focusFirstInvalid();
 					return;
 				}
@@ -497,10 +498,10 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 					if (totalBytes > maxMb * 1024 * 1024) {
 						setWizardErrors((prev) => ({
 							...prev,
-							videos: `Total upload size exceeds ${maxMb} MB limit.`,
+							videos: tr('Total upload size exceeds {maxMb} MB limit.').replace('{maxMb}', fmt(maxMb)),
 						}));
 						setSaving(false);
-						setSaveLabel('Save Story');
+						setSaveLabel(tr('Save Story'));
 						focusFirstInvalid();
 						return;
 					}
@@ -523,15 +524,15 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 					files: [...compressedPhotos, ...encodedVideos],
 				});
 			} catch {
-				window.EEMTS_UI?.toast('Failed to process selected media files.', 'danger');
+				window.EEMTS_UI?.toast(tr('Failed to process selected media files.'), 'danger');
 				setSaving(false);
-				setSaveLabel('Save Story');
+				setSaveLabel(tr('Save Story'));
 				return;
 			}
 		}
 
 		setSaving(true);
-		setSaveLabel('Saving...');
+		setSaveLabel(tr('Saving...'));
 		try {
 			if (spec.saveStoryFn) {
 				await spec.saveStoryFn(recordType, code, bundles);
@@ -543,13 +544,13 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 			}
 			await window.EEMTS_Offline?.clearStoryDraft?.(draftKey).catch(() => {});
 			onClose();
-			window.EEMTS_UI?.toast('EE Story saved successfully!', 'success');
+			window.EEMTS_UI?.toast(tr('EE Story saved successfully!'), 'success');
 			spec.onSaved?.();
 		} catch (err) {
-			window.EEMTS_UI?.toast(err instanceof Error ? err.message : 'Failed to save story.', 'danger');
+			window.EEMTS_UI?.toast(err instanceof Error ? err.message : tr('Failed to save story.'), 'danger');
 		} finally {
 			setSaving(false);
-			setSaveLabel('Save Story');
+			setSaveLabel(tr('Save Story'));
 		}
 	};
 
@@ -601,7 +602,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 
 	const vitalityScore = [vitality.hasHuman, vitality.hasArc, vitality.hasDetail, vitality.hasVoice].filter(Boolean).length;
 	const vitalityLabel =
-		vitalityScore === 4 ? 'Vivid EE Story' : vitalityScore >= 2 ? 'Coming alive' : vitalityScore === 1 ? 'Good start' : 'Getting started';
+		vitalityScore === 4 ? tr('Vivid EE Story') : vitalityScore >= 2 ? tr('Coming alive') : vitalityScore === 1 ? tr('Good start') : tr('Getting started');
 
 	const videoBytes = videos.reduce((s, f) => s + (f.size || 0), 0);
 	const videoOver = videoBytes > maxMb * 1024 * 1024;
@@ -670,7 +671,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 						<div className="tw-mb-6">
 							<div className="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2 tw-mb-3">
 								<span className="eemts-ui-small tw-font-semibold eemts-text-blue tw-uppercase" style={{ letterSpacing: 'var(--ee-tracking-caps)' }}>
-									{`Submitted Stories (${loadedStories.length})`}
+									{`${tr('Submitted Stories')} (${fmt(loadedStories.length)})`}
 								</span>
 								{!wizardOpen ? (
 									<Button variant="primary" size="sm" onClick={openWizard}>
@@ -689,11 +690,11 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 										const arch = storiesApi?.findArchetype(recordType, st.story_type || '') ?? FALLBACK_ARCH;
 										return (
 											<li key={st.story_id} className="eemts-studio-mini-row">
-												<span className="eemts-badge-green">{`Story ${String(st.story_number).padStart(2, '0')}`}</span>
+												<span className="eemts-badge-green">{`${tr('Story')} ${String(st.story_number).padStart(2, '0')}`}</span>
 												<span className="eemts-studio-mini-title" translate="no">
 													{st.story_title || parentMeta.host || arch.title}
 												</span>
-												<span className="eemts-studio-mini-type">{arch.title}</span>
+												<span className="eemts-studio-mini-type">{tr(arch.title)}</span>
 											</li>
 										);
 									})}
@@ -729,8 +730,8 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 											<div className="eemts-gov-story-body">
 												<div className="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2 tw-mb-2">
 													<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
-														<span className="eemts-badge-green">{`Story ${String(st.story_number).padStart(2, '0')}`}</span>
-														<span className="eemts-soft-badge">{arch.title}</span>
+														<span className="eemts-badge-green">{`${tr('Story')} ${String(st.story_number).padStart(2, '0')}`}</span>
+														<span className="eemts-soft-badge">{tr(arch.title)}</span>
 														<ConsentBadge status={st.consent_status} />
 													</div>
 													<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-1">
@@ -742,10 +743,10 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 																	rel="noopener noreferrer"
 																	className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-light-blue tw-font-semibold"
 																>
-																	<Icon name="folderOpen" className="eemts-icon-xs" /> Drive
+																	<Icon name="folderOpen" className="eemts-icon-xs" /> {tr('Drive')}
 																</a>
 																<Button variant="outline" size="sm" disabled={syncingDrive} onClick={() => void handleSyncDrive()}>
-																	<Icon name="refresh" className="eemts-icon-xs" /> Sync
+																	<Icon name="refresh" className="eemts-icon-xs" /> {tr('Sync')}
 																</Button>
 															</>
 														)}
@@ -770,10 +771,10 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 																		}, 60);
 																	}}
 																>
-																	{`${Number(st.open_comments)} open comment${Number(st.open_comments) === 1 ? '' : 's'}`}
+																	{`${fmt(Number(st.open_comments))} ${tr(Number(st.open_comments) === 1 ? 'open comment' : 'open comments')}`}
 																</Button>
 															) : (
-																<span className="eemts-ui-small tw-text-eemts-muted-text">{`${Number(st.open_comments)} open comment${Number(st.open_comments) === 1 ? '' : 's'}`}</span>
+																<span className="eemts-ui-small tw-text-eemts-muted-text">{`${fmt(Number(st.open_comments))} ${tr(Number(st.open_comments) === 1 ? 'open comment' : 'open comments')}`}</span>
 															)
 														)}
 													</div>
@@ -793,7 +794,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 											<div className="eemts-card tw-p-4 tw-mb-2">
 												<div className="tw-grid tw-grid-cols-12 tw-gap-3 tw-mb-3">
 													<div className="tw-col-span-12 md:tw-col-span-6">
-														<Label htmlFor={`${uid}-et-${st.story_id}`}>Story Headline</Label>
+														<Label htmlFor={`${uid}-et-${st.story_id}`}>{tr('Story Headline')}</Label>
 														<input
 															id={`${uid}-et-${st.story_id}`}
 															type="text"
@@ -805,7 +806,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 														/>
 													</div>
 													<div className="tw-col-span-12 md:tw-col-span-6">
-														<Label htmlFor={`${uid}-eq-${st.story_id}`}>Pull-Quote (Optional)</Label>
+														<Label htmlFor={`${uid}-eq-${st.story_id}`}>{tr('Pull-Quote (Optional)')}</Label>
 														<input
 															id={`${uid}-eq-${st.story_id}`}
 															type="text"
@@ -817,7 +818,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 														/>
 													</div>
 													<div className="tw-col-span-12">
-														<Label htmlFor={`${uid}-ec-${st.story_id}`}>Authentic Story Testimony</Label>
+														<Label htmlFor={`${uid}-ec-${st.story_id}`}>{tr('Authentic Story Testimony')}</Label>
 														<textarea
 															id={`${uid}-ec-${st.story_id}`}
 															className={controlClass('textarea', true)}
@@ -837,7 +838,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 														<FieldError id={`${uid}-ec-err-${st.story_id}`}>{editErrors[st.story_id]?.caption}</FieldError>
 													</div>
 													<div className="tw-col-span-12 md:tw-col-span-5">
-														<Label htmlFor={`${uid}-ecs-${st.story_id}`}>Photo/Video &amp; Name Permission</Label>
+														<Label htmlFor={`${uid}-ecs-${st.story_id}`}>{tr('Photo/Video & Name Permission')}</Label>
 														<select
 															id={`${uid}-ecs-${st.story_id}`}
 															className={controlClass('select', true)}
@@ -854,18 +855,18 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 																}
 															}}
 														>
-															<option value="yes">Yes — Permission Granted</option>
-															<option value="no">No — Keep Private / Internal Only</option>
-															<option value="context">Conditional — Specific Context</option>
+															<option value="yes">{tr('Yes — Permission Granted')}</option>
+															<option value="no">{tr('No — Keep Private / Internal Only')}</option>
+															<option value="context">{tr('Conditional — Specific Context')}</option>
 														</select>
 													</div>
 													<div className="tw-col-span-12 md:tw-col-span-7">
-														<Label htmlFor={`${uid}-ecn-${st.story_id}`}>Permission Context / Notes</Label>
+														<Label htmlFor={`${uid}-ecn-${st.story_id}`}>{tr('Permission Context / Notes')}</Label>
 														<input
 															id={`${uid}-ecn-${st.story_id}`}
 															type="text"
 															className={controlClass('input', true)}
-															placeholder="Optional details or conditions for sharing..."
+															placeholder={tr('Optional details or conditions for sharing...')}
 															aria-invalid={Boolean(editErrors[st.story_id]?.consentNotes)}
 															aria-describedby={editErrors[st.story_id]?.consentNotes ? `${uid}-ecn-err-${st.story_id}` : undefined}
 															value={ed.consent_notes}
@@ -956,7 +957,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 							<div className="eemts-studio-authentic-banner tw-mb-4">
 								<Icon name="sparkles" className="eemts-icon-sm tw-shrink-0" />
 								<div>
-									<strong>Write in your own voice — no AI needed.</strong> Every encounter is unique; share honestly in your own words what God did in the field.
+									<strong>{tr('Write in your own voice — no AI needed.')}</strong> {tr('Every encounter is unique; share honestly in your own words what God did in the field.')}
 								</div>
 							</div>
 
@@ -977,7 +978,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 											goToStep(num);
 										}}
 									>
-										<span>{num}</span> {label}
+										<span>{num}</span> {tr(label)}
 									</button>
 								))}
 							</div>
@@ -989,9 +990,12 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 										<div className="eemts-studio-pane">
 											<div className="tw-flex tw-items-center tw-justify-between tw-mb-2 tw-gap-2">
 												<h6 id={`${uid}-arch-h`} className="tw-font-semibold eemts-text-blue tw-mb-0">
-													{`What kind of ${recordType === 'implementation' ? 'Implementation' : 'Workshop'} story is Story ${String(nextStoryNum).padStart(2, '0')}?`}
+													{(recordType === 'implementation'
+														? tr('What kind of Implementation story is Story {num}?')
+														: tr('What kind of Workshop story is Story {num}?')
+													).replace('{num}', String(nextStoryNum).padStart(2, '0'))}
 												</h6>
-												<span className="eemts-ui-small tw-text-eemts-muted-text">You can pick the same type again</span>
+												<span className="eemts-ui-small tw-text-eemts-muted-text">{tr('You can pick the same type again')}</span>
 											</div>
 											{/* 6.11.1: a radio list; on phones only the chosen type shows its description. */}
 											<div className="eemts-arch-grid tw-mb-4" role="radiogroup" aria-labelledby={`${uid}-arch-h`}>
@@ -1009,14 +1013,14 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 															}}
 														/>
 														<div className="tw-text-start">
-															<div className="eemts-arch-title">{a.title}</div>
-															{a.short && <div className="eemts-arch-sub">{a.short}</div>}
+															<div className="eemts-arch-title">{tr(a.title)}</div>
+															{a.short && <div className="eemts-arch-sub">{tr(a.short)}</div>}
 														</div>
 													</label>
 												))}
 											</div>
 
-											<div className="eemts-ui-label tw-mb-2">Who is at the center of this story?</div>
+											<div className="eemts-ui-label tw-mb-2">{tr('Who is at the center of this story?')}</div>
 											<div className="tw-flex tw-flex-wrap tw-gap-2 tw-mb-4">
 												{subjectRoles.map((r) => (
 													<button
@@ -1025,20 +1029,20 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 														className={`eemts-role-chip${subjectRole === r.key ? ' is-selected' : ''}`}
 														onClick={() => setSubjectRole(r.key)}
 													>
-														{r.label}
+														{tr(r.label)}
 													</button>
 												))}
 											</div>
 
 											<div>
 												<Label htmlFor={`${uid}-title`}>
-													Short Story Headline <span className="tw-text-eemts-muted-text tw-font-normal">(optional)</span>
+													{tr('Short Story Headline')} <span className="tw-text-eemts-muted-text tw-font-normal">({tr('optional')})</span>
 												</Label>
 												<input
 													id={`${uid}-title`}
 													type="text"
 													className={controlClass('input')}
-													placeholder="e.g. From Quiet Usher to Bold Witness on Day 2"
+													placeholder={tr('e.g. From Quiet Usher to Bold Witness on Day 2')}
 													value={titleInput}
 													onChange={(e) => setTitleInput(e.target.value)}
 												/>
@@ -1049,13 +1053,13 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 									{step === 2 && (
 										<div className="eemts-studio-pane">
 											<div className="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2 tw-mb-3">
-												<h6 className="tw-font-semibold eemts-text-blue tw-mb-0">Walk Through What Happened</h6>
+												<h6 className="tw-font-semibold eemts-text-blue tw-mb-0">{tr('Walk Through What Happened')}</h6>
 												<div className="tw-flex tw-items-center tw-gap-2">
 													<Button variant="outline" size="sm" onClick={() => setShowExample((v) => !v)}>
-														<Icon name="eye" className="eemts-icon-xs" /> {showExample ? 'Hide Example' : 'See Vivid Example'}
+														<Icon name="eye" className="eemts-icon-xs" /> {showExample ? tr('Hide Example') : tr('See Vivid Example')}
 													</Button>
 													<Button variant="outline" size="sm" onClick={() => setFreeWrite((v) => !v)}>
-														{freeWrite ? 'Guided Beats' : 'Free-Write Mode'}
+														{freeWrite ? tr('Guided Beats') : tr('Free-Write Mode')}
 													</Button>
 												</div>
 											</div>
@@ -1064,12 +1068,12 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 												<div className="eemts-example-drawer tw-mb-4">
 													{activeArch.dryExample && (
 														<div className="eemts-ui-small tw-mb-2">
-															<strong className="tw-text-eemts-danger">Instead of:</strong> {activeArch.dryExample}
+															<strong className="tw-text-eemts-danger">{tr('Instead of:')}</strong> {tr(activeArch.dryExample)}
 														</div>
 													)}
 													{activeArch.vividExample && (
 														<div className="eemts-ui-small">
-															<strong className="eemts-text-blue">Try this:</strong> {activeArch.vividExample}
+															<strong className="eemts-text-blue">{tr('Try this:')}</strong> {tr(activeArch.vividExample)}
 														</div>
 													)}
 												</div>
@@ -1079,12 +1083,12 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 												<div className="tw-flex tw-flex-col tw-gap-3 tw-mb-4">
 													{activeArch.beats.map((b) => (
 														<div key={b.key}>
-															<Label htmlFor={`${uid}-beat-${b.key}`}>{b.label}</Label>
+															<Label htmlFor={`${uid}-beat-${b.key}`}>{tr(b.label)}</Label>
 															<input
 																id={`${uid}-beat-${b.key}`}
 																type="text"
 																className={controlClass('input', true)}
-																placeholder={b.placeholder}
+																placeholder={tr(b.placeholder)}
 																value={beats[b.key] || ''}
 																onChange={(e) => handleBeatChange(b.key, e.target.value)}
 															/>
@@ -1096,16 +1100,16 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 											<div className="eemts-quote-field-box tw-mb-4">
 												<div className="tw-flex tw-items-center tw-justify-between tw-mb-1">
 													<Label htmlFor={`${uid}-quote`} className="tw-mb-0">
-														Memorable Quote They Spoke{' '}
-														<span className="tw-text-eemts-muted-text tw-font-normal">(Optional — makes stories shine)</span>
+														{tr('Memorable Quote They Spoke')}{' '}
+														<span className="tw-text-eemts-muted-text tw-font-normal">({tr('Optional — makes stories shine')})</span>
 													</Label>
 													{hasSpeech && (
 														<button
 															ref={quoteMicRef}
 															type="button"
 															className="eemts-mic-btn"
-															title="Dictate quote"
-															aria-label="Dictate quote"
+															title={tr('Dictate quote')}
+															aria-label={tr('Dictate quote')}
 															onClick={() =>
 																storiesApi?.startVoiceDictation(
 																	{
@@ -1130,7 +1134,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 													id={`${uid}-quote`}
 													type="text"
 													className={controlClass('input', true)}
-													placeholder="Exact sentence someone shared in their own words..."
+													placeholder={tr('Exact sentence someone shared in their own words...')}
 													value={quoteInput}
 													onChange={(e) => setQuoteInput(e.target.value)}
 												/>
@@ -1139,15 +1143,15 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 											<div>
 												<div className="tw-flex tw-items-center tw-justify-between tw-mb-1">
 													<Label htmlFor={`${uid}-caption`} className="tw-mb-0">
-														Full Editable Story <span className="tw-text-eemts-danger">*</span>
+														{tr('Full Editable Story')} <span className="tw-text-eemts-danger">*</span>
 													</Label>
 													{hasSpeech && (
 														<button
 															ref={captionMicRef}
 															type="button"
 															className="eemts-mic-btn"
-															title="Dictate full story"
-															aria-label="Dictate full story"
+															title={tr('Dictate full story')}
+															aria-label={tr('Dictate full story')}
 															onClick={() =>
 																storiesApi?.startVoiceDictation(
 																	{
@@ -1174,7 +1178,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 													id={`${uid}-caption`}
 													className={controlClass('textarea')}
 													rows={5}
-													placeholder={`Share what happened in your own words (min. ${minWords} words)...`}
+													placeholder={tr('Share what happened in your own words (min. {minWords} words)...').replace('{minWords}', fmt(minWords))}
 													aria-invalid={Boolean(wizardErrors.caption)}
 													aria-describedby={wizardErrors.caption ? `${uid}-caption-err` : undefined}
 													value={captionInput}
@@ -1192,18 +1196,18 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 									{step === 3 && (
 										<div className="eemts-studio-pane">
 											{activeArch.photoTip && (
-												<div className="eemts-shot-tip-box tw-mb-4 eemts-ui-small">{activeArch.photoTip}</div>
+												<div className="eemts-shot-tip-box tw-mb-4 eemts-ui-small">{tr(activeArch.photoTip)}</div>
 											)}
 
 											<div className="tw-mb-4">
 												<div className="tw-flex tw-justify-between tw-items-center tw-mb-1">
 													<Label htmlFor={`${uid}-photos`} className="tw-mb-0">
-														Photos / Pictures <span className="tw-text-eemts-danger">*</span>
+														{tr('Photos / Pictures')} <span className="tw-text-eemts-danger">*</span>
 													</Label>
-													<span className="eemts-soft-badge">{`${photos.length} photo(s) selected`}</span>
+													<span className="eemts-soft-badge">{`${fmt(photos.length)} ${tr('photo(s) selected')}`}</span>
 												</div>
 												<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-2">
-													At least <strong>1 photo</strong> is required. Photos auto-compress for low-internet connections.
+													{tr('At least 1 photo is required. Photos auto-compress for low-internet connections.')}
 												</p>
 												<input
 													id={`${uid}-photos`}
@@ -1234,7 +1238,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 																	<input
 																		type="text"
 																		className={controlClass('input', true)}
-																		placeholder="Optional 1-line photo caption..."
+																		placeholder={tr('Optional 1-line photo caption...')}
 																		value={p.caption}
 																		onChange={(e) =>
 																			setPhotos((prev) =>
@@ -1250,7 +1254,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 																		setPhotos((prev) => prev.map((item, i) => ({ ...item, isCover: i === idx })))
 																	}
 																>
-																	{p.isCover ? 'Cover' : 'Set Cover'}
+																	{p.isCover ? tr('Cover') : tr('Set Cover')}
 																</Button>
 															</div>
 														))}
@@ -1261,10 +1265,10 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 											<div className="tw-mb-4">
 												<div className="tw-flex tw-justify-between tw-items-center tw-mb-1">
 													<Label htmlFor={`${uid}-videos`} className="tw-mb-0">
-														Video Testimony <span className="eemts-badge-gray">Optional</span>
+														{tr('Video Testimony')} <span className="eemts-badge-gray">{tr('Optional')}</span>
 													</Label>
 													<span className={videoOver ? 'eemts-badge-red' : 'eemts-soft-badge'}>
-														{`${formatMb(videoBytes)} / ${maxMb} MB`}
+														{`${formatMb(videoBytes)} / ${fmt(maxMb)} MB`}
 													</span>
 												</div>
 												<input
@@ -1281,7 +1285,7 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 													}}
 												/>
 												<div className="eemts-ui-small tw-text-eemts-muted-text tw-mt-1">
-													Keep clips short (30–60 sec) for smooth uploads on mobile data.
+													{tr('Keep clips short (30–60 sec) for smooth uploads on mobile data.')}
 												</div>
 												<FieldError id={`${uid}-videos-err`}>{wizardErrors.videos}</FieldError>
 											</div>
@@ -1296,11 +1300,11 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 												<div id={`${uid}-consent-h`} className="tw-font-semibold eemts-ui-small tw-text-eemts-text tw-mb-1 tw-flex tw-items-center tw-gap-1">
 													<Icon name="shieldCheck" className="eemts-icon-xs eemts-text-blue" />
 													<span>
-														Photo, Video &amp; Name Permission / Child Safeguarding <span className="tw-text-eemts-danger">*</span>
+														{tr('Photo, Video & Name Permission / Child Safeguarding')} <span className="tw-text-eemts-danger">*</span>
 													</span>
 												</div>
 												<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-3">
-													Confirm whether permission has been obtained to share the photo/video and/or name of the person(s) featured:
+													{tr('Confirm whether permission has been obtained to share the photo/video and/or name of the person(s) featured:')}
 												</p>
 												<div className="eemts-consent-options">
 													{(
@@ -1331,9 +1335,9 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 																}}
 															/>
 															<div>
-																<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{heading}</div>
+																<div className="tw-font-semibold eemts-ui-small tw-text-eemts-text">{tr(heading)}</div>
 																<div className="tw-text-eemts-muted-text tw-text-fs-xs">
-																	{desc}
+																	{tr(desc)}
 																</div>
 															</div>
 														</label>
@@ -1343,13 +1347,13 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 												{consent === 'context' && (
 													<div className="tw-mt-3">
 														<Label htmlFor={`${uid}-cnotes`}>
-															Permission Context / Details <span className="tw-text-eemts-danger">*</span>
+															{tr('Permission Context / Details')} <span className="tw-text-eemts-danger">*</span>
 														</Label>
 														<textarea
 															id={`${uid}-cnotes`}
 															className={controlClass('textarea', true)}
 															rows={2}
-															placeholder="Explain clearly what permission covers..."
+															placeholder={tr('Explain clearly what permission covers...')}
 															aria-invalid={Boolean(wizardErrors.consentNotes)}
 															aria-describedby={wizardErrors.consentNotes ? `${uid}-cnotes-err` : undefined}
 															value={consentNotes}
@@ -1370,19 +1374,19 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 								<div className="tw-col-span-12 lg:tw-col-span-5">
 									<div className="eemts-live-story-card">
 										<div className="tw-flex tw-items-center tw-justify-between tw-mb-2">
-											<span className="eemts-section-eyebrow">LIVE STORY PREVIEW</span>
+											<span className="eemts-section-eyebrow">{tr('LIVE STORY PREVIEW')}</span>
 											<span className={words >= minWords ? 'eemts-badge-green-soft' : 'eemts-soft-badge'}>
-												{`${words} / ${minWords} words`}
+												{`${fmt(words)} / ${fmt(minWords)} ${tr('words')}`}
 											</span>
 										</div>
-										<StoryArticle story={previewStory} parent={parentMeta} recordType={recordType} archetypeTitle={activeArch.title} preview />
+										<StoryArticle story={previewStory} parent={parentMeta} recordType={recordType} archetypeTitle={tr(activeArch.title)} preview />
 
-										<div className="eemts-cover-ready" aria-label="Cover-ready checklist">
-											<span className="tw-font-semibold">{`Cover-ready: ${coverChecks.filter((c) => c.done).length} of ${coverChecks.length}`}</span>
+										<div className="eemts-cover-ready" aria-label={tr('Cover-ready checklist')}>
+											<span className="tw-font-semibold">{`${tr('Cover-ready')}: ${fmt(coverChecks.filter((c) => c.done).length)} / ${fmt(coverChecks.length)}`}</span>
 											{coverChecks.map((c) => (
 												<span key={c.key} className={`eemts-cover-ready-item${c.done ? ' is-done' : ''}`}>
 													<Icon name={c.done ? 'check' : 'circle'} className="eemts-icon-xs" />
-													<span>{c.label}</span>
+													<span>{tr(c.label)}</span>
 													<span className="tw-sr-only">{c.done ? tr('done') : tr('missing')}</span>
 												</span>
 											))}
@@ -1390,14 +1394,14 @@ export function StoryManagerModal({ spec, onClose }: { spec: EemtsStoryManagerSp
 
 										<div className="eemts-vitality-box">
 											<div className="tw-flex tw-items-center tw-justify-between tw-mb-2">
-												<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text">Story strength</span>
+												<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text">{tr('Story strength')}</span>
 												<span className="eemts-ui-small tw-font-semibold eemts-text-blue">{vitalityLabel}</span>
 											</div>
 											<div className="eemts-vitality-grid">
-												<span className={`eemts-vpill${vitality.hasHuman ? ' is-lit' : ''}`}>Human Focus</span>
-												<span className={`eemts-vpill${vitality.hasArc ? ' is-lit' : ''}`}>Before &rarr; After</span>
-												<span className={`eemts-vpill${vitality.hasDetail ? ' is-lit' : ''}`}>Field Depth</span>
-												<span className={`eemts-vpill${vitality.hasVoice ? ' is-lit' : ''}`}>Authentic Voice</span>
+												<span className={`eemts-vpill${vitality.hasHuman ? ' is-lit' : ''}`}>{tr('Human Focus')}</span>
+												<span className={`eemts-vpill${vitality.hasArc ? ' is-lit' : ''}`}>{tr('Before -> After')}</span>
+												<span className={`eemts-vpill${vitality.hasDetail ? ' is-lit' : ''}`}>{tr('Field Depth')}</span>
+												<span className={`eemts-vpill${vitality.hasVoice ? ' is-lit' : ''}`}>{tr('Authentic Voice')}</span>
 											</div>
 										</div>
 									</div>

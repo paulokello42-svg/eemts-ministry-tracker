@@ -25,6 +25,14 @@ const WELCOME_STRINGS = [
 	'Select Language',
 	'Language',
 	'Active',
+	'Events',
+	'Training Events',
+	'Workshops & implementations',
+	'Live',
+	'4 Tiers',
+	'Welcome:Analytics',
+	'National to global impact',
+	'EE Story Coaching',
 ];
 /** Calm, unhurried welcome sequence: the button has settled by 2.86 s; tap anywhere to skip to the end. */
 const CTA_APPEAR_MS = 2860;
@@ -337,18 +345,18 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 			{/* Centered Video 2 composition: drop->rise->fan-open 3-bar deck above start-aligned editorial copy */}
 			<div className="eemts-welcome-frame">
 				{/* Upper Video 2 bar deck (no people photos; animated vector icons in Column 3) */}
-				<div className="eemts-welcome-deck-stage" aria-hidden="true" translate="no">
+				<div className="eemts-welcome-deck-stage" aria-hidden="true">
 					<div className="eemts-welcome-deck">
 						<div className="eemts-welcome-peek" />
 
 						<div className="eemts-welcome-bar is-bar-1">
 							<div className="eemts-welcome-col-status is-blue">
-								<span className="eemts-welcome-status-main">Active</span>
-								<span className="eemts-welcome-status-sub">Events</span>
+								<span className="eemts-welcome-status-main">{tr('Active')}</span>
+								<span className="eemts-welcome-status-sub" dir="auto">{tr('Events')}</span>
 							</div>
 							<div className="eemts-welcome-col-body">
-								<span className="eemts-welcome-bar-title">Training Events</span>
-								<span className="eemts-welcome-bar-sub">Workshops &amp; implementations</span>
+								<span className="eemts-welcome-bar-title">{tr('Training Events')}</span>
+								<span className="eemts-welcome-bar-sub">{tr('Workshops & implementations')}</span>
 							</div>
 							<span className="eemts-welcome-col-icon is-blue">
 								<AnimatedEventsIcon />
@@ -357,12 +365,12 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 
 						<div className="eemts-welcome-bar is-bar-2">
 							<div className="eemts-welcome-col-status is-green">
-								<span className="eemts-welcome-status-main">Live</span>
-								<span className="eemts-welcome-status-sub">4 Tiers</span>
+								<span className="eemts-welcome-status-main">{tr('Live')}</span>
+								<span className="eemts-welcome-status-sub" dir="auto">{tr('4 Tiers')}</span>
 							</div>
 							<div className="eemts-welcome-col-body">
-								<span className="eemts-welcome-bar-title">Analytics</span>
-								<span className="eemts-welcome-bar-sub">National to global impact</span>
+								<span className="eemts-welcome-bar-title">{tr('Welcome:Analytics')}</span>
+								<span className="eemts-welcome-bar-sub">{tr('National to global impact')}</span>
 							</div>
 							<span className="eemts-welcome-col-icon is-green">
 								<AnimatedAnalyticsIcon />
@@ -373,7 +381,7 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 							<span className="eemts-welcome-accent-icon">
 								<AnimatedCoachingIcon />
 							</span>
-							<span className="eemts-welcome-accent-title">EE Story Coaching</span>
+							<span className="eemts-welcome-accent-title">{tr('EE Story Coaching')}</span>
 						</div>
 					</div>
 				</div>

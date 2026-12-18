@@ -416,39 +416,43 @@ export function createOfflineRuntime(): OfflineRuntime {
 		const items = all.filter((it) => !it.refused);
 		const refusedCount = all.length - items.length;
 		const lowBw = isLowBandwidth();
+		const tOff = (raw: string): string => {
+			const i18n = (window as unknown as { EEMTS_I18N?: { d?: (s: string) => string } }).EEMTS_I18N;
+			return typeof i18n?.d === 'function' ? i18n.d(raw) : raw;
+		};
 		const reviewBtn = refusedCount > 0
-			? `<button type="button" class="eemts-ui-btn eemts-btn-outline tw-font-semibold tw-py-0 tw-px-2" id="btn-offline-review">Review ${refusedCount} refused</button>`
+			? `<button type="button" class="eemts-ui-btn eemts-btn-outline tw-font-semibold tw-py-0 tw-px-2" id="btn-offline-review">${escText(tOff('Review'))} ${refusedCount} ${escText(tOff('refused'))}</button>`
 			: '';
 
 		if (badge) {
 			if (items.length > 0) {
-				badge.innerHTML = `<span class="eemts-badge-amber">${statusIcon('refresh-cw', 'tw-me-1')} ${items.length} queued offline</span>`;
+				badge.innerHTML = `<span class="eemts-badge-amber">${statusIcon('refresh-cw', 'tw-me-1')} ${items.length} ${escText(tOff('queued offline'))}</span>`;
 			} else if (refusedCount > 0) {
-				badge.innerHTML = `<span class="eemts-badge-amber">${statusIcon('warn-triangle', 'tw-me-1')} ${refusedCount} need review</span>`;
+				badge.innerHTML = `<span class="eemts-badge-amber">${statusIcon('warn-triangle', 'tw-me-1')} ${refusedCount} ${escText(tOff('need review'))}</span>`;
 			} else if (!navigator.onLine) {
-				badge.innerHTML = `<span class="eemts-soft-badge">Offline Mode (IndexedDB Cache Active)</span>`;
+				badge.innerHTML = `<span class="eemts-soft-badge">${escText(tOff('Offline Mode (IndexedDB Cache Active)'))}</span>`;
 			} else if (lowBw) {
-				badge.innerHTML = `<span class="eemts-badge-blue">Low-Bandwidth Mode (Auto-Compression On)</span>`;
+				badge.innerHTML = `<span class="eemts-badge-blue">${escText(tOff('Low-Bandwidth Mode (Auto-Compression On)'))}</span>`;
 			} else {
-				badge.innerHTML = `<span class="eemts-badge-green-soft">Online &amp; Synced</span>`;
+				badge.innerHTML = `<span class="eemts-badge-green-soft">${escText(tOff('Online & Synced'))}</span>`;
 			}
 		}
 
 		if (topBanner) {
 			if (!navigator.onLine) {
 				topBanner.style.display = 'flex';
-				topBanner.innerHTML = `<span>${statusIcon('wifi-off', 'tw-me-2')}<strong>Offline Mode:</strong> Viewing cached data. Any new workshops, implementations, or stories will queue safely and auto-sync when connection returns (${items.length} pending).</span>${reviewBtn}`;
+				topBanner.innerHTML = `<span>${statusIcon('wifi-off', 'tw-me-2')}<strong>${escText(tOff('Offline Mode:'))}</strong> ${escText(tOff('Viewing cached data. Any new workshops, implementations, or stories will queue safely and auto-sync when connection returns'))} (${items.length} ${escText(tOff('pending'))}).</span>${reviewBtn}`;
 			} else if (items.length > 0) {
 				topBanner.style.display = 'flex';
 				const lastFailed = items.filter((it) => it.lastError).sort((a, b) => (Number(b.lastAttemptAt) || 0) - (Number(a.lastAttemptAt) || 0))[0];
-				const lastNote = lastFailed ? ` <span class="eemts-offline-last-error">Last try: ${escText(lastFailed.lastError)}</span>` : '';
-				topBanner.innerHTML = `<span>${statusIcon('cloud-upload', 'tw-me-2')}<strong>${items.length} offline item(s) waiting to sync.</strong>${lastNote}</span><span class="tw-flex tw-flex-wrap tw-gap-2"><button type="button" class="eemts-ui-btn eemts-btn-outline tw-font-semibold tw-py-0 tw-px-2" id="btn-manual-sync-now">Sync Now</button>${reviewBtn}</span>`;
+				const lastNote = lastFailed ? ` <span class="eemts-offline-last-error">${escText(tOff('Last try:'))} ${escText(lastFailed.lastError)}</span>` : '';
+				topBanner.innerHTML = `<span>${statusIcon('cloud-upload', 'tw-me-2')}<strong>${items.length} ${escText(tOff('offline item(s) waiting to sync.'))}</strong>${lastNote}</span><span class="tw-flex tw-flex-wrap tw-gap-2"><button type="button" class="eemts-ui-btn eemts-btn-outline tw-font-semibold tw-py-0 tw-px-2" id="btn-manual-sync-now">${escText(tOff('Sync Now'))}</button>${reviewBtn}</span>`;
 			} else if (refusedCount > 0) {
 				topBanner.style.display = 'flex';
-				topBanner.innerHTML = `<span>${statusIcon('warn-triangle', 'tw-me-2')}<strong>The server refused ${refusedCount} offline item(s).</strong> They are kept on this device until you review them.</span>${reviewBtn}`;
+				topBanner.innerHTML = `<span>${statusIcon('warn-triangle', 'tw-me-2')}<strong>${escText(tOff('The server refused'))} ${refusedCount} ${escText(tOff('offline item(s).'))}</strong> ${escText(tOff('They are kept on this device until you review them.'))}</span>${reviewBtn}`;
 			} else if (lowBw) {
 				topBanner.style.display = 'flex';
-				topBanner.innerHTML = `<span>${statusIcon('wifi', 'tw-me-2')}<strong>Low-Connectivity Saver Active:</strong> Photos are automatically compressed before upload so your stories arrive cleanly on slow networks.</span>`;
+				topBanner.innerHTML = `<span>${statusIcon('wifi', 'tw-me-2')}<strong>${escText(tOff('Low-Connectivity Saver Active:'))}</strong> ${escText(tOff('Photos are automatically compressed before upload so your stories arrive cleanly on slow networks.'))}</span>`;
 			} else {
 				topBanner.style.display = 'none';
 			}
@@ -622,12 +626,20 @@ export function createOfflineRuntime(): OfflineRuntime {
 		if (t?.closest?.('#eemts-offline-review-list')) void onReviewAction(ev);
 	}
 
-	const w = window as unknown as { __eemtsOfflineReviewClick?: (ev: Event) => void };
+	const w = window as unknown as { __eemtsOfflineReviewClick?: (ev: Event) => void; __eemtsOfflineTransUpdate?: () => void };
 	if (typeof w.__eemtsOfflineReviewClick === 'function') {
 		document.removeEventListener('click', w.__eemtsOfflineReviewClick);
 	}
 	w.__eemtsOfflineReviewClick = onDocumentClick;
 	document.addEventListener('click', onDocumentClick);
+
+	if (typeof w.__eemtsOfflineTransUpdate === 'function') {
+		window.removeEventListener('eemts:translations-updated', w.__eemtsOfflineTransUpdate);
+	}
+	w.__eemtsOfflineTransUpdate = () => {
+		void renderStatus();
+	};
+	window.addEventListener('eemts:translations-updated', w.__eemtsOfflineTransUpdate);
 
 	return {
 		enqueue,

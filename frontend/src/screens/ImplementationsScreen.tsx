@@ -5,7 +5,7 @@
 import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import { NationBadge } from '../components/NationBadge';
 import { KpiSkeletonStrip, TableSkeleton } from '../components/Skeleton';
-import { fmt, tr } from '../i18n';
+import { fmt, tr, useLocaleVersion } from '../i18n';
 import { getLegacy, LEGACY_EVENTS } from '../legacy';
 import { fetchPagedImplementations } from '../runtime/scaleClient';
 import { readBootstrapCustomFields, type CustomFieldDef } from '../forms/customFields/model';
@@ -166,6 +166,7 @@ const SORT_VALUE: Record<SortKey, (i: Implementation) => string | number> = {
 const firstDir = (k: SortKey) => (k === 'dates' || k === 'trainees' ? 'desc' : 'asc');
 
 export function ImplementationsScreen() {
+	useLocaleVersion();
 	const legacy = getLegacy();
 	const all = useLegacyState((s) => s.implementations) as Implementation[];
 	const isLoading = useLegacyState((s) => Boolean(s.isLoading && !s.hasLoadedData));
@@ -341,7 +342,7 @@ export function ImplementationsScreen() {
 				<>
 					<KpiStrip
 						items={[
-							{ key: 'total', value: summary.total, label: `Classes (${summary.ongoing} Ongoing · ${summary.graduated} Grad.)` },
+							{ key: 'total', value: summary.total, label: `${tr('Classes')} (${fmt(summary.ongoing)} ${tr('Ongoing')} · ${fmt(summary.graduated)} ${tr('Grad.')})` },
 							{ key: 'target', value: summary.target, label: labels.target_label },
 							{ key: 'graduated', value: summary.graduatedPeople, label: labels.graduated_label },
 							{ key: 'issued', value: summary.materialsIssued, label: 'National Materials Issued' },

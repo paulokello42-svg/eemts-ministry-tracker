@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { getGovernanceHub, type GovernanceStory } from '../governance';
+import { tr, useLocaleVersion } from '../i18n';
 import { apiFetch } from '../legacy';
 import { fmtStoryDate } from '../screens/stories/model';
 import { CommentsPanel } from '../stories/CommentsPanel';
@@ -74,6 +75,7 @@ export function StoryReaderModal({
 	/** Opens another record's story ("More from {nation}"). */
 	onOpenOther: (spec: EemtsStoryReaderSpec) => void;
 }) {
+	useLocaleVersion();
 	const recordType: StoryRecordType = spec.type === 'implementation' ? 'implementation' : spec.type === 'standalone' ? 'standalone' : 'workshop';
 	const code = spec.code;
 	const headingId = useId();
@@ -201,12 +203,12 @@ export function StoryReaderModal({
 	const locale = window.EEMTS_I18N?.getLocale?.() ?? 'en-US';
 	const total = stories.length;
 	const position = story ? stories.indexOf(story) + 1 : 0;
-	const modalTitle = total > 1 ? `Story ${position} of ${total}` : 'Field story';
+	const modalTitle = total > 1 ? `${tr('Story')} ${position} ${tr('of')} ${total}` : tr('Field story');
 
 	const commentsButton = canComment ? (
 		<button type="button" className="eemts-article-comments-btn" aria-expanded={panelOpen} onClick={() => setPanelOpen((o) => !o)}>
 			<Icon name="messageSquare" className="eemts-icon-xs" />
-			<span>{`Comments · ${openCount}`}</span>
+			<span>{`${tr('Comments')} · ${openCount}`}</span>
 		</button>
 	) : null;
 
@@ -295,15 +297,15 @@ export function StoryReaderModal({
 				story ? (
 					<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
 						<Button variant="outline" size="sm" onClick={share}>
-							<Icon name="share2" className="eemts-icon-xs" /> Share story
+							<Icon name="share2" className="eemts-icon-xs" /> {tr('Share story')}
 						</Button>
 						{recordType === 'standalone' && parent.can_edit && (
 							<>
 								<Button variant="outline" size="sm" onClick={editStandalone}>
-									<Icon name="pencil" className="eemts-icon-xs" /> Edit Story
+									<Icon name="pencil" className="eemts-icon-xs" /> {tr('Edit Story')}
 								</Button>
 								<Button variant="danger-outline" size="sm" disabled={deleting} onClick={() => void deleteStandalone()}>
-									<Icon name="trash" className="eemts-icon-xs" /> {deleting ? 'Deleting...' : 'Delete'}
+									<Icon name="trash" className="eemts-icon-xs" /> {deleting ? tr('Deleting...') : tr('Delete')}
 								</Button>
 							</>
 						)}
@@ -324,7 +326,7 @@ export function StoryReaderModal({
 					{loadError}
 				</Alert>
 			) : !story ? (
-				<p className="tw-text-center tw-text-eemts-muted-text tw-py-8 eemts-ui-small">No field stories have been added to this record yet.</p>
+				<p className="tw-text-center tw-text-eemts-muted-text tw-py-8 eemts-ui-small">{tr('No field stories have been added to this record yet.')}</p>
 			) : (
 				<div className="eemts-reader-layout">
 					<div className="eemts-reader-main">
@@ -347,17 +349,17 @@ export function StoryReaderModal({
 							bylineExtra={commentsButton}
 						/>
 
-						{locale !== 'en-US' && <p className="eemts-article-language">Stories are shown in the language they were written in.</p>}
+						{locale !== 'en-US' && <p className="eemts-article-language">{tr('Stories are shown in the language they were written in.')}</p>}
 
 						{parent.can_edit && story.drive_folder_url && (
 							<div className="eemts-article-drive">
 								<a href={story.drive_folder_url} target="_blank" rel="noopener noreferrer" className="eemts-article-drive-link">
 									<Icon name="folderOpen" className="eemts-icon-sm eemts-text-blue" />
-									<span>Open the story folder in Google Drive</span>
+									<span>{tr('Open the story folder in Google Drive')}</span>
 									<Icon name="externalLink" className="eemts-icon-xs" />
 								</a>
 								<Button variant="outline" size="sm" disabled={syncing} onClick={() => void syncDrive()}>
-									<Icon name="refresh" className="eemts-icon-xs" /> {syncing ? 'Syncing Drive...' : 'Sync from Drive'}
+									<Icon name="refresh" className="eemts-icon-xs" /> {syncing ? tr('Syncing Drive...') : tr('Sync from Drive')}
 								</Button>
 							</div>
 						)}
@@ -366,7 +368,7 @@ export function StoryReaderModal({
 							<footer className="eemts-article-more">
 								{sameRecord.length > 0 && (
 									<section>
-										<h3 className="eemts-article-more-head">{recordType === 'implementation' ? 'More from this class' : 'More from this workshop'}</h3>
+										<h3 className="eemts-article-more-head">{tr(recordType === 'implementation' ? 'More from this class' : 'More from this workshop')}</h3>
 										<div className="eemts-article-more-grid">
 											{sameRecord.map((s) => (
 												<MiniCard
@@ -386,7 +388,7 @@ export function StoryReaderModal({
 								{moreFromNation.length > 0 && (
 									<section>
 										<h3 className="eemts-article-more-head">
-											More from <span translate="no">{nation}</span>
+											{tr('More from')} <span translate="no">{nation}</span>
 										</h3>
 										<div className="eemts-article-more-grid">
 											{moreFromNation.map((s) => (
@@ -412,22 +414,22 @@ export function StoryReaderModal({
 						{canComment && !wide && (
 							<div className="eemts-article-comments-bar">
 								<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-w-full" onClick={() => setPanelOpen(true)}>
-									<Icon name="messageSquare" className="eemts-icon-xs" /> {`Comments · ${openCount}`}
+									<Icon name="messageSquare" className="eemts-icon-xs" /> {`${tr('Comments')} · ${openCount}`}
 								</button>
 							</div>
 						)}
 					</div>
 
-					{panelOpen && wide && panel && <aside className="eemts-reader-rail" aria-label="Comments">{panel}</aside>}
+					{panelOpen && wide && panel && <aside className="eemts-reader-rail" aria-label={tr('Comments')}>{panel}</aside>}
 				</div>
 			)}
 
 			{panelOpen && !wide && panel && (
 				// Inside the dialog (not a portal), so the reader's focus trap keeps the sheet usable.
-				<section className="eemts-comments-sheet" aria-label="Comments">
+				<section className="eemts-comments-sheet" aria-label={tr('Comments')}>
 					<div className="eemts-comments-sheet-head">
-						<span className="tw-font-semibold">{`Comments · ${openCount}`}</span>
-						<button type="button" className="eemts-ui-modal-close" aria-label="Close comments" onClick={() => setPanelOpen(false)}>
+						<span className="tw-font-semibold">{`${tr('Comments')} · ${openCount}`}</span>
+						<button type="button" className="eemts-ui-modal-close" aria-label={tr('Close comments')} onClick={() => setPanelOpen(false)}>
 							<Icon name="x" className="eemts-icon-xs" />
 						</button>
 					</div>
@@ -448,7 +450,7 @@ export function StoryReaderModal({
 						window.getSelection?.()?.removeAllRanges?.();
 					}}
 				>
-					<Icon name="messageSquare" className="eemts-icon-xs" /> Comment
+					<Icon name="messageSquare" className="eemts-icon-xs" /> {tr('Comment')}
 				</button>
 			)}
 

@@ -8,6 +8,7 @@
  * works when this bundle never started: it drops the service worker's cached app files (only when
  * online), asks the worker to update, and reloads.
  */
+import { tr, useLocaleVersion } from '../i18n';
 import { Button } from './Button';
 
 const AUTO_KEY = 'eemts_recover_at';
@@ -69,18 +70,22 @@ export interface RecoveryPanelProps {
 
 /** A calm, accessible failure card with a Reload button. */
 export function RecoveryPanel({ title, message }: RecoveryPanelProps) {
+	useLocaleVersion();
 	const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
 	return (
 		<div className="eemts-card eemts-recovery-panel tw-p-4 md:tw-p-6 tw-mb-4" role="alert" data-eemts-recovery="">
-			<h2 className="tw-text-base tw-font-semibold tw-text-eemts-text tw-mb-2">{title}</h2>
+			<h2 className="tw-text-base tw-font-semibold tw-text-eemts-text tw-mb-2">{tr(title)}</h2>
 			<p className="tw-text-sm tw-text-eemts-muted-text tw-mb-3">
-				{message ??
-					(offline
-						? 'You are offline and part of the portal is not saved on this device. Reconnect, then reload.'
-						: 'Part of the portal did not load, often right after an update. Reload to get the latest version. Your saved and queued work is kept.')}
+				{message
+					? tr(message)
+					: tr(
+							offline
+								? 'You are offline and part of the portal is not saved on this device. Reconnect, then reload.'
+								: 'Part of the portal did not load, often right after an update. Reload to get the latest version. Your saved and queued work is kept.',
+						)}
 			</p>
 			<Button variant="primary" onClick={recoverAndReload}>
-				Reload portal
+				{tr('Reload portal')}
 			</Button>
 		</div>
 	);

@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
-import { fmt, tr } from '../../i18n';
+import { fmt, tr, useLocaleVersion } from '../../i18n';
 import {
 	cancelBackgroundJob,
 	downloadBackgroundJob,
@@ -54,6 +54,7 @@ export interface BackgroundJobsPanelProps {
 }
 
 export function BackgroundJobsPanel({ canRebuildRollups = true, active = true }: BackgroundJobsPanelProps) {
+	useLocaleVersion();
 	const [jobs, setJobs] = useState<BackgroundJob[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [hasLoaded, setHasLoaded] = useState(false);

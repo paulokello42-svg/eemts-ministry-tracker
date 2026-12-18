@@ -13,7 +13,7 @@ import {
 	type CustomFieldEntity,
 	type CustomFieldType,
 } from '../../forms/customFields/model';
-import { tr } from '../../i18n';
+import { tr, useLocaleVersion } from '../../i18n';
 import { apiFetch, apiPost } from '../../legacy';
 import { Alert, Button, FieldError, Label, Segmented, SelectField, controlClass } from '../../ui';
 
@@ -50,6 +50,7 @@ const EMPTY_DRAFT: DraftField = {
 };
 
 export function CustomFieldsCard() {
+	useLocaleVersion();
 	const uid = useId();
 	const [fields, setFields] = useState<CustomFieldDef[]>([]);
 	const [loading, setLoading] = useState(true);

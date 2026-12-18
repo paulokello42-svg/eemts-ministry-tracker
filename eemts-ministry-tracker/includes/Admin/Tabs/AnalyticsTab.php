@@ -160,7 +160,7 @@ class AnalyticsTab {
 							$dt_nm = (string) $drow['device_type'];
 							$dt_c  = (int) $drow['events_cnt'];
 							$dt_p  = (int) round( ( $dt_c / $tot_d ) * 100 );
-							$dot_c = $dev_colors[ $dt_nm ] ?? '#7b858b';
+							$dot_c = $dev_colors[ $dt_nm ] ?? '#5f686d';
 					?>
 						<div class="eemts-adm-kv-line">
 							<span style="display:inline-flex;align-items:center;gap:7px;"><span style="width:8px;height:8px;border-radius:50%;background:<?php echo esc_attr( $dot_c ); ?>;"></span><strong><?php echo esc_html( $dt_nm ); ?></strong></span>
@@ -473,7 +473,7 @@ class AnalyticsTab {
 			if (window.EEMTS_ADMIN_ANALYTICS && window.Chart) {
 				var ad = window.EEMTS_ADMIN_ANALYTICS;
 				Chart.defaults.font.family = "'Open Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
-				Chart.defaults.color = '#7b858b';
+				Chart.defaults.color = '#5f686d';
 
 				var getAdmTooltipEl = function () {
 					var el = document.getElementById('eemts-adm-chart-tooltip');

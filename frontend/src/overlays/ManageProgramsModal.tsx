@@ -5,12 +5,13 @@
  */
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { canManageStrategicTools } from '../chrome/chromeHelpers';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { apiPost, getLegacy } from '../legacy';
 import { Alert, Button, Label, Modal, controlClass } from '../ui';
 import { useLegacyState } from '../useLegacyState';
 
 export function ManageProgramsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+	useLocaleVersion();
 	const context = useLegacyState((s) => s.context);
 	const programs = useLegacyState((s) => s.programs);
 	const allPrograms = useLegacyState((s) => s.allPrograms);

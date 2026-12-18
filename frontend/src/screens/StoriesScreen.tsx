@@ -14,7 +14,7 @@ import { FlagImg } from '../components/FlagImg';
 import { Icon } from '../components/Icon';
 import { LoadErrorAlert } from '../components/LoadErrorAlert';
 import { getGovernanceHub, type GovernanceScope, type GovernanceStory, type StoryKind } from '../governance';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { Drawer, SearchField, Segmented } from '../ui';
 import { apiPost, LEGACY_EVENTS } from '../legacy';
 import { fetchPagedStories } from '../runtime/scaleClient';
@@ -306,6 +306,7 @@ function useIsPhone(): boolean {
 }
 
 export function StoriesScreen() {
+	useLocaleVersion();
 	const hub = getGovernanceHub();
 	const scope = useLegacyState(() => getGovernanceHub()?.getCurrent() ?? null);
 	const load = useLegacyState(() => getGovernanceHub()?.getLoadState?.() ?? { loading: false, error: null });

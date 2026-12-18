@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { Button, Modal } from '../ui';
 
 export function SessionTimeoutModal({
@@ -14,6 +14,7 @@ export function SessionTimeoutModal({
 	spec: EemtsSessionTimeoutSpec | null;
 	onClose: () => void;
 }) {
+	useLocaleVersion();
 	const total = Math.max(1, spec?.totalSeconds ?? 60);
 	const [remaining, setRemaining] = useState(total);
 	const [continuing, setContinuing] = useState(false);

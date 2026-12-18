@@ -7,6 +7,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, ty
 import { CustomFieldsSection } from './customFields/CustomFieldsSection';
 import { fieldsForEntity, initialCustomFieldValues, readBootstrapCustomFields, validateCustomFields, type CustomFieldErrors, type CustomFieldValues } from './customFields/model';
 import { DateField, EmailInput, FieldError, Modal, PhoneField } from '../ui';
+import { fmt, tr, useLocaleVersion } from '../i18n';
 import { getLegacy } from '../legacy';
 import { LanguageOptions, afterSave, confirmAsk as confirm, WHOLE_NUMBER, editableNations, focusFirstInvalid, statusHint } from './common';
 import {
@@ -39,6 +40,7 @@ export interface ImplementationRequest {
 }
 
 export function ImplementationForm({ request, onClose }: { request: ImplementationRequest; onClose: () => void }) {
+	useLocaleVersion();
 	const uid = useId();
 	const legacy = getLegacy();
 	const state = legacy.getState() as unknown as { programs: FormProgram[]; inventory?: { byProgram?: StockRow[] } };
@@ -143,18 +145,18 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 		setCustomErrors(cfErrors);
 		setStoryErrors(sErrors);
 		if (Object.keys(fieldErrors).length || Object.keys(cfErrors).length || Object.keys(sErrors).length) {
-			setFormError('Please fix the highlighted fields.');
+			setFormError(tr('Please fix the highlighted fields.'));
 			focusFirstInvalid();
 			return;
 		}
 		for (const c of graduationConfirmations(values, ctx, catLabels.participant_term)) {
 			asking.current = true;
-			const ok = await confirm(c.title, c.message, c.label);
+			const ok = await confirm(tr(c.title), c.message, tr(c.label));
 			asking.current = false;
 			if (!ok) return;
 		}
 
-		setBusy('Validating & Saving...');
+		setBusy(tr('Validating & Saving...'));
 		try {
 			let stories: Array<Record<string, unknown>> = [];
 			if (needsStory) {
@@ -227,14 +229,14 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 			size="lg"
 			onClose={() => void requestClose()}
 			onKeyDown={onKeyDown}
-			title={request.row ? `Edit Implementation — ${values.code}` : 'Add Implementation'}
+			title={request.row ? `${tr('Edit Implementation')} — ${values.code}` : tr('Add Implementation')}
 			actions={
 				<>
 					<button type="button" className="eemts-ui-btn eemts-btn-outline" onClick={() => void requestClose()} disabled={Boolean(busy)}>
-						Cancel
+						{tr('Cancel')}
 					</button>
 					<button type="button" className="eemts-ui-btn eemts-btn-primary tw-px-6" onClick={() => void submit()} disabled={Boolean(busy)} aria-busy={Boolean(busy)}>
-						{busy ?? 'Save Implementation'}
+						{busy ?? tr('Save Implementation')}
 					</button>
 				</>
 			}
@@ -256,23 +258,23 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 					<div className="tw-grid tw-grid-cols-12 tw-gap-4">
 						<div className="tw-col-span-12 eemts-rx-status-first">
 							<label className="eemts-ui-label" htmlFor={id('status')}>
-								Status *
+								{tr('Status')} *
 							</label>
 							<select {...ctl('status', 'eemts-ui-control eemts-ui-select tw-font-semibold')} aria-describedby={id('status-hint')}>
 								{IMPLEMENTATION_STATUSES.map((s) => (
 									<option key={s} value={s}>
-										{s}
+										{tr(s)}
 									</option>
 								))}
 							</select>
 							<div id={id('status-hint')} className="eemts-rx-status-hint">
-								{statusHint('implementation', values.status)}
+								{tr(statusHint('implementation', values.status))}
 							</div>
 						</div>
-						<h3 className="tw-col-span-12 eemts-rx-form-section">Program</h3>
+						<h3 className="tw-col-span-12 eemts-rx-form-section">{tr('Program')}</h3>
 						{field(
 							'programId',
-							'Training Program *',
+							`${tr('Training Program')} *`,
 							'tw-col-span-12 md:tw-col-span-6',
 							<select {...ctl('programId', 'eemts-ui-control eemts-ui-select')}>
 								{programs.map((p) => (
@@ -284,7 +286,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 						)}
 						{field(
 							'nation',
-							'Nation *',
+							`${tr('Nation')} *`,
 							'tw-col-span-12 md:tw-col-span-6',
 							<select {...ctl('nation', 'eemts-ui-control eemts-ui-select')}>
 								{nations.map((n) => (
@@ -296,10 +298,10 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 						)}
 						{field(
 							'sourceWorkshopCode',
-							'Source Training Workshop (Funnel Link)',
+							tr('Source Training Workshop (Funnel Link)'),
 							'tw-col-span-12 md:tw-col-span-6',
 							<select {...ctl('sourceWorkshopCode', 'eemts-ui-control eemts-ui-select')}>
-								<option value="">— Optional: Link Originating Workshop —</option>
+								<option value="">{tr('— Optional: Link Originating Workshop —')}</option>
 								{workshops.map((w) => (
 									<option key={w.code} value={w.code}>
 										{w.label}
@@ -309,10 +311,10 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 						)}
 						{field(
 							'curriculumLevelId',
-							'Curriculum Level / Track',
+							tr('Curriculum Level / Track'),
 							'tw-col-span-12 md:tw-col-span-6',
 							<select {...ctl('curriculumLevelId', 'eemts-ui-control eemts-ui-select')}>
-								<option value="0">Standard Program Level</option>
+								<option value="0">{tr('Standard Program Level')}</option>
 								{levels.map((l) => (
 									<option key={l.id} value={l.id}>
 										{l.name}
@@ -320,16 +322,16 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 								))}
 							</select>,
 						)}
-						<h3 className="tw-col-span-12 eemts-rx-form-section">Place</h3>
-						{field('church', 'Local Church *', 'tw-col-span-12 md:tw-col-span-6', <input type="text" {...ctl('church')} />)}
-						{field('location', 'Location *', 'tw-col-span-12 md:tw-col-span-6', <input type="text" {...ctl('location')} />)}
+						<h3 className="tw-col-span-12 eemts-rx-form-section">{tr('Place')}</h3>
+						{field('church', `${tr('Local Church')} *`, 'tw-col-span-12 md:tw-col-span-6', <input type="text" {...ctl('church')} />)}
+						{field('location', `${tr('Location')} *`, 'tw-col-span-12 md:tw-col-span-6', <input type="text" {...ctl('location')} />)}
 						{zones.length > 0
 							? field(
 									'zoneId',
-									'Zone (optional)',
+									tr('Zone (optional)'),
 									'tw-col-span-12 md:tw-col-span-6',
 									<select {...ctl('zoneId', 'eemts-ui-control eemts-ui-select')}>
-										<option value="0">No zone</option>
+										<option value="0">{tr('No zone')}</option>
 										{zones.map((z) => (
 											<option key={z.id} value={z.id}>
 												{z.name}
@@ -338,11 +340,11 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 									</select>,
 								)
 							: null}
-						<h3 className="tw-col-span-12 eemts-rx-form-section">Coordinator</h3>
-						{field('coordName', 'Local Coordinator', 'tw-col-span-12 md:tw-col-span-4', <input type="text" autoComplete="off" {...ctl('coordName')} />)}
+						<h3 className="tw-col-span-12 eemts-rx-form-section">{tr('Coordinator')}</h3>
+						{field('coordName', tr('Local Coordinator'), 'tw-col-span-12 md:tw-col-span-4', <input type="text" autoComplete="off" {...ctl('coordName')} />)}
 						{field(
 							'coordPhone',
-							'Coordinator Phone',
+							tr('Coordinator Phone'),
 							'tw-col-span-12 md:tw-col-span-4',
 							<PhoneField
 								id={id('coordPhone')}
@@ -353,12 +355,12 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 								describedBy={errors.coordPhone ? id('coordPhone-err') : undefined}
 							/>,
 						)}
-						{field('coordEmail', 'Coordinator Email', 'tw-col-span-12 md:tw-col-span-4', <EmailInput autoComplete="off" {...ctl('coordEmail')} />)}
-						<h3 className="tw-col-span-12 eemts-rx-form-section">Schedule</h3>
-						{field('semester', 'Semester *', 'tw-col-span-12 md:tw-col-span-3', <input type="text" {...ctl('semester')} />)}
+						{field('coordEmail', tr('Coordinator Email'), 'tw-col-span-12 md:tw-col-span-4', <EmailInput autoComplete="off" {...ctl('coordEmail')} />)}
+						<h3 className="tw-col-span-12 eemts-rx-form-section">{tr('Schedule')}</h3>
+						{field('semester', `${tr('Semester')} *`, 'tw-col-span-12 md:tw-col-span-3', <input type="text" {...ctl('semester')} />)}
 						{field(
 							'language',
-							'Language *',
+							`${tr('Language')} *`,
 							'tw-col-span-12 md:tw-col-span-3',
 							<select {...ctl('language', 'eemts-ui-control eemts-ui-select')}>
 								<LanguageOptions selected={values.language} />
@@ -366,7 +368,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 						)}
 						{field(
 							'startDate',
-							'Start Date *',
+							`${tr('Start Date')} *`,
 							'tw-col-span-12 md:tw-col-span-3',
 							<DateField
 								id={id('startDate')}
@@ -381,7 +383,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 						)}
 						{field(
 							'distDate',
-							'Graduation Date *',
+							`${tr('Graduation Date')} *`,
 							'tw-col-span-12 md:tw-col-span-3',
 							<DateField
 								id={id('distDate')}
@@ -394,32 +396,32 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 								required
 							/>,
 						)}
-						<h3 className="tw-col-span-12 eemts-rx-form-section">Numbers</h3>
-						{numberField('targetChildren', `${labels.target} *`)}
-						{numberField('actualEnrolled', labels.enrolled)}
-						{numberField('gradChildren', labels.graduated, 'tw-col-span-12 md:tw-col-span-4', { ref: gradInput })}
+						<h3 className="tw-col-span-12 eemts-rx-form-section">{tr('Numbers')}</h3>
+						{numberField('targetChildren', `${tr(labels.target)} *`)}
+						{numberField('actualEnrolled', tr(labels.enrolled))}
+						{numberField('gradChildren', tr(labels.graduated), 'tw-col-span-12 md:tw-col-span-4', { ref: gradInput })}
 						{labels.showNationalFlag
 							? field(
 									'materialsIssuedByNational',
-									'Issued by National Ministry?',
+									tr('Issued by National Ministry?'),
 									'tw-col-span-12 md:tw-col-span-4',
 									<select {...ctl('materialsIssuedByNational', 'eemts-ui-control eemts-ui-select')}>
-										<option value="No">No (Self-Funded / Church Supplied)</option>
-										<option value="Yes">Yes (National Ministry Supplied)</option>
+										<option value="No">{tr('No (Self-Funded / Church Supplied)')}</option>
+										<option value="Yes">{tr('Yes (National Ministry Supplied)')}</option>
 									</select>,
 								)
 							: null}
-						{labels.showIssued ? numberField('abIssued', labels.issued) : null}
-						{labels.showUsed ? numberField('abUsed', labels.used) : null}
+						{labels.showIssued ? numberField('abIssued', tr(labels.issued)) : null}
+						{labels.showUsed ? numberField('abUsed', tr(labels.used)) : null}
 						{hint ? (
 							<div className="tw-col-span-12" aria-live="polite">
 								{hint.over ? (
 									<div className="eemts-ui-small tw-font-semibold eemts-rx-danger-text">
-										Warning: Manually entered issued quantity ({Number(values.abIssued || 0).toLocaleString()}) exceeds available national stock ({hint.available.toLocaleString()} {hint.material}).
+										{`${tr('Warning: Manually entered issued quantity')} (${fmt(Number(values.abIssued || 0))}) ${tr('exceeds available national stock')} (${fmt(hint.available)} ${hint.material}).`}
 									</div>
 								) : (
 									<div className="eemts-ui-small tw-text-eemts-muted-text">
-										Available national stock: <strong className="eemts-tabular">{hint.available.toLocaleString()}</strong> {hint.material}
+										{tr('Available national stock:')} <strong className="eemts-tabular">{fmt(hint.available)}</strong> {hint.material}
 									</div>
 								)}
 							</div>
@@ -441,7 +443,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 						<div className="eemts-card tw-p-4 tw-mt-4">
 							<div role="radiogroup" aria-labelledby={id('cont-h')} aria-describedby={errors.continuing ? id('continuing-err') : undefined}>
 								<div id={id('cont-h')} className="eemts-ui-label eemts-text-blue">
-									Continuing to Next Semester?
+									{tr('Continuing to Next Semester?')}
 								</div>
 								<div className="tw-flex tw-flex-wrap tw-gap-4 tw-mb-2">
 									{(
@@ -453,7 +455,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 										<div key={val} className="eemts-ui-choice">
 											<input className="eemts-ui-radio" type="radio" id={id(`cont-${val}`)} name={id('continuing')} checked={values.continuing === val} aria-invalid={Boolean(errors.continuing)} onChange={() => set('continuing', val)} />
 											<label className="eemts-ui-small tw-font-semibold" htmlFor={id(`cont-${val}`)}>
-												{text}
+												{tr(text)}
 											</label>
 										</div>
 									))}
@@ -461,14 +463,16 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 								{err('continuing')}
 							</div>
 							{grad.alreadyScheduled ? (
-								<div className="eemts-ui-alert eemts-ui-alert-success tw-py-2 tw-px-4 eemts-ui-small tw-mb-0 tw-mt-1">Next semester already auto-scheduled ({ctx.nextSemesterCode}). Re-saving will not create a duplicate.</div>
+								<div className="eemts-ui-alert eemts-ui-alert-success tw-py-2 tw-px-4 eemts-ui-small tw-mb-0 tw-mt-1">
+									{tr('Next semester already auto-scheduled')} (<span translate="no">{ctx.nextSemesterCode}</span>). {tr('Re-saving will not create a duplicate.')}
+								</div>
 							) : null}
 							{grad.showNextSemester ? (
 								<div className="tw-grid tw-grid-cols-12 tw-gap-2 tw-mt-1">
-									{field('nextSemester', 'Next Sem # *', 'tw-col-span-6 md:tw-col-span-2', <input type="text" {...ctl('nextSemester', 'eemts-ui-control eemts-ui-control-sm')} />)}
+									{field('nextSemester', `${tr('Next Sem #')} *`, 'tw-col-span-6 md:tw-col-span-2', <input type="text" {...ctl('nextSemester', 'eemts-ui-control eemts-ui-control-sm')} />)}
 									{field(
 										'nextStartDate',
-										'Next Start *',
+										`${tr('Next Start')} *`,
 										'tw-col-span-6 md:tw-col-span-3',
 										<DateField
 											id={id('nextStartDate')}
@@ -484,7 +488,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 									)}
 									{field(
 										'nextDistDate',
-										'Next Grad Date',
+										tr('Next Grad Date'),
 										'tw-col-span-6 md:tw-col-span-3',
 										<DateField
 											id={id('nextDistDate')}
@@ -497,8 +501,8 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 											onChange={(val) => set('nextDistDate', val)}
 										/>,
 									)}
-									{field('nextTargetChildren', 'Next Target', 'tw-col-span-6 md:tw-col-span-2', <input type="number" min={0} {...WHOLE_NUMBER} {...ctl('nextTargetChildren', 'eemts-ui-control eemts-ui-control-sm')} />)}
-									{field('nextAbIssued', 'Next Books', 'tw-col-span-6 md:tw-col-span-2', <input type="number" min={0} {...WHOLE_NUMBER} {...ctl('nextAbIssued', 'eemts-ui-control eemts-ui-control-sm')} />)}
+									{field('nextTargetChildren', tr('Next Target'), 'tw-col-span-6 md:tw-col-span-2', <input type="number" min={0} {...WHOLE_NUMBER} {...ctl('nextTargetChildren', 'eemts-ui-control eemts-ui-control-sm')} />)}
+									{field('nextAbIssued', tr('Next Books'), 'tw-col-span-6 md:tw-col-span-2', <input type="number" min={0} {...WHOLE_NUMBER} {...ctl('nextAbIssued', 'eemts-ui-control eemts-ui-control-sm')} />)}
 								</div>
 							) : null}
 						</div>
@@ -507,7 +511,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 					{grad.graduated ? (
 						<section className="eemts-card tw-p-4 tw-mt-4" aria-labelledby={id('story-h')}>
 							<h6 id={id('story-h')} className="tw-font-semibold eemts-text-blue tw-mb-2">
-								EE Story Studio — Required Story Before Graduation <span className="eemts-rx-danger-text">*</span>
+								{tr('EE Story Studio — Required Story Before Graduation')} <span className="eemts-rx-danger-text">*</span>
 							</h6>
 							<StoryFields recordType="implementation" category={category} existingCount={existingStories} draft={story} onChange={changeStory} errors={storyErrors} />
 						</section>
@@ -516,7 +520,7 @@ export function ImplementationForm({ request, onClose }: { request: Implementati
 					{grad.showReason ? (
 						<div className="tw-mt-4">
 							<label className="eemts-ui-label eemts-rx-danger-text" htmlFor={id('reason')}>
-								Obstacle / Halt Reason *
+								{tr('Obstacle / Halt Reason')} *
 							</label>
 							<textarea rows={2} {...ctl('reason')} />
 							{err('reason')}

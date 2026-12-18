@@ -160,8 +160,8 @@ class ProgramsTab {
 								<td><span class="eemts-adm-pill eemts-adm-pill-blue"><?php echo esc_html( (string) $p->code_prefix ); ?></span></td>
 								<td><strong><?php echo esc_html( (string) $p->name ); ?></strong></td>
 								<td><?php echo esc_html( ucfirst( (string) $p->category ) ); ?></td>
-								<td><?php echo esc_html( (string) ( $d_cfg['primary_material_name'] ?? "Teacher's Book" ) ); ?> <small style="color:#7b858b;">(<?php echo esc_html( (string) ( $d_cfg['primary_per_trainee'] ?? 1 ) ); ?>x)</small></td>
-								<td><?php if ( ! empty( $d_cfg['single_book_only'] ) || ( isset( $d_cfg['secondary_per_trainee'] ) && (float) $d_cfg['secondary_per_trainee'] <= 0.0 ) ) : ?><span class="eemts-adm-pill eemts-adm-pill-neutral">Single-Book</span><?php else : ?><?php echo esc_html( (string) ( $d_cfg['secondary_material_name'] ?? 'Activity Book' ) ); ?> <small style="color:#7b858b;">(<?php echo esc_html( (string) ( $d_cfg['secondary_per_trainee'] ?? 1 ) ); ?>x)</small><?php endif; ?></td>
+								<td><?php echo esc_html( (string) ( $d_cfg['primary_material_name'] ?? "Teacher's Book" ) ); ?> <small style="color:#5f686d;">(<?php echo esc_html( (string) ( $d_cfg['primary_per_trainee'] ?? 1 ) ); ?>x)</small></td>
+								<td><?php if ( ! empty( $d_cfg['single_book_only'] ) || ( isset( $d_cfg['secondary_per_trainee'] ) && (float) $d_cfg['secondary_per_trainee'] <= 0.0 ) ) : ?><span class="eemts-adm-pill eemts-adm-pill-neutral">Single-Book</span><?php else : ?><?php echo esc_html( (string) ( $d_cfg['secondary_material_name'] ?? 'Activity Book' ) ); ?> <small style="color:#5f686d;">(<?php echo esc_html( (string) ( $d_cfg['secondary_per_trainee'] ?? 1 ) ); ?>x)</small><?php endif; ?></td>
 								<td><span class="eemts-adm-pill <?php echo $p->is_active ? 'eemts-adm-pill-ok' : 'eemts-adm-pill-neutral'; ?>"><?php echo $p->is_active ? 'Active' : 'Inactive'; ?></span></td>
 								<td style="white-space:nowrap;">
 									<a class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm" href="<?php echo esc_url( admin_url( 'admin.php?page=eemts-dashboard&tab=programs&edit_program=' . (int) $p->id ) ); ?>">Edit</a>

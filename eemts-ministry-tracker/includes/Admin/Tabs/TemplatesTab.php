@@ -121,7 +121,7 @@ class TemplatesTab {
 
 				<div>
 					<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-						<div style="font-size:12px;font-weight:700;color:#7b858b;">Subject: <span id="eemts_tpl_live_subj" style="color:#231f20;"><?php echo esc_html( $preview_arr['subject'] ); ?></span></div>
+						<div style="font-size:12px;font-weight:700;color:#5f686d;">Subject: <span id="eemts_tpl_live_subj" style="color:#231f20;"><?php echo esc_html( $preview_arr['subject'] ); ?></span></div>
 						<div style="display:flex;gap:5px;flex-wrap:wrap;">
 							<button type="button" class="eemts-adm-btn eemts-adm-btn-primary eemts-adm-btn-sm" id="eemts_prev_html_btn" style="padding:3px 9px;font-size:11px;">HTML</button>
 							<button type="button" class="eemts-adm-btn eemts-adm-btn-outline eemts-adm-btn-sm" id="eemts_prev_text_btn" style="padding:3px 9px;font-size:11px;">Plain Text</button>

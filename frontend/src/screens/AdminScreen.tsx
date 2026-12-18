@@ -7,7 +7,7 @@ import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useSt
 import { Icon } from '../components/Icon';
 import { TableBodySkeleton } from '../components/Skeleton';
 import { apiFetch, apiPost } from '../legacy';
-import { tr } from '../i18n';
+import { fmt, tr, useLocaleVersion } from '../i18n';
 import { toastError } from '../records/RecordTable';
 import { DateField, FieldError as UiFieldError, SearchField, SelectField, SortableTh, sortRows, useSort } from '../ui';
 import { useLegacyState } from '../useLegacyState';
@@ -147,13 +147,13 @@ function UserAccessCard({
 			setErrors({});
 			if (editing) onCancelEdit();
 			if (res && res.queued) {
-				setNotice({ tone: 'info', text: 'Saved locally — syncing when you are back online.' });
+				setNotice({ tone: 'info', text: tr('Saved locally — syncing when you are back online.') });
 			} else {
-				window.EEMTS_UI?.toast('User access saved.', 'success');
+				window.EEMTS_UI?.toast(tr('User access saved.'), 'success');
 				await onSaved();
 			}
 		} catch (err) {
-			setNotice({ tone: 'danger', text: errorMessage(err, 'Could not save user access.') });
+			setNotice({ tone: 'danger', text: errorMessage(err, tr('Could not save user access.')) });
 		} finally {
 			setSaving(false);
 		}
@@ -166,7 +166,7 @@ function UserAccessCard({
 	});
 
 	return (
-		<form noValidate onSubmit={(e) => void submit(e)} aria-label="Grant or update user access">
+		<form noValidate onSubmit={(e) => void submit(e)} aria-label={tr('Grant or update user access')}>
 			{editing && (
 				<div className="eemts-rx-editing-banner" role="status">
 					<span>
@@ -180,7 +180,7 @@ function UserAccessCard({
 			<div className="tw-grid tw-grid-cols-12 tw-gap-2">
 				<div className="tw-col-span-12 md:tw-col-span-6">
 					<label className="eemts-ui-label eemts-ui-small tw-font-semibold tw-mb-1" htmlFor={`${uid}-fullName`}>
-						Full Name
+						{tr('Full Name')}
 					</label>
 					<input
 						type="text"
@@ -194,7 +194,7 @@ function UserAccessCard({
 				</div>
 				<div className="tw-col-span-12 md:tw-col-span-6">
 					<label className="eemts-ui-label eemts-ui-small tw-font-semibold tw-mb-1" htmlFor={`${uid}-email`}>
-						Email Address
+						{tr('Email Address')}
 					</label>
 					<input
 						type="email"
@@ -246,7 +246,7 @@ function UserAccessCard({
 						<div className="eemts-ui-small eemts-rx-danger-text tw-mt-1" role="alert">
 							{rolesError}{' '}
 							<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-link tw-p-0 tw-font-semibold" onClick={onRetryRoles}>
-								Retry
+								{tr('Retry')}
 							</button>
 						</div>
 					)}
@@ -254,7 +254,7 @@ function UserAccessCard({
 				</div>
 				<div className="tw-col-span-12">
 					<label className="eemts-ui-label eemts-ui-small tw-font-semibold tw-mb-1" htmlFor={`${uid}-scope`}>
-						Scope
+						{tr('Scope')}
 					</label>
 					<ScopePicker
 						id={`${uid}-scope`}
@@ -277,7 +277,7 @@ function UserAccessCard({
 				)}
 				<div className="tw-col-span-12 tw-mt-2">
 					<button type="submit" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary tw-font-semibold tw-px-4" disabled={saving}>
-						{saving ? 'Saving...' : editing ? 'Update Access' : 'Save User Access'}
+						{saving ? tr('Saving...') : editing ? tr('Update Access') : tr('Save User Access')}
 					</button>
 				</div>
 				{editing && (
@@ -350,9 +350,9 @@ function UsersTable({
 		<div className="tw-mt-6">
 			{load.status === 'ready' && load.data.length > 0 && (
 				<div className="eemts-rx-users-toolbar">
-					<SearchField size="sm" value={query} onChange={setQuery} placeholder="Search people" label="Search people" />
+					<SearchField size="sm" value={query} onChange={setQuery} placeholder={tr('Search people')} label={tr('Search people')} />
 					<span className="eemts-ui-small tw-text-eemts-muted-text" aria-live="polite">
-						{rows.length === all.length ? `${all.length} ${tr(all.length === 1 ? 'person' : 'people')}` : `${rows.length} ${tr('of')} ${all.length}`}
+						{rows.length === all.length ? `${fmt(all.length)} ${tr(all.length === 1 ? 'person' : 'people')}` : `${fmt(rows.length)} ${tr('of')} ${fmt(all.length)}`}
 					</span>
 				</div>
 			)}
@@ -373,7 +373,7 @@ function UsersTable({
 								{tr('Last sign-in')}
 							</SortableTh>
 							<th>
-								<span className="tw-sr-only">Actions</span>
+								<span className="tw-sr-only">{tr('Actions')}</span>
 							</th>
 						</tr>
 					</thead>
@@ -385,7 +385,7 @@ function UsersTable({
 								<td colSpan={5} className="tw-text-center tw-py-4" role="alert">
 									<span className="eemts-rx-danger-text eemts-ui-small tw-me-2">{load.message}</span>
 									<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" onClick={onRetry}>
-										Retry
+										{tr('Retry')}
 									</button>
 								</td>
 							</tr>
@@ -418,8 +418,8 @@ function UsersTable({
 											<button
 												type="button"
 												className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-danger-outline"
-												title="Revoke access"
-												aria-label={`Revoke access for ${u.full_name}`}
+												title={tr('Revoke access')}
+												aria-label={`${tr('Revoke access for')} ${u.full_name}`}
 												disabled={revoking === String(u.id)}
 												onClick={() => onRevoke(u)}
 											>
@@ -432,7 +432,7 @@ function UsersTable({
 						) : (
 							<tr>
 								<td colSpan={5} className="tw-text-center tw-text-eemts-muted-text">
-									{all.length ? tr('No one matches this search.') : 'No users added yet.'}
+									{all.length ? tr('No one matches this search.') : tr('No users added yet.')}
 								</td>
 							</tr>
 						)}
@@ -539,7 +539,7 @@ function AuditCard({ load, onRetry }: { load: Load<AuditLog[]>; onRetry: () => v
 								<td colSpan={4} className="tw-text-center tw-py-4" role="alert">
 									<span className="eemts-rx-danger-text eemts-ui-small tw-me-2">{load.message}</span>
 									<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" onClick={onRetry}>
-										Retry
+										{tr('Retry')}
 									</button>
 								</td>
 							</tr>
@@ -557,7 +557,7 @@ function AuditCard({ load, onRetry }: { load: Load<AuditLog[]>; onRetry: () => v
 						) : (
 							<tr>
 								<td colSpan={4} className="tw-text-center tw-text-eemts-muted-text">
-									{all.length ? tr('No events match these filters.') : 'No audit events recorded yet.'}
+									{all.length ? tr('No events match these filters.') : tr('No audit events recorded yet.')}
 								</td>
 							</tr>
 						)}
@@ -580,7 +580,7 @@ function SystemLogsCard() {
 			const res = await apiFetch<{ logs?: SystemLog[]; stats?: SystemLogStats }>(`/admin/system-logs${lvl ? `?level=${encodeURIComponent(lvl)}` : ''}`);
 			if (mine === seq.current) setLoad({ status: 'ready', data: { logs: res?.logs ?? [], stats: res?.stats } });
 		} catch {
-			if (mine === seq.current) setLoad({ status: 'error', message: 'Unable to load system logs.' });
+			if (mine === seq.current) setLoad({ status: 'error', message: tr('Unable to load system logs.') });
 		}
 	}, []);
 
@@ -593,18 +593,18 @@ function SystemLogsCard() {
 			<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-4">
 				<div>
 					<h6 className="eemts-card-title tw-mb-0">{tr('EEMTS System Logs & Performance Telemetry')}</h6>
-					<div className="eemts-card-sub">{load.status === 'ready' ? systemLogSummary(load.data.stats) : DEFAULT_SYSLOG_SUMMARY}</div>
+					<div className="eemts-card-sub">{load.status === 'ready' ? systemLogSummary(load.data.stats) : tr(DEFAULT_SYSLOG_SUMMARY)}</div>
 				</div>
 				<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
 					<SelectField
 						size="sm"
-						aria-label="Log level"
+						aria-label={tr('Log level')}
 						value={level}
 						onChange={setLevel}
 						options={[{ value: '', label: tr('All Levels') }, ...LOG_LEVELS.map((l) => ({ value: l, label: l }))]}
 					/>
 					<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" disabled={load.status === 'loading'} onClick={() => void refresh(level)}>
-						<Icon name="refresh" className="eemts-icon-xs tw-me-1" /> Refresh
+						<Icon name="refresh" className="eemts-icon-xs tw-me-1" /> {tr('Refresh')}
 					</button>
 				</div>
 			</div>
@@ -627,7 +627,7 @@ function SystemLogsCard() {
 								<td colSpan={5} className="tw-text-center tw-py-4" role="alert">
 									<span className="eemts-rx-danger-text eemts-ui-small tw-me-2">{load.message}</span>
 									<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" onClick={() => void refresh(level)}>
-										Retry
+										{tr('Retry')}
 									</button>
 								</td>
 							</tr>
@@ -648,7 +648,7 @@ function SystemLogsCard() {
 						) : (
 							<tr>
 								<td colSpan={5} className="tw-text-center tw-text-eemts-muted-text tw-py-4">
-									No EEMTS system log entries found.
+									{tr('No EEMTS system log entries found.')}
 								</td>
 							</tr>
 						)}
@@ -688,7 +688,7 @@ function GoogleWorkspaceSsoCard() {
 			setFieldError('');
 			setLoad({ status: 'ready', data });
 		} catch (err) {
-			setLoad({ status: 'error', message: errorMessage(err, 'Unable to load Google Workspace SSO configuration.') });
+			setLoad({ status: 'error', message: errorMessage(err, tr('Unable to load Google Workspace SSO configuration.')) });
 		}
 	}, []);
 
@@ -705,7 +705,7 @@ function GoogleWorkspaceSsoCard() {
 	const saveClientId = async (nextId: string) => {
 		const trimmed = nextId.trim();
 		if (trimmed && !GOOGLE_CLIENT_ID_RE.test(trimmed)) {
-			setFieldError('Enter a valid Google OAuth 2.0 Web Client ID ending in .apps.googleusercontent.com.');
+			setFieldError(tr('Enter a valid Google OAuth 2.0 Web Client ID ending in .apps.googleusercontent.com.'));
 			return;
 		}
 		setFieldError('');
@@ -723,11 +723,11 @@ function GoogleWorkspaceSsoCard() {
 			setLoad({ status: 'ready', data: nextData });
 			syncWindowConfig(savedId);
 			window.EEMTS_UI?.toast(
-				savedId ? 'Google Workspace (@eeworks.org) OAuth 2.0 Client ID saved.' : 'Google Workspace (@eeworks.org) direct sign-in disabled.',
+				savedId ? tr('Google Workspace (@eeworks.org) OAuth 2.0 Client ID saved.') : tr('Google Workspace (@eeworks.org) direct sign-in disabled.'),
 				'success',
 			);
 		} catch (err) {
-			const msg = errorMessage(err, 'Could not save Google Workspace Client ID.');
+			const msg = errorMessage(err, tr('Could not save Google Workspace Client ID.'));
 			setFieldError(msg);
 		} finally {
 			setSaving(false);
@@ -737,9 +737,9 @@ function GoogleWorkspaceSsoCard() {
 	const copyOrigin = async (origin: string) => {
 		try {
 			await navigator.clipboard?.writeText(origin);
-			window.EEMTS_UI?.toast('Authorized JavaScript origin copied.', 'success');
+			window.EEMTS_UI?.toast(tr('Authorized JavaScript origin copied.'), 'success');
 		} catch {
-			window.EEMTS_UI?.toast('Copy this origin from the field above.', 'info');
+			window.EEMTS_UI?.toast(tr('Copy this origin from the field above.'), 'info');
 		}
 	};
 
@@ -761,7 +761,7 @@ function GoogleWorkspaceSsoCard() {
 			</div>
 
 			{load.status === 'loading' ? (
-				<div className="tw-py-2" aria-busy="true" aria-label="Loading Google Workspace configuration">
+				<div className="tw-py-2" aria-busy="true" aria-label={tr('Loading Google Workspace configuration')}>
 					<div className="eemts-skel tw-mb-2" style={{ width: '40%' }} />
 					<div className="eemts-skel" style={{ width: '100%', height: 38 }} />
 				</div>
@@ -769,7 +769,7 @@ function GoogleWorkspaceSsoCard() {
 				<div className="tw-py-2" role="alert">
 					<span className="eemts-rx-danger-text eemts-ui-small tw-me-2">{load.message}</span>
 					<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold" onClick={() => void fetchConfig()}>
-						Retry
+						{tr('Retry')}
 					</button>
 				</div>
 			) : (
@@ -783,7 +783,7 @@ function GoogleWorkspaceSsoCard() {
 					<div className="tw-grid tw-grid-cols-12 tw-gap-4 tw-items-end">
 						<div className="tw-col-span-12 lg:tw-col-span-7">
 							<label className="eemts-ui-label eemts-ui-small tw-font-semibold tw-mb-1" htmlFor={`${uid}-gw-client-id`}>
-								Google Workspace (@eeworks.org) OAuth 2.0 Client ID (Optional Direct Sign-In)
+								{tr('Google Workspace (@eeworks.org) OAuth 2.0 Client ID (Optional Direct Sign-In)')}
 							</label>
 							<input
 								id={`${uid}-gw-client-id`}
@@ -802,7 +802,7 @@ function GoogleWorkspaceSsoCard() {
 							/>
 							<FieldError id={`${uid}-gw-err`} message={fieldError} />
 							<div id={`${uid}-gw-help`} className="eemts-ui-small tw-text-eemts-muted-text tw-mt-1">
-								Create an OAuth 2.0 <strong>Web application</strong> Client ID in Google Cloud Console &rarr; Credentials and authorize the JavaScript origin shown on the right.
+								{tr('Create an OAuth 2.0 Web application Client ID in Google Cloud Console -> Credentials and authorize the JavaScript origin shown on the right.')}
 							</div>
 						</div>
 
@@ -819,7 +819,7 @@ function GoogleWorkspaceSsoCard() {
 									className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-font-semibold"
 									onClick={() => void copyOrigin(origin)}
 								>
-									<Icon name="copy" className="eemts-icon-xs tw-me-1" /> Copy Origin
+									<Icon name="copy" className="eemts-icon-xs tw-me-1" /> {tr('Copy Origin')}
 								</button>
 							</div>
 						</div>
@@ -827,7 +827,7 @@ function GoogleWorkspaceSsoCard() {
 
 					<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-mt-4">
 						<button type="submit" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary tw-font-semibold tw-px-4" disabled={saving}>
-							{saving ? 'Saving...' : 'Save Client ID'}
+							{saving ? tr('Saving...') : tr('Save Client ID')}
 						</button>
 						{enabled && (
 							<button
@@ -836,7 +836,7 @@ function GoogleWorkspaceSsoCard() {
 								disabled={saving}
 								onClick={() => void saveClientId('')}
 							>
-								Disable SSO
+								{tr('Disable SSO')}
 							</button>
 						)}
 					</div>
@@ -917,6 +917,7 @@ function CollapsibleAdminSection({
 }
 
 export function AdminScreen() {
+	useLocaleVersion();
 	const ctx = useLegacyState((s) => s.context);
 	const isLoadingCtx = useLegacyState((s) => Boolean(s.isLoading && !s.context));
 	const allowed = canManageUsers(ctx);
@@ -984,14 +985,14 @@ export function AdminScreen() {
 		const loadedUsers = u.status === 'fulfilled' && u.value && Array.isArray(u.value.users) ? u.value.users : [];
 		const loadedRoles = r.status === 'fulfilled' && r.value && Array.isArray(r.value.roles) ? r.value.roles : [];
 		const loadedLogs = l.status === 'fulfilled' && l.value && Array.isArray(l.value.logs) ? l.value.logs : [];
-		setUsers(u.status === 'fulfilled' ? { status: 'ready', data: loadedUsers } : { status: 'error', message: errorMessage(u.reason, 'Unable to load users.') });
+		setUsers(u.status === 'fulfilled' ? { status: 'ready', data: loadedUsers } : { status: 'error', message: errorMessage(u.reason, tr('Unable to load users.')) });
 		if (r.status === 'fulfilled') {
 			setRoles(loadedRoles);
 			setRolesError('');
 		} else {
-			setRolesError(errorMessage(r.reason, 'Unable to load roles.'));
+			setRolesError(errorMessage(r.reason, tr('Unable to load roles.')));
 		}
-		setAudit(l.status === 'fulfilled' ? { status: 'ready', data: loadedLogs } : { status: 'error', message: errorMessage(l.reason, 'Unable to load the audit log.') });
+		setAudit(l.status === 'fulfilled' ? { status: 'ready', data: loadedLogs } : { status: 'error', message: errorMessage(l.reason, tr('Unable to load the audit log.')) });
 	}, []);
 
 	// Fetched when an admin first opens the tab, not at every sign-in.
@@ -1002,15 +1003,15 @@ export function AdminScreen() {
 
 	const revoke = async (u: AdminUser) => {
 		const confirm = window.EEMTS_UI?.confirmDialog;
-		if (confirm && !(await confirm('Revoke User Access', `Revoke portal access for ${u.full_name}?`, 'Revoke', true))) return;
+		if (confirm && !(await confirm(tr('Revoke User Access'), tr('Revoke portal access for {name}?').replace('{name}', u.full_name), tr('Revoke'), true))) return;
 		setRevoking(String(u.id));
 		try {
 			await apiFetch(`/admin/users/${encodeURIComponent(String(u.id))}`, { method: 'DELETE' });
-			window.EEMTS_UI?.toast(`Access revoked for ${u.full_name}.`, 'success');
+			window.EEMTS_UI?.toast(tr('Access revoked for {name}.').replace('{name}', u.full_name), 'success');
 			if (editing && String(editing.id) === String(u.id)) setEditing(null);
 			await loadConsole();
 		} catch (err) {
-			toastError(err, 'Could not revoke access.');
+			toastError(err, tr('Could not revoke access.'));
 		} finally {
 			setRevoking(null);
 		}
@@ -1025,11 +1026,11 @@ export function AdminScreen() {
 		setSupportBusy(action);
 		try {
 			const res = await apiPost<{ message?: string }>(`/admin/users/${encodeURIComponent(String(u.id))}/support`, { action });
-			window.EEMTS_UI?.toast(res?.message || 'Done.', 'success');
+			window.EEMTS_UI?.toast(res?.message || tr('Done.'), 'success');
 			await loadConsole();
 			if (action === 'reset_2fa') setEditing((cur) => (cur && String(cur.id) === String(u.id) ? { ...cur, totp_enabled: 0 } : cur));
 		} catch (err) {
-			toastError(err, 'That did not work. Please try again.');
+			toastError(err, tr('That did not work. Please try again.'));
 		} finally {
 			setSupportBusy(null);
 		}
@@ -1037,7 +1038,7 @@ export function AdminScreen() {
 
 	if (isLoadingCtx) {
 		return (
-			<div className="eemts-card tw-p-4 md:tw-p-6 eemts-rx-admin" aria-busy="true" aria-label="Loading admin console">
+			<div className="eemts-card tw-p-4 md:tw-p-6 eemts-rx-admin" aria-busy="true" aria-label={tr('Loading admin console')}>
 				<div className="eemts-skel eemts-skel-lg tw-mb-4" style={{ width: '36%' }} />
 				<div className="eemts-skel tw-mb-2" style={{ width: '100%', height: 120 }} />
 			</div>
@@ -1047,7 +1048,7 @@ export function AdminScreen() {
 	if (!allowed) {
 		return (
 			<div className="eemts-card tw-p-4 md:tw-p-6 eemts-rx-admin">
-				<p className="tw-text-eemts-muted-text tw-mb-0">The admin console is available to administrators and user managers.</p>
+				<p className="tw-text-eemts-muted-text tw-mb-0">{tr('The admin console is available to administrators and user managers.')}</p>
 			</div>
 		);
 	}

@@ -56,6 +56,41 @@
 	--ee-map-north-america-full: #a82429;
 	--ee-map-oceania-mid: #7dc4cc;
 	--ee-map-oceania-full: #1e7b85;
+	--ee-gis-data-bg: #ebf0f9;
+
+	/* Borderless Ministry Map Continent Button Tokens (6.14.1) */
+	--ee-gis-chip-all-bg: #eef2f6;
+	--ee-gis-chip-all-fg: #231f20;
+	--ee-gis-chip-all-active-bg: #231f20;
+	--ee-gis-chip-all-active-fg: #ffffff;
+	--ee-gis-chip-africa-bg: #eef5f4;
+	--ee-gis-chip-africa-fg: #2c6e63;
+	--ee-gis-chip-africa-active-bg: #2c6e63;
+	--ee-gis-chip-africa-active-fg: #ffffff;
+	--ee-gis-chip-asia-bg: #ebf0f9;
+	--ee-gis-chip-asia-fg: #003595;
+	--ee-gis-chip-asia-active-bg: #003595;
+	--ee-gis-chip-asia-active-fg: #ffffff;
+	--ee-gis-chip-eurasia-bg: #f3effd;
+	--ee-gis-chip-eurasia-fg: #544aa6;
+	--ee-gis-chip-eurasia-active-bg: #544aa6;
+	--ee-gis-chip-eurasia-active-fg: #ffffff;
+	--ee-gis-chip-europe-bg: #eef4f7;
+	--ee-gis-chip-europe-fg: #356f91;
+	--ee-gis-chip-europe-active-bg: #356f91;
+	--ee-gis-chip-europe-active-fg: #ffffff;
+	--ee-gis-chip-latin-america-bg: #fbf6e2;
+	--ee-gis-chip-latin-america-fg: #7a5a08;
+	--ee-gis-chip-latin-america-active-bg: #8f6a0b;
+	--ee-gis-chip-latin-america-active-fg: #ffffff;
+	--ee-gis-chip-north-america-bg: #fdf0f0;
+	--ee-gis-chip-north-america-fg: #a82429;
+	--ee-gis-chip-north-america-active-bg: #a82429;
+	--ee-gis-chip-north-america-active-fg: #ffffff;
+	--ee-gis-chip-oceania-bg: #edf6f8;
+	--ee-gis-chip-oceania-fg: #1e7b85;
+	--ee-gis-chip-oceania-active-bg: #1e7b85;
+	--ee-gis-chip-oceania-active-fg: #ffffff;
 
 	/* 12 Per-Nation Upcoming Events Card Background Tokens (R3) */
 	--ee-nat-card-0-bg: #eef5ff;
@@ -108,6 +143,9 @@ body.eemts-portal-body {
 	color: var(--ee-text);
 	min-height: 100vh;
 	min-height: 100dvh;
+	width: 100%;
+	max-width: 100%;
+	overflow-x: clip;
 	display: flex;
 	flex-direction: column;
 	-webkit-font-smoothing: antialiased;
@@ -1273,19 +1311,19 @@ body.eemts-portal-body button {
 }
 
 .eemts-btn-light-blue {
-	background-color: #4f87a9;
+	background-color: #356f91;
 	background-clip: padding-box;
-	border: 1px solid #4f87a9;
+	border: 1px solid #356f91;
 	border-radius: 12px;
 	color: #ffffff;
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1px 2px rgba(79, 135, 169, 0.24);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1px 2px rgba(53, 111, 145, 0.24);
 }
 
 .eemts-btn-light-blue:hover {
-	background-color: #437696;
-	border-color: #437696;
+	background-color: #2a5a77;
+	border-color: #2a5a77;
 	color: #ffffff;
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 3px 8px rgba(79, 135, 169, 0.28);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 3px 8px rgba(53, 111, 145, 0.28);
 }
 
 .eemts-btn-outline {
@@ -1578,8 +1616,8 @@ html[data-eemts-theme="dark"] .eemts-wstep.is-active span {
 	flex: 1 1 0;
 	min-width: 0;
 	max-width: 96px;
-	/* Narrow side padding so 12px labels (Dashboard, Workshops) fit a 360px phone. */
-	padding-inline: 2px;
+	/* Narrow side padding so 12px (--ee-fs-xs) labels fit a 360px phone across all scripts. */
+	padding-inline: 1px;
 }
 .eemts-mbn-item > span:not(.eemts-mbn-quick-disc):not(.eemts-mbn-badge) {
 	max-width: 100%;
@@ -2108,10 +2146,14 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 	border: none;
 	background: none;
 	padding: 0;
+	max-width: 100%;
 	font-family: var(--ee-font-sans);
 	font-size: var(--ee-fs-xs);
 	font-weight: 600;
 	color: var(--ee-blue);
+	text-align: start;
+	white-space: normal;
+	overflow-wrap: anywhere;
 	cursor: pointer;
 	transition: color 0.15s ease, transform 0.15s ease;
 }
@@ -2941,9 +2983,16 @@ html[data-eemts-theme="dark"] .eemts-studio-authentic-banner {
 }
 
 @media (max-width: 767.98px) {
+	.eemts-footer {
+		margin-bottom: 0;
+		padding-bottom: calc(104px + env(safe-area-inset-bottom));
+	}
 	.eemts-footer-inner {
 		justify-content: center;
 		text-align: center;
+	}
+	.eemts-topbar-actions .eemts-world-clock-wrap {
+		display: none !important;
 	}
 }
 
@@ -4202,6 +4251,39 @@ html[data-eemts-theme="dark"] {
 	--ee-map-north-america-full: #e05c61;
 	--ee-map-oceania-mid: #225c63;
 	--ee-map-oceania-full: #4cc2cf;
+	--ee-gis-data-bg: #18233c;
+	--ee-gis-chip-all-bg: #1e293b;
+	--ee-gis-chip-all-fg: #f1f5f9;
+	--ee-gis-chip-all-active-bg: #5896ff;
+	--ee-gis-chip-all-active-fg: #0f172a;
+	--ee-gis-chip-africa-bg: #122925;
+	--ee-gis-chip-africa-fg: #8ad8cc;
+	--ee-gis-chip-africa-active-bg: #4fb3a2;
+	--ee-gis-chip-africa-active-fg: #0f172a;
+	--ee-gis-chip-asia-bg: #15223b;
+	--ee-gis-chip-asia-fg: #9db8ec;
+	--ee-gis-chip-asia-active-bg: #5896ff;
+	--ee-gis-chip-asia-active-fg: #0f172a;
+	--ee-gis-chip-eurasia-bg: #201a38;
+	--ee-gis-chip-eurasia-fg: #c9c2f5;
+	--ee-gis-chip-eurasia-active-bg: #8b83e6;
+	--ee-gis-chip-eurasia-active-fg: #0f172a;
+	--ee-gis-chip-europe-bg: #16232d;
+	--ee-gis-chip-europe-fg: #9ad0ef;
+	--ee-gis-chip-europe-active-bg: #6bb0d9;
+	--ee-gis-chip-europe-active-fg: #0f172a;
+	--ee-gis-chip-latin-america-bg: #2b2614;
+	--ee-gis-chip-latin-america-fg: #f0dc8a;
+	--ee-gis-chip-latin-america-active-bg: #e6c64c;
+	--ee-gis-chip-latin-america-active-fg: #0f172a;
+	--ee-gis-chip-north-america-bg: #2b171d;
+	--ee-gis-chip-north-america-fg: #f5a3a7;
+	--ee-gis-chip-north-america-active-bg: #e05c61;
+	--ee-gis-chip-north-america-active-fg: #0f172a;
+	--ee-gis-chip-oceania-bg: #13272c;
+	--ee-gis-chip-oceania-fg: #8ee0e8;
+	--ee-gis-chip-oceania-active-bg: #4cc2cf;
+	--ee-gis-chip-oceania-active-fg: #0f172a;
 	--ee-nat-card-0-bg: #15223b;
 	--ee-nat-card-1-bg: #122925;
 	--ee-nat-card-2-bg: #201a38;
@@ -5940,10 +6022,14 @@ html[data-eemts-theme="dark"] .eemts-gov-star-btn.is-featured {
 		justify-content: flex-start !important;
 		gap: 6px !important;
 	}
+	.eemts-portal-body .eemts-rx-upcoming .eemts-ev-toolbar-wrap .eemts-ui-seg {
+		flex-wrap: nowrap !important;
+	}
 	.eemts-portal-body .eemts-rx-upcoming .eemts-ev-toolbar-wrap .eemts-ui-seg-btn {
 		padding-inline: 8px !important;
 		font-size: var(--ee-fs-xs) !important;
 		gap: 4px !important;
+		white-space: nowrap !important;
 	}
 	.eemts-portal-body .eemts-rx-upcoming .eemts-ev-toolbar-wrap .eemts-ui-btn-group > .eemts-ui-btn {
 		padding-inline: 6px !important;
@@ -7415,14 +7501,23 @@ html[data-eemts-theme="dark"] .eemts-cal-pin-icon-btn.is-pinned {
 	color: #f0dc8a !important;
 }
 
-/* Small touch phones (UI audit P0-12): 44px touch targets cannot fit every topbar control
-   in 320-420px, and the avatar was pushed off-screen. The clock, Low-Data and theme toggles
-   step aside; Low-Data and theme stay one tap away in Search (Ctrl/Cmd + K quick actions). */
-@media (max-width: 420px) and (pointer: coarse) {
+.eemts-portal-body .eemts-mobile-menu-action {
+	display: none;
+}
+
+/* Small screens (UI audit P0-12 + 6.14.1): 44px touch targets cannot fit every topbar control
+   in 320-480px alongside Show Original. Hide clock, Low-Data and theme toggles on narrow widths;
+   Low-Data and theme stay one tap away inside the Avatar menu and Command Search (Ctrl+K). */
+@media (max-width: 480px) {
+	.eemts-topbar-actions .eemts-world-clock-wrap,
 	.eemts-topbar-actions .eemts-clock-btn,
+	.eemts-topbar-actions .eemts-topbar-hide-xs,
 	.eemts-topbar-actions #eemts-low-data-toggle-btn,
 	.eemts-topbar-actions #eemts-theme-toggle-btn {
 		display: none !important;
+	}
+	.eemts-portal-body .eemts-mobile-menu-action {
+		display: flex;
 	}
 	.eemts-topbar-actions {
 		gap: 4px !important;
@@ -7515,11 +7610,22 @@ html[data-eemts-theme="dark"] .eemts-airy-table td {
    its rounded wrapper, so the ring follows the 12px corners instead of squaring the inner field.
    ":root .eemts-portal-body" outranks every earlier rule, including the dark-mode ones.
    ========================================================================= */
+/* Keyboard :focus-visible keeps a neutral 2px ring on wrappers/fields while mouse/touch stays clean. */
 :root .eemts-portal-body .eemts-story-search-wrap:focus-within,
 :root .eemts-portal-body .eemts-cal-search-wrap:focus-within,
-:root .eemts-portal-body .eemts-cmd-search-box:focus-within {
+:root .eemts-portal-body .eemts-cmd-search-box:focus-within,
+:root .eemts-portal-body .eemts-filter-pill:focus-within {
 	border-color: var(--ee-border) !important;
 	box-shadow: none !important;
+	outline: none !important;
+}
+:root .eemts-portal-body .eemts-story-search-wrap:has(input:focus-visible),
+:root .eemts-portal-body .eemts-cal-search-wrap:has(input:focus-visible),
+:root .eemts-portal-body .eemts-cmd-search-box:has(input:focus-visible),
+:root .eemts-portal-body .eemts-pill-input:focus-visible,
+:root .eemts-portal-body .eemts-filter-pill:has(:focus-visible) {
+	border-color: var(--ee-border) !important;
+	box-shadow: 0 0 0 2px var(--ee-muted, #7b858b) !important;
 	outline: none !important;
 }
 :root .eemts-portal-body .eemts-story-search-input:focus,
@@ -7533,19 +7639,21 @@ html[data-eemts-theme="dark"] .eemts-airy-table td {
 	outline: none !important;
 	border: 0 !important;
 }
-:root .eemts-portal-body .eemts-pill-input:focus-visible,
-:root .eemts-portal-body .eemts-filter-pill:focus-within {
-	border-color: var(--ee-border) !important;
-	box-shadow: none !important;
-	outline: none !important;
-}
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-story-search-wrap:focus-within,
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-search-wrap:focus-within,
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cmd-search-box:focus-within,
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-pill-input:focus-visible,
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-filter-pill:focus-within {
 	border-color: transparent !important;
 	box-shadow: none !important;
+	outline: none !important;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-story-search-wrap:has(input:focus-visible),
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cal-search-wrap:has(input:focus-visible),
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-cmd-search-box:has(input:focus-visible),
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-pill-input:focus-visible,
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-filter-pill:has(:focus-visible) {
+	border-color: transparent !important;
+	box-shadow: 0 0 0 2px #94a3b8 !important;
 	outline: none !important;
 }
 

@@ -91,8 +91,8 @@ type AstNode = { type?: string; value?: unknown; [key: string]: unknown };
 /** JSX attributes whose values are never class names (role="alert" is not the .alert class; scope="row" is not .row). */
 const NOT_CLASS_ATTR = /^(?:role|type|aria-.+|data-.+|id|name|href|title|placeholder|alt|lang|dir|autoComplete|inputMode|scope)$/;
 
-/** Calls whose string arguments are DOM IDs rather than CSS class names. */
-const NOT_CLASS_CALL = /^(?:getElementById)$/;
+/** Calls whose string arguments are DOM IDs or UI copy rather than CSS class names. */
+const NOT_CLASS_CALL = /^(?:getElementById|tr)$/;
 
 /** Prose sentences (periods, question marks, exclamation marks, em-dashes) are never CSS class lists. */
 const PROSE_PUNCT = /[.?!—]/;

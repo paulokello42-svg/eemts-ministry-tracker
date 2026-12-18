@@ -3,6 +3,8 @@
  * dates (YYYY-MM-DD), as in the legacy module; never mix with the UTC dates of the record tables.
  */
 
+import { fmtDate } from '../../i18n';
+
 export type EventKind = 'workshop' | 'implementation';
 export type TypeFilter = 'all' | EventKind | 'pinned';
 export type StatusFilter = 'all' | 'upcoming' | 'completed';
@@ -57,13 +59,16 @@ export function fmtRangeShort(s: string, e?: string): string {
 	const ds = parseIsoDate(s);
 	if (!ds) return s || '';
 	const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' };
-	const sTxt = ds.toLocaleDateString('en-US', opts);
+	const sTxt = fmtDate(ds, opts);
 	const de = parseIsoDate(e);
 	if (!de || toIsoDate(de) === toIsoDate(ds)) return sTxt;
-	return `${sTxt} – ${de.toLocaleDateString('en-US', opts)}`;
+	return `${sTxt} – ${fmtDate(de, opts)}`;
 }
 
-export const longDate = (iso: string): string => parseIsoDate(iso)?.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) ?? iso;
+export const longDate = (iso: string): string => {
+	const dt = parseIsoDate(iso);
+	return dt ? fmtDate(dt, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : iso;
+};
 
 /** Cursor for the previous / next period. */
 export function shiftCursor(cursor: Date, mode: ViewMode, dir: -1 | 1): Date {

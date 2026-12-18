@@ -129,7 +129,17 @@ describe('shell, service worker and build never strand a user on a blank page', 
 	});
 
 	it('no error boundary claims to hand back to a legacy screen that no longer exists', () => {
-		for (const rel of ['frontend/src/mount.tsx', 'frontend/src/auth/AuthGate.tsx', 'frontend/src/auth/mountAuthGate.tsx', 'frontend/src/forms/FormsHost.tsx']) {
+		for (const rel of [
+			'frontend/src/mount.tsx',
+			'frontend/src/auth/AuthGate.tsx',
+			'frontend/src/auth/mountAuthGate.tsx',
+			'frontend/src/forms/FormsHost.tsx',
+			'frontend/src/chrome/TopNavbar.tsx',
+			'frontend/src/chrome/GreetingFilterBar.tsx',
+			'frontend/src/chrome/MobileBottomNav.tsx',
+			'frontend/src/chrome/UpcomingEventsStrip.tsx',
+			'frontend/src/overlays/OverlaysHost.tsx',
+		]) {
 			const src = read(rel);
 			expect(src, rel).not.toMatch(/showing (the )?legacy|using the legacy form|fallBackToLegacy/);
 			expect(src, rel).toMatch(/RecoveryPanel|reportFormFailure/);

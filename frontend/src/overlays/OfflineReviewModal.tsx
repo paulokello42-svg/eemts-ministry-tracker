@@ -3,7 +3,7 @@
  * Replaces legacy Bootstrap #eemtsOfflineReviewModal in offline-queue.js + portal-shell.php.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { Button, Modal } from '../ui';
 
 function fmtWhen(ms?: number): string {
@@ -46,6 +46,7 @@ function downloadOfflineItem(item: EemtsOfflineItem, desc: { label: string; deta
 }
 
 export function OfflineReviewModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+	useLocaleVersion();
 	const [rows, setRows] = useState<EemtsOfflineItem[]>([]);
 	const [loading, setLoading] = useState(false);
 	const [busyId, setBusyId] = useState<number | null>(null);

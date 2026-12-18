@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type TouchEvent } from 'react';
 import { Icon } from '../../components/Icon';
-import { tr } from '../../i18n';
+import { tr, useLocaleVersion } from '../../i18n';
 
 export type WallPillarId = 'vision' | 'mission' | 'cores' | 'beliefs';
 
@@ -175,6 +175,7 @@ function saveIndex(idx: number): void {
 }
 
 export function IdentityWallCard() {
+	useLocaleVersion();
 	const [index, setIndex] = useState<number>(() => readSavedIndex());
 	const [paused, setPaused] = useState<boolean>(true);
 	const [animateKey, setAnimateKey] = useState<number>(0);
@@ -254,13 +255,13 @@ export function IdentityWallCard() {
 	return (
 		<section
 			className="eemts-identity-wall tw-h-full tw-flex tw-flex-col tw-justify-between"
-			aria-label="Evangelism Explosion Identity Wall"
+			aria-label={tr('Evangelism Explosion Identity Wall')}
 			onTouchStart={handleTouchStart}
 			onTouchEnd={handleTouchEnd}
 		>
 			<div className="eemts-wall-inner tw-flex tw-flex-col tw-justify-between tw-grow">
 				<div className="eemts-wall-header tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2 tw-pb-4">
-					<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-1" role="tablist" aria-label="EE Identity Pillars">
+					<div className="tw-flex tw-flex-wrap tw-items-center tw-gap-1" role="tablist" aria-label={tr('EE Identity Pillars')}>
 						{PILLARS.map((p) => {
 							const active = slide.pillar === p.id;
 							return (

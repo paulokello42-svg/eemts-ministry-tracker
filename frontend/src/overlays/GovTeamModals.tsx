@@ -5,7 +5,7 @@
  */
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { getGovernanceHub, type GovernanceScope, type TeamMemberRecord } from '../governance';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { apiPost } from '../legacy';
 import { Alert, Button, FieldError, Label, Modal, PhoneField, controlClass } from '../ui';
 
@@ -20,6 +20,7 @@ export function GovMemberDetailModal({
 	onClose: () => void;
 	onEdit: (scope: GovernanceScope, member: TeamMemberRecord) => void;
 }) {
+	useLocaleVersion();
 	const [removing, setRemoving] = useState(false);
 	const open = Boolean(scope && member);
 	const canManage = Boolean(scope?.canManageTeam && member && !member.isPortal);
@@ -166,6 +167,7 @@ export function GovTeamFormModal({ request, onClose }: { request: TeamFormReques
 	}, [request]);
 
 	const open = Boolean(request);
+	useLocaleVersion();
 	const title = request?.member
 		? tr('Edit Member Record')
 		: groupType === 'board'

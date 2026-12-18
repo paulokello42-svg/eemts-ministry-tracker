@@ -51,6 +51,7 @@ export function createI18nRuntime(): I18nRuntime {
 		SUPPORTED_LOCALE_CODES.map((loc) => [loc, { ...getStaticDictionary(loc) }]),
 	);
 	const dynamicCache: Record<string, Record<string, string>> = {};
+	const reactOrigMap = new WeakMap<Element, string>();
 	let showOriginal = false;
 	let hasTranslatedLegacyDom = false;
 	let serverReady = false;
@@ -98,7 +99,7 @@ export function createI18nRuntime(): I18nRuntime {
 					const shortCode = escHtml((code.split('-')[0] || code).toUpperCase());
 					return `<button type="button" class="eemts-notif-item tw-justify-between tw-items-center${isAct ? ' is-active-lang' : ''}" data-select-locale="${safeCode}">
 						<span class="tw-text-xs ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-font-semibold tw-text-eemts-text'}">${lbl}</span>
-						<span class="tw-text-xs ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-text-eemts-muted-text'}">${isAct ? 'Active' : shortCode}</span>
+						<span class="tw-text-xs ${isAct ? 'tw-font-semibold eemts-text-blue' : 'tw-text-eemts-muted-text'}">${isAct ? escHtml(t('Active')) : shortCode}</span>
 					</button>`;
 				}).join('');
 				if (!host.dataset.langMenuBound) {
@@ -146,15 +147,22 @@ export function createI18nRuntime(): I18nRuntime {
 		window.dispatchEvent(new CustomEvent('eemts:translations-updated', { detail: { locale: currentLocale } }));
 	}
 
+	const CONTEXT_KEY_PREFIX_RE = /^(?:MobileNav|Welcome):/;
+
+	function fallbackText(text: string): string {
+		return CONTEXT_KEY_PREFIX_RE.test(text) ? text.replace(CONTEXT_KEY_PREFIX_RE, '') : text;
+	}
+
 	function t(text: string): string {
+		if (showOriginal || currentLocale === 'en-US') return fallbackText(text);
 		const table = dictionary[currentLocale] || {};
-		return table[text] || text;
+		return table[text] || fallbackText(text);
 	}
 
 	function d(rawText: unknown): string {
 		const src = String(rawText ?? '');
 		if (!src.trim() || showOriginal || currentLocale === 'en-US') {
-			return src;
+			return fallbackText(src);
 		}
 		const locMap = dynamicCache[currentLocale] || {};
 		return locMap[src] || t(src);
@@ -267,7 +275,22 @@ export function createI18nRuntime(): I18nRuntime {
 			if (el.children.length === 0) {
 				const txt = (el.textContent || '').trim();
 				if (txt.length >= 2 && isReactText(el)) {
-					reactBag.push(txt);
+					// Track the original English source per React node so switching FR -> ES never
+					// sends already-translated French text to the server as an English key.
+					const knownOrig = reactOrigMap.get(el);
+					if (knownOrig) {
+						reactBag.push(knownOrig);
+					} else if (currentLocale === 'en-US' || dictionary['en-US']?.[txt] !== undefined) {
+						reactOrigMap.set(el, txt);
+						reactBag.push(txt);
+					} else {
+						// Only enqueue if it does not look like a known translation from another locale
+						const isKnownTranslation = Object.values(dictionary).some((m) => Object.values(m).includes(txt));
+						if (!isKnownTranslation) {
+							reactOrigMap.set(el, txt);
+							reactBag.push(txt);
+						}
+					}
 				} else if (txt.length >= 2) {
 					if (!el.dataset.eemtsOrig || currentLocale === 'en-US') {
 						el.dataset.eemtsOrig = txt;
@@ -343,7 +366,7 @@ export function createI18nRuntime(): I18nRuntime {
 		const activeLbl = info.label || locale;
 		['eemts-locale-select', 'eemts-login-locale-select'].forEach((id) => {
 			const wrap = document.getElementById(id)?.closest('.eemts-lang-icon-btn');
-			if (wrap) wrap.setAttribute('title', `Language: ${activeLbl}`);
+			if (wrap) wrap.setAttribute('title', `${t('Language')}: ${activeLbl}`);
 		});
 		const dir = info.dir === 'rtl' ? 'rtl' : 'ltr';
 		document.documentElement.setAttribute('dir', dir);

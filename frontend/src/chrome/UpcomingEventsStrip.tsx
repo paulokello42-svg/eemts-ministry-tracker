@@ -7,12 +7,13 @@ import { Component, StrictMode, useMemo, useRef, useState, type ErrorInfo, type 
 import { createRoot, type Root } from 'react-dom/client';
 import { Icon } from '../components/Icon';
 import { NationBadge } from '../components/NationBadge';
-import { tr } from '../i18n';
+import { fmt, fmtDate, tr, useLocaleVersion } from '../i18n';
 import type { RecordType } from '../legacy';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
 import { showPortalTabByPaneId } from '../overlays/chromeController';
 import { addDays, pad2, parseIsoDate, toIsoDate } from '../screens/calendar/model';
 import { Button, Segmented } from '../ui';
+import { maybeAutoRecover, RecoveryPanel } from '../ui/Recovery';
 import { useLegacyState } from '../useLegacyState';
 
 const MONTH_NAMES = [
@@ -90,13 +91,13 @@ export function buildDashboardEvents(
 		const trn = Number(w.participants || 0);
 		const detailMetric =
 			ch > 0 || trn > 0
-				? `${ch.toLocaleString()} Church${ch === 1 ? '' : 'es'} · ${trn.toLocaleString()} Trainees`
-				: String(w.language || 'Training Session');
+				? `${fmt(ch)} ${tr(ch === 1 ? 'Church' : 'Churches')} · ${fmt(trn)} ${tr('Trainees')}`
+				: String(w.language || tr('Training Session'));
 		out.push({
 			kind: 'workshop',
 			code: String(w.code || ''),
 			status: String(w.status || 'Scheduled'),
-			title: String(w.host || w.location || w.code || 'Workshop'),
+			title: String(w.host || w.location || w.code || tr('Workshop')),
 			location: String(w.location || ''),
 			detailMetric,
 			programName: String(w.programName || 'EE Training'),
@@ -118,13 +119,13 @@ export function buildDashboardEvents(
 		const term = participantTermOf(im);
 		const detailMetric =
 			tgtNum > 0
-				? `Sem ${semNum} · ${enrNum > 0 ? `${enrNum.toLocaleString()}/` : ''}${tgtNum.toLocaleString()} ${term}`
-				: `Semester ${semNum}`;
+				? `${tr('Sem')} ${semNum} · ${enrNum > 0 ? `${fmt(enrNum)}/` : ''}${fmt(tgtNum)} ${tr(term)}`
+				: `${tr('Semester')} ${semNum}`;
 		out.push({
 			kind: 'implementation',
 			code: String(im.code || ''),
 			status: String(im.status || 'Scheduled'),
-			title: String(im.church || im.code || 'Implementation'),
+			title: String(im.church || im.code || tr('Implementation')),
 			location: String(im.location || ''),
 			detailMetric,
 			programName: String(im.programName || 'EE Training'),
@@ -139,6 +140,7 @@ export function buildDashboardEvents(
 }
 
 export function UpcomingEventsStrip() {
+	const localeVer = useLocaleVersion();
 	const state = useLegacyState((s) => s);
 	const today = useMemo(() => localToday(), []);
 	const todayIso = useMemo(() => toIsoDate(today), [today]);
@@ -154,7 +156,7 @@ export function UpcomingEventsStrip() {
 
 	const events = useMemo(
 		() => buildDashboardEvents(state?.workshops ?? [], state?.implementations ?? []),
-		[state?.workshops, state?.implementations],
+		[state?.workshops, state?.implementations, localeVer],
 	);
 
 	const byDate = useMemo(() => {
@@ -181,7 +183,7 @@ export function UpcomingEventsStrip() {
 			const isToday = iso === todayIso;
 			out.push({
 				iso,
-				wd: dt.toLocaleDateString('en-US', { weekday: 'short' }),
+				wd: fmtDate(dt, { weekday: 'short' }),
 				num: pad2(dt.getDate()),
 				isWknd: dt.getDay() === 0 || dt.getDay() === 6,
 				isToday,
@@ -190,7 +192,7 @@ export function UpcomingEventsStrip() {
 			});
 		}
 		return out;
-	}, [stripStart, todayIso, selectedDate, byDate]);
+	}, [stripStart, todayIso, selectedDate, byDate, localeVer]);
 
 	const filtered = useMemo(() => {
 		const weekStartIso = toIsoDate(stripStart);
@@ -351,7 +353,7 @@ export function UpcomingEventsStrip() {
 					</span>
 					<h5 className="eemts-card-title tw-m-0">{tr('Schedule Overview')}</h5>
 					<span className="eemts-soft-badge eemts-tabular">
-						{filtered.length} {tr(filtered.length === 1 ? 'Event' : 'Events')}
+						{fmt(filtered.length)} {tr(filtered.length === 1 ? 'Event' : 'Events')}
 					</span>
 				</div>
 
@@ -419,10 +421,10 @@ export function UpcomingEventsStrip() {
 						const eDt = parseIsoDate(ev.endDate || ev.startDate);
 						const diffDays = sDt && eDt ? Math.max(1, Math.round((eDt.getTime() - sDt.getTime()) / 86400000) + 1) : 1;
 						const durLabel = diffDays === 1 ? `1 ${tr('day')}` : `${diffDays} ${tr('days')}`;
-						const startShort = sDt ? sDt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ev.startDate;
+						const startShort = sDt ? fmtDate(sDt, { month: 'short', day: 'numeric' }) : ev.startDate;
 						const endShort =
 							eDt && ev.endDate !== ev.startDate
-								? eDt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+								? fmtDate(eDt, { month: 'short', day: 'numeric' })
 								: sDt
 									? String(sDt.getFullYear())
 									: '';
@@ -480,10 +482,10 @@ export function UpcomingEventsStrip() {
 					{displaySlice.map((ev) => {
 						const sDt = parseIsoDate(ev.startDate);
 						const eDt = parseIsoDate(ev.endDate || ev.startDate);
-						const startShort = sDt ? sDt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ev.startDate;
+						const startShort = sDt ? fmtDate(sDt, { month: 'short', day: 'numeric' }) : ev.startDate;
 						const endShort =
 							eDt && ev.endDate !== ev.startDate
-								? ` – ${eDt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
+								? ` – ${fmtDate(eDt, { month: 'short', day: 'numeric' })}`
 								: '';
 						const natTone = nationToneClass(ev.nation);
 						return (
@@ -532,17 +534,23 @@ export function UpcomingEventsStrip() {
 	);
 }
 
-class StripBoundary extends Component<{ section: HTMLElement; children: ReactNode }, { failed: boolean }> {
+class StripBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 	override state = { failed: false };
 	static getDerivedStateFromError(): { failed: boolean } {
 		return { failed: true };
 	}
 	override componentDidCatch(error: Error, info: ErrorInfo): void {
-		this.props.section.classList.remove(OWNED_CLASS);
-		console.error('[EEMTS React] UpcomingEventsStrip failed; showing legacy strip instead.', error, info.componentStack);
+		console.error('[EEMTS React] UpcomingEventsStrip failed.', error, info.componentStack);
+		maybeAutoRecover(error);
 	}
 	override render(): ReactNode {
-		return this.state.failed ? null : this.props.children;
+		return this.state.failed ? (
+			<div className="tw-my-2">
+				<RecoveryPanel title="Upcoming events strip could not load" />
+			</div>
+		) : (
+			this.props.children
+		);
 	}
 }
 
@@ -559,7 +567,7 @@ export function mountUpcomingEventsStrip(doc: Document = document): Root | null 
 	const root = createRoot(host);
 	root.render(
 		<StrictMode>
-			<StripBoundary section={section}>
+			<StripBoundary>
 				<UpcomingEventsStrip />
 			</StripBoundary>
 		</StrictMode>,

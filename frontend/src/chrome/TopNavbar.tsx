@@ -13,6 +13,7 @@ import { getLegacy } from '../legacy';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
 import { showPortalTabByPaneId } from '../overlays/chromeController';
 import { Button } from '../ui';
+import { maybeAutoRecover, RecoveryPanel } from '../ui/Recovery';
 import { useLegacyState } from '../useLegacyState';
 import {
 	canAccessNationHub,
@@ -116,7 +117,7 @@ const WorldClockControl = memo(function WorldClockControl({ isOpen, onToggle }: 
 	const localClockStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
 
 	return (
-		<div className="eemts-ui-menu-anchor">
+		<div className="eemts-ui-menu-anchor eemts-world-clock-wrap">
 			<button
 				type="button"
 				className="eemts-chip-pill eemts-clock-btn tw-border tw-border-eemts-border"
@@ -492,7 +493,7 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 				{/* Low-Data Mode Toggle */}
 				<button
 					type="button"
-					className={`eemts-icon-circle-btn${lowData ? ' is-active' : ''}`}
+					className={`eemts-icon-circle-btn eemts-topbar-hide-xs${lowData ? ' is-active' : ''}`}
 					title={lowData ? tr('Low-Data Mode Active (Select to turn off)') : tr('Enable Low-Data Mode (Save mobile data)')}
 					aria-label={tr('Toggle Low-Data Mode')}
 					aria-pressed={lowData}
@@ -504,7 +505,7 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 				{/* Dark / Light Mode Toggle */}
 				<button
 					type="button"
-					className="eemts-icon-circle-btn"
+					className="eemts-icon-circle-btn eemts-topbar-hide-xs"
 					title={tr('Switch Dark / Light Mode')}
 					aria-label={tr('Toggle Dark Mode')}
 					aria-pressed={isDark}
@@ -702,6 +703,31 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 								</button>
 							</li>
 							<li role="none">
+								<button
+									type="button"
+									{...userMenu.itemProps()}
+									className="eemts-ui-menu-item eemts-mobile-menu-action tw-font-semibold eemts-ui-small tw-py-2 tw-items-center tw-justify-between tw-gap-2"
+									onClick={userMenu.select(handleToggleLowData)}
+								>
+									<span className="tw-flex tw-items-center tw-gap-2">
+										<Icon name="gauge" className="eemts-icon-sm" />
+										<span>{tr('Low-Data Mode')}</span>
+									</span>
+									{lowData && <Icon name="check" className="eemts-icon-xs eemts-text-blue" />}
+								</button>
+							</li>
+							<li role="none">
+								<button
+									type="button"
+									{...userMenu.itemProps()}
+									className="eemts-ui-menu-item eemts-mobile-menu-action tw-font-semibold eemts-ui-small tw-py-2 tw-items-center tw-gap-2"
+									onClick={userMenu.select(handleToggleTheme)}
+								>
+									<Icon name={isDark ? 'sun' : 'moon'} className="eemts-icon-sm" />
+									<span>{isDark ? tr('Light Mode') : tr('Dark Mode')}</span>
+								</button>
+							</li>
+							<li role="none">
 							<button
 							type="button"
 							{...userMenu.itemProps()}
@@ -721,17 +747,23 @@ export function TopNavbar({ customLogoUrl = '', customDarkLogoUrl = '' }: { cust
 	);
 }
 
-class TopbarBoundary extends Component<{ hostEl: HTMLElement; children: ReactNode }, { failed: boolean }> {
+class TopbarBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 	override state = { failed: false };
 	static getDerivedStateFromError(): { failed: boolean } {
 		return { failed: true };
 	}
 	override componentDidCatch(error: Error, info: ErrorInfo): void {
-		this.props.hostEl.classList.remove(OWNED_CLASS);
-		console.error('[EEMTS React] TopNavbar failed; showing legacy navbar instead.', error, info.componentStack);
+		console.error('[EEMTS React] TopNavbar failed.', error, info.componentStack);
+		maybeAutoRecover(error);
 	}
 	override render(): ReactNode {
-		return this.state.failed ? null : this.props.children;
+		return this.state.failed ? (
+			<div className="eemts-container tw-py-2">
+				<RecoveryPanel title="Navigation bar could not load" />
+			</div>
+		) : (
+			this.props.children
+		);
 	}
 }
 
@@ -749,7 +781,7 @@ export function mountTopNavbar(doc: Document = document): Root | null {
 	const root = createRoot(host);
 	root.render(
 		<StrictMode>
-			<TopbarBoundary hostEl={header}>
+			<TopbarBoundary>
 				<TopNavbar customLogoUrl={logos.light} customDarkLogoUrl={logos.dark} />
 			</TopbarBoundary>
 		</StrictMode>,

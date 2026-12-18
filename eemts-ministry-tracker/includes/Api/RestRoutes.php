@@ -1143,7 +1143,7 @@ class RestRoutes {
 				$payload['programs']              = $prog_out;
 				$payload['allPrograms']           = $prog_out;
 				$payload['ministryLanguages']     = Translator::get_all_ministry_languages();
-				$payload['translations']          = Translator::get_dictionary();
+				$payload['translations']          = Translator::get_custom_overrides();
 				$payload['customFields']          = CustomFieldRegistry::list_fields( null, true );
 				$payload['dynamicTranslateReady'] = Translator::is_server_translator_configured();
 				if ( ! empty( $ctx['isAdmin'] ) ) {

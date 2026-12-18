@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { getGovernanceHub } from '../governance';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { getLegacy } from '../legacy';
 import { Alert, Button, DateField, FieldError, Label, Modal, SelectField, controlClass } from '../ui';
 import { confirmAsk as confirm, editableNations, focusFirstInvalid } from './common';
@@ -42,6 +42,7 @@ export interface StandaloneStoryRequest {
 }
 
 export function StandaloneStoryForm({ request, onClose }: { request: StandaloneStoryRequest; onClose: () => void }) {
+	useLocaleVersion();
 	const uid = useId();
 	const legacy = getLegacy();
 	const legacyState = legacy.getState();
@@ -171,7 +172,7 @@ export function StandaloneStoryForm({ request, onClose }: { request: StandaloneS
 		if (busy || asking.current) return;
 		if (dirty.current || storyDirty(story)) {
 			asking.current = true;
-			const ok = await confirm('Discard Unsaved Changes?', 'You have unsaved story edits in progress. Close anyway?', 'Discard', true);
+			const ok = await confirm(tr('Discard Unsaved Changes?'), tr('You have unsaved story edits in progress. Close anyway?'), tr('Discard'), true);
 			asking.current = false;
 			if (!ok) return;
 		}
@@ -188,17 +189,17 @@ export function StandaloneStoryForm({ request, onClose }: { request: StandaloneS
 		setCustomErrors(cfErrs);
 
 		if (Object.keys(mErrs).length || Object.keys(sErrs).length || Object.keys(cfErrs).length) {
-			setFormError('Please fix the highlighted fields.');
+			setFormError(tr('Please fix the highlighted fields.'));
 			focusFirstInvalid();
 			return;
 		}
 
-		setBusy(publishMode === 'draft' ? 'Saving Draft...' : 'Publishing Story...');
+		setBusy(publishMode === 'draft' ? tr('Saving Draft...') : tr('Publishing Story...'));
 		try {
 			let files: EemtsEncodedFile[] = [];
 			if (story.photos.length > 0 || story.videos.length > 0) {
 				const compress = window.EEMTS_UI?.compressImageFile;
-				if (!compress) throw new Error('Photo compression is unavailable. Reload and try again.');
+				if (!compress) throw new Error(tr('Photo compression is unavailable. Reload and try again.'));
 				const encoded = await encodeStoryMedia(story, compress, setBusy);
 				if ('error' in encoded) {
 					setStoryErrors({ media: encoded.error });
@@ -231,16 +232,16 @@ export function StandaloneStoryForm({ request, onClose }: { request: StandaloneS
 			dirty.current = false;
 			onClose();
 			if (res?.queued) {
-				window.EEMTS_UI?.toast('Saved offline — story will upload automatically when connection returns.', 'warning');
+				window.EEMTS_UI?.toast(tr('Saved offline — story will upload automatically when connection returns.'), 'warning');
 			} else {
 				window.EEMTS_UI?.toast(
-					publishMode === 'draft' ? 'Story draft saved.' : 'Field story published!',
+					publishMode === 'draft' ? tr('Story draft saved.') : tr('Field story published!'),
 					'success',
 				);
 			}
 			await getGovernanceHub()?.reload?.();
 		} catch (err) {
-			const msg = err instanceof Error && err.message ? err.message : 'Unable to save field story.';
+			const msg = err instanceof Error && err.message ? err.message : tr('Unable to save field story.');
 			setFormError(msg);
 			window.EEMTS_UI?.toast(msg, 'danger');
 		} finally {

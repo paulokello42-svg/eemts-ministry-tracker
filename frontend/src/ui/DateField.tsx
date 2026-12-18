@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FocusEventHandler } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../components/Icon';
-import { currentLocale, tr } from '../i18n';
+import { currentLocale, tr, useLocaleVersion } from '../i18n';
 import { cx } from './cx';
 import { controlClass } from './Field';
 
@@ -74,6 +74,7 @@ export function DateField({
 	'aria-invalid': ariaInvalid,
 	'aria-describedby': ariaDescribedBy,
 }: DateFieldProps) {
+	useLocaleVersion();
 	const [open, setOpen] = useState(false);
 	const anchorRef = useRef<HTMLDivElement>(null);
 	const popRef = useRef<HTMLDivElement>(null);

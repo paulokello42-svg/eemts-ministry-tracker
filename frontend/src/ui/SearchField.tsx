@@ -8,7 +8,7 @@
  */
 import { useRef, type CSSProperties, type InputHTMLAttributes, type Ref } from 'react';
 import { Icon } from '../components/Icon';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { cx } from './cx';
 
 type NativeInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'placeholder' | 'size' | 'type' | 'className'>;
@@ -40,6 +40,7 @@ export function SearchField({
 	/** Called after the clear button empties the field. */
 	onClear?: () => void;
 }) {
+	useLocaleVersion();
 	const ownRef = useRef<HTMLInputElement | null>(null);
 	const setRef = (el: HTMLInputElement | null): void => {
 		ownRef.current = el;

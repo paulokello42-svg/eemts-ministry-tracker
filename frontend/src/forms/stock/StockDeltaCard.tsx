@@ -3,6 +3,7 @@
  * one nation, so a decision shows its effect on the national stock before it is made.
  */
 import { useEffect, useState } from 'react';
+import { fmt as fmtLocale, tr } from '../../i18n';
 import { getLegacy } from '../../legacy';
 import type { InventoryRow, StockDelta } from './model';
 
@@ -43,14 +44,14 @@ export function useNationStock(nation: string, programId: number): NationStock {
 	return stock;
 }
 
-const fmt = (n: number) => n.toLocaleString();
+const fmt = (n: number) => fmtLocale(n);
 
 export function StockDeltaCard({
 	stock,
 	delta,
 	nation,
-	requestedLabel = 'Requested',
-	projectedLabel = 'After delivery',
+	requestedLabel = tr('Requested'),
+	projectedLabel = tr('After delivery'),
 	note,
 }: {
 	stock: NationStock;
@@ -63,26 +64,26 @@ export function StockDeltaCard({
 	if (stock.status === 'loading') {
 		return (
 			<div className="eemts-rx-delta-card tw-mb-4 eemts-ui-small tw-text-eemts-muted-text" role="status">
-				Loading {nation} stock…
+				{tr('Loading')} {nation} {tr('stock…')}
 			</div>
 		);
 	}
 	if (stock.status === 'unavailable' || !delta) {
 		return (
 			<div className="eemts-rx-delta-card tw-mb-4 eemts-ui-small tw-text-eemts-muted-text">
-				{stock.status === 'unavailable' ? `${nation} stock balance is not available here.` : `No ${nation} stock is recorded for this program yet.`}
+				{stock.status === 'unavailable' ? `${nation} ${tr('stock balance is not available here.')}` : `${tr('No')} ${nation} ${tr('stock is recorded for this program yet.')}`}
 			</div>
 		);
 	}
 	const sign = delta.declined ? '' : '+';
 	return (
-		<section className="eemts-rx-delta-card tw-mb-4" aria-label={`${delta.materialName} stock in ${nation}`}>
+		<section className="eemts-rx-delta-card tw-mb-4" aria-label={`${delta.materialName} ${tr('stock in')} ${nation}`}>
 			<div className="eemts-rx-delta-title tw-mb-2 eemts-ui-small tw-font-semibold">
 				{delta.materialName} · {nation}
 			</div>
 			<dl className="eemts-rx-delta-row tw-mb-0">
 				<div>
-					<dt>Current</dt>
+					<dt>{tr('Current')}</dt>
 					<dd className="eemts-tabular">{fmt(delta.current)}</dd>
 				</div>
 				<div aria-hidden="true" className="eemts-rx-delta-arrow">
@@ -99,7 +100,7 @@ export function StockDeltaCard({
 					→
 				</div>
 				<div>
-					<dt>{delta.declined ? 'Stays at' : projectedLabel}</dt>
+					<dt>{delta.declined ? tr('Stays at') : projectedLabel}</dt>
 					<dd className="eemts-tabular is-total">{fmt(delta.projected)}</dd>
 				</div>
 			</dl>

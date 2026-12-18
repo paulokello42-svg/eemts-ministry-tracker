@@ -611,6 +611,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 	}
 
 	function syncRegionAndNationSelects(contVal: string, regSel: HTMLSelectElement | null, natSel: HTMLSelectElement | null, desiredReg?: string, desiredNat?: string, regValOverride?: string) {
+		const trRuntime = (s: string) => (window.EEMTS_I18N?.d ? window.EEMTS_I18N.d(s) : s);
 		const cmap = state.context?.continentMap || {};
 		const contNames = Object.keys(cmap).sort();
 		if (regSel) {
@@ -621,8 +622,8 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				}
 			});
 			const multiRegion = regNames.length > 1 || contVal === 'ALL_GLOBAL';
-			regSel.innerHTML = (multiRegion ? '<option value="ALL_CONTINENT">All Regions</option>' : '')
-				+ regNames.sort().map((r) => `<option value="${escHtml(r)}">${escHtml(r)}</option>`).join('');
+			regSel.innerHTML = (multiRegion ? `<option value="ALL_CONTINENT">${escHtml(trRuntime('All Regions'))}</option>` : '')
+				+ regNames.sort().map((r) => `<option value="${escHtml(r)}">${escHtml(trRuntime(r))}</option>`).join('');
 			if (desiredReg && Array.from(regSel.options).some((o) => o.value === desiredReg)) regSel.value = desiredReg;
 		}
 		if (natSel) {
@@ -636,7 +637,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				});
 			});
 			const multiNat = natNames.length > 1;
-			natSel.innerHTML = (multiNat ? '<option value="ALL_REGION">All Nations in Scope</option>' : '')
+			natSel.innerHTML = (multiNat ? `<option value="ALL_REGION">${escHtml(trRuntime('All Nations in Scope'))}</option>` : '')
 				+ natNames.sort().map((n) => `<option value="${escHtml(n)}">${escHtml(nationLabel(n))}</option>`).join('');
 			if (desiredNat && Array.from(natSel.options).some((o) => o.value === desiredNat)) natSel.value = desiredNat;
 		}
@@ -644,12 +645,18 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 
 	function populateSelectors() {
 		const cmap = state.context?.continentMap || {};
-		const contNames = Object.keys(cmap).sort();
+		const dbContinents = Array.isArray(state.hierarchy?.continents) ? state.hierarchy.continents : [];
+		const orderedNames = dbContinents
+			.map((c) => String(c?.name || '').trim())
+			.filter((name) => Boolean(name) && Object.prototype.hasOwnProperty.call(cmap, name));
+		const remainingNames = Object.keys(cmap).filter((name) => !orderedNames.includes(name)).sort();
+		const contNames = [...orderedNames, ...remainingNames];
 		const isGlobal = Boolean(state.context && (state.context.isGlobal || state.context.isAdmin));
+		const trRuntime = (s: string) => (window.EEMTS_I18N?.d ? window.EEMTS_I18N.d(s) : s);
 
 		const filterCont = bySelectId('filter-continent');
-		const contHtml = (isGlobal ? '<option value="ALL_GLOBAL">Global (All Continents)</option>' : '')
-			+ contNames.map((c) => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
+		const contHtml = (isGlobal ? `<option value="ALL_GLOBAL">${escHtml(trRuntime('Global (All Continents)'))}</option>` : '')
+			+ contNames.map((c) => `<option value="${escHtml(c)}">${escHtml(trRuntime(c))}</option>`).join('');
 
 		if (filterCont) filterCont.innerHTML = contHtml;
 
@@ -709,7 +716,7 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		}
 
 		const filterProg = bySelectId('filter-program');
-		const progOpts = '<option value="0">All EE Training Programs</option>'
+		const progOpts = `<option value="0">${escHtml(trRuntime('All EE Training Programs'))}</option>`
 			+ state.programs.map((p) => `<option value="${Number(p.id)}">${escHtml(p.name)} (${escHtml(p.category)})</option>`).join('');
 
 		if (filterProg) {
@@ -1571,7 +1578,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 		(state.inventory.byProgram || []).forEach((p) => bag.push(p.programName, p.primaryMaterialName, p.secondaryMaterialName));
 
 		await window.EEMTS_I18N?.translateDynamic?.(bag);
-		window.EEMTS_IdentityWall?.renderSlide?.();
 	}
 
 	async function refreshWorkspace() {
@@ -2489,7 +2495,6 @@ export function initStateRuntime(force = false): { boot: () => Promise<void> } {
 				if (state.context) {
 					await translateActiveRecords();
 					renderCurrentViews();
-					window.EEMTS_StoryCoach?.renderCard?.();
 				}
 			},
 		});

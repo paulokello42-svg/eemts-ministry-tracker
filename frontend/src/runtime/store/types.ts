@@ -2,7 +2,7 @@
  * Shared TypeScript definitions for the EEMTS portal runtime store (`runtime/state.ts` and `runtime/store/*`).
  */
 import type { CustomFieldDef } from '../../forms/customFields/model';
-import type { DrilldownSpec, LegacyState, StrategicPlanData } from '../../legacy';
+import type { DrilldownSpec, HierarchyContinent, LegacyState, StrategicPlanData } from '../../legacy';
 import type { LocaleMeta } from '../i18n';
 
 export interface PortalConfigRef {
@@ -184,7 +184,7 @@ export interface BootstrapResponse {
 	cacheScope?: string;
 	sessionToken?: string;
 	context?: UserContext;
-	hierarchy?: { continents: unknown[]; [key: string]: unknown };
+	hierarchy?: { continents: HierarchyContinent[]; [key: string]: unknown };
 	worldNations?: Array<Record<string, unknown>>;
 	programs?: ProgramItem[];
 	allPrograms?: ProgramItem[];
@@ -217,7 +217,7 @@ export interface OfflineReadCacheEntry {
 }
 
 export interface LegacyStateShape extends LegacyState {
-	hierarchy: { continents: unknown[]; [key: string]: unknown };
+	hierarchy: { continents: HierarchyContinent[]; [key: string]: unknown };
 	programs: ProgramItem[];
 	allPrograms: ProgramItem[];
 	pinnedRecordCodes: string[];

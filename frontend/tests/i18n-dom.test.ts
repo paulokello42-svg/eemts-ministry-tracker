@@ -299,4 +299,43 @@ describe('Welcome Screen i18n pre-seeding and Tier 1 welcome keys (R1.1 & R1.2)'
 		rtEmpty.setLocale('ar');
 		expect(document.documentElement.getAttribute('dir')).toBe('rtl');
 	});
+
+	it('provides compact MobileNav:Dashboard and Welcome:Analytics keys while keeping full Dashboard key in fr', () => {
+		expect(TIER1_ENTRIES['Dashboard']!['fr']).toBe('Tableau de bord');
+		expect(TIER1_ENTRIES['MobileNav:Dashboard']!['en-US']).toBe('Dashboard');
+		expect(TIER1_ENTRIES['MobileNav:Dashboard']!['fr']).toBe('Accueil');
+		expect(TIER1_ENTRIES['MobileNav:Dashboard']!['es']).toBe('Inicio');
+		expect(TIER1_ENTRIES['Welcome:Analytics']!['fr']).toBe('Analytique');
+		for (const loc of SUPPORTED_LOCALE_CODES) {
+			expect(TIER1_ENTRIES['MobileNav:Dashboard']![loc]).toBeTruthy();
+			expect(TIER1_ENTRIES['MobileNav:Workshops']![loc]).toBeTruthy();
+			expect(TIER1_ENTRIES['Welcome:Analytics']![loc]).toBeTruthy();
+			expect(TIER1_ENTRIES['Low-Data Mode']![loc]).toBeTruthy();
+		}
+	});
+
+	it('strips MobileNav:/Welcome: context prefixes in en-US, showOriginal, or absent runtime, while translating fr and ar', () => {
+		localStorage.setItem('eemts_locale', 'en-US');
+		const rt = initI18nRuntime(true);
+		rt.init({ 'en-US': { label: 'English (US)', dir: 'ltr' }, fr: { label: 'Français', dir: 'ltr' }, ar: { label: 'العربية', dir: 'rtl' } }, []);
+
+		expect(rt.d('MobileNav:Dashboard')).toBe('Dashboard');
+		expect(rt.d('MobileNav:Workshops')).toBe('Workshops');
+		expect(rt.d('Welcome:Analytics')).toBe('Analytics');
+
+		rt.setLocale('fr');
+		expect(rt.d('MobileNav:Dashboard')).toBe('Accueil');
+		expect(rt.d('MobileNav:Workshops')).toBe('Ateliers');
+		expect(rt.d('Welcome:Analytics')).toBe('Analytique');
+
+		expect(rt.toggleShowOriginal()).toBe(true);
+		expect(rt.d('MobileNav:Dashboard')).toBe('Dashboard');
+		expect(rt.d('MobileNav:Workshops')).toBe('Workshops');
+		expect(rt.d('Welcome:Analytics')).toBe('Analytics');
+		expect(rt.toggleShowOriginal()).toBe(false);
+
+		rt.setLocale('ar');
+		expect(rt.d('MobileNav:Dashboard')).toBe('الرئيسية');
+		expect(rt.d('MobileNav:Workshops')).toBe('الورش');
+	});
 });

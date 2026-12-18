@@ -4,7 +4,7 @@
  */
 import { useDeferredValue, useMemo, useRef, useState, type TouchEvent } from 'react';
 import { Icon } from '../../components/Icon';
-import { tr } from '../../i18n';
+import { tr, useLocaleVersion } from '../../i18n';
 import { Button, Modal, SearchField } from '../../ui';
 import { useLegacyState } from '../../useLegacyState';
 import { COACH_GUIDES, COACH_PILLARS, StoryCoachArt, type CoachGuide, type CoachPillarId } from './storyCoachData';
@@ -53,11 +53,11 @@ function GuideDetail({ guide }: { guide: CoachGuide }) {
 			<p className="eemts-coach-lesson-body tw-mb-4">{tr(guide.body)}</p>
 			<div className="eemts-coach-compare">
 				<div className="eemts-coach-do">
-					<span className="eemts-coach-badge-do">DO</span>
+					<span className="eemts-coach-badge-do">{tr('DO')}</span>
 					<span>{tr(guide.doTip)}</span>
 				</div>
 				<div className="eemts-coach-avoid">
-					<span className="eemts-coach-badge-avoid">AVOID</span>
+					<span className="eemts-coach-badge-avoid">{tr('AVOID')}</span>
 					<span>{tr(guide.avoidTip)}</span>
 				</div>
 			</div>
@@ -141,7 +141,7 @@ function PlaybookModal({
 			size="xl"
 			footer={
 				<span className="eemts-ui-small tw-text-eemts-muted-text">
-					{`${filtered.length} / ${COACH_GUIDES.length} guides`}
+					{`${filtered.length} / ${COACH_GUIDES.length} ${tr('guides')}`}
 				</span>
 			}
 		>
@@ -171,7 +171,7 @@ function PlaybookModal({
 					</Button>
 				</div>
 
-				<SearchField className="tw-w-full" placeholder="Search guides..." label="Search storytelling guides" value={query} onChange={setQuery} />
+				<SearchField className="tw-w-full" placeholder={tr('Search guides...')} label={tr('Search storytelling guides')} value={query} onChange={setQuery} />
 			</div>
 
 			<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-4">
@@ -213,11 +213,11 @@ function PlaybookModal({
 												</p>
 												<div className="eemts-coach-compare">
 													<div className="eemts-coach-do">
-														<span className="eemts-coach-badge-do">DO</span>
+														<span className="eemts-coach-badge-do">{tr('DO')}</span>
 														<span>{tr(guide.doTip)}</span>
 													</div>
 													<div className="eemts-coach-avoid">
-														<span className="eemts-coach-badge-avoid">AVOID</span>
+														<span className="eemts-coach-badge-avoid">{tr('AVOID')}</span>
 														<span>{tr(guide.avoidTip)}</span>
 													</div>
 												</div>
@@ -235,6 +235,7 @@ function PlaybookModal({
 }
 
 export function StoryCoachCard() {
+	useLocaleVersion();
 	const activeProgramId = useLegacyState((s) => s.activeProgramId);
 	const programs = useLegacyState((s) => s.programs);
 
@@ -303,7 +304,7 @@ export function StoryCoachCard() {
 
 	return (
 		<>
-			<aside className="eemts-card eemts-story-coach-card tw-p-6 tw-grow tw-flex tw-flex-col" aria-label="EE Story Coaching">
+			<aside className="eemts-card eemts-story-coach-card tw-p-6 tw-grow tw-flex tw-flex-col" aria-label={tr('EE Story Coaching')}>
 				<div className="eemts-coach-inner tw-flex tw-flex-col tw-grow">
 					<div className="tw-flex tw-items-start tw-justify-between tw-gap-2 tw-mb-4">
 						<div>
@@ -316,7 +317,7 @@ export function StoryCoachCard() {
 							title={tr('Browse all 30 EE field guides')}
 							onClick={openPlaybook}
 						>
-							<Icon name="bookOpen" className="eemts-icon-xs" /> {`All ${COACH_GUIDES.length}`}
+							<Icon name="bookOpen" className="eemts-icon-xs" /> {`${tr('All')} ${COACH_GUIDES.length}`}
 						</button>
 					</div>
 
@@ -348,7 +349,7 @@ export function StoryCoachCard() {
 										className="tw-p-2 tw-px-4 tw-rounded-eemts-pill tw-mb-4 eemts-ui-small tw-flex tw-items-center tw-justify-between tw-gap-2 tw-bg-eemts-green-soft tw-border tw-border-solid tw-border-eemts-green-border dark:tw-border-eemts-border tw-text-eemts-text"
 									>
 										<span>
-											<strong>{`${activeProgramLabel} Tip:`}</strong> Confirm parent/guardian consent before capturing child photos.
+											<strong>{`${activeProgramLabel} ${tr('Tip:')}`}</strong> {tr('Confirm parent/guardian consent before capturing child photos.')}
 										</span>
 										<button
 											type="button"
@@ -360,14 +361,14 @@ export function StoryCoachCard() {
 									</div>
 								)}
 								<div className="eemts-coach-stage is-entering" key={currentIdx}>
-									<div className="tw-flex tw-items-center tw-justify-between tw-gap-2 tw-mb-2">
+									<div className="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-x-2 tw-gap-y-1 tw-mb-2">
 										<span className="eemts-coach-pillar-tag">{tr(spotlightGuide.pillarLabel)}</span>
 										<button
 											type="button"
 											className="eemts-coach-explore-link"
 											onClick={() => selectPillar(spotlightGuide.pillar, currentIdx)}
 										>
-											{`See all ${samePillarCount} questions →`}
+											{`${tr('See all')} ${samePillarCount} ${tr('questions')} →`}
 										</button>
 									</div>
 									<h6 className="eemts-coach-lesson-title tw-mb-4">{tr(spotlightGuide.title)}</h6>
@@ -412,8 +413,8 @@ export function StoryCoachCard() {
 					<div className="eemts-coach-footer tw-mt-4 tw-pt-4 tw-flex tw-items-center tw-justify-between">
 						<span className="eemts-ui-small tw-font-semibold eemts-coach-count-txt">
 							{activePillar === 'spotlight'
-								? `Spotlight ${currentIdx + 1} / ${COACH_GUIDES.length}`
-								: `${pillarList.length} questions in ${activePillarObj ? tr(activePillarObj.label) : activePillar} • Select any title`}
+								? `${tr('Spotlight')} ${currentIdx + 1} / ${COACH_GUIDES.length}`
+								: `${pillarList.length} ${tr('questions in')} ${activePillarObj ? tr(activePillarObj.label) : activePillar} • ${tr('Select any title')}`}
 						</span>
 						{activePillar === 'spotlight' && (
 							<div className="tw-flex tw-items-center tw-gap-2">

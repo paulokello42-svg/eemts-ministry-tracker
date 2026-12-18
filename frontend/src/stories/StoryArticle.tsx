@@ -9,6 +9,7 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { FlagImg } from '../components/FlagImg';
 import { Icon } from '../components/Icon';
+import { tr, useLocaleVersion } from '../i18n';
 import { fmtStoryDate, isConditionalConsent } from '../screens/stories/model';
 import {
 	coverFirst,
@@ -84,8 +85,8 @@ function DeferredMedia({ media, onLoad }: { media: StoryMediaFile; onLoad: () =>
 	return (
 		<button type="button" className="eemts-article-deferred eemts-deferred-media-box" onClick={onLoad}>
 			<Icon name={isVideo(media) ? 'play' : 'image'} className="eemts-icon-md eemts-text-blue tw-mb-1" />
-			<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text">{isVideo(media) ? 'Tap to load video' : 'Tap to load photo'}</span>
-			<span className="tw-text-eemts-muted-text tw-text-fs-xs">Low-Data Mode active</span>
+			<span className="eemts-ui-small tw-font-semibold tw-text-eemts-text">{tr(isVideo(media) ? 'Tap to load video' : 'Tap to load photo')}</span>
+			<span className="tw-text-eemts-muted-text tw-text-fs-xs">{tr('Low-Data Mode active')}</span>
 		</button>
 	);
 }
@@ -105,6 +106,7 @@ export function StoryArticle({
 	bylineExtra,
 	preview = false,
 }: StoryArticleProps) {
+	useLocaleVersion();
 	const [revealed, setRevealed] = useState<Record<string, boolean>>({});
 	const media = story.media_hidden ? [] : coverFirst(uniqueMedia(story.media_files));
 	const cover = media.find((m) => isImage(m) || isVideo(m)) ?? null;
@@ -168,12 +170,12 @@ export function StoryArticle({
 			inner = <video src={url} controls preload="metadata" playsInline className="eemts-article-media" />;
 		} else if (onOpenPhoto && photoIdx >= 0) {
 			inner = (
-				<button type="button" className="eemts-article-photo-btn" aria-label={cap ? `Open photo: ${cap}` : 'Open photo'} onClick={() => onOpenPhoto(photoIdx)}>
-					<img src={url} alt={cap || title || 'Story photo'} decoding="async" loading="lazy" className="eemts-article-media" />
+				<button type="button" className="eemts-article-photo-btn" aria-label={cap ? `${tr('Open photo')}: ${cap}` : tr('Open photo')} onClick={() => onOpenPhoto(photoIdx)}>
+					<img src={url} alt={cap || title || tr('Story photo')} decoding="async" loading="lazy" className="eemts-article-media" />
 				</button>
 			);
 		} else {
-			inner = <img src={url} alt={cap || title || 'Story photo'} decoding="async" loading="lazy" className="eemts-article-media" />;
+			inner = <img src={url} alt={cap || title || tr('Story photo')} decoding="async" loading="lazy" className="eemts-article-media" />;
 		}
 		return (
 			<figure key={key} className={className}>
@@ -202,7 +204,7 @@ export function StoryArticle({
 		// The handlers only read the finished text selection; they never take focus or act on a key.
 		<article className={`eemts-article${preview ? ' is-preview' : ''}`} onMouseUp={handleSelection} onKeyUp={handleSelection} onTouchEnd={handleSelection}>
 			<p className="eemts-article-kicker">
-				<span>{kicker}</span>
+				<span>{tr(kicker)}</span>
 				{parent.program_name && (
 					<>
 						<span aria-hidden="true"> · </span>
@@ -212,17 +214,17 @@ export function StoryArticle({
 				{archetypeTitle && (
 					<>
 						<span aria-hidden="true"> · </span>
-						<span>{archetypeTitle}</span>
+						<span>{tr(archetypeTitle)}</span>
 					</>
 				)}
 			</p>
 			<h2 className="eemts-article-headline" id={headingId} translate="no" data-field="title" data-para={0}>
-				{title ? render('title', [title], 0) : preview ? 'Your story headline' : parent.host || 'Field story'}
+				{title ? render('title', [title], 0) : preview ? tr('Your story headline') : parent.host || tr('Field story')}
 			</h2>
 			<div className="eemts-article-byline">
 				{story.submitted_by && (
 					<span>
-						By <span translate="no">{story.submitted_by}</span>
+						{tr('By')} <span translate="no">{story.submitted_by}</span>
 					</span>
 				)}
 				{date && story.story_date && <time dateTime={String(story.story_date).slice(0, 10)}>{date}</time>}
@@ -233,10 +235,10 @@ export function StoryArticle({
 					</span>
 				)}
 				{parent.host && <span translate="no">{parent.host}</span>}
-				{story.subject_role && <span>{roleLabel(story.subject_role)}</span>}
-				{body.length > 0 && <span>{`${minutes} min read`}</span>}
-				{consent === 'no' && <span className="eemts-article-label">Internal only</span>}
-				{isConditionalConsent(consent) && <span className="eemts-article-label">Conditional</span>}
+				{story.subject_role && <span>{tr(roleLabel(story.subject_role))}</span>}
+				{body.length > 0 && <span>{`${minutes} ${tr('min read')}`}</span>}
+				{consent === 'no' && <span className="eemts-article-label">{tr('Internal only')}</span>}
+				{isConditionalConsent(consent) && <span className="eemts-article-label">{tr('Conditional')}</span>}
 				{bylineExtra}
 			</div>
 
@@ -244,7 +246,7 @@ export function StoryArticle({
 
 			{isConditionalConsent(consent) && story.consent_notes && (
 				<p className="eemts-article-permission">
-					<span className="tw-font-semibold">Permission: </span>
+					<span className="tw-font-semibold">{tr('Permission')}: </span>
 					<span translate="no">{story.consent_notes}</span>
 				</p>
 			)}
@@ -261,12 +263,12 @@ export function StoryArticle({
 						</div>
 					))
 				) : preview ? (
-					<p className="eemts-article-placeholder">As you answer the guided beats, your story comes to life here.</p>
+					<p className="eemts-article-placeholder">{tr('As you answer the guided beats, your story comes to life here.')}</p>
 				) : null}
 			</div>
 
 			{chain.length > 0 && (
-				<div className="eemts-article-chain" translate="no" aria-label="Multiplication chain">
+				<div className="eemts-article-chain" translate="no" aria-label={tr('Multiplication chain')}>
 					{chain.map((step, i) => (
 						<span key={i} className="tw-inline-flex tw-items-center tw-gap-2">
 							<span className="eemts-badge-green">{`Gen ${i + 1}`}</span>

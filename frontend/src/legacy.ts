@@ -48,6 +48,14 @@ export interface StrategicPlanData {
 	byNation?: Array<Record<string, unknown>>;
 }
 
+export interface HierarchyContinent {
+	id?: number;
+	name?: string;
+	slug?: string;
+	sortOrder?: number;
+	regions?: Array<Record<string, unknown>>;
+}
+
 /** The subset of the legacy state object that React screens may read. Extend as screens migrate. */
 export interface LegacyState {
 	context: Record<string, unknown> | null;
@@ -87,6 +95,8 @@ export interface LegacyState {
 	scopedRowCount?: number;
 	/** Admin-configured custom field definitions from /bootstrap. */
 	customFields?: CustomFieldDef[];
+	/** 4-tier geography hierarchy from /bootstrap (preserves DB continent sort_order). */
+	hierarchy?: { continents?: HierarchyContinent[]; [key: string]: unknown };
 	[key: string]: unknown;
 }
 

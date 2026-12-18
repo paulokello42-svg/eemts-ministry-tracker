@@ -12,6 +12,7 @@ import { useMenu } from '../components/useMenu';
 import { tr, useLocaleVersion } from '../i18n';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
 import { Button, DateField } from '../ui';
+import { maybeAutoRecover, RecoveryPanel } from '../ui/Recovery';
 import { useLegacyState } from '../useLegacyState';
 import { deriveScopeInfo, useActivePortalTab } from './chromeHelpers';
 
@@ -468,17 +469,23 @@ export function GreetingFilterBar() {
 	);
 }
 
-class GreetingBoundary extends Component<{ hostEl: HTMLElement; children: ReactNode }, { failed: boolean }> {
+class GreetingBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 	override state = { failed: false };
 	static getDerivedStateFromError(): { failed: boolean } {
 		return { failed: true };
 	}
 	override componentDidCatch(error: Error, info: ErrorInfo): void {
-		this.props.hostEl.classList.remove(OWNED_CLASS);
-		console.error('[EEMTS React] GreetingFilterBar failed; showing legacy filter bar instead.', error, info.componentStack);
+		console.error('[EEMTS React] GreetingFilterBar failed.', error, info.componentStack);
+		maybeAutoRecover(error);
 	}
 	override render(): ReactNode {
-		return this.state.failed ? null : this.props.children;
+		return this.state.failed ? (
+			<div className="eemts-container tw-py-2">
+				<RecoveryPanel title="Filter bar could not load" />
+			</div>
+		) : (
+			this.props.children
+		);
 	}
 }
 
@@ -495,7 +502,7 @@ export function mountGreetingFilterBar(doc: Document = document): Root | null {
 	const root = createRoot(host);
 	root.render(
 		<StrictMode>
-			<GreetingBoundary hostEl={bar}>
+			<GreetingBoundary>
 				<GreetingFilterBar />
 			</GreetingBoundary>
 		</StrictMode>,

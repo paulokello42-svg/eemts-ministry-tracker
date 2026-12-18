@@ -9,6 +9,7 @@
  */
 import { useCallback, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { FieldError, Modal } from '../ui';
+import { tr, useLocaleVersion } from '../i18n';
 import { getLegacy } from '../legacy';
 import { LanguageOptions, afterSave, confirmAsk as confirm, focusFirstInvalid } from './common';
 import { StockDeltaCard, useNationStock } from './stock/StockDeltaCard';
@@ -66,6 +67,7 @@ const TEXT = {
 } as const;
 
 export function StockForm({ request, onClose }: { request: StockRequest; onClose: () => void }) {
+	useLocaleVersion();
 	const uid = useId();
 	const legacy = getLegacy();
 	const kind = request.kind;
@@ -114,7 +116,7 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 		const fieldErrors = validateStock(values, kind);
 		setErrors(fieldErrors);
 		if (Object.keys(fieldErrors).length) {
-			setFormError('Please fix the highlighted fields.');
+			setFormError(tr('Please fix the highlighted fields.'));
 			focusFirstInvalid();
 			return;
 		}
@@ -155,27 +157,27 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 		onChange: (e: { target: { value: string } }) => set(f, e.target.value),
 	});
 
-	const submitLabel = kind === 'addBooks' && !direct ? 'Submit for ND Approval' : t.submit;
+	const submitLabel = kind === 'addBooks' && !direct ? tr('Submit for ND Approval') : tr(t.submit);
 	const cardNote =
 		kind === 'restock'
-			? 'Stock is credited when the Continental Hope for Kids Project Manager confirms delivery. Counts cover all languages.'
+			? tr('Stock is credited when the Continental Hope for Kids Project Manager confirms delivery. Counts cover all languages.')
 			: direct
-				? 'Added to the nation’s stock as soon as you save. Counts cover all languages.'
-				: 'Added once your National Director approves. Counts cover all languages.';
+				? tr('Added to the nation’s stock as soon as you save. Counts cover all languages.')
+				: tr('Added once your National Director approves. Counts cover all languages.');
 
 	return (
 		<Modal
 			open
 			onClose={() => void requestClose()}
 			onKeyDown={onKeyDown}
-			title={t.title}
+			title={tr(t.title)}
 			actions={
 				<>
 					<button type="button" className="eemts-ui-btn eemts-btn-outline" onClick={() => void requestClose()} disabled={busy}>
-						Cancel
+						{tr('Cancel')}
 					</button>
 					<button type="button" className="eemts-ui-btn eemts-btn-primary" onClick={() => void submit()} disabled={busy} aria-busy={busy}>
-						{busy ? t.busy : submitLabel}
+						{busy ? tr(t.busy) : submitLabel}
 					</button>
 				</>
 			}
@@ -191,16 +193,15 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 				<div className="eemts-tan-callout tw-p-2 tw-px-4 eemts-ui-small tw-mb-4">
 					{kind === 'restock' ? (
 						<>
-							<strong>Policy:</strong> Only <strong>Hope for Kids</strong> is restocked outside the national level. If requested by an IFW, your <strong>National Director</strong> must approve it first before it reaches the{' '}
-							<strong>Continental Hope for Kids Project Manager</strong>.
+							<strong>{tr('Policy')}:</strong> {tr('Only Hope for Kids is restocked outside the national level. If requested by an IFW, your National Director must approve it first before it reaches the Continental Hope for Kids Project Manager.')}
 						</>
 					) : direct ? (
 						<>
-							<strong>National Director Direct Stock Entry:</strong> Books added here are credited immediately to {values.nation || 'your nation'}’s inventory.
+							<strong>{tr('National Director Direct Stock Entry:')}</strong> {tr('Books added here are credited immediately to')} <span translate="no">{values.nation || tr('your nation')}</span>.
 						</>
 					) : (
 						<>
-							<strong>Fieldworker Approval Workflow:</strong> Your book addition request will be sent to the <strong>National Director</strong> of {values.nation || 'your nation'} for approval before inventory increases.
+							<strong>{tr('Fieldworker Approval Workflow:')}</strong> {tr('Your book addition request will be sent to the National Director of')} <span translate="no">{values.nation || tr('your nation')}</span> {tr('for approval before inventory increases.')}
 						</>
 					)}
 				</div>
@@ -212,7 +213,7 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 				<fieldset disabled={busy}>
 					<div className="tw-mb-2">
 						<label className="eemts-ui-label" htmlFor={id('nation')}>
-							Nation *
+							{tr('Nation')} *
 						</label>
 						<select {...ctl('nation', 'eemts-ui-control eemts-ui-select')}>
 							{nations.map((n) => (
@@ -225,7 +226,7 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 					</div>
 					<div className="tw-mb-2">
 						<label className="eemts-ui-label" htmlFor={id('programId')}>
-							{t.programLabel}
+							{tr(t.programLabel)}
 						</label>
 						<select {...ctl('programId', 'eemts-ui-control eemts-ui-select')}>
 							{programs.map((p) => (
@@ -238,7 +239,7 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 					</div>
 					<div className="tw-mb-2">
 						<label className="eemts-ui-label" htmlFor={id('materialType')}>
-							{t.materialLabel}
+							{tr(t.materialLabel)}
 						</label>
 						<select {...ctl('materialType', 'eemts-ui-control eemts-ui-select')}>
 							{materials.map((m) => (
@@ -252,7 +253,7 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 					<div className="tw-grid tw-grid-cols-12 tw-gap-2 tw-mb-2">
 						<div className="tw-col-span-6">
 							<label className="eemts-ui-label" htmlFor={id('language')}>
-								Language *
+								{tr('Language')} *
 							</label>
 							<select {...ctl('language', 'eemts-ui-control eemts-ui-select')}>
 								<LanguageOptions selected={values.language} />
@@ -261,7 +262,7 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 						</div>
 						<div className="tw-col-span-6">
 							<label className="eemts-ui-label" htmlFor={id('quantity')}>
-								{t.quantityLabel}
+								{tr(t.quantityLabel)}
 							</label>
 							<input type="number" inputMode="numeric" min={1} max={MAX_STOCK_QUANTITY} step={1} {...ctl('quantity')} />
 							{err('quantity')}
@@ -271,15 +272,15 @@ export function StockForm({ request, onClose }: { request: StockRequest; onClose
 						stock={stock}
 						delta={delta}
 						nation={values.nation}
-						requestedLabel={kind === 'restock' ? 'Requested' : direct ? 'Adding' : 'Requested'}
-						projectedLabel={kind === 'addBooks' && direct ? 'After saving' : 'After approval'}
+						requestedLabel={tr(kind === 'restock' ? 'Requested' : direct ? 'Adding' : 'Requested')}
+						projectedLabel={tr(kind === 'addBooks' && direct ? 'After saving' : 'After approval')}
 						note={cardNote}
 					/>
 					<div className="tw-mb-2">
 						<label className="eemts-ui-label" htmlFor={id('notes')}>
-							{t.notesLabel}
+							{tr(t.notesLabel)}
 						</label>
-						<textarea rows={2} placeholder={t.notesPlaceholder} {...ctl('notes')} />
+						<textarea rows={2} placeholder={tr(t.notesPlaceholder)} {...ctl('notes')} />
 						{err('notes')}
 					</div>
 				</fieldset>

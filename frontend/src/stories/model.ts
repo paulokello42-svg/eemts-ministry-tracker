@@ -4,6 +4,8 @@
  * cover-ready checklist. Pure functions, so the reader, the Studio preview and the tests share them.
  */
 
+import { fmtDate } from '../i18n';
+
 export interface StoryMediaFile {
 	id?: number;
 	url?: string;
@@ -295,5 +297,5 @@ export function fmtCommentTime(iso: unknown): string {
 	const raw = str(iso);
 	if (!raw) return '';
 	const d = new Date(raw);
-	return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+	return Number.isNaN(d.getTime()) ? '' : fmtDate(d, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 }

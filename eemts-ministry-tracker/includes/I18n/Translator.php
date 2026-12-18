@@ -321,6 +321,15 @@ class Translator {
 			'Enter Portal' => [ 'Enter Portal', 'Enter Portal', 'Accéder au portail', 'Ingia kwenye Mfumo', 'Entrer dans le portail', 'Ingresar al portal', 'Entrar no portal', '进入门户', 'الدخول إلى البوابة' ],
 			'Get Started' => [ 'Get Started', 'Get Started', 'Commencer', 'Anza', 'Commencer', 'Comenzar', 'Começar', '开始使用', 'ابدأ الآن' ],
 			'Sign In' => [ 'Sign In', 'Sign In', 'Se connecter', 'Ingia', 'Se connecter', 'Iniciar sesión', 'Entrar', '登录', 'تسجيل الدخول' ],
+			'MobileNav:Dashboard' => [ 'Dashboard', 'Dashboard', 'Accueil', 'Dashibodi', 'Accueil', 'Inicio', 'Início', '仪表板', 'الرئيسية' ],
+			'MobileNav:Workshops' => [ 'Workshops', 'Workshops', 'Ateliers', 'Warsha', 'Ateliers', 'Talleres', 'Oficinas', '培训营', 'الورش' ],
+			'Events' => [ 'Events', 'Events', 'Événements', 'Matukio', 'Événements', 'Eventos', 'Eventos', '活动', 'الفعاليات' ],
+			'Training Events' => [ 'Training Events', 'Training Events', 'Événements de formation', 'Matukio ya Mafunzo', 'Événements de formation', 'Eventos de capacitación', 'Eventos de treinamento', '培训活动', 'فعاليات التدريب' ],
+			'Workshops & implementations' => [ 'Workshops & implementations', 'Workshops & implementations', 'Ateliers & implémentations', 'Warsha na utekelezaji', 'Ateliers et implémentations', 'Talleres e implementaciones', 'Workshops e implementações', '培训营与事工推行', 'الورش والتطبيقات الميدانية' ],
+			'Live' => [ 'Live', 'Live', 'En direct', 'Mubashara', 'En direct', 'En vivo', 'Ao vivo', '实时', 'مباشر' ],
+			'4 Tiers' => [ '4 Tiers', '4 Tiers', '4 niveaux', 'Ngazi 4', '4 niveaux', '4 niveles', '4 níveis', '4 个层级', '4 مستويات' ],
+			'Welcome:Analytics' => [ 'Analytics', 'Analytics', 'Analytique', 'Uchambuzi', 'Analytique', 'Analítica', 'Análises', '数据分析', 'التحليلات' ],
+			'National to global impact' => [ 'National to global impact', 'National to global impact', 'Impact national à mondial', 'Matokeo ya taifa hadi dunia', 'Impact national à mondial', 'Impacto nacional a global', 'Impacto nacional a global', '从国家到全球的事工果效', 'الأثر من الوطني إلى العالمي' ],
 			'Select Language' => [ 'Select Language', 'Select Language', 'Choisir la langue', 'Chagua Lugha', 'Choisir la langue', 'Seleccionar idioma', 'Selecionar idioma', '选择语言', 'اختر اللغة' ],
 			'Manage your ministry activities, track progress, and receive coaching on how to gather, build, and share EE stories.' => [ 'Manage your ministry activities, track progress, and receive coaching on how to gather, build, and share EE stories.', 'Manage your ministry activities, track progress, and receive coaching on how to gather, build, and share EE stories.', 'Gérez vos activités ministérielles, suivez votre progression et recevez un accompagnement pour recueillir, construire et partager des témoignages EE.', 'Simamia shughuli zako za huduma, fuatilia maendeleo, na upate mwongozo wa jinsi ya kukusanya, kujenga, na kushiriki shuhuda za EE.', 'Gérez vos activités ministérielles, suivez votre progression et recevez un accompagnement pour recueillir, structurer et partager des témoignages EE.', 'Administre sus actividades ministeriales, haga seguimiento del progreso y reciba orientación sobre cómo recopilar, construir y compartir testimonios EE.', 'Gerencie suas atividades ministeriais, acompanhe o progresso e receba mentoria sobre como coletar, estruturar e compartilhar testemunhos EE.', '管理您的事工活动、追踪进展，并获取关于如何收集、撰写和分享 EE 见证的辅导。', 'أدِر أنشطتك الخدمية، وتابع التقدّم، واحصل على تدريب حول كيفية جمع قصص EE وبنائها ومشاركتها.' ],
 			'Sign Out' => [ 'Sign Out', 'Sign Out', 'Déconnexion', 'Ondoka', 'Se déconnecter', 'Cerrar sesión', 'Sair', '退出登录', 'تسجيل الخروج' ],
@@ -958,6 +967,31 @@ class Translator {
 		}
 
 		return $base;
+	}
+
+	/**
+	 * Returns only admin-authored custom translation overrides keyed by canonical locale,
+	 * leaving the static dictionary bundled in the React client to avoid redundant bootstrap weight.
+	 *
+	 * @return array<string, array<string, string>>
+	 */
+	public static function get_custom_overrides(): array {
+		$custom = get_option( 'eemts_custom_translations', [] );
+		if ( ! is_array( $custom ) ) {
+			$custom = [];
+		}
+		$locales = array_keys( self::SUPPORTED_LOCALES );
+		$out     = array_fill_keys( $locales, [] );
+		foreach ( $custom as $locale => $entries ) {
+			if ( isset( $out[ $locale ] ) && is_array( $entries ) ) {
+				foreach ( $entries as $key => $val ) {
+					if ( is_string( $key ) && '' !== $key && is_string( $val ) && '' !== $val ) {
+						$out[ $locale ][ $key ] = $val;
+					}
+				}
+			}
+		}
+		return $out;
 	}
 
 	public static function normalize_locale( string $locale ): string {

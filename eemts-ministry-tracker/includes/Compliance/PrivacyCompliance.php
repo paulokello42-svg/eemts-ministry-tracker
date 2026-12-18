@@ -37,7 +37,7 @@ class PrivacyCompliance {
 			. '<h3>External Sub-Processors</h3>'
 			. '<ul>'
 			. '<li><strong>Authenticated SMTP Provider:</strong> Delivers Welcome First-Time Setup links, 4-digit PIN reset links, and operational ministry notifications.</li>'
-			. '<li><strong>Translation Provider (Optional):</strong> When enabled, non-English interface labels are translated (field stories and story comments are never sent) via Google Gemini API, Google Cloud Translation, or a self-hosted Ollama endpoint and cached in MySQL.</li>'
+			. '<li><strong>Translation Provider (Optional):</strong> When enabled, non-English interface labels are translated (field stories and story comments are never sent) via Azure AI Translator, Google Gemini API, Google Cloud Translation, or a self-hosted Ollama endpoint and cached in MySQL.</li>'
 			. '<li><strong>Google Drive Secondary Backup (Optional):</strong> When enabled, story folders and media are mirrored asynchronously to EEI\'s designated Google Drive archive.</li>'
 			. '</ul>'
 			. '<h3>Child Safeguarding &amp; Restricted-Access Nations</h3>'
@@ -67,6 +67,7 @@ class PrivacyCompliance {
 		// 1. Authorized User Profile
 		$u_row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}eemts_users WHERE email = %s LIMIT 1", $clean ) );
 		if ( $u_row ) {
+			$pk_count      = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$wpdb->prefix}eemts_user_passkeys WHERE user_email = %s", $clean ) );
 			$export_items[] = [
 				'group_id'    => 'eemts-profile',
 				'group_label' => 'EEMTS Authorized Leader Profile',
@@ -78,6 +79,9 @@ class PrivacyCompliance {
 					[ 'name' => 'Nation', 'value' => (string) $u_row->nation ],
 					[ 'name' => 'Jurisdiction Scope', 'value' => (string) $u_row->jurisdiction_scope ],
 					[ 'name' => 'Phone', 'value' => trim( (string) $u_row->phone_country_code . ' ' . (string) $u_row->phone_number ) ],
+					[ 'name' => 'Two-Factor Auth Enabled', 'value' => ! empty( $u_row->totp_enabled ) ? 'Yes' : 'No' ],
+					[ 'name' => 'Enrolled Passkeys Count', 'value' => (string) $pk_count ],
+					[ 'name' => 'Email Verified At', 'value' => (string) ( $u_row->email_verified_at ?? '' ) ],
 					[ 'name' => 'Login Count', 'value' => (string) ( $u_row->login_count ?? 0 ) ],
 					[ 'name' => 'Last Login', 'value' => (string) ( $u_row->last_login_at ?? '' ) ],
 				],
@@ -131,6 +135,64 @@ class PrivacyCompliance {
 					[ 'name' => 'Story', 'value' => '#' . (int) $cm->story_id ],
 					[ 'name' => 'Comment', 'value' => (string) $cm->body ],
 					[ 'name' => 'Written', 'value' => (string) $cm->created_at ],
+				],
+			];
+		}
+
+		// 5. Push notification device subscriptions.
+		$push_rows = $wpdb->get_results(
+			$wpdb->prepare( "SELECT id, device_label, user_agent, is_active, created_at, last_sent_at FROM {$wpdb->prefix}eemts_push_subscriptions WHERE user_email = %s ORDER BY id DESC LIMIT 200", $clean )
+		);
+		foreach ( (array) $push_rows as $pr ) {
+			$export_items[] = [
+				'group_id'    => 'eemts-push-subscriptions',
+				'group_label' => 'EEMTS Browser Push Subscriptions',
+				'item_id'     => 'eemts-push-' . (int) $pr->id,
+				'data'        => [
+					[ 'name' => 'Device', 'value' => (string) ( $pr->device_label ?: 'Browser' ) ],
+					[ 'name' => 'Active', 'value' => ! empty( $pr->is_active ) ? 'Yes' : 'No' ],
+					[ 'name' => 'Subscribed', 'value' => (string) ( $pr->created_at ?? '' ) ],
+					[ 'name' => 'Last Notification Sent', 'value' => (string) ( $pr->last_sent_at ?? '' ) ],
+				],
+			];
+		}
+
+		// 6. Outbound ministry email delivery logs.
+		$mail_rows = $wpdb->get_results(
+			$wpdb->prepare( "SELECT id, template_key, subject, status, created_at FROM {$wpdb->prefix}eemts_mail_logs WHERE recipient_email = %s ORDER BY id DESC LIMIT 500", $clean )
+		);
+		foreach ( (array) $mail_rows as $ml ) {
+			$export_items[] = [
+				'group_id'    => 'eemts-mail-logs',
+				'group_label' => 'EEMTS Outbound Email Logs',
+				'item_id'     => 'eemts-mail-' . (int) $ml->id,
+				'data'        => [
+					[ 'name' => 'Template', 'value' => (string) $ml->template_key ],
+					[ 'name' => 'Subject', 'value' => (string) $ml->subject ],
+					[ 'name' => 'Status', 'value' => (string) $ml->status ],
+					[ 'name' => 'Sent At', 'value' => (string) $ml->created_at ],
+				],
+			];
+		}
+
+		// 7. National leadership contact assignments (nd_email / coord_email).
+		$like_email  = '%' . $wpdb->esc_like( $clean ) . '%';
+		$nation_rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, name, nd_name, nd_email, coord_name, coord_email FROM {$wpdb->prefix}eemts_nations WHERE LOWER(nd_email) LIKE %s OR LOWER(coord_email) LIKE %s LIMIT 100",
+				$like_email,
+				$like_email
+			)
+		);
+		foreach ( (array) $nation_rows as $nr ) {
+			$export_items[] = [
+				'group_id'    => 'eemts-nation-contacts',
+				'group_label' => 'EEMTS National Leadership Directory',
+				'item_id'     => 'eemts-nation-contact-' . (int) $nr->id,
+				'data'        => [
+					[ 'name' => 'Nation', 'value' => (string) $nr->name ],
+					[ 'name' => 'National Director', 'value' => trim( (string) $nr->nd_name . ' (' . (string) $nr->nd_email . ')' ) ],
+					[ 'name' => 'Nat. Comms Coordinator', 'value' => trim( (string) $nr->coord_name . ' (' . (string) $nr->coord_email . ')' ) ],
 				],
 			];
 		}
@@ -198,7 +260,7 @@ class PrivacyCompliance {
 			$items_removed = true;
 		}
 
-		// Deactivate & anonymize personal fields in wp_eemts_users
+		// Deactivate & anonymize personal & authentication fields in wp_eemts_users
 		$u_row   = $wpdb->get_row( $wpdb->prepare( "SELECT id FROM {$u_table} WHERE email = %s LIMIT 1", $clean ) );
 		if ( $u_row ) {
 			$anon_email = 'erased-' . (int) $u_row->id . '@redacted.invalid';
@@ -212,11 +274,60 @@ class PrivacyCompliance {
 					'phone_country_code' => '',
 					'phone_number'       => '',
 					'avatar_url'         => '',
+					'pin_hash'           => '',
+					'pin_updated_at'     => null,
+					'email_verified_at'  => null,
+					'totp_secret'        => '',
+					'totp_enabled'       => 0,
+					'totp_backup_codes'  => '',
 					'is_active'          => 0,
 				],
 				[ 'id' => (int) $u_row->id ]
 			);
 			$items_removed = true;
+		}
+
+		// Remove push notification subscriptions for the erased user.
+		$push_removed = (int) $wpdb->delete( $wpdb->prefix . 'eemts_push_subscriptions', [ 'user_email' => $clean ], [ '%s' ] );
+		if ( $push_removed > 0 ) {
+			$items_removed = true;
+		}
+
+		// Redact email address from outbound mail logs while retaining delivery telemetry.
+		$mail_scrubbed = (int) $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}eemts_mail_logs SET recipient_email = 'redacted@invalid', html_body = '', text_body = '' WHERE recipient_email = %s", $clean ) );
+		if ( $mail_scrubbed > 0 ) {
+			$items_removed = true;
+		}
+
+		// Remove erased email from nation-level National Director / Coordinator contact fields.
+		$like_email  = '%' . $wpdb->esc_like( $clean ) . '%';
+		$nations_hit = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, nd_name, nd_email, coord_name, coord_email FROM {$wpdb->prefix}eemts_nations WHERE LOWER(nd_email) LIKE %s OR LOWER(coord_email) LIKE %s",
+				$like_email,
+				$like_email
+			)
+		);
+		foreach ( (array) $nations_hit as $nh ) {
+			$upd_nat = [];
+			$nd_list = array_values( array_filter( array_map( 'trim', explode( ',', (string) ( $nh->nd_email ?? '' ) ) ), static fn ( string $e ): bool => strtolower( $e ) !== $clean ) );
+			if ( count( $nd_list ) !== count( array_filter( array_map( 'trim', explode( ',', (string) ( $nh->nd_email ?? '' ) ) ) ) ) ) {
+				$upd_nat['nd_email'] = implode( ', ', $nd_list );
+				if ( empty( $nd_list ) ) {
+					$upd_nat['nd_name'] = '';
+				}
+			}
+			$cd_list = array_values( array_filter( array_map( 'trim', explode( ',', (string) ( $nh->coord_email ?? '' ) ) ), static fn ( string $e ): bool => strtolower( $e ) !== $clean ) );
+			if ( count( $cd_list ) !== count( array_filter( array_map( 'trim', explode( ',', (string) ( $nh->coord_email ?? '' ) ) ) ) ) ) {
+				$upd_nat['coord_email'] = implode( ', ', $cd_list );
+				if ( empty( $cd_list ) ) {
+					$upd_nat['coord_name'] = '';
+				}
+			}
+			if ( ! empty( $upd_nat ) ) {
+				$wpdb->update( $wpdb->prefix . 'eemts_nations', $upd_nat, [ 'id' => (int) $nh->id ] );
+				$items_removed = true;
+			}
 		}
 
 		// Scrub user_email from transient system logs

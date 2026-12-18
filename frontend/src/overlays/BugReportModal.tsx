@@ -3,7 +3,7 @@
  * Replaces legacy Bootstrap #eemtsBugReportModal + wireBugReportModal() in state.js.
  */
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { apiPost } from '../legacy';
 import { Alert, Button, FieldError, Label, Modal, controlClass } from '../ui';
 
@@ -53,6 +53,7 @@ function detectEnvLabel(): string {
 }
 
 export function BugReportModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+	useLocaleVersion();
 	const [area, setArea] = useState<string>(BUG_AREAS[0]);
 	const [severity, setSeverity] = useState<string>('Medium');
 	const [description, setDescription] = useState('');

@@ -97,11 +97,13 @@ test.describe('desktop-chrome (1440x900)', () => {
 		await expect(countryPolygons.first()).toBeVisible();
 		expect(await countryPolygons.count()).toBeGreaterThan(50);
 
-		// Highest-impact nation (Kenya, 1,250 XP) is selected by default, never Afghanistan — 0 XP.
-		const inspector = mapCard.locator('.eemts-profile-card').first();
+		// Highest-impact nation (Kenya) is selected by default inside the distinct light .eemts-gis-data-card.
+		const inspector = mapCard.locator('.eemts-gis-data-card').first();
 		await expect(inspector).toContainText('Kenya');
-		await expect(inspector).toContainText('1,250');
+		await expect(inspector).toContainText('Active Churches');
+		await expect(inspector).toContainText('Upcoming Workshops');
 		await expect(inspector).not.toContainText('Afghanistan');
+		expect(await mapCard.locator('.eemts-gis-chip-dot').count()).toBe(0);
 
 		// No Unreached grey fallback clutter dots or colliding ISO-2 <text> labels on world map.
 		const mapSvg = mapCard.locator('svg.eemts-gis-svg').first();
@@ -198,9 +200,9 @@ test.describe('desktop-chrome (1440x900)', () => {
 		await expect(storiesPane.locator('.eemts-mag-masthead')).toBeVisible();
 		await expect(storiesPane.getByRole('button', { name: /\+?\s*New Story/i })).toHaveCount(0);
 
-		const cover = storiesPane.locator('.eemts-mag-cover');
-		await expect(cover).toBeVisible();
-		const coverImg = cover.locator('img').first();
+		const covers = storiesPane.locator('.eemts-mag-cover');
+		await expect(covers.first()).toBeVisible();
+		const coverImg = storiesPane.locator('.eemts-mag-covers img').first();
 		await expect(coverImg).toBeVisible();
 		await expect.poll(async () => coverImg.evaluate((el) => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth > 0)).toBe(true);
 
@@ -229,36 +231,24 @@ test.describe('mobile-touch (Pixel 7 & 360x800)', () => {
 		const headerRow = mapCard.locator('.eemts-gis-header-row');
 		const toolbarRow = mapCard.locator('.eemts-gis-toolbar-row');
 		const filterStrip = mapCard.locator('.eemts-gis-filter-strip');
-		const layersTrigger = mapCard.locator('.eemts-gis-layers-trigger');
 		const zoomOverlay = mapCard.locator('.eemts-gis-zoom-overlay');
 
 		await expect(headerRow).toBeVisible();
 		await expect(toolbarRow).toBeVisible();
 		await expect(filterStrip).toBeVisible();
-		await expect(layersTrigger).toBeVisible();
 		await expect(zoomOverlay).toBeVisible();
+		expect(await mapCard.locator('.eemts-gis-layers-trigger').count()).toBe(0);
+		expect(await mapCard.locator('.eemts-gis-chip-dot').count()).toBe(0);
 
 		// Ensure 2-row HUD rows and controls do not overlap each other.
 		expect(await rectsOverlap(headerRow, toolbarRow)).toBe(false);
-		expect(await rectsOverlap(filterStrip, layersTrigger)).toBe(false);
 		expect(await rectsOverlap(toolbarRow, zoomOverlay)).toBe(false);
 
 		await mapCard.screenshot({ path: path.join(SCREENSHOT_DIR, 'mobile-map-light.png') });
 
-		// Verify Layers popover opens cleanly without clipping.
-		await layersTrigger.click();
-		const layersMenu = mapCard.locator('.eemts-gis-layers-menu.is-open');
-		await expect(layersMenu).toBeVisible();
-		const menuBox = await layersMenu.boundingBox();
-		expect(menuBox).not.toBeNull();
-		if (menuBox) {
-			expect(menuBox.x).toBeGreaterThanOrEqual(0);
-			expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(390);
-		}
-		await layersTrigger.click();
-
-		// Dark mode mobile capture.
-		await page.getByRole('button', { name: 'Toggle Dark Mode' }).click();
+		// Dark mode mobile capture (at 390px <= 480px, theme switch lives inside the Account menu).
+		await page.locator('#eemts-top-navbar .eemts-avatar-pill').click();
+		await page.locator('#eemts-top-navbar .eemts-user-menu [role="menuitem"]', { hasText: 'Dark Mode' }).click();
 		await expect(page.locator('html')).toHaveAttribute('data-eemts-theme', 'dark');
 		await mapCard.screenshot({ path: path.join(SCREENSHOT_DIR, 'mobile-map-dark.png') });
 		await expectNoHorizontalOverflow(page);

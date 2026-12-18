@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Icon, type IconName } from '../components/Icon';
 import { useMenu } from '../components/useMenu';
-import { fmt, tr } from '../i18n';
+import { fmt, tr, useLocaleVersion } from '../i18n';
 import { SearchField, SelectField } from '../ui';
 import { getLegacy, type RecordType } from '../legacy';
 import {
@@ -188,6 +188,7 @@ export function BackgroundExportBanner({
 	onCancel,
 	onDismiss,
 }: BackgroundExportBannerProps) {
+	useLocaleVersion();
 	if (!job && !error) return null;
 
 	const status = job?.status ?? 'failed';
@@ -270,6 +271,7 @@ export function RecordToolbar({
 	onBackgroundExport,
 	add,
 }: ToolbarProps) {
+	useLocaleVersion();
 	const resolvedEntity: BackgroundExportEntity | undefined =
 		exportEntity ?? (title === 'Workshops' ? 'workshops' : title === 'Implementations' ? 'implementations' : undefined);
 	const canBackgroundExport = Boolean(onBackgroundExport || resolvedEntity);
@@ -386,7 +388,7 @@ export function RecordToolbar({
 					<SearchField size="sm" className="eemts-rx-search-input" placeholder={searchPlaceholder} label={searchLabel} value={list.query} onChange={list.setQuery} />
 					<SelectField
 						size="sm"
-						aria-label="Filter by status"
+						aria-label={tr('Filter by status')}
 						value={list.status}
 						onChange={list.setStatus}
 						options={statusOptions.map((s) => ({ value: s, label: s === 'ALL' ? tr('All Statuses') : tr(s) }))}
@@ -395,7 +397,7 @@ export function RecordToolbar({
 				<div className="tw-flex tw-flex-wrap tw-gap-2">
 					<ColumnsMenu columns={columns} hidden={list.hidden} onToggle={list.toggleColumn} />
 					<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" onClick={onExport}>
-						<Icon name="download" className="eemts-icon-xs tw-me-1" /> Export CSV
+						<Icon name="download" className="eemts-icon-xs tw-me-1" /> {tr('Export CSV')}
 					</button>
 					{canBackgroundExport && (
 						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" disabled={enqueuing} onClick={() => void startBackgroundExport()}>
@@ -404,7 +406,7 @@ export function RecordToolbar({
 					)}
 					{add && (
 						<button type="button" className={`eemts-ui-btn eemts-ui-btn-sm ${add.className}`} onClick={add.onClick}>
-							<Icon name="plus" className="eemts-icon-xs tw-me-1" /> {add.label}
+							<Icon name="plus" className="eemts-icon-xs tw-me-1" /> {tr(add.label)}
 						</button>
 					)}
 				</div>
@@ -450,7 +452,7 @@ export interface AlertPill<A extends string> {
 
 export function AlertPills<A extends string>({ pills, active, onToggle, groupLabel }: { pills: AlertPill<A>[]; active: A | 'ALL'; onToggle: (a: A | 'ALL') => void; groupLabel: string }) {
 	return (
-		<div className="tw-flex tw-flex-wrap tw-gap-2 tw-mb-4" role="group" aria-label={groupLabel}>
+		<div className="tw-flex tw-flex-wrap tw-gap-2 tw-mb-4" role="group" aria-label={tr(groupLabel)}>
 			{pills
 				.filter((p) => p.count > 0)
 				.map((p) => (
@@ -461,12 +463,12 @@ export function AlertPills<A extends string>({ pills, active, onToggle, groupLab
 						aria-pressed={active === p.id}
 						onClick={() => onToggle(p.id)}
 					>
-						<Icon name={p.icon} className="eemts-icon-xs tw-me-1" /> {`${p.count} ${p.label}`}
+						<Icon name={p.icon} className="eemts-icon-xs tw-me-1" /> {`${fmt(p.count)} ${tr(p.label)}`}
 					</button>
 				))}
 			{active !== 'ALL' && (
 				<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-link tw-no-underline tw-p-0 tw-ms-1" onClick={() => onToggle('ALL')}>
-					Clear alert filter
+					{tr('Clear alert filter')}
 				</button>
 			)}
 		</div>
@@ -477,19 +479,19 @@ export function Pagination({ total, page, pageSize, onPage }: { total: number; p
 	return (
 		<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mt-4 eemts-ui-small">
 			{total <= pageSize ? (
-				<span className="tw-text-eemts-muted-text">{`Showing ${total} ${total === 1 ? 'record' : 'records'}`}</span>
+				<span className="tw-text-eemts-muted-text">{`${tr('Showing')} ${fmt(total)} ${tr(total === 1 ? 'record' : 'records')}`}</span>
 			) : (
 				<>
 					<span className="tw-text-eemts-muted-text">
-						Showing <strong>{`${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`}</strong> of <strong>{total}</strong>
+						{tr('Showing')} <strong>{`${fmt((page - 1) * pageSize + 1)}–${fmt(Math.min(total, page * pageSize))}`}</strong> {tr('of')} <strong>{fmt(total)}</strong>
 					</span>
 					<div className="eemts-ui-btn-group">
-						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" aria-label="Previous page" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-							« Prev
+						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" aria-label={tr('Previous page')} disabled={page <= 1} onClick={() => onPage(page - 1)}>
+							{tr('« Prev')}
 						</button>
-						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" disabled aria-current="page">{`Page ${page} of ${Math.max(1, Math.ceil(total / pageSize))}`}</button>
-						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" aria-label="Next page" disabled={page * pageSize >= total} onClick={() => onPage(page + 1)}>
-							Next »
+						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" disabled aria-current="page">{`${tr('Page')} ${fmt(page)} ${tr('of')} ${fmt(Math.max(1, Math.ceil(total / pageSize)))}`}</button>
+						<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" aria-label={tr('Next page')} disabled={page * pageSize >= total} onClick={() => onPage(page + 1)}>
+							{tr('Next »')}
 						</button>
 					</div>
 				</>
@@ -521,7 +523,7 @@ export function EmptyRow({
 				<div className="tw-mb-2">{hasFilters ? label : (emptyLabel ?? label)}</div>
 				{hasFilters ? (
 					<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" onClick={onClear}>
-						Clear Search &amp; Filters
+						{tr('Clear Search & Filters')}
 					</button>
 				) : onAdd && addLabel ? (
 					<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary" onClick={onAdd}>
@@ -554,7 +556,7 @@ export function StatusCell({ status, badgeClass, row }: { status: string; badgeC
 			<span className={badgeClass}>{tr(status)}</span>
 			{row.deletionRequested ? (
 				<div className="tw-mt-1">
-					<span className="eemts-ui-badge eemts-rx-delreq-badge">Deletion Requested</span>
+					<span className="eemts-ui-badge eemts-rx-delreq-badge">{tr('Deletion Requested')}</span>
 				</div>
 			) : null}
 		</td>
@@ -584,10 +586,10 @@ export function VerificationCell({ type, row, canApprove }: { type: RecordType; 
 	};
 	return (
 		<td className="col-verification">
-			<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm" style={{ minWidth: 132 }} aria-label={`Verification for ${row.code}`} value={value} onChange={(e) => void change(e.target.value)}>
+			<select className="eemts-ui-control eemts-ui-select eemts-ui-control-sm" style={{ minWidth: 132 }} aria-label={`${tr('Verification for')} ${row.code}`} value={value} onChange={(e) => void change(e.target.value)}>
 				{APPROVAL_OPTIONS.map((o) => (
 					<option key={o} value={o}>
-						{o}
+						{tr(o)}
 					</option>
 				))}
 			</select>
@@ -612,15 +614,15 @@ export function StoriesCell({ type, row, canArchive }: { type: RecordType; row: 
 	return (
 		<td className="col-stories tw-whitespace-nowrap">
 			<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" onClick={() => actions.openStories(type, row.code, row.programId)}>
-				{`Stories (${Number(row.storyCount) || 0})`}
+				{`${tr('Stories')} (${fmt(Number(row.storyCount) || 0)})`}
 			</button>
 			{canArchive && (
 				<input
 					type="checkbox"
 					className="eemts-ui-check eemts-rx-comms-check tw-ms-2"
 					checked={archived}
-					title="Mark story reviewed by Comms"
-					aria-label={`Mark ${row.code} story reviewed by Comms`}
+					title={tr('Mark story reviewed by Comms')}
+					aria-label={tr('Mark {code} story reviewed by Comms').replace('{code}', row.code)}
 					onChange={(e) => void change(e.target.checked)}
 				/>
 			)}
@@ -652,23 +654,23 @@ export function ActionsCell({ type, row, perms, quick, onEdit }: { type: RecordT
 	if (perms.deleteMode === 'review') {
 		del = (
 			<>
-				<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-danger tw-me-1" title="Approve Deletion" aria-label={`Approve deletion of ${row.code}`} onClick={() => void actions.deleteRecord(type, row.code, hasStory)}>
+				<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-danger tw-me-1" title={tr('Approve Deletion')} aria-label={`${tr('Approve deletion of')} ${row.code}`} onClick={() => void actions.deleteRecord(type, row.code, hasStory)}>
 					<Icon name="check" />
 				</button>
-				<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" title="Decline Deletion" aria-label={`Decline deletion of ${row.code}`} onClick={() => void actions.rejectDelete(type, row.code)}>
+				<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" title={tr('Decline Deletion')} aria-label={`${tr('Decline deletion of')} ${row.code}`} onClick={() => void actions.rejectDelete(type, row.code)}>
 					<Icon name="x" />
 				</button>
 			</>
 		);
 	} else if (perms.deleteMode === 'delete') {
 		del = (
-			<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-danger-outline" title="Delete row" aria-label={`Delete ${row.code}`} onClick={() => void actions.deleteRecord(type, row.code, hasStory)}>
+			<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-danger-outline" title={tr('Delete row')} aria-label={`${tr('Delete')} ${row.code}`} onClick={() => void actions.deleteRecord(type, row.code, hasStory)}>
 				<Icon name="trash" />
 			</button>
 		);
 	} else if (perms.deleteMode === 'request') {
 		del = (
-			<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-danger-outline" title="Request Deletion Approval" aria-label={`Request deletion of ${row.code}`} onClick={() => void actions.requestDelete(type, row.code)}>
+			<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-ui-btn-danger-outline" title={tr('Request Deletion Approval')} aria-label={`${tr('Request deletion of')} ${row.code}`} onClick={() => void actions.requestDelete(type, row.code)}>
 				<Icon name="trash" />
 			</button>
 		);
@@ -677,12 +679,12 @@ export function ActionsCell({ type, row, perms, quick, onEdit }: { type: RecordT
 	return (
 		<td className="tw-whitespace-nowrap">
 			{quick && (
-				<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-green tw-me-1" title={quick.title} disabled={busy} onClick={() => void runQuick(quick)}>
-					{busy ? 'Saving...' : quick.label}
+				<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-green tw-me-1" title={tr(quick.title)} disabled={busy} onClick={() => void runQuick(quick)}>
+					{busy ? tr('Saving...') : tr(quick.label)}
 				</button>
 			)}
 			{perms.canEdit && (
-				<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-me-1" title="Edit" aria-label={`Edit ${row.code}`} onClick={onEdit}>
+				<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline tw-me-1" title={tr('Edit')} aria-label={`${tr('Edit')} ${row.code}`} onClick={onEdit}>
 					<Icon name="pencil" />
 				</button>
 			)}

@@ -4,7 +4,7 @@
  * - GovEventDetailModal: Upcoming event details viewer (replaces #eemtsGovEventDetailModal)
  */
 import type { GovernanceScope, UpcomingEvent } from '../governance';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { Modal } from '../ui';
 
 function initials(name: string): string {
@@ -43,6 +43,7 @@ function daysUntil(start?: string): string {
 }
 
 export function GovNdModal({ scope, onClose }: { scope: GovernanceScope | null; onClose: () => void }) {
+	useLocaleVersion();
 	const nd = scope?.nationalDirector ?? null;
 	const open = Boolean(scope && nd);
 
@@ -82,6 +83,7 @@ export function GovNdModal({ scope, onClose }: { scope: GovernanceScope | null; 
 }
 
 export function GovEventDetailModal({ event, onClose }: { event: UpcomingEvent | null; onClose: () => void }) {
+	useLocaleVersion();
 	const open = Boolean(event);
 	const eyebrow =
 		event?.eventKind === 'workshop'

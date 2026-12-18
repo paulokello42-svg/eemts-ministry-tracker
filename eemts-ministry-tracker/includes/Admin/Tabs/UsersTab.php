@@ -97,7 +97,7 @@ class UsersTab {
 							<?php foreach ( $roles as $rl ) : ?>
 								<label>
 									<input type="checkbox" class="eemts-usr-role-cb" name="roles[]" value="<?php echo esc_attr( (string) $rl['name'] ); ?>">
-									<span><strong><?php echo esc_html( (string) $rl['name'] ); ?></strong> <span style="color:#7b858b;font-size:11.5px;">(<?php echo esc_html( ucfirst( (string) $rl['scope_level'] ) ); ?>)</span></span>
+									<span><strong><?php echo esc_html( (string) $rl['name'] ); ?></strong> <span style="color:#5f686d;font-size:11.5px;">(<?php echo esc_html( ucfirst( (string) $rl['scope_level'] ) ); ?>)</span></span>
 								</label>
 							<?php endforeach; ?>
 						</div>
@@ -242,7 +242,7 @@ class UsersTab {
 								<td>
 									<strong><?php echo esc_html( (string) $u->full_name ); ?></strong>
 									<?php if ( ! $is_u_act ) : ?><span class="eemts-adm-pill eemts-adm-pill-err" style="margin-left:4px;">Suspended</span><?php endif; ?>
-									<div style="font-size:12px;color:#7b858b;"><?php echo esc_html( (string) $u->email ); ?></div>
+									<div style="font-size:12px;color:#5f686d;"><?php echo esc_html( (string) $u->email ); ?></div>
 								</td>
 								<td>
 									<div style="font-size:12.5px;font-weight:600;"><?php echo esc_html( (string) $u->role ); ?></div>
@@ -257,7 +257,7 @@ class UsersTab {
 								<td class="eemts-adm-num">
 									<strong><?php echo esc_html( (string) ( $u->login_count ?? 0 ) ); ?></strong>
 									<?php if ( ! empty( $u->last_login_at ) ) : ?>
-										<div style="font-size:11px;color:#7b858b;"><?php echo esc_html( substr( (string) $u->last_login_at, 0, 10 ) ); ?></div>
+										<div style="font-size:11px;color:#5f686d;"><?php echo esc_html( substr( (string) $u->last_login_at, 0, 10 ) ); ?></div>
 									<?php endif; ?>
 								</td>
 								<td>

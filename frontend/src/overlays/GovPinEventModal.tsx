@@ -4,11 +4,12 @@
  */
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { getGovernanceHub, type GovernanceScope } from '../governance';
-import { tr } from '../i18n';
+import { tr, useLocaleVersion } from '../i18n';
 import { apiPost } from '../legacy';
 import { Alert, Button, DateField, FieldError, Label, Modal, controlClass } from '../ui';
 
 export function GovPinEventModal({ scope, onClose }: { scope: GovernanceScope | null; onClose: () => void }) {
+	useLocaleVersion();
 	const [title, setTitle] = useState('');
 	const [startDate, setStartDate] = useState('');
 	const [endDate, setEndDate] = useState('');

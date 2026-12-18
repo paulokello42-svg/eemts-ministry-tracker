@@ -27,10 +27,13 @@ export function useLocaleVersion(): number {
 	return useSyncExternalStore(subscribeLocale, getLocaleVersion, getLocaleVersion);
 }
 
-/** Dynamic-text translation through the legacy i18n engine (window.EEMTS_I18N.d); identity when absent. */
+const CONTEXT_KEY_PREFIX_RE = /^(?:MobileNav|Welcome):/;
+
+/** Dynamic-text translation through the legacy i18n engine (window.EEMTS_I18N.d); strips internal context prefix when absent. */
 export function tr(text: string): string {
 	const d = window.EEMTS_I18N?.d;
-	return typeof d === 'function' ? d(text) : text;
+	if (typeof d === 'function') return d(text);
+	return CONTEXT_KEY_PREFIX_RE.test(text) ? text.replace(CONTEXT_KEY_PREFIX_RE, '') : text;
 }
 
 /** The active interface locale (en-US when the i18n engine is absent). */
@@ -56,7 +59,24 @@ export function requestTranslations(texts: string[]): void {
 		.catch(() => {});
 }
 
-/** Locale-aware integer formatting, matching the legacy Number#toLocaleString() output. */
+/** Locale-aware integer formatting, honoring the active portal locale. */
 export function fmt(n: number): string {
-	return n.toLocaleString();
+	const loc = currentLocale();
+	try {
+		return Number(n).toLocaleString(loc);
+	} catch {
+		return Number(n).toLocaleString('en-US');
+	}
+}
+
+/** Locale-aware date formatting, honoring the active portal locale with safe fallback. */
+export function fmtDate(input: Date | number | string, options?: Intl.DateTimeFormatOptions): string {
+	const d = input instanceof Date ? input : new Date(input);
+	if (Number.isNaN(d.getTime())) return '';
+	const loc = currentLocale();
+	try {
+		return d.toLocaleDateString(loc, options);
+	} catch {
+		return d.toLocaleDateString('en-US', options);
+	}
 }

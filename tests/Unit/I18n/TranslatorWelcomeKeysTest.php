@@ -74,4 +74,19 @@ final class TranslatorWelcomeKeysTest extends TestCase {
 			$this->assertNotSame( self::BODY_COPY, $bodyCopy, "Expected localized BODY_COPY for {$locale}." );
 		}
 	}
+
+	public function test_get_custom_overrides_returns_only_custom_entries_across_canonical_locales(): void {
+		$this->assertSame( [], array_filter( Translator::get_custom_overrides() ) );
+
+		$this->options['eemts_custom_translations'] = [
+			'fr'      => [ 'Dashboard' => 'Mon Tableau', '' => 'Ignore Empty Key' ],
+			'invalid' => [ 'Dashboard' => 'Should Ignore' ],
+		];
+
+		$overrides = Translator::get_custom_overrides();
+		$this->assertSame( array_keys( Translator::SUPPORTED_LOCALES ), array_keys( $overrides ) );
+		$this->assertSame( [ 'Dashboard' => 'Mon Tableau' ], $overrides['fr'] );
+		$this->assertSame( [], $overrides['es'] );
+		$this->assertArrayNotHasKey( 'invalid', $overrides );
+	}
 }

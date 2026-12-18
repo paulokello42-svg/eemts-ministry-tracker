@@ -7,6 +7,7 @@
  */
 import { useId, useState } from 'react';
 import { Icon } from '../components/Icon';
+import { tr, useLocaleVersion } from '../i18n';
 import { fmtCommentTime, type CommentAnchor, type StoryComment } from './model';
 
 export const COMMENT_MAX = 2000;
@@ -49,11 +50,11 @@ function Composer({
 	const submit = async () => {
 		const text = body.trim();
 		if (!text) {
-			setError('Write a comment first.');
+			setError(tr('Write a comment first.'));
 			return;
 		}
 		if (tooLong) {
-			setError(`Comments can be at most ${COMMENT_MAX} characters.`);
+			setError(`${tr('Comments can be at most')} ${COMMENT_MAX} ${tr('characters.')}`);
 			return;
 		}
 		setError('');
@@ -87,16 +88,16 @@ function Composer({
 				}}
 			/>
 			<div id={`${id}-hint`} className={`eemts-comment-hint${error || tooLong ? ' is-error' : ''}`} role={error ? 'alert' : undefined}>
-				{!online ? "You're offline. Comments can be written when you're back online." : error || (body.length > COMMENT_MAX - 200 ? `${body.length} / ${COMMENT_MAX}` : '')}
+				{!online ? tr("You're offline. Comments can be written when you're back online.") : error || (body.length > COMMENT_MAX - 200 ? `${body.length} / ${COMMENT_MAX}` : '')}
 			</div>
 			<div className="tw-flex tw-justify-end tw-gap-2">
 				{onCancel && (
 					<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-outline" disabled={busy} onClick={onCancel}>
-						Cancel
+						{tr('Cancel')}
 					</button>
 				)}
 				<button type="button" className="eemts-ui-btn eemts-ui-btn-sm eemts-btn-primary" disabled={!online || busy} onClick={() => void submit()}>
-					{busy ? 'Saving...' : submitLabel}
+					{busy ? tr('Saving...') : tr(submitLabel)}
 				</button>
 			</div>
 		</div>
@@ -121,14 +122,14 @@ function CommentItem({
 		<div className={`eemts-comment${isReply ? ' is-reply' : ''}`}>
 			<div className="eemts-comment-meta">
 				<span className="tw-font-semibold tw-text-eemts-text" translate="no">
-					{c.isMine ? 'You' : c.authorName}
+					{c.isMine ? tr('You') : c.authorName}
 				</span>
 				<time dateTime={c.createdAt}>{fmtCommentTime(c.createdAt)}</time>
-				{c.editedAt && <span>edited</span>}
+				{c.editedAt && <span>{tr('edited')}</span>}
 			</div>
 			{editing ? (
 				<Composer
-					label="Edit comment"
+					label={tr('Edit comment')}
 					placeholder=""
 					online={online}
 					busy={busy}
@@ -151,12 +152,12 @@ function CommentItem({
 				<div className="eemts-comment-actions">
 					{c.canEdit && (
 						<button type="button" className="eemts-link-btn" disabled={busy} onClick={() => setEditing(true)}>
-							Edit
+							{tr('Edit')}
 						</button>
 					)}
 					{c.canDelete && (
 						<button type="button" className="eemts-link-btn" disabled={busy} onClick={() => void actions.remove(c.id)}>
-							Delete
+							{tr('Delete')}
 						</button>
 					)}
 				</div>
@@ -200,6 +201,7 @@ export function CommentsPanel({
 	/** False where words cannot be picked (the Studio), so the note does not promise it. */
 	selectable?: boolean;
 }) {
+	useLocaleVersion();
 	const [showResolved, setShowResolved] = useState(false);
 	const [replyTo, setReplyTo] = useState<number | null>(null);
 	const open = threads.filter((t) => !t.resolvedAt);
@@ -209,33 +211,35 @@ export function CommentsPanel({
 	return (
 		<div className="eemts-comments">
 			<div className="eemts-comments-head">
-				{showTitle && <span className="eemts-comments-title">{`Comments · ${open.length}`}</span>}
+				{showTitle && <span className="eemts-comments-title">{`${tr('Comments')} · ${open.length}`}</span>}
 				{resolved.length > 0 && (
 					<label className="eemts-comments-toggle">
 						<input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} />
-						<span>{`Show resolved (${resolved.length})`}</span>
+						<span>{`${tr('Show resolved')} (${resolved.length})`}</span>
 					</label>
 				)}
 			</div>
 			<p className="eemts-comments-note">
-				{selectable
-					? "Only this story's national team can see these comments. Select words in the story to comment on them."
-					: "Only this story's national team can see these comments. Open the story to comment on particular words."}
+				{tr(
+					selectable
+						? "Only this story's national team can see these comments. Select words in the story to comment on them."
+						: "Only this story's national team can see these comments. Open the story to comment on particular words.",
+				)}
 			</p>
 
 			{anchor && (
 				<div className="eemts-comment-anchor">
 					<span className="eemts-comment-quote" translate="no">{`“${anchor.quote}”`}</span>
 					<button type="button" className="eemts-link-btn" onClick={onClearAnchor}>
-						Comment on the whole story
+						{tr('Comment on the whole story')}
 					</button>
 				</div>
 			)}
 			<div>
 				<Composer
 					key={anchor ? `${anchor.fieldKey}:${anchor.quote}:${anchor.occurrence}` : 'story'}
-					label={anchor ? 'Comment on the selected words' : 'Comment on this story'}
-					placeholder={anchor ? 'What should change here?' : 'Add a comment for the national team'}
+					label={tr(anchor ? 'Comment on the selected words' : 'Comment on this story')}
+					placeholder={tr(anchor ? 'What should change here?' : 'Add a comment for the national team')}
 					online={online}
 					busy={busy}
 					submitLabel="Comment"
@@ -254,12 +258,12 @@ export function CommentsPanel({
 				<div className="eemts-comments-error" role="alert">
 					<span>{error}</span>
 					<button type="button" className="eemts-link-btn" onClick={onRetry}>
-						Retry
+						{tr('Retry')}
 					</button>
 				</div>
 			) : list.length === 0 ? (
 				<p className="eemts-comments-empty">
-					{resolved.length ? 'No open comments.' : 'No comments yet.'}
+					{tr(resolved.length ? 'No open comments.' : 'No comments yet.')}
 				</p>
 			) : (
 				<ol className="eemts-comment-list">
@@ -268,7 +272,7 @@ export function CommentsPanel({
 							{t.quote && (
 								<button type="button" className="eemts-comment-quote-btn" onClick={() => onFocusThread(t.id)}>
 									<span className="eemts-comment-quote-label">
-										{detached.has(t.id) ? 'On earlier text' : fieldLabel(t.fieldKey)}
+										{tr(detached.has(t.id) ? 'On earlier text' : fieldLabel(t.fieldKey))}
 									</span>
 									<span className="eemts-comment-quote" translate="no">{`“${t.quote}”`}</span>
 								</button>
@@ -280,21 +284,21 @@ export function CommentsPanel({
 							<div className="eemts-comment-actions">
 								{online && replyTo !== t.id && (
 									<button type="button" className="eemts-link-btn" disabled={busy} onClick={() => setReplyTo(t.id)}>
-										Reply
+										{tr('Reply')}
 									</button>
 								)}
 								{online && (
 									<button type="button" className="eemts-link-btn" disabled={busy} onClick={() => void actions.resolve(t.id, !t.resolvedAt)}>
-										{t.resolvedAt ? 'Reopen' : 'Resolve'}
+										{tr(t.resolvedAt ? 'Reopen' : 'Resolve')}
 									</button>
 								)}
-								{t.resolvedAt && <span className="eemts-comment-resolved">Resolved</span>}
+								{t.resolvedAt && <span className="eemts-comment-resolved">{tr('Resolved')}</span>}
 							</div>
 							{replyTo === t.id && (
 								<div>
 									<Composer
-										label="Reply"
-										placeholder="Write a reply"
+										label={tr('Reply')}
+										placeholder={tr('Write a reply')}
 										online={online}
 										busy={busy}
 										submitLabel="Reply"

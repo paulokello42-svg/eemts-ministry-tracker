@@ -10,6 +10,7 @@ import { Icon } from '../components/Icon';
 import { tr, useLocaleVersion } from '../i18n';
 import { OWNED_CLASS, ROOT_ATTR } from '../mount';
 import { showPortalTabByPaneId } from '../overlays/chromeController';
+import { maybeAutoRecover, RecoveryPanel } from '../ui/Recovery';
 import { useLegacyState } from '../useLegacyState';
 import { canAccessNationHub, countPendingRestocks, useActivePortalTab, type PortalTabId } from './chromeHelpers';
 
@@ -47,7 +48,7 @@ export function MobileBottomNav() {
 				onClick={() => goTab('analytics')}
 			>
 				<Icon name="layoutDashboard" className="eemts-mbn-icon" />
-				<span>{tr('Dashboard')}</span>
+				<span>{tr('MobileNav:Dashboard')}</span>
 			</button>
 
 			<button
@@ -57,7 +58,7 @@ export function MobileBottomNav() {
 				onClick={() => goTab('workshops')}
 			>
 				<Icon name="presentation" className="eemts-mbn-icon" />
-				<span>{tr('Workshops')}</span>
+				<span>{tr('MobileNav:Workshops')}</span>
 			</button>
 
 			{canQuick && (
@@ -104,17 +105,17 @@ export function MobileBottomNav() {
 	);
 }
 
-class MobileNavBoundary extends Component<{ hostEl: HTMLElement; children: ReactNode }, { failed: boolean }> {
+class MobileNavBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 	override state = { failed: false };
 	static getDerivedStateFromError(): { failed: boolean } {
 		return { failed: true };
 	}
 	override componentDidCatch(error: Error, info: ErrorInfo): void {
-		this.props.hostEl.classList.remove(OWNED_CLASS);
-		console.error('[EEMTS React] MobileBottomNav failed; showing legacy mobile nav instead.', error, info.componentStack);
+		console.error('[EEMTS React] MobileBottomNav failed.', error, info.componentStack);
+		maybeAutoRecover(error);
 	}
 	override render(): ReactNode {
-		return this.state.failed ? null : this.props.children;
+		return this.state.failed ? <RecoveryPanel title="Mobile menu bar could not load" /> : this.props.children;
 	}
 }
 
@@ -132,7 +133,7 @@ export function mountMobileBottomNav(doc: Document = document): Root | null {
 	const root = createRoot(host);
 	root.render(
 		<StrictMode>
-			<MobileNavBoundary hostEl={nav}>
+			<MobileNavBoundary>
 				<MobileBottomNav />
 			</MobileNavBoundary>
 		</StrictMode>,

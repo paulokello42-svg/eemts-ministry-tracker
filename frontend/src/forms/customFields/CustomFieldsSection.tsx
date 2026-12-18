@@ -3,7 +3,7 @@
  * Uses only EEMTS branded controls and BRAND_TOKENS.md classes.
  */
 import { useId } from 'react';
-import { tr } from '../../i18n';
+import { tr, useLocaleVersion } from '../../i18n';
 import { DateField, FieldError, Label, SelectField, controlClass } from '../../ui';
 import type { CustomFieldDef, CustomFieldErrors, CustomFieldValues } from './model';
 
@@ -18,6 +18,7 @@ export function CustomFieldsSection({
 	errors: CustomFieldErrors;
 	onChange: (key: string, value: unknown) => void;
 }) {
+	useLocaleVersion();
 	const uid = useId();
 	if (!fields.length) return null;
 

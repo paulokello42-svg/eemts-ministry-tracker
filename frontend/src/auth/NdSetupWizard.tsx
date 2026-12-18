@@ -7,7 +7,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { NationBadge } from '../components/NationBadge';
-import { tr } from '../i18n';
+import { fmt, tr, useLocaleVersion } from '../i18n';
 import { apiPost, getLegacy } from '../legacy';
 import { Button, controlClass } from '../ui';
 
@@ -82,6 +82,7 @@ export interface NdSetupWizardProps {
 }
 
 export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetupWizardProps) {
+	useLocaleVersion();
 	const uid = useId();
 	const curYear = new Date().getFullYear();
 	const ndNations = Array.isArray(context.ndNations) ? (context.ndNations as string[]) : [];
@@ -149,12 +150,12 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 			}
 			return next;
 		});
-		window.EEMTS_UI?.toast?.(`Applied ${firstLang} to all selected programs.`, 'info');
+		window.EEMTS_UI?.toast?.(tr('Applied {lang} to all selected programs.').replace('{lang}', firstLang), 'info');
 	};
 
 	const handleNext1 = () => {
 		if (!selectedIds.length) {
-			onError('Please select at least one training program offered in your nation.');
+			onError(tr('Please select at least one training program offered in your nation.'));
 			return;
 		}
 		goToStep(2);
@@ -162,7 +163,7 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 
 	const handleNext2 = () => {
 		if (!selectedIds.length) {
-			onError('Please select at least one training program offered in your nation.');
+			onError(tr('Please select at least one training program offered in your nation.'));
 			goToStep(1);
 			return;
 		}
@@ -172,7 +173,7 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 	const handleFinish = async () => {
 		onError('');
 		if (!selectedPrograms.length) {
-			onError('Please select at least one training program offered in your nation.');
+			onError(tr('Please select at least one training program offered in your nation.'));
 			goToStep(1);
 			return;
 		}
@@ -206,10 +207,13 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 			})) as Record<string, unknown>;
 			const ui = window.EEMTS_UI as { haptic?: (kind: string) => void } | undefined;
 			ui?.haptic?.('success');
-			window.EEMTS_UI?.toast(`${nationName || 'Nation'} setup complete!`, 'success');
+			window.EEMTS_UI?.toast(
+				nationName ? tr('{nation} setup complete!').replace('{nation}', nationName) : tr('Nation setup complete!'),
+				'success',
+			);
 			getLegacy().auth?.completeNationSetup(res);
 		} catch (err) {
-			onError(err instanceof Error ? err.message : 'Failed to save national setup.');
+			onError(err instanceof Error ? err.message : tr('Failed to save national setup.'));
 		} finally {
 			setSaving(false);
 		}
@@ -225,10 +229,10 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 		<div className="eemts-wiz-root">
 			<div className="tw-flex tw-justify-between tw-items-center tw-gap-2 tw-mb-2">
 				<span className="eemts-soft-badge">
-					{nationName ? <NationBadge nation={nationName} /> : 'Nation Setup'}
+					{nationName ? <NationBadge nation={nationName} /> : tr('Nation Setup')}
 				</span>
 				<span className="eemts-ui-small tw-font-semibold tw-text-eemts-muted-text" aria-live="polite">
-					Step {step} of 3
+					{tr('Step {step} of {total}').replace('{step}', String(step)).replace('{total}', '3')}
 				</span>
 			</div>
 
@@ -264,19 +268,18 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 			{step === 1 && (
 				<div>
 					<div className="tw-flex tw-justify-between tw-items-center tw-gap-2 tw-mb-1">
-						<h6 className="tw-font-semibold tw-text-eemts-text tw-m-0">1. Select Training Programs Offered</h6>
+						<h6 className="tw-font-semibold tw-text-eemts-text tw-m-0">{tr('1. Select Training Programs Offered')}</h6>
 						{programs.length > 0 && (
 							<Button size="sm" variant="link" className="tw-p-0 tw-no-underline eemts-ui-small" onClick={toggleAll}>
-								{allSelected ? 'Deselect All' : 'Select All'}
+								{allSelected ? tr('Deselect All') : tr('Select All')}
 							</Button>
 						)}
 					</div>
 					<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-2">
-						Choose all Evangelism Explosion programs actively offered in your nation (
-						<span className="tw-font-semibold tw-text-eemts-text">
-							{selectedIds.length} of {programs.length} selected
-						</span>
-						).
+						{tr('Choose all Evangelism Explosion programs actively offered in your nation')}{' '}
+						(<span className="tw-font-semibold tw-text-eemts-text">
+							{tr('{selected} of {total} selected').replace('{selected}', fmt(selectedIds.length)).replace('{total}', fmt(programs.length))}
+						</span>).
 					</p>
 					{programs.length === 0 ? (
 						<div className="eemts-wiz-empty tw-mb-3" role="status">
@@ -335,7 +338,7 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 						disabled={programs.length === 0}
 						onClick={handleNext1}
 					>
-						Confirm Programs &amp; Set Targets <Icon name="chevronRight" className="eemts-icon-xs tw-ms-1" />
+						{tr('Confirm Programs & Set Targets')} <Icon name="chevronRight" className="eemts-icon-xs tw-ms-1" />
 					</button>
 				</div>
 			)}
@@ -343,13 +346,13 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 			{step === 2 && (
 				<div>
 					<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-1">
-						<h6 className="tw-font-semibold tw-text-eemts-text tw-m-0">2. Set {curYear} Training Event Targets</h6>
+						<h6 className="tw-font-semibold tw-text-eemts-text tw-m-0">{tr('2. Set {year} Training Event Targets').replace('{year}', String(curYear))}</h6>
 						<span className="eemts-soft-badge eemts-tabular">
-							{`${totalPlannedTargets.toLocaleString()} ${tr(totalPlannedTargets === 1 ? 'event' : 'events')}`}
+							{`${fmt(totalPlannedTargets)} ${tr(totalPlannedTargets === 1 ? 'event' : 'events')}`}
 						</span>
 					</div>
 					<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-3">
-						Enter the planned number of training workshops/events for each selected program this year.
+						{tr('Enter the planned number of training workshops/events for each selected program this year.')}
 					</p>
 					<div className="tw-flex tw-flex-col tw-gap-2 tw-mb-3" style={{ maxHeight: 280, overflowY: 'auto' }}>
 						{selectedPrograms.map((p) => {
@@ -375,7 +378,7 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 										pattern="[0-9]*"
 										className={`${controlClass('input', true)} eemts-tabular`}
 										style={{ width: 92 }}
-										aria-label={`${String(p.name || 'Program')} annual target`}
+										aria-label={tr('{name} annual target').replace('{name}', String(p.name || tr('Program')))}
 										placeholder="0"
 										value={targets[pid] ?? '0'}
 										onChange={(e) => {
@@ -394,10 +397,10 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 					)}
 					<div className="tw-flex tw-gap-2">
 						<Button variant="outline" className="tw-shrink-0" onClick={() => goToStep(1)}>
-							<Icon name="chevronLeft" /> Back
+							<Icon name="chevronLeft" /> {tr('Back')}
 						</Button>
 						<button type="button" className="eemts-auth-submit" onClick={handleNext2}>
-							Confirm Targets &amp; Set Inventory <Icon name="chevronRight" className="eemts-icon-xs tw-ms-1" />
+							{tr('Confirm Targets & Set Inventory')} <Icon name="chevronRight" className="eemts-icon-xs tw-ms-1" />
 						</button>
 					</div>
 				</div>
@@ -406,7 +409,7 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 			{step === 3 && (
 				<div>
 					<div className="tw-flex tw-flex-wrap tw-justify-between tw-items-center tw-gap-2 tw-mb-1">
-						<h6 className="tw-font-semibold tw-text-eemts-text tw-m-0">3. Set Initial Book / Material Inventory</h6>
+						<h6 className="tw-font-semibold tw-text-eemts-text tw-m-0">{tr('3. Set Initial Book / Material Inventory')}</h6>
 						{selectedPrograms.length > 1 && (
 							<Button size="sm" variant="link" className="tw-p-0 tw-no-underline eemts-ui-small" disabled={saving} onClick={applyFirstLanguageToAll}>
 								{tr('Apply first language to all')}
@@ -415,8 +418,8 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 					</div>
 					<p className="eemts-ui-small tw-text-eemts-muted-text tw-mb-3">
 						{hasDualBookProgram
-							? 'Enter your current opening stock of Primary and Secondary books for each selected program.'
-							: 'Enter your current opening book stock for each selected program.'}
+							? tr('Enter your current opening stock of Primary and Secondary books for each selected program.')
+							: tr('Enter your current opening book stock for each selected program.')}
 					</p>
 					<div className="tw-flex tw-flex-col tw-gap-2 tw-mb-3" style={{ maxHeight: 300, overflowY: 'auto' }}>
 						{selectedPrograms.map((p) => {
@@ -433,7 +436,7 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 									<div className={`tw-grid tw-grid-cols-1 ${isSingle ? 'sm:tw-grid-cols-2' : 'sm:tw-grid-cols-3'} tw-gap-2`}>
 										<div>
 											<label htmlFor={langId} className="tw-block tw-text-fs-xs tw-text-eemts-muted-text tw-mb-1">
-												Material Language
+												{tr('Material Language')}
 											</label>
 											<select
 												id={langId}
@@ -505,10 +508,10 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 					</div>
 					<div className="tw-flex tw-gap-2">
 						<Button variant="outline" className="tw-shrink-0" disabled={saving} onClick={() => goToStep(2)}>
-							<Icon name="chevronLeft" /> Back
+							<Icon name="chevronLeft" /> {tr('Back')}
 						</Button>
 						<button type="button" className="eemts-auth-submit" disabled={saving} onClick={() => void handleFinish()}>
-							{saving ? 'Saving Setup...' : 'Confirm & Enter Dashboard'}{' '}
+							{saving ? tr('Saving Setup...') : tr('Confirm & Enter Dashboard')}{' '}
 							{!saving && <Icon name="chevronRight" className="eemts-icon-xs tw-ms-1" />}
 						</button>
 					</div>
@@ -516,7 +519,7 @@ export function NdSetupWizard({ context, programs, onError, onSignOut }: NdSetup
 			)}
 
 			<button type="button" className="eemts-auth-backlink tw-mt-3" disabled={saving} onClick={onSignOut}>
-				<Icon name="chevronLeft" className="eemts-icon-xs tw-me-1" /> Sign out
+				<Icon name="chevronLeft" className="eemts-icon-xs tw-me-1" /> {tr('Sign out')}
 			</button>
 		</div>
 	);

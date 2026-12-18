@@ -7,7 +7,7 @@
  */
 import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../../components/Icon';
-import { tr } from '../../i18n';
+import { tr, useLocaleVersion } from '../../i18n';
 import { addScopeToken, removeScopeToken, scopeTokens, type ScopeOption } from './model';
 
 const MAX_SUGGESTIONS = 8;
@@ -33,6 +33,7 @@ export function ScopePicker({
 	invalid?: boolean;
 	errorId?: string;
 }) {
+	useLocaleVersion();
 	const uid = useId();
 	const listId = `${uid}-list`;
 	const hintId = `${uid}-hint`;

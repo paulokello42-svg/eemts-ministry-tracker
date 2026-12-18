@@ -120,6 +120,22 @@ Each of the 7 EE continents has a distinct hue with three semantic activity shad
 | North America (workshops + active churches) | `eemts-map-north-america-full` | `--ee-map-north-america-full` | `#a82429` | `#e05c61` |
 | Oceania (workshops only) | `eemts-map-oceania-mid` | `--ee-map-oceania-mid` | `#7dc4cc` | `#225c63` |
 | Oceania (workshops + active churches) | `eemts-map-oceania-full` | `--ee-map-oceania-full` | `#1e7b85` | `#4cc2cf` |
+| Map Metrics Data Card Surface | `eemts-gis-data-bg` | `--ee-gis-data-bg` | `#ebf0f9` | `#18233c` |
+
+### Borderless Ministry Map Continent Button Palettes (`SaturationMapCard.tsx`, 6.14.1)
+
+Borderless (`border: 0`), dot-free continent filter buttons with distinct soft-tinted rest surfaces (WCAG AA `>= 4.5:1` dark ink) elevating to solid brand fills when selected (with high-contrast white / dark-navy ink).
+
+| Continent / Scope | Class / Token Prefix | Rest Bg (Light / Dark) | Rest Ink (Light / Dark) | Active Bg (Light / Dark) | Active Ink (Light / Dark) |
+|---|---|---|---|---|---|
+| Global (`ALL`) | `eemts-gis-chip--all` | `#eef2f6` / `#1e293b` | `#231f20` / `#f1f5f9` | `#231f20` / `#5896ff` | `#ffffff` / `#0f172a` |
+| Africa | `eemts-gis-chip--africa` | `#eef5f4` / `#122925` | `#2c6e63` / `#8ad8cc` | `#2c6e63` / `#4fb3a2` | `#ffffff` / `#0f172a` |
+| Asia | `eemts-gis-chip--asia` | `#ebf0f9` / `#15223b` | `#003595` / `#9db8ec` | `#003595` / `#5896ff` | `#ffffff` / `#0f172a` |
+| Eurasia | `eemts-gis-chip--eurasia` | `#f3effd` / `#201a38` | `#544aa6` / `#c9c2f5` | `#544aa6` / `#8b83e6` | `#ffffff` / `#0f172a` |
+| Europe | `eemts-gis-chip--europe` | `#eef4f7` / `#16232d` | `#356f91` / `#9ad0ef` | `#356f91` / `#6bb0d9` | `#ffffff` / `#0f172a` |
+| Latin America | `eemts-gis-chip--latin-america` | `#fbf6e2` / `#2b2614` | `#7a5a08` / `#f0dc8a` | `#8f6a0b` / `#e6c64c` | `#ffffff` / `#0f172a` |
+| North America | `eemts-gis-chip--north-america` | `#fdf0f0` / `#2b171d` | `#a82429` / `#f5a3a7` | `#a82429` / `#e05c61` | `#ffffff` / `#0f172a` |
+| Oceania | `eemts-gis-chip--oceania` | `#edf6f8` / `#13272c` | `#1e7b85` / `#8ee0e8` | `#1e7b85` / `#4cc2cf` | `#ffffff` / `#0f172a` |
 
 ### Per-Nation Upcoming Events Card Palettes (`UpcomingEventsStrip.tsx`, R3)
 
@@ -162,8 +178,8 @@ All badges: `inline-flex`, `0.72rem`, line height `1.2`, padding `4px 10px`, rad
 | `eemts-badge-blue` | `#003595` | none | `#ffffff` | 700 |
 | `eemts-badge-green` | `#34635c` | none | `#ffffff` | 700 |
 | `eemts-badge-green-soft` | `#eef5f4` | `#b7d2ce` | `#34635c` | 600 |
-| `eemts-badge-gold` | `#fbf6e2` | `#ebd98e` | `#7b858b` | 700 |
-| `eemts-badge-gray` | `#eef1f4` | `#e4e8ec` | `#7b858b` | 700 |
+| `eemts-badge-gold` | `#fbf6e2` | `#ebd98e` | `#5f686d` | 700 |
+| `eemts-badge-gray` | `#eef1f4` | `#e4e8ec` | `#5f686d` | 700 |
 | `eemts-badge-red` | `#fdf0f0` | `#f2c2c4` | `#c22026` | 700 |
 | `eemts-soft-badge` | `#f3f5f7` | `#e4e8ec` | `#231f20` | 600 (`0.74rem`) |
 
@@ -255,7 +271,7 @@ Pressed buttons scale to `0.975`, with no motion under `prefers-reduced-motion`.
 |---|---|---|---|---|
 | `eemts-btn-primary` (and `.btn-primary`) | `#003595` | `1px #00246b` | `#ffffff` | `#002770` → `#002b7a` gradient, border `#001f5c` |
 | `eemts-btn-outline` (and `.btn-outline-secondary`, `.btn-light`) | `#ffffff` → `#f3f5f7` gradient | `1px #c7c8ca` | `#231f20` | `#ffffff` → `#ebf0f9`, border and text `#003595` |
-| `eemts-btn-light-blue` | `#4f87a9` | `1px #4f87a9` | `#ffffff` | deeper shadow |
+| `eemts-btn-light-blue` | `#356f91` | `1px #356f91` | `#ffffff` | `#2a5a77` |
 | `eemts-btn-green` (and `.btn-success`) | `#34635c` | `1px #34635c` | `#ffffff` | `#81a7a1` → `#34635c` gradient |
 | `.btn-danger` | `#c22026` | `1px #c22026` | `#ffffff` | deeper shadow |
 | `eemts-pill-action-btn` | `#ffffff` → `#f3f5f7` gradient | `1px #c7c8ca` | `#231f20`, `0.84rem` 600 | radius `12px`, padding `10px 16px` |
