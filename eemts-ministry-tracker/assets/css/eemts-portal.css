@@ -71,6 +71,14 @@
 	--ee-nat-card-10-bg: #eef4f7;
 	--ee-nat-card-11-bg: #f7effb;
 
+	/* Welcome screen bottom-up soft lavender wash tokens (R2 / WELCOME_SCREEN_SPEC.md) */
+	--ee-welcome-wash-top: #ffffff;
+	--ee-welcome-wash-mid: #f3effd;
+	--ee-welcome-wash-low: #eae0ff;
+	--ee-welcome-wash-bottom: #e2d4ff;
+	--ee-welcome-wash-glow: #d3c2ff;
+	--ee-welcome-bg: radial-gradient(ellipse 95% 30% at 50% 100%, rgba(211, 194, 255, 0.65) 0%, rgba(211, 194, 255, 0) 66%), linear-gradient(180deg, var(--ee-welcome-wash-top) 0%, var(--ee-welcome-wash-top) 54%, var(--ee-welcome-wash-mid) 72%, var(--ee-welcome-wash-low) 86%, var(--ee-welcome-wash-bottom) 100%);
+
 	/* Override ALL Bootstrap 5 default colors & fonts strictly with EEI Style Guide */
 }
 
@@ -4189,6 +4197,12 @@ html[data-eemts-theme="dark"] {
 	--ee-nat-card-9-bg: #262315;
 	--ee-nat-card-10-bg: #16232d;
 	--ee-nat-card-11-bg: #261933;
+	--ee-welcome-wash-top: #0b1120;
+	--ee-welcome-wash-mid: #13162b;
+	--ee-welcome-wash-low: #1a1938;
+	--ee-welcome-wash-bottom: #231e46;
+	--ee-welcome-wash-glow: #2c2357;
+	--ee-welcome-bg: radial-gradient(ellipse 95% 30% at 50% 100%, rgba(44, 35, 87, 0.82) 0%, rgba(44, 35, 87, 0) 68%), linear-gradient(180deg, var(--ee-welcome-wash-top) 0%, var(--ee-welcome-wash-top) 54%, var(--ee-welcome-wash-mid) 72%, var(--ee-welcome-wash-low) 86%, var(--ee-welcome-wash-bottom) 100%);
 	background-color: #0b1120;
 	color-scheme: dark;
 }

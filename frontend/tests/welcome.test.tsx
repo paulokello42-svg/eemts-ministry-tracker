@@ -807,4 +807,64 @@ describe('Welcome Screen R1–R3 Acceptance & Regression Suite', () => {
 		expect(section.classList.contains('is-skipped')).toBe(true);
 		expect(cta.hasAttribute('tabindex')).toBe(false);
 	});
+
+	it('R2: verifies soft lavender wash tokens in eemts-portal.css & BRAND_TOKENS.md, var(--ee-welcome-bg) in styles.css, and aura-free WelcomeScreen DOM', () => {
+		const portalCss = readFileSync(
+			resolve(__dirname, '..', '..', 'eemts-ministry-tracker', 'assets', 'css', 'eemts-portal.css'),
+			'utf8',
+		).replace(/\r\n/g, '\n');
+		const brandTokensMd = readFileSync(resolve(__dirname, '..', '..', 'BRAND_TOKENS.md'), 'utf8').replace(/\r\n/g, '\n');
+		const stylesCss = readFileSync(resolve(__dirname, '..', 'src', 'styles.css'), 'utf8').replace(/\r\n/g, '\n');
+
+		const rootBlock = portalCss.match(/:root\s*\{[^}]*\}/)?.[0] ?? '';
+		const darkBlock = portalCss.match(/html\[data-eemts-theme="dark"\]\s*\{[^}]*\}/)?.[0] ?? '';
+		expect(rootBlock).not.toBe('');
+		expect(darkBlock).not.toBe('');
+
+		const washStops = [
+			['--ee-welcome-wash-top', '#ffffff', '#0b1120'],
+			['--ee-welcome-wash-mid', '#f3effd', '#13162b'],
+			['--ee-welcome-wash-low', '#eae0ff', '#1a1938'],
+			['--ee-welcome-wash-bottom', '#e2d4ff', '#231e46'],
+			['--ee-welcome-wash-glow', '#d3c2ff', '#2c2357'],
+		] as const;
+
+		for (const [token, lightHex, darkHex] of washStops) {
+			expect(rootBlock).toMatch(new RegExp(`${token}:\\s*${lightHex};`));
+			expect(darkBlock).toMatch(new RegExp(`${token}:\\s*${darkHex};`));
+			expect(brandTokensMd).toMatch(new RegExp(`\`${token}\`[^\\n]*\`${lightHex}\`[^\\n]*\`${darkHex}\``));
+		}
+		expect(brandTokensMd).toContain('`--ee-welcome-bg`');
+
+		expect(rootBlock).toContain(
+			'--ee-welcome-bg: radial-gradient(ellipse 95% 30% at 50% 100%, rgba(211, 194, 255, 0.65) 0%, rgba(211, 194, 255, 0) 66%), linear-gradient(180deg, var(--ee-welcome-wash-top) 0%, var(--ee-welcome-wash-top) 54%, var(--ee-welcome-wash-mid) 72%, var(--ee-welcome-wash-low) 86%, var(--ee-welcome-wash-bottom) 100%);',
+		);
+		expect(darkBlock).toContain(
+			'--ee-welcome-bg: radial-gradient(ellipse 95% 30% at 50% 100%, rgba(44, 35, 87, 0.82) 0%, rgba(44, 35, 87, 0) 68%), linear-gradient(180deg, var(--ee-welcome-wash-top) 0%, var(--ee-welcome-wash-top) 54%, var(--ee-welcome-wash-mid) 72%, var(--ee-welcome-wash-low) 86%, var(--ee-welcome-wash-bottom) 100%);',
+		);
+
+		// Pre-mount #eemts-auth-screen and mounted .eemts-welcome (light & dark) both paint via var(--ee-welcome-bg, ...)
+		const expectedBgSelectors = [
+			/html:not\(\.eemts-session-active\)\s+\.eemts-portal-body\s+#eemts-auth-screen:not\(:has\(\.eemts-rx-auth\)\):not\(:has\(\.eemts-auth-recovery\)\)\s*\{[^}]*background:\s*var\(--ee-welcome-bg,/s,
+			/html\[data-eemts-theme="dark"\]:not\(\.eemts-session-active\)\s+\.eemts-portal-body\s+#eemts-auth-screen:not\(:has\(\.eemts-rx-auth\)\):not\(:has\(\.eemts-auth-recovery\)\)\s*\{[^}]*background:\s*var\(--ee-welcome-bg,/s,
+			/(?:^|\n)\.eemts-portal-body\s+\.eemts-welcome\s*\{[^}]*background:\s*var\(--ee-welcome-bg,/s,
+			/html\[data-eemts-theme="dark"\]\s+\.eemts-portal-body\s+\.eemts-welcome\s*\{[^}]*background:\s*var\(--ee-welcome-bg,/s,
+		];
+		for (const pattern of expectedBgSelectors) {
+			expect(stylesCss).toMatch(pattern);
+		}
+
+		// Obsolete upper aura & deck-stage radial rules removed; dark .eemts-auth-viewport stays free of !important override
+		expect(stylesCss).not.toContain('.eemts-welcome-aura');
+		expect(stylesCss).not.toContain('.eemts-welcome-bg');
+		expect(stylesCss).not.toContain('@keyframes eemtsWelcomeAuraIn');
+		expect(stylesCss).not.toContain('.eemts-welcome-deck-stage::before');
+		expect(stylesCss).not.toMatch(/html\[data-eemts-theme="dark"\]\s+\.eemts-auth-viewport\s*\{[^}]*!important/s);
+
+		// WelcomeScreen DOM no longer renders .eemts-welcome-bg / .eemts-welcome-aura wrappers
+		const { container } = render(<WelcomeScreen returning={false} logoUrl="" onContinue={vi.fn()} />);
+		expect(container.querySelector('section.eemts-welcome')).not.toBeNull();
+		expect(container.querySelectorAll('.eemts-welcome-bg')).toHaveLength(0);
+		expect(container.querySelectorAll('.eemts-welcome-aura')).toHaveLength(0);
+	});
 });

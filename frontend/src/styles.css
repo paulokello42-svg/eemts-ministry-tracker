@@ -1756,21 +1756,17 @@ body.eemts-portal-body.eemts-ui-scroll-lock {
 }
 
 /* ---- Animated Welcome Screen before sign-in (WELCOME_SCREEN_SPEC.md) ---- */
-/* Paint the luminous welcome canvas on #eemts-auth-screen before the auth-gate chunk mounts. */
+/* Paint the soft lavender bottom-up welcome wash on #eemts-auth-screen before the auth-gate chunk mounts. */
 html:not(.eemts-session-active) .eemts-portal-body #eemts-auth-screen:not(:has(.eemts-rx-auth)):not(:has(.eemts-auth-recovery)) {
-	background: radial-gradient(ellipse 90% 60% at 50% 24%, #ebf0f9 0%, #f3f5f7 60%, #ffffff 100%);
+	background: var(--ee-welcome-bg, radial-gradient(ellipse 95% 30% at 50% 100%, rgba(211, 194, 255, 0.65) 0%, rgba(211, 194, 255, 0) 66%), linear-gradient(180deg, var(--ee-welcome-wash-top, #ffffff) 0%, var(--ee-welcome-wash-top, #ffffff) 54%, var(--ee-welcome-wash-mid, #f3effd) 72%, var(--ee-welcome-wash-low, #eae0ff) 86%, var(--ee-welcome-wash-bottom, #e2d4ff) 100%));
 }
 html[data-eemts-theme="dark"]:not(.eemts-session-active) .eemts-portal-body #eemts-auth-screen:not(:has(.eemts-rx-auth)):not(:has(.eemts-auth-recovery)) {
-	background: radial-gradient(ellipse 90% 60% at 50% 24%, #16223d 0%, #0b1120 62%, #0b1120 100%) !important;
+	background: var(--ee-welcome-bg, radial-gradient(ellipse 95% 30% at 50% 100%, rgba(44, 35, 87, 0.82) 0%, rgba(44, 35, 87, 0) 68%), linear-gradient(180deg, #0b1120 0%, #0b1120 54%, #13162b 72%, #1a1938 86%, #231e46 100%)) !important;
 }
 .eemts-portal-body #eemts-auth-screen:has(.eemts-welcome) {
 	padding: 0;
 }
 
-@keyframes eemtsWelcomeAuraIn {
-	from { opacity: 0; transform: scale(0.94); }
-	to { opacity: 1; transform: scale(1); }
-}
 @keyframes eemtsWelcomeLogoIn {
 	from { opacity: 0; transform: translateY(-6px); }
 	to { opacity: 1; transform: translateY(0); }
@@ -1865,7 +1861,7 @@ html[data-eemts-theme="dark"]:not(.eemts-session-active) .eemts-portal-body #eem
 	overflow-x: hidden;
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	background: radial-gradient(ellipse 95% 58% at 50% 24%, #ebf0f9 0%, #f3f5f7 56%, #ffffff 100%);
+	background: var(--ee-welcome-bg, radial-gradient(ellipse 95% 30% at 50% 100%, rgba(211, 194, 255, 0.65) 0%, rgba(211, 194, 255, 0) 66%), linear-gradient(180deg, var(--ee-welcome-wash-top, #ffffff) 0%, var(--ee-welcome-wash-top, #ffffff) 54%, var(--ee-welcome-wash-mid, #f3effd) 72%, var(--ee-welcome-wash-low, #eae0ff) 86%, var(--ee-welcome-wash-bottom, #e2d4ff) 100%));
 	color: var(--ee-text, #231f20);
 	font-family: var(--ee-font-sans, 'Open Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif);
 	-webkit-font-smoothing: antialiased;
@@ -1893,45 +1889,10 @@ body.admin-bar.eemts-portal-body .eemts-welcome {
 	}
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome {
-	background: radial-gradient(ellipse 95% 58% at 50% 24%, #16223d 0%, #0b1120 60%, #0b1120 100%);
+	background: var(--ee-welcome-bg, radial-gradient(ellipse 95% 30% at 50% 100%, rgba(44, 35, 87, 0.82) 0%, rgba(44, 35, 87, 0) 68%), linear-gradient(180deg, #0b1120 0%, #0b1120 54%, #13162b 72%, #1a1938 86%, #231e46 100%));
 	color: #f1f5f9;
 }
 
-/* Soft Video-2 ambient pastel glow centered behind the 3-bar deck (single entrance fade-in, zero idle GPU wakeups) */
-.eemts-portal-body .eemts-welcome .eemts-welcome-bg {
-	position: absolute;
-	inset: 0;
-	overflow: hidden;
-	pointer-events: none;
-	z-index: 0;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-aura {
-	position: absolute;
-	border-radius: 50%;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-aura-1 {
-	width: 520px;
-	height: 520px;
-	inset-block-start: 8%;
-	inset-inline-start: calc(50% - 340px);
-	background: radial-gradient(circle, rgba(214, 226, 245, 0.72) 0%, rgba(214, 226, 245, 0) 70%);
-	animation: eemtsWelcomeAuraIn 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-aura-2 {
-	width: 460px;
-	height: 460px;
-	inset-block-start: 14%;
-	inset-inline-end: calc(50% - 320px);
-	background: radial-gradient(circle, rgba(251, 246, 226, 0.85) 0%, rgba(251, 246, 226, 0) 70%);
-	animation: eemtsWelcomeAuraIn 1250ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
-}
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-aura-1 {
-	background: radial-gradient(circle, var(--ee-blue-soft, rgba(88, 150, 255, 0.16)) 0%, transparent 70%);
-}
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-aura-2 {
-	background: radial-gradient(circle, rgba(79, 135, 169, 0.18) 0%, rgba(79, 135, 169, 0) 70%);
-}
-.eemts-portal-body .eemts-welcome.is-paused .eemts-welcome-aura,
 .eemts-portal-body .eemts-welcome.is-paused .eemts-welcome-deck-stage,
 .eemts-portal-body .eemts-welcome.is-exiting .eemts-welcome-deck-stage {
 	animation-play-state: paused;
@@ -2037,25 +1998,6 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-l
 	justify-content: center;
 	padding-block: clamp(6px, 1.8dvh, 18px) clamp(8px, 2dvh, 20px);
 	pointer-events: none;
-}
-.eemts-portal-body .eemts-welcome .eemts-welcome-deck-stage::before {
-	content: "";
-	position: absolute;
-	left: 50%;
-	top: 50%;
-	width: min(560px, 115%);
-	height: 260px;
-	transform: translate(-50%, -50%);
-	border-radius: 50%;
-	background: radial-gradient(ellipse at 38% 45%, var(--ee-blue-soft, #ebf0f9) 0%, transparent 62%),
-		radial-gradient(ellipse at 65% 55%, var(--ee-gold-soft, #fbf6e2) 0%, transparent 64%);
-	opacity: 0.9;
-	pointer-events: none;
-	z-index: 0;
-}
-html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-deck-stage::before {
-	background: radial-gradient(ellipse at 38% 45%, var(--ee-blue-soft, rgba(88, 150, 255, 0.16)) 0%, transparent 64%),
-		radial-gradient(ellipse at 65% 55%, rgba(79, 135, 169, 0.12) 0%, transparent 66%);
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-deck {
 	position: relative;
@@ -2625,9 +2567,6 @@ html[dir="rtl"] .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welco
 }
 
 /* Reduced motion: 150 ms opacity fade only, no drop/rise, no icon animation, no drift, no shine, no view transition */
-.eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-aura {
-	animation: none !important;
-}
 .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-frame {
 	animation: eemtsWelcomeReducedIn 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -2640,7 +2579,6 @@ html[dir="rtl"] .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welco
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.eemts-portal-body .eemts-welcome .eemts-welcome-aura,
 	.eemts-portal-body .eemts-welcome .eemts-welcome-logo,
 	.eemts-portal-body .eemts-welcome .eemts-welcome-deck,
 	.eemts-portal-body .eemts-welcome .eemts-welcome-peek,

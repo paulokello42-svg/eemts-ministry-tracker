@@ -94,6 +94,13 @@ export default {
 			'eemts-map-north-america-full': v('--ee-map-north-america-full', '#a82429'),
 			'eemts-map-oceania-mid': v('--ee-map-oceania-mid', '#7dc4cc'),
 			'eemts-map-oceania-full': v('--ee-map-oceania-full', '#1e7b85'),
+
+			// Welcome screen bottom-up soft lavender wash tokens (R2 / WELCOME_SCREEN_SPEC.md).
+			'eemts-welcome-wash-top': v('--ee-welcome-wash-top', '#ffffff'),
+			'eemts-welcome-wash-mid': v('--ee-welcome-wash-mid', '#f3effd'),
+			'eemts-welcome-wash-low': v('--ee-welcome-wash-low', '#eae0ff'),
+			'eemts-welcome-wash-bottom': v('--ee-welcome-wash-bottom', '#e2d4ff'),
+			'eemts-welcome-wash-glow': v('--ee-welcome-wash-glow', '#d3c2ff'),
 		},
 		fontFamily: {
 			sans: ['"Open Sans"', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'Arial', 'sans-serif'],
@@ -116,6 +123,9 @@ export default {
 			'eemts-circle': '50%',
 		},
 		extend: {
+			backgroundImage: {
+				'eemts-welcome-wash': 'var(--ee-welcome-bg, radial-gradient(ellipse 95% 30% at 50% 100%, rgba(211, 194, 255, 0.65) 0%, rgba(211, 194, 255, 0) 66%), linear-gradient(180deg, #ffffff 0%, #ffffff 54%, #f3effd 72%, #eae0ff 86%, #e2d4ff 100%))',
+			},
 			// Type scale (BRAND_TOKENS.md): tw-text-fs-xs ... tw-text-fs-2xl set the size only, never the line height.
 			fontSize: {
 				'fs-xs': 'var(--ee-fs-xs)',

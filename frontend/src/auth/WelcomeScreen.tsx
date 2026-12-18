@@ -308,12 +308,6 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 			onPointerUp={handlePointerUp}
 			onPointerCancel={handlePointerCancel}
 		>
-			{/* Video 2 soft central pastel glow */}
-			<div className="eemts-welcome-bg" aria-hidden="true">
-				<span className="eemts-welcome-aura eemts-welcome-aura-1" />
-				<span className="eemts-welcome-aura eemts-welcome-aura-2" />
-			</div>
-
 			{/* Top bar: strictly ONE official EE logo at inline-start, language picker at inline-end */}
 			<div className="eemts-welcome-topbar">
 				<div className="eemts-welcome-logo">

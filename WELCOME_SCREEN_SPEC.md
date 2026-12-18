@@ -20,7 +20,7 @@ moves to the sign-in step the portal would have shown anyway (email, or PIN for 
 | D1 | The welcome shows **every time** the person signs in, including after signing out and after a session timeout. There is no "seen" flag, no once-per-device rule and no way to switch it off. |
 | D2 | There is **no** "About EEMTS" link, replay link or menu entry anywhere. |
 | D3 | Button label: **Get Started** for a first-time device, **Sign In** for a returning device (definition in section 5). |
-| D4 | Clean light-first EEMTS surface (`#f3f5f7` / `#ffffff` light, `#0b1120` borderless dark when OS/user prefers dark) with Video 2's soft central pastel glow and drop → spring-rise → fan-open 3-bar motion deck (section 6). |
+| D4 | Light-first clean upper white canvas (`#ffffff`) rising from a soft lavender bottom-up gradient wash (`#f3effd` → `#eae0ff` → `#e2d4ff` with `#d3c2ff` bottom-center bloom; `--ee-welcome-bg`) and borderless dark-mode counterpart (`#0b1120` upper canvas rising from `#13162b` → `#1a1938` → `#231e46` with `#2c2357` bloom) with Video 2's drop → spring-rise → fan-open 3-bar motion deck (section 6). |
 | D5 | No on/off setting in WP Admin. PHP changes are strictly limited to static i18n dictionary entries in `includes/I18n/Translator.php` so all welcome and language-picker copy translates across all 9 supported locales. |
 | D6 | No new npm dependency. No animation library (no framer-motion, GSAP, Lottie or similar). CSS animations, plus the View Transitions API where the browser has it. |
 | D7 | The text is exactly the copy in section 4. |
@@ -93,11 +93,8 @@ export function isReturningDevice(): boolean {
 
 ## 6. Look
 
-* **Default Theme:** Light Mode by default (`#f3f5f7` / `#ffffff`), switching to Dark Mode (`#0b1120`) only when
-  the user's OS/browser prefers dark (`prefers-color-scheme: dark`) or the user manually selects Dark Mode in
-  Profile Preferences. **No grey borders in dark mode** anywhere in EEMTS — borders are light-mode only.
-* **Canvas & Atmosphere (Video 2):** Clean luminous light surface with a soft central radial pastel glow
-  (`--ee-blue-soft` / `--ee-gold-soft` light; subtle `--ee-blue-soft` / `#16223d` dark) centered directly behind `.eemts-welcome-deck-stage` (plus `.eemts-welcome-aura-1` / `-2`). No galaxy rings, no floating spheres, no people photos.
+* **Default Theme:** Light Mode by default (`#ffffff` upper canvas with soft lavender bottom-up wash `--ee-welcome-bg`), switching to Dark Mode (`#0b1120` upper canvas with borderless `#13162b`–`#231e46` dark-lavender wash) only when the user's OS/browser prefers dark (`prefers-color-scheme: dark`) or the user manually selects Dark Mode in Profile Preferences. **No grey borders in dark mode** anywhere in EEMTS — borders are light-mode only.
+* **Canvas & Atmosphere:** Soft lavender bottom-up gradient wash (`--ee-welcome-wash-top` → `--ee-welcome-wash-mid` → `--ee-welcome-wash-low` → `--ee-welcome-wash-bottom` + bottom-center `--ee-welcome-wash-glow` radial bloom via `--ee-welcome-bg`) matching `welcome screen 02` (`media_1797552321756_c6e2f2ae.png`), painted identically on pre-mount `#eemts-auth-screen` and `.eemts-welcome`, with zero upper blue/gold auras, zero galaxy rings, zero floating spheres, and zero people photos.
 * **Top Bar (`max-width: 680px`):**
   * Inline-start: **Strictly ONE official EE logo** (`40px` desktop, `38px` at `max-height: 700px`, `36px` in compact landscape phones; `src` in light mode, `data-dark-src` in dark mode, with `view-transition-name: eemts-auth-logo`, falling back to inline World Fish SVG on `onError`).
   * Inline-end: Shared language picker (`.eemts-welcome-lang-btn`, `>= 48px` hit target, softened light-mode chrome with hover border/background transition, borderless in dark mode, globe icon + 2-letter locale badge `.eemts-welcome-lang-code` in `--ee-fs-xs` weight `600` `--ee-tracking-caps`; mobile RTL/LTR menu renders full-width sheet respecting `env(safe-area-inset-top)`, `body.admin-bar`, logical `transform-origin`, and `useMenu` dynamic `MutationObserver` + fixed clamping).
@@ -190,16 +187,17 @@ and SVG `stroke-dashoffset`. Never animate `width`, `height`, `top`, `left`, `ma
 
 | File | Change |
 |---|---|
+| `BRAND_TOKENS.md`, `tailwind.config.js` | Register `Welcome Screen Soft Lavender Wash` tokens (`--ee-welcome-wash-*`, `--ee-welcome-bg`, `eemts-welcome-wash-*`, `tw-bg-eemts-welcome-wash`) |
 | `frontend/src/auth/welcome.ts` (new) | `SIGNED_IN_BEFORE_KEY`, `isReturningDevice()`, `shouldShowWelcome(initialStep, params)` (pure, so it can be tested) |
-| `frontend/src/auth/WelcomeScreen.tsx` (new) | The component. Props: `returning: boolean`, `logoUrl: string`, `onContinue(): void`. Renders the language picker through the same code `AuthGate` uses; do not duplicate the locale logic. |
+| `frontend/src/auth/WelcomeScreen.tsx` (new) | The component. Props: `returning: boolean`, `logoUrl: string`, `onContinue(): void`. Renders the language picker through the same code `AuthGate` uses; do not duplicate the locale logic, and omits obsolete upper `.eemts-welcome-bg` / `.eemts-welcome-aura-*` wrappers. |
 | `frontend/src/auth/AuthGate.tsx` | Add `'welcome'` to `AuthStep`. Choose it at start when `shouldShowWelcome()` is true, and remember the step it replaced. `onContinue` moves to that step, using the view transition where supported. Server-driven steps (section 3) override `'welcome'`. Keep the existing `email` / `pin` / `loading` logic unchanged. |
 | `frontend/src/auth/mountAuthGate.tsx` or `frontend/src/main.tsx` | One `eemts:context-ready` listener that sets `eemts_signed_in_before = '1'` (section 5) |
-| `frontend/src/styles.css` | All CSS under `.eemts-portal-body .eemts-welcome`, unlayered, with keyframes prefixed `eemtsWelcome`. Add one rule giving `#eemts-auth-screen` the welcome's background while it holds no content yet, so the screen never flashes white while the sign-in chunk loads. |
-| `frontend/tests/welcome.test.tsx` (new) | See section 11 |
+| `frontend/src/styles.css` | All CSS under `.eemts-portal-body .eemts-welcome`, unlayered, with keyframes prefixed `eemtsWelcome`. Paint `var(--ee-welcome-bg, ...)` identically on pre-mount `#eemts-auth-screen` (while empty) and `.eemts-welcome`, with obsolete upper `.eemts-welcome-aura*` and `.eemts-welcome-deck-stage::before` removed. |
+| `frontend/tests/welcome.test.tsx` (new) | See section 11 (including `--ee-welcome-bg` / `--ee-welcome-wash-*` token parity, pre-mount `#eemts-auth-screen` and `.eemts-welcome` wash assertions, and borderless dark-mode checks) |
 | `eemts-ministry-tracker/includes/I18n/Translator.php` | Static translation dictionary entries for welcome and language-picker copy across all 9 supported locales |
 | `frontend/src/i18n/tier1-chrome.ts`, `frontend/src/runtime/i18n.ts` | Tier-1 chrome translations (`BODY_COPY`, `'Select Language'`) and pre-bootstrap `DEFAULT_LOCALES` seeding |
 | `frontend/src/components/useMenu.ts` | Dynamic `MutationObserver` re-clamp and fixed-position clamping for mobile language sheets |
-| `eemts-ministry-tracker/assets/css/eemts-portal.css` (+ `.min.css`) | Mobile RTL/LTR `.eemts-lang-menu` sheet fixes, dark mode `.eemts-notif-item` active/hover overrides, and brand tokens on `.eemts-ee-svg-globe` / `.eemts-auth-brand-text` |
+| `eemts-ministry-tracker/assets/css/eemts-portal.css` (+ `.min.css`) | Declare `--ee-welcome-wash-*` and `--ee-welcome-bg` on `:root` and `html[data-eemts-theme="dark"]`, mobile RTL/LTR `.eemts-lang-menu` sheet fixes, dark mode `.eemts-notif-item` active/hover overrides, and brand tokens on `.eemts-ee-svg-globe` / `.eemts-auth-brand-text` |
 | Version and changelog | 6.9.4 in the plugin header, `EEMTS_VERSION`, `Installer::DB_VERSION`, `README.txt` Stable tag, the `runtime/state.ts` module version, and a CHANGELOG section |
 
 Do **not** touch `portal-shell.php`, `ReactScreens.php`, `PwaHandler.php`, `bin/build-plugin-zip.php` or `vite.config.ts`. Do not add a new Vite chunk. The welcome ships inside the existing `auth-gate` chunk, so the packaged ZIP stays at **284 files**.

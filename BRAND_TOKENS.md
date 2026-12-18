@@ -140,6 +140,19 @@ Twelve deterministic soft pastel card background tokens (`eemts-nat-tone-0`..`11
 | `10` | `eemts-nat-tone-10` | `--ee-nat-card-10-bg` | `#eef4f7` | `#16232d` |
 | `11` | `eemts-nat-tone-11` | `--ee-nat-card-11-bg` | `#f7effb` | `#261933` |
 
+### Welcome Screen Soft Lavender Wash (`WelcomeScreen.tsx`, `WELCOME_SCREEN_SPEC.md` §6)
+
+Bottom-up soft lavender gradient wash behind the pre-sign-in welcome screen (`--ee-welcome-bg` on `:root` and `html[data-eemts-theme="dark"]` in `eemts-portal.css`, exposed via `eemts-welcome-wash-*` and `tw-bg-eemts-welcome-wash` in `tailwind.config.js`). Keeps `#ffffff` (light) / `#0b1120` (dark) across the upper `0%–54%` canvas and blooms upward from `54%–100%` with WCAG AA contrast across `.eemts-welcome-body`.
+
+| Tailwind token | CSS variable | Light (`:root`) | Dark (`html[data-eemts-theme="dark"]`) | Purpose |
+|---|---|---|---|---|
+| `eemts-welcome-wash-top` | `--ee-welcome-wash-top` | `#ffffff` | `#0b1120` | Welcome screen upper canvas (`0%–54%`) |
+| `eemts-welcome-wash-mid` | `--ee-welcome-wash-mid` | `#f3effd` | `#13162b` | Welcome screen mid-screen lavender mist transition (`72%`) |
+| `eemts-welcome-wash-low` | `--ee-welcome-wash-low` | `#eae0ff` | `#1a1938` | Welcome screen lower editorial lavender wash (`86%`) |
+| `eemts-welcome-wash-bottom` | `--ee-welcome-wash-bottom` | `#e2d4ff` | `#231e46` | Welcome screen bottom-edge lavender base (`100%`) |
+| `eemts-welcome-wash-glow` | `--ee-welcome-wash-glow` | `#d3c2ff` | `#2c2357` | Welcome screen bottom-center radial lavender bloom |
+| `tw-bg-eemts-welcome-wash` (`backgroundImage`) | `--ee-welcome-bg` | Composite bottom-up radial + linear lavender wash | Composite bottom-up radial + linear dark-lavender wash | Full welcome canvas background |
+
 ## 2. Status badges
 
 All badges: `inline-flex`, `0.72rem`, line height `1.2`, padding `4px 10px`, radius `12px`, tabular numerals.
