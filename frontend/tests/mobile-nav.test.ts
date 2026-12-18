@@ -56,7 +56,8 @@ describe('mobile bottom bar markup', () => {
 		for (const file of ['assets/css/eemts-portal.css', 'assets/css/eemts-portal.min.css']) {
 			const css = read(file).replace(/\s+/g, ' ');
 			expect(css, file).toMatch(/\.eemts-mobile-bottom-nav \.eemts-mbn-item ?\{[^}]*flex: ?1 1 0[^}]*min-width: ?0/);
-			expect(css, file).toMatch(/\.eemts-footer ?\{[^}]*padding-bottom: ?calc\(86px ?\+ ?env\(safe-area-inset-bottom\)\)/);
+			expect(css, file).toMatch(/\.eemts-workspace-main ?\{[^}]*padding-bottom: ?calc\(96px ?\+ ?env\(safe-area-inset-bottom\)\)/);
+			expect(css, file).toMatch(/\.eemts-footer ?\{[^}]*padding-bottom: ?calc\(104px ?\+ ?env\(safe-area-inset-bottom\)\)/);
 			expect(css, file).toMatch(/\.eemts-footer ?\{[^}]*margin-bottom: ?0/);
 		}
 	});

@@ -636,9 +636,11 @@ export function SaturationMapCard({
 				? continentSlug(continent)
 				: queryContinent
 					? continentSlug(queryContinent)
-					: isNationView && primaryNation?.continent
-						? continentSlug(primaryNation.continent)
-						: 'asia';
+					: selected?.continent
+						? continentSlug(selected.continent)
+						: isNationView && primaryNation?.continent
+							? continentSlug(primaryNation.continent)
+							: 'africa';
 
 		return (
 			<div className="eemts-gis-legend-row" role="note" aria-label={tr('Map legend')}>
@@ -655,11 +657,11 @@ export function SaturationMapCard({
 					<span>{tr('Workshops + Active Churches')}</span>
 				</span>
 				<span className="eemts-gis-legend-item">
-					<span className="eemts-gis-swatch" style={{ backgroundColor: 'var(--ee-blue)' }} aria-hidden="true" />
+					<span className="eemts-gis-swatch eemts-gis-swatch-diamond" style={{ backgroundColor: 'var(--ee-blue)' }} aria-hidden="true" />
 					<span>{tr('Workshop GPS')}</span>
 				</span>
 				<span className="eemts-gis-legend-item">
-					<span className="eemts-gis-swatch" style={{ backgroundColor: 'var(--ee-muted-green-deep)' }} aria-hidden="true" />
+					<span className="eemts-gis-swatch eemts-gis-swatch-circle" style={{ backgroundColor: 'var(--ee-muted-green-deep)' }} aria-hidden="true" />
 					<span>{tr('Church GPS')}</span>
 				</span>
 			</div>
@@ -1242,7 +1244,7 @@ export function SaturationMapCard({
 									<dt className="eemts-ui-small tw-text-eemts-muted-text">{tr('Leaders Trained')}</dt>
 									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0 eemts-tabular">{selectedZone.traineesEquipped.toLocaleString()}</dd>
 								</div>
-								<div>
+								<div className="tw-col-span-2 tw-pt-2 tw-border-t tw-border-eemts-border">
 									<dt className="eemts-ui-small tw-text-eemts-muted-text">{tr('Graduated')}</dt>
 									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0 eemts-tabular">{selectedZone.graduatedCount.toLocaleString()}</dd>
 								</div>
@@ -1279,7 +1281,7 @@ export function SaturationMapCard({
 									<dt className="eemts-ui-small tw-text-eemts-muted-text">{tr('Leaders Trained')}</dt>
 									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0 eemts-tabular">{selected.traineesEquipped.toLocaleString()}</dd>
 								</div>
-								<div>
+								<div className="tw-col-span-2 tw-pt-2 tw-border-t tw-border-eemts-border">
 									<dt className="eemts-ui-small tw-text-eemts-muted-text">{tr('Graduated')}</dt>
 									<dd className="tw-font-semibold tw-text-eemts-text tw-m-0 eemts-tabular">{selected.graduatedCount.toLocaleString()}</dd>
 								</div>

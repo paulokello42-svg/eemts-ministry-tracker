@@ -95,12 +95,12 @@ export default {
 			'eemts-map-oceania-mid': v('--ee-map-oceania-mid', '#7dc4cc'),
 			'eemts-map-oceania-full': v('--ee-map-oceania-full', '#1e7b85'),
 
-			// Welcome screen bottom-up soft lavender wash tokens (R2 / WELCOME_SCREEN_SPEC.md).
+			// Welcome screen bottom-up EEI brand blue wash tokens (R2 / WELCOME_SCREEN_SPEC.md).
 			'eemts-welcome-wash-top': v('--ee-welcome-wash-top', '#ffffff'),
-			'eemts-welcome-wash-mid': v('--ee-welcome-wash-mid', '#f3effd'),
-			'eemts-welcome-wash-low': v('--ee-welcome-wash-low', '#eae0ff'),
-			'eemts-welcome-wash-bottom': v('--ee-welcome-wash-bottom', '#e2d4ff'),
-			'eemts-welcome-wash-glow': v('--ee-welcome-wash-glow', '#d3c2ff'),
+			'eemts-welcome-wash-mid': v('--ee-welcome-wash-mid', '#f3f7fd'),
+			'eemts-welcome-wash-low': v('--ee-welcome-wash-low', '#ebf0f9'),
+			'eemts-welcome-wash-bottom': v('--ee-welcome-wash-bottom', '#d6e2f5'),
+			'eemts-welcome-wash-glow': v('--ee-welcome-wash-glow', '#b7cbed'),
 		},
 		fontFamily: {
 			sans: ['"Open Sans"', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'Arial', 'sans-serif'],
@@ -124,7 +124,7 @@ export default {
 		},
 		extend: {
 			backgroundImage: {
-				'eemts-welcome-wash': 'var(--ee-welcome-bg, radial-gradient(ellipse 95% 30% at 50% 100%, rgba(211, 194, 255, 0.65) 0%, rgba(211, 194, 255, 0) 66%), linear-gradient(180deg, #ffffff 0%, #ffffff 54%, #f3effd 72%, #eae0ff 86%, #e2d4ff 100%))',
+				'eemts-welcome-wash': 'var(--ee-welcome-bg, radial-gradient(ellipse 95% 30% at 50% 100%, rgba(183, 203, 237, 0.58) 0%, rgba(183, 203, 237, 0) 66%), linear-gradient(180deg, #ffffff 0%, #ffffff 54%, #f3f7fd 72%, #ebf0f9 86%, #d6e2f5 100%))',
 			},
 			// Type scale (BRAND_TOKENS.md): tw-text-fs-xs ... tw-text-fs-2xl set the size only, never the line height.
 			fontSize: {

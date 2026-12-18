@@ -71,13 +71,13 @@
 	--ee-nat-card-10-bg: #eef4f7;
 	--ee-nat-card-11-bg: #f7effb;
 
-	/* Welcome screen bottom-up soft lavender wash tokens (R2 / WELCOME_SCREEN_SPEC.md) */
+	/* Welcome screen bottom-up EEI brand blue wash tokens (R2 / WELCOME_SCREEN_SPEC.md) */
 	--ee-welcome-wash-top: #ffffff;
-	--ee-welcome-wash-mid: #f3effd;
-	--ee-welcome-wash-low: #eae0ff;
-	--ee-welcome-wash-bottom: #e2d4ff;
-	--ee-welcome-wash-glow: #d3c2ff;
-	--ee-welcome-bg: radial-gradient(ellipse 95% 30% at 50% 100%, rgba(211, 194, 255, 0.65) 0%, rgba(211, 194, 255, 0) 66%), linear-gradient(180deg, var(--ee-welcome-wash-top) 0%, var(--ee-welcome-wash-top) 54%, var(--ee-welcome-wash-mid) 72%, var(--ee-welcome-wash-low) 86%, var(--ee-welcome-wash-bottom) 100%);
+	--ee-welcome-wash-mid: #f3f7fd;
+	--ee-welcome-wash-low: #ebf0f9;
+	--ee-welcome-wash-bottom: #d6e2f5;
+	--ee-welcome-wash-glow: #b7cbed;
+	--ee-welcome-bg: radial-gradient(ellipse 95% 30% at 50% 100%, rgba(183, 203, 237, 0.58) 0%, rgba(183, 203, 237, 0) 66%), linear-gradient(180deg, var(--ee-welcome-wash-top) 0%, var(--ee-welcome-wash-top) 54%, var(--ee-welcome-wash-mid) 72%, var(--ee-welcome-wash-low) 86%, var(--ee-welcome-wash-bottom) 100%);
 
 	/* Override ALL Bootstrap 5 default colors & fonts strictly with EEI Style Guide */
 }
@@ -189,7 +189,7 @@ body.eemts-portal-body button {
 	max-width: 100%;
 	box-sizing: border-box;
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	justify-content: center;
 	padding: 24px 0;
 }
@@ -197,13 +197,25 @@ body.eemts-portal-body button {
 .eemts-auth-card {
 	width: 100%;
 	max-width: 420px;
-	margin: 0 auto;
+	margin: auto;
 	box-sizing: border-box;
 	background: #ffffff;
 	border-radius: 22px;
 	border: 1px solid var(--ee-border);
 	box-shadow: 0 24px 54px -14px rgba(16, 24, 40, 0.09), 0 4px 12px rgba(16, 24, 40, 0.03);
 	overflow: hidden;
+}
+
+@media (max-height: 540px) {
+	.eemts-auth-center {
+		padding: 12px 0;
+	}
+	.eemts-auth-glow {
+		padding: 20px 24px 14px;
+	}
+	.eemts-auth-body {
+		padding-top: 16px;
+	}
 }
 
 .eemts-auth-glow {
@@ -290,6 +302,11 @@ body.eemts-portal-body button {
 	font-size: var(--ee-fs-xl);
 	font-weight: 700;
 	letter-spacing: 0.35em;
+}
+.eemts-otp-input:placeholder-shown {
+	letter-spacing: var(--ee-tracking-snug);
+	font-size: var(--ee-fs-base);
+	font-weight: 500;
 }
 
 .eemts-auth-submit {
@@ -1656,8 +1673,8 @@ html[data-eemts-theme="dark"] .eemts-mbn-sheet-item.active {
 
 @media (max-width: 767.98px) {
 	.eemts-pill-nav-wrap { display: none !important; }
-	.eemts-workspace-main { padding-bottom: 24px; }
-	.eemts-footer { margin-bottom: 0; padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+	.eemts-workspace-main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+	.eemts-footer { margin-bottom: 0; padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
 	.eemts-filter-strip { display: none; width: 100%; }
 	.eemts-filter-strip.is-open { display: flex; }
 	.eemts-filter-pill { width: 100%; justify-content: space-between; min-height: 42px; }
@@ -4198,11 +4215,11 @@ html[data-eemts-theme="dark"] {
 	--ee-nat-card-10-bg: #16232d;
 	--ee-nat-card-11-bg: #261933;
 	--ee-welcome-wash-top: #0b1120;
-	--ee-welcome-wash-mid: #13162b;
-	--ee-welcome-wash-low: #1a1938;
-	--ee-welcome-wash-bottom: #231e46;
-	--ee-welcome-wash-glow: #2c2357;
-	--ee-welcome-bg: radial-gradient(ellipse 95% 30% at 50% 100%, rgba(44, 35, 87, 0.82) 0%, rgba(44, 35, 87, 0) 68%), linear-gradient(180deg, var(--ee-welcome-wash-top) 0%, var(--ee-welcome-wash-top) 54%, var(--ee-welcome-wash-mid) 72%, var(--ee-welcome-wash-low) 86%, var(--ee-welcome-wash-bottom) 100%);
+	--ee-welcome-wash-mid: #0f1a33;
+	--ee-welcome-wash-low: #142447;
+	--ee-welcome-wash-bottom: #1a2f5c;
+	--ee-welcome-wash-glow: #254482;
+	--ee-welcome-bg: radial-gradient(ellipse 95% 30% at 50% 100%, rgba(88, 150, 255, 0.24) 0%, rgba(88, 150, 255, 0) 68%), linear-gradient(180deg, var(--ee-welcome-wash-top) 0%, var(--ee-welcome-wash-top) 54%, var(--ee-welcome-wash-mid) 72%, var(--ee-welcome-wash-low) 86%, var(--ee-welcome-wash-bottom) 100%);
 	background-color: #0b1120;
 	color-scheme: dark;
 }

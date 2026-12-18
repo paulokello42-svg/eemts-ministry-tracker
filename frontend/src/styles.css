@@ -1756,12 +1756,12 @@ body.eemts-portal-body.eemts-ui-scroll-lock {
 }
 
 /* ---- Animated Welcome Screen before sign-in (WELCOME_SCREEN_SPEC.md) ---- */
-/* Paint the soft lavender bottom-up welcome wash on #eemts-auth-screen before the auth-gate chunk mounts. */
+/* Paint the EEI brand blue bottom-up welcome wash on #eemts-auth-screen before the auth-gate chunk mounts. */
 html:not(.eemts-session-active) .eemts-portal-body #eemts-auth-screen:not(:has(.eemts-rx-auth)):not(:has(.eemts-auth-recovery)) {
-	background: var(--ee-welcome-bg, radial-gradient(ellipse 95% 30% at 50% 100%, rgba(211, 194, 255, 0.65) 0%, rgba(211, 194, 255, 0) 66%), linear-gradient(180deg, var(--ee-welcome-wash-top, #ffffff) 0%, var(--ee-welcome-wash-top, #ffffff) 54%, var(--ee-welcome-wash-mid, #f3effd) 72%, var(--ee-welcome-wash-low, #eae0ff) 86%, var(--ee-welcome-wash-bottom, #e2d4ff) 100%));
+	background: var(--ee-welcome-bg, radial-gradient(ellipse 95% 30% at 50% 100%, rgba(183, 203, 237, 0.58) 0%, rgba(183, 203, 237, 0) 66%), linear-gradient(180deg, var(--ee-welcome-wash-top, #ffffff) 0%, var(--ee-welcome-wash-top, #ffffff) 54%, var(--ee-welcome-wash-mid, #f3f7fd) 72%, var(--ee-welcome-wash-low, #ebf0f9) 86%, var(--ee-welcome-wash-bottom, #d6e2f5) 100%));
 }
 html[data-eemts-theme="dark"]:not(.eemts-session-active) .eemts-portal-body #eemts-auth-screen:not(:has(.eemts-rx-auth)):not(:has(.eemts-auth-recovery)) {
-	background: var(--ee-welcome-bg, radial-gradient(ellipse 95% 30% at 50% 100%, rgba(44, 35, 87, 0.82) 0%, rgba(44, 35, 87, 0) 68%), linear-gradient(180deg, #0b1120 0%, #0b1120 54%, #13162b 72%, #1a1938 86%, #231e46 100%)) !important;
+	background: var(--ee-welcome-bg, radial-gradient(ellipse 95% 30% at 50% 100%, rgba(88, 150, 255, 0.24) 0%, rgba(88, 150, 255, 0) 68%), linear-gradient(180deg, #0b1120 0%, #0b1120 54%, #0f1a33 72%, #142447 86%, #1a2f5c 100%)) !important;
 }
 .eemts-portal-body #eemts-auth-screen:has(.eemts-welcome) {
 	padding: 0;
@@ -1783,11 +1783,11 @@ html[data-eemts-theme="dark"]:not(.eemts-session-active) .eemts-portal-body #eem
 @keyframes eemtsWelcomePeekFan {
 	/* The stacked card behind Bar 1 settles as a whisper-soft card-stack edge once Bar 2 fans out. */
 	from { opacity: 0.72; transform: translate3d(0, 0, 0) scale(1); }
-	to { opacity: 0.52; transform: translate3d(0, 0, 0) scale(1); }
+	to { opacity: 0.42; transform: translate3d(0, 0, 0) scale(1); }
 }
 @keyframes eemtsWelcomeBar2Fan {
-	from { opacity: 0; transform: translate3d(0, -62px, 0) scale(0.94); }
-	to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+	from { opacity: 0; clip-path: inset(0 0 100% 0); transform: translate3d(0, -48px, 0) scale(0.96); }
+	to { opacity: 1; clip-path: inset(0 0 0 0); transform: translate3d(0, 0, 0) scale(1); }
 }
 @keyframes eemtsWelcomeAccentPop {
 	from { opacity: 0; transform: translate3d(0, -24px, 0) scale(0.9); }
@@ -1861,7 +1861,7 @@ html[data-eemts-theme="dark"]:not(.eemts-session-active) .eemts-portal-body #eem
 	overflow-x: hidden;
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	background: var(--ee-welcome-bg, radial-gradient(ellipse 95% 30% at 50% 100%, rgba(211, 194, 255, 0.65) 0%, rgba(211, 194, 255, 0) 66%), linear-gradient(180deg, var(--ee-welcome-wash-top, #ffffff) 0%, var(--ee-welcome-wash-top, #ffffff) 54%, var(--ee-welcome-wash-mid, #f3effd) 72%, var(--ee-welcome-wash-low, #eae0ff) 86%, var(--ee-welcome-wash-bottom, #e2d4ff) 100%));
+	background: var(--ee-welcome-bg, radial-gradient(ellipse 95% 30% at 50% 100%, rgba(183, 203, 237, 0.58) 0%, rgba(183, 203, 237, 0) 66%), linear-gradient(180deg, var(--ee-welcome-wash-top, #ffffff) 0%, var(--ee-welcome-wash-top, #ffffff) 54%, var(--ee-welcome-wash-mid, #f3f7fd) 72%, var(--ee-welcome-wash-low, #ebf0f9) 86%, var(--ee-welcome-wash-bottom, #d6e2f5) 100%));
 	color: var(--ee-text, #231f20);
 	font-family: var(--ee-font-sans, 'Open Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif);
 	-webkit-font-smoothing: antialiased;
@@ -1889,7 +1889,7 @@ body.admin-bar.eemts-portal-body .eemts-welcome {
 	}
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome {
-	background: var(--ee-welcome-bg, radial-gradient(ellipse 95% 30% at 50% 100%, rgba(44, 35, 87, 0.82) 0%, rgba(44, 35, 87, 0) 68%), linear-gradient(180deg, #0b1120 0%, #0b1120 54%, #13162b 72%, #1a1938 86%, #231e46 100%));
+	background: var(--ee-welcome-bg, radial-gradient(ellipse 95% 30% at 50% 100%, rgba(88, 150, 255, 0.24) 0%, rgba(88, 150, 255, 0) 68%), linear-gradient(180deg, #0b1120 0%, #0b1120 54%, #0f1a33 72%, #142447 86%, #1a2f5c 100%));
 	color: #f1f5f9;
 }
 
@@ -1915,6 +1915,9 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome {
 	align-items: center;
 	color: var(--ee-blue, #003595);
 	animation: eemtsWelcomeLogoIn 650ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-logo {
+	color: var(--ee-text, #f1f5f9);
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-logo-img {
 	view-transition-name: eemts-auth-logo;
@@ -1949,6 +1952,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-l
 	border: 0;
 	border-color: transparent;
 	color: #f1f5f9;
+	box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-lang-btn:hover {
 	background: #18233c;
@@ -2014,7 +2018,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-l
 .eemts-portal-body .eemts-welcome .eemts-welcome-peek {
 	width: 88%;
 	height: 22px;
-	margin-block-end: -18px;
+	margin-block-end: -14px;
 	border-radius: 16px 16px 0 0;
 	background: var(--ee-surface, #ffffff);
 	border: 1px solid var(--ee-border, #e4e8ec);
@@ -2046,14 +2050,18 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-p
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-bar {
 	background: #131c31;
 	border-color: transparent;
-	box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+	box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-bar.is-bar-1 {
-	z-index: 2;
+	z-index: 3;
+	background: var(--ee-surface, #ffffff);
+}
+html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-bar.is-bar-1 {
+	background: #131c31;
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-bar.is-bar-2 {
 	z-index: 1;
-	animation: eemtsWelcomeBar2Fan 700ms cubic-bezier(0.22, 1, 0.36, 1) 880ms both;
+	animation: eemtsWelcomeBar2Fan 700ms cubic-bezier(0.22, 1, 0.36, 1) 1050ms both;
 }
 
 .eemts-portal-body .eemts-welcome .eemts-welcome-col-status {
@@ -2210,7 +2218,7 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-welcome .eemts-welcome-a
 	background: #2b2614;
 	border-color: transparent;
 	color: #f0dc8a;
-	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+	box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 .eemts-portal-body .eemts-welcome .eemts-welcome-accent-icon {
 	display: inline-flex;
@@ -2318,7 +2326,7 @@ html[lang="fr-AF"] .eemts-portal-body .eemts-welcome .eemts-welcome-line-2 {
 }
 
 .eemts-portal-body .eemts-welcome .eemts-welcome-body {
-	margin: 0 0 clamp(18px, 2.8dvh, 26px) 0;
+	margin: 10px 0 clamp(18px, 2.8dvh, 26px) 0;
 	font-size: clamp(14px, 2vw, 16.5px);
 	font-weight: 400;
 	line-height: 1.56;
@@ -2524,7 +2532,7 @@ html[dir="rtl"] .eemts-portal-body .eemts-welcome .eemts-welcome-cta-arrow {
 .eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-peek,
 .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welcome-peek {
 	animation: none !important;
-	opacity: 0.52 !important;
+	opacity: 0.42 !important;
 	transform: none !important;
 }
 .eemts-portal-body .eemts-welcome.is-skipped .eemts-welcome-body,
@@ -2596,7 +2604,7 @@ html[dir="rtl"] .eemts-portal-body .eemts-welcome.is-reduced-motion .eemts-welco
 		animation: none !important;
 	}
 	.eemts-portal-body .eemts-welcome .eemts-welcome-peek {
-		opacity: 0.52;
+		opacity: 0.42;
 		animation: none !important;
 	}
 	.eemts-portal-body .eemts-welcome .eemts-welcome-accent-bar::after {
@@ -5316,6 +5324,21 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-profile-toggle-row {
 	overflow-x: auto;
 	-webkit-overflow-scrolling: touch;
 	scrollbar-width: none;
+	padding-inline-end: 14px;
+	mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+	-webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+}
+html[dir="rtl"] .eemts-portal-body .eemts-gis-filter-strip {
+	mask-image: linear-gradient(to left, #000 88%, transparent 100%);
+	-webkit-mask-image: linear-gradient(to left, #000 88%, transparent 100%);
+}
+@media (min-width: 768px) {
+	.eemts-portal-body .eemts-gis-filter-strip,
+	html[dir="rtl"] .eemts-portal-body .eemts-gis-filter-strip {
+		padding-inline-end: 0;
+		mask-image: none;
+		-webkit-mask-image: none;
+	}
 }
 .eemts-portal-body .eemts-gis-filter-strip::-webkit-scrollbar {
 	display: none;
@@ -5704,6 +5727,15 @@ html[data-eemts-theme="dark"] .eemts-portal-body .eemts-gis-legend-row {
 	border-radius: 3px;
 	border: 1px solid var(--ee-border, #e4e8ec);
 	flex-shrink: 0;
+}
+.eemts-portal-body .eemts-gis-swatch-diamond {
+	width: 9px;
+	height: 9px;
+	border-radius: 2px;
+	transform: rotate(45deg);
+}
+.eemts-portal-body .eemts-gis-swatch-circle {
+	border-radius: 50%;
 }
 html[data-eemts-theme="dark"] .eemts-portal-body .eemts-gis-swatch {
 	border-color: #253452;

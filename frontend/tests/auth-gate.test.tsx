@@ -94,9 +94,20 @@ describe('React AuthGate & ND 3-Step Setup Wizard (#eemts-auth-screen)', () => {
 		expect(document.body.textContent).not.toContain('grace@eeworks.org');
 
 		fireEvent.change(screen.getByLabelText('4-Digit Login PIN'), { target: { value: '1234' } });
-		await waitFor(() => expect(screen.getByLabelText('Authenticator or Backup Code')).toBeTruthy());
+		await waitFor(() => expect(screen.getByLabelText('6-Digit Authenticator Code')).toBeTruthy());
+		expect(screen.getByText('Two-Factor Verification')).toBeTruthy();
+		expect(screen.queryByText('Enter your 4-digit Login PIN to continue')).toBeNull();
 
-		fireEvent.change(screen.getByLabelText('Authenticator or Backup Code'), { target: { value: 'ABCD-1234' } });
+		const numericTotpInput = screen.getByLabelText('6-Digit Authenticator Code') as HTMLInputElement;
+		expect(numericTotpInput.getAttribute('inputmode')).toBe('numeric');
+		expect(numericTotpInput.getAttribute('placeholder')).toBe('000000');
+
+		fireEvent.click(screen.getByRole('button', { name: 'Use a backup recovery code' }));
+		const backupInput = screen.getByLabelText('Backup Recovery Code') as HTMLInputElement;
+		expect(backupInput.getAttribute('inputmode')).toBe('text');
+		expect(backupInput.getAttribute('placeholder')).toBe('XXXX-XXXX');
+
+		fireEvent.change(backupInput, { target: { value: 'ABCD-1234' } });
 		fireEvent.click(screen.getByRole('button', { name: 'Verify Authenticator Code' }));
 		await waitFor(() => expect(completeSession).toHaveBeenCalledTimes(1));
 	});
@@ -351,7 +362,8 @@ describe('React AuthGate & ND 3-Step Setup Wizard (#eemts-auth-screen)', () => {
 		fireEvent.change(fields[1]!, { target: { value: '4826' } });
 		fireEvent.submit(fields[1]!.closest('form')!);
 
-		await waitFor(() => expect(screen.getByLabelText('Authenticator or Backup Code')).toBeTruthy());
+		await waitFor(() => expect(screen.getByLabelText('6-Digit Authenticator Code')).toBeTruthy());
+		expect(screen.getByText('Two-Factor Verification')).toBeTruthy();
 		expect(completeSession).not.toHaveBeenCalled();
 		window.history.replaceState({}, '', '/');
 	});

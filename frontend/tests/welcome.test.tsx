@@ -377,9 +377,9 @@ describe('Animated Welcome Screen (WELCOME_SCREEN_SPEC.md, EEMTS 6.9.3)', () => 
 		expect(css).toContain('--eemts-welcome-drop: clamp(72px, 12vh, 124px);');
 		expect(css).toMatch(/\.eemts-welcome-chart-bar \{\n\ttransform-box: fill-box;\n\ttransform-origin: 50% 100%;/);
 		expect(css).toMatch(/\.eemts-welcome-svg-spark \{\n\ttransform-box: fill-box;\n\ttransform-origin: 50% 50%;/);
-		// The peek card is softly visible behind the dropping deck and settles to a whisper-soft resting stack edge (0.52).
+		// The peek card is softly visible behind the dropping deck and settles to a whisper-soft resting stack edge (0.42).
 		expect(css).toMatch(/@keyframes eemtsWelcomePeekFan\s*\{[\s\S]*?from\s*\{\s*opacity:\s*0\.72;/);
-		expect(css).toMatch(/@keyframes eemtsWelcomePeekFan\s*\{[\s\S]*?to\s*\{\s*opacity:\s*0\.52;/);
+		expect(css).toMatch(/@keyframes eemtsWelcomePeekFan\s*\{[\s\S]*?to\s*\{\s*opacity:\s*0\.42;/);
 		// view-transition-name sits on the logo / globe mark itself, never on the full-width brand row or lockup.
 		expect(css).not.toMatch(/\.eemts-auth-brand \{\n\tview-transition-name/);
 		expect(css).not.toMatch(/\.eemts-auth-logo-lockup \{[^}]*view-transition-name:\s*eemts-auth-logo;/s);
@@ -782,10 +782,14 @@ describe('Welcome Screen R1–R3 Acceptance & Regression Suite', () => {
 		expect(stylesCss).toContain('@keyframes eemtsWelcomeGlintRtl');
 		expect(stylesCss).toMatch(/html\[dir="rtl"\] \.eemts-portal-body \.eemts-welcome \.eemts-welcome-accent-bar::after\s*\{[^}]*animation-name:\s*eemtsWelcomeGlintRtl;/s);
 
-		// R3.1 & R3.2: 680px topbar alignment, 38-40px logo, and resting peek opacity 0.52 in skipped/reduced-motion too
+		// R3.1 & R3.2: 680px topbar alignment, 38-40px logo, and resting peek opacity 0.42 in skipped/reduced-motion too
 		expect(stylesCss).toMatch(/\.eemts-welcome-topbar\s*\{[^}]*max-width:\s*680px;/s);
 		expect(stylesCss).toMatch(/\.eemts-welcome-logo-img\s*\{[^}]*height:\s*40px;/s);
-		expect(stylesCss).toMatch(/\.is-skipped \.eemts-welcome-peek[\s\S]*?opacity:\s*0\.52/s);
+		expect(stylesCss).toMatch(/\.is-skipped \.eemts-welcome-peek[\s\S]*?opacity:\s*0\.42/s);
+		expect(stylesCss).toMatch(/html\[data-eemts-theme="dark"\]\s+\.eemts-portal-body\s+\.eemts-welcome\s+\.eemts-welcome-logo\s*\{[^}]*color:\s*var\(--ee-text,\s*#f1f5f9\)/s);
+		expect(stylesCss).toMatch(/\.eemts-portal-body\s+\.eemts-welcome\s+\.eemts-welcome-bar\.is-bar-1\s*\{[^}]*z-index:\s*3;/s);
+		expect(stylesCss).toMatch(/@keyframes eemtsWelcomeBar2Fan[\s\S]*?clip-path:\s*inset\(0 0 100% 0\)/s);
+		expect(stylesCss).toMatch(/\.eemts-welcome-bar\.is-bar-2\s*\{[^}]*1050ms both;/s);
 	});
 
 	it('R1.5 regression: pressing Tab from the language picker during entrance still skips and makes CTA tabbable', () => {
@@ -808,7 +812,7 @@ describe('Welcome Screen R1–R3 Acceptance & Regression Suite', () => {
 		expect(cta.hasAttribute('tabindex')).toBe(false);
 	});
 
-	it('R2: verifies soft lavender wash tokens in eemts-portal.css & BRAND_TOKENS.md, var(--ee-welcome-bg) in styles.css, and aura-free WelcomeScreen DOM', () => {
+	it('R2: verifies EEI brand blue wash tokens in eemts-portal.css & BRAND_TOKENS.md, var(--ee-welcome-bg) in styles.css, and aura-free WelcomeScreen DOM', () => {
 		const portalCss = readFileSync(
 			resolve(__dirname, '..', '..', 'eemts-ministry-tracker', 'assets', 'css', 'eemts-portal.css'),
 			'utf8',
@@ -823,10 +827,10 @@ describe('Welcome Screen R1–R3 Acceptance & Regression Suite', () => {
 
 		const washStops = [
 			['--ee-welcome-wash-top', '#ffffff', '#0b1120'],
-			['--ee-welcome-wash-mid', '#f3effd', '#13162b'],
-			['--ee-welcome-wash-low', '#eae0ff', '#1a1938'],
-			['--ee-welcome-wash-bottom', '#e2d4ff', '#231e46'],
-			['--ee-welcome-wash-glow', '#d3c2ff', '#2c2357'],
+			['--ee-welcome-wash-mid', '#f3f7fd', '#0f1a33'],
+			['--ee-welcome-wash-low', '#ebf0f9', '#142447'],
+			['--ee-welcome-wash-bottom', '#d6e2f5', '#1a2f5c'],
+			['--ee-welcome-wash-glow', '#b7cbed', '#254482'],
 		] as const;
 
 		for (const [token, lightHex, darkHex] of washStops) {
@@ -837,10 +841,10 @@ describe('Welcome Screen R1–R3 Acceptance & Regression Suite', () => {
 		expect(brandTokensMd).toContain('`--ee-welcome-bg`');
 
 		expect(rootBlock).toContain(
-			'--ee-welcome-bg: radial-gradient(ellipse 95% 30% at 50% 100%, rgba(211, 194, 255, 0.65) 0%, rgba(211, 194, 255, 0) 66%), linear-gradient(180deg, var(--ee-welcome-wash-top) 0%, var(--ee-welcome-wash-top) 54%, var(--ee-welcome-wash-mid) 72%, var(--ee-welcome-wash-low) 86%, var(--ee-welcome-wash-bottom) 100%);',
+			'--ee-welcome-bg: radial-gradient(ellipse 95% 30% at 50% 100%, rgba(183, 203, 237, 0.58) 0%, rgba(183, 203, 237, 0) 66%), linear-gradient(180deg, var(--ee-welcome-wash-top) 0%, var(--ee-welcome-wash-top) 54%, var(--ee-welcome-wash-mid) 72%, var(--ee-welcome-wash-low) 86%, var(--ee-welcome-wash-bottom) 100%);',
 		);
 		expect(darkBlock).toContain(
-			'--ee-welcome-bg: radial-gradient(ellipse 95% 30% at 50% 100%, rgba(44, 35, 87, 0.82) 0%, rgba(44, 35, 87, 0) 68%), linear-gradient(180deg, var(--ee-welcome-wash-top) 0%, var(--ee-welcome-wash-top) 54%, var(--ee-welcome-wash-mid) 72%, var(--ee-welcome-wash-low) 86%, var(--ee-welcome-wash-bottom) 100%);',
+			'--ee-welcome-bg: radial-gradient(ellipse 95% 30% at 50% 100%, rgba(88, 150, 255, 0.24) 0%, rgba(88, 150, 255, 0) 68%), linear-gradient(180deg, var(--ee-welcome-wash-top) 0%, var(--ee-welcome-wash-top) 54%, var(--ee-welcome-wash-mid) 72%, var(--ee-welcome-wash-low) 86%, var(--ee-welcome-wash-bottom) 100%);',
 		);
 
 		// Pre-mount #eemts-auth-screen and mounted .eemts-welcome (light & dark) both paint via var(--ee-welcome-bg, ...)
@@ -866,5 +870,29 @@ describe('Welcome Screen R1–R3 Acceptance & Regression Suite', () => {
 		expect(container.querySelector('section.eemts-welcome')).not.toBeNull();
 		expect(container.querySelectorAll('.eemts-welcome-bg')).toHaveLength(0);
 		expect(container.querySelectorAll('.eemts-welcome-aura')).toHaveLength(0);
+	});
+
+	it('skips programmatic CTA focus on coarse-pointer touch screens unless keyboard navigation occurred', () => {
+		vi.useFakeTimers();
+		window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+			matches: query === '(pointer: coarse)',
+			media: query,
+			onchange: null,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+			addListener: vi.fn(),
+			removeListener: vi.fn(),
+			dispatchEvent: vi.fn(),
+		}));
+
+		render(<WelcomeScreen returning={false} logoUrl="" onContinue={vi.fn()} />);
+		const cta = screen.getByRole('button', { name: /Get Started/ });
+		expect(document.activeElement).not.toBe(cta);
+
+		act(() => {
+			vi.advanceTimersByTime(2880);
+		});
+		expect(cta.hasAttribute('tabindex')).toBe(false);
+		expect(document.activeElement).not.toBe(cta);
 	});
 });

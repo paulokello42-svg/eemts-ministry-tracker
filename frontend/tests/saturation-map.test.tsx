@@ -237,6 +237,12 @@ describe('SaturationMapCard (v6.12.1 Layered GIS Map)', () => {
 		expect(legend!.textContent).toContain('No Activity');
 		expect(legend!.textContent).toContain('Workshops Only');
 		expect(legend!.textContent).toContain('Workshops + Active Churches');
+		// Global view derives legend continent swatches from the selected nation (Kenya -> Africa) & distinct GPS shapes.
+		expect(legend!.innerHTML).toContain('var(--ee-map-africa-mid)');
+		expect(legend!.innerHTML).toContain('var(--ee-map-africa-full)');
+		expect(legend!.querySelector('.eemts-gis-swatch-diamond')).toBeTruthy();
+		expect(legend!.querySelector('.eemts-gis-swatch-circle')).toBeTruthy();
+		expect(container.querySelector('.tw-col-span-2')).toBeTruthy();
 
 		// Fullscreen Expand Map opens dialog cleanly.
 		fireEvent.click(screen.getByRole('button', { name: /Expand Map/i }));

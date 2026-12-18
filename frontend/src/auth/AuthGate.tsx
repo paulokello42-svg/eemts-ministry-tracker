@@ -187,6 +187,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 	// TOTP login
 	const [totpToken, setTotpToken] = useState('');
 	const [totpCode, setTotpCode] = useState('');
+	const [totpBackupMode, setTotpBackupMode] = useState(false);
 	const [totpSeconds, setTotpSeconds] = useState(900);
 
 	// Inline 2FA setup
@@ -494,6 +495,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 		setEnteredFromWelcome('');
 		setTotpToken(String(res.totpToken || ''));
 		setTotpCode('');
+		setTotpBackupMode(false);
 		setStep('totp');
 		window.setTimeout(() => totpInputRef.current?.focus(), 40);
 	}, []);
@@ -660,6 +662,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 				setTotpToken(String(res.totpToken || ''));
 				if (res.discrepancyNote) reportError(String(res.discrepancyNote));
 				setTotpCode('');
+				setTotpBackupMode(false);
 				setStep('totp');
 				window.setTimeout(() => totpInputRef.current?.focus(), 40);
 				return;
@@ -1000,6 +1003,30 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 			return {
 				headingText: fName ? `${tr('Hello')}, ${fName}` : tr('Dashboard Setup Pending'),
 				subText: tr('Access to the national dashboard will open once initial national setup is completed.'),
+			};
+		}
+		if (step === 'totp') {
+			return {
+				headingText: tr('Two-Factor Verification'),
+				subText: tr('Enter the 6-digit code from your Authenticator App or a backup recovery code.'),
+			};
+		}
+		if (step === 'setup-2fa') {
+			return {
+				headingText: tr('Set Up Two-Factor Security'),
+				subText: tr('Scan the QR code with your Authenticator App to secure your account.'),
+			};
+		}
+		if (step === 'setup-pin') {
+			return {
+				headingText: greetingFirstName ? `${tr('Welcome')}, ${greetingFirstName}!` : tr('Set Your Login PIN'),
+				subText: tr('Choose a 4-digit Login PIN to secure your account.'),
+			};
+		}
+		if (step === 'welcome-sent') {
+			return {
+				headingText: greetingFirstName ? `${tr('Welcome')}, ${greetingFirstName}!` : tr('Check Your Email'),
+				subText: tr('Open your Welcome Email setup link to continue.'),
 			};
 		}
 		if (greetingMode === 'returning' && greetingFirstName) {
@@ -1520,11 +1547,13 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 								}}
 							>
 								<div className="eemts-otp-banner tw-mb-3">
-									{tr('Enter the 6-digit code from your Authenticator App, or an 8-character single-use backup recovery code (e.g. XXXX-XXXX).')}
+									{totpBackupMode
+										? tr('Enter one of your 8-character single-use backup recovery codes (e.g. XXXX-XXXX).')
+										: tr('Enter the 6-digit code from your Authenticator App.')}
 								</div>
 								<div className="tw-flex tw-justify-between tw-items-center tw-mb-1">
 									<label htmlFor="rx-auth-totp" className="eemts-field-label tw-mb-0">
-										{tr('Authenticator or Backup Code')}
+										{totpBackupMode ? tr('Backup Recovery Code') : tr('6-Digit Authenticator Code')}
 									</label>
 									<span className="eemts-soft-badge eemts-tabular tw-text-fs-xs">{totpLabel}</span>
 								</div>
@@ -1532,20 +1561,24 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 									ref={totpInputRef}
 									id="rx-auth-totp"
 									type="text"
-									className="eemts-input eemts-otp-input tw-mb-3"
-									maxLength={9}
-									inputMode="text"
-									autoCapitalize="characters"
+									className="eemts-input eemts-otp-input tw-mb-2"
+									maxLength={totpBackupMode ? 9 : 6}
+									inputMode={totpBackupMode ? 'text' : 'numeric'}
+									pattern={totpBackupMode ? undefined : '[0-9]*'}
+									autoCapitalize={totpBackupMode ? 'characters' : 'off'}
 									spellCheck={false}
-									placeholder="000000 or XXXX-XXXX"
+									placeholder={totpBackupMode ? 'XXXX-XXXX' : '000000'}
 									autoComplete="one-time-code"
 									value={totpCode}
 									onChange={(e) => {
-										const clean = e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 9);
+										const raw = e.target.value;
+										const clean = totpBackupMode
+											? raw.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 9)
+											: raw.replace(/\D/g, '').slice(0, 6);
 										setTotpCode(clean);
 										triggerHaptic('tap');
 										if (totpAutoRef.current) window.clearTimeout(totpAutoRef.current);
-										if (/^\d{6}$/.test(clean) && !busy) {
+										if (!totpBackupMode && /^\d{6}$/.test(clean) && !busy) {
 											totpAutoRef.current = window.setTimeout(() => {
 												totpAutoRef.current = null;
 												void handleVerifyTotp(clean);
@@ -1553,6 +1586,23 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 										}
 									}}
 								/>
+								<div className="tw-flex tw-justify-end tw-mb-3">
+									<button
+										type="button"
+										className="eemts-auth-backlink tw-w-auto tw-mt-0 eemts-text-blue"
+										onClick={() => {
+											if (totpAutoRef.current) {
+												window.clearTimeout(totpAutoRef.current);
+												totpAutoRef.current = null;
+											}
+											setTotpCode('');
+											setTotpBackupMode((v) => !v);
+											window.setTimeout(() => totpInputRef.current?.focus(), 20);
+										}}
+									>
+										{totpBackupMode ? tr('Use 6-digit Authenticator code') : tr('Use a backup recovery code')}
+									</button>
+								</div>
 								<button type="submit" className="eemts-auth-submit" disabled={busy}>
 									{busy ? tr('Verifying...') : tr('Verify Authenticator Code')}
 								</button>
@@ -1562,6 +1612,7 @@ export function AuthGate({ customLogoUrl = '', customDarkLogoUrl = '' }: { custo
 									onClick={() => {
 										clearAlerts();
 										setEnteredFromWelcome('');
+										setTotpBackupMode(false);
 										setTotpToken('');
 										setStep('email');
 										window.setTimeout(() => emailInputRef.current?.focus(), 40);

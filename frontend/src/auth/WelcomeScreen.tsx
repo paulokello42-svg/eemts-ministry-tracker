@@ -178,6 +178,7 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 	const ctaRef = useRef<HTMLButtonElement>(null);
 	const langRef = useRef<HTMLDivElement>(null);
 	const pointerDownRef = useRef<{ id: number; x: number; y: number } | null>(null);
+	const sawKeyDownRef = useRef(false);
 
 	// Track prefers-reduced-motion changes
 	useEffect(() => {
@@ -215,6 +216,7 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 	useEffect(() => {
 		const onKeyDown = (ev: KeyboardEvent) => {
 			if (MODIFIER_ONLY_KEYS.has(ev.key) || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+			sawKeyDownRef.current = true;
 			if (!skipped && !reducedMotion) {
 				if (ev.key !== 'Tab' && langRef.current && ev.target instanceof Node && langRef.current.contains(ev.target)) return;
 				// Enter/Space on the button exits directly; snapping the entrance first would flash for a frame.
@@ -233,6 +235,8 @@ export function WelcomeScreen({ returning, logoUrl, onContinue, exiting = false 
 		const id = window.setTimeout(() => {
 			setCtaRevealed(true);
 			if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+			const isCoarsePointer = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+			if (isCoarsePointer && !sawKeyDownRef.current) return;
 			const active = document.activeElement;
 			if (!active || active === document.body || active === document.documentElement) {
 				ctaRef.current?.focus({ preventScroll: true });

@@ -20,7 +20,7 @@ moves to the sign-in step the portal would have shown anyway (email, or PIN for 
 | D1 | The welcome shows **every time** the person signs in, including after signing out and after a session timeout. There is no "seen" flag, no once-per-device rule and no way to switch it off. |
 | D2 | There is **no** "About EEMTS" link, replay link or menu entry anywhere. |
 | D3 | Button label: **Get Started** for a first-time device, **Sign In** for a returning device (definition in section 5). |
-| D4 | Light-first clean upper white canvas (`#ffffff`) rising from a soft lavender bottom-up gradient wash (`#f3effd` → `#eae0ff` → `#e2d4ff` with `#d3c2ff` bottom-center bloom; `--ee-welcome-bg`) and borderless dark-mode counterpart (`#0b1120` upper canvas rising from `#13162b` → `#1a1938` → `#231e46` with `#2c2357` bloom) with Video 2's drop → spring-rise → fan-open 3-bar motion deck (section 6). |
+| D4 | Light-first clean upper white canvas (`#ffffff`) rising from an EEI brand blue bottom-up gradient wash (`#f3f7fd` → `#ebf0f9` → `#d6e2f5` with `#b7cbed` bottom-center bloom; `--ee-welcome-bg`) and borderless dark-mode counterpart (`#0b1120` upper canvas rising from `#0f1a33` → `#142447` → `#1a2f5c` with `#254482` bloom) with Video 2's drop → spring-rise → fan-open 3-bar motion deck (section 6). |
 | D5 | No on/off setting in WP Admin. PHP changes are strictly limited to static i18n dictionary entries in `includes/I18n/Translator.php` so all welcome and language-picker copy translates across all 9 supported locales. |
 | D6 | No new npm dependency. No animation library (no framer-motion, GSAP, Lottie or similar). CSS animations, plus the View Transitions API where the browser has it. |
 | D7 | The text is exactly the copy in section 4. |
@@ -93,14 +93,14 @@ export function isReturningDevice(): boolean {
 
 ## 6. Look
 
-* **Default Theme:** Light Mode by default (`#ffffff` upper canvas with soft lavender bottom-up wash `--ee-welcome-bg`), switching to Dark Mode (`#0b1120` upper canvas with borderless `#13162b`–`#231e46` dark-lavender wash) only when the user's OS/browser prefers dark (`prefers-color-scheme: dark`) or the user manually selects Dark Mode in Profile Preferences. **No grey borders in dark mode** anywhere in EEMTS — borders are light-mode only.
-* **Canvas & Atmosphere:** Soft lavender bottom-up gradient wash (`--ee-welcome-wash-top` → `--ee-welcome-wash-mid` → `--ee-welcome-wash-low` → `--ee-welcome-wash-bottom` + bottom-center `--ee-welcome-wash-glow` radial bloom via `--ee-welcome-bg`) matching `welcome screen 02` (`media_1797552321756_c6e2f2ae.png`), painted identically on pre-mount `#eemts-auth-screen` and `.eemts-welcome`, with zero upper blue/gold auras, zero galaxy rings, zero floating spheres, and zero people photos.
+* **Default Theme:** Light Mode by default (`#ffffff` upper canvas with EEI brand blue bottom-up wash `--ee-welcome-bg`), switching to Dark Mode (`#0b1120` upper canvas with borderless `#0f1a33`–`#1a2f5c` dark EE blue wash) only when the user's OS/browser prefers dark (`prefers-color-scheme: dark`) or the user manually selects Dark Mode in Profile Preferences. **No grey borders in dark mode** anywhere in EEMTS — borders are light-mode only.
+* **Canvas & Atmosphere:** EEI brand blue bottom-up gradient wash (`--ee-welcome-wash-top` → `--ee-welcome-wash-mid` → `--ee-welcome-wash-low` → `--ee-welcome-wash-bottom` + bottom-center `--ee-welcome-wash-glow` radial bloom via `--ee-welcome-bg`) inspired by `welcome screen 02`'s bottom-up composition and conformed strictly to `BRAND_TOKENS.md`, painted identically on pre-mount `#eemts-auth-screen` and `.eemts-welcome`, with zero upper blue/gold auras, zero galaxy rings, zero floating spheres, and zero people photos.
 * **Top Bar (`max-width: 680px`):**
   * Inline-start: **Strictly ONE official EE logo** (`40px` desktop, `38px` at `max-height: 700px`, `36px` in compact landscape phones; `src` in light mode, `data-dark-src` in dark mode, with `view-transition-name: eemts-auth-logo`, falling back to inline World Fish SVG on `onError`).
   * Inline-end: Shared language picker (`.eemts-welcome-lang-btn`, `>= 48px` hit target, softened light-mode chrome with hover border/background transition, borderless in dark mode, globe icon + 2-letter locale badge `.eemts-welcome-lang-code` in `--ee-fs-xs` weight `600` `--ee-tracking-caps`; mobile RTL/LTR menu renders full-width sheet respecting `env(safe-area-inset-top)`, `body.admin-bar`, logical `transform-origin`, and `useMenu` dynamic `MutationObserver` + fixed clamping).
 * **Upper Stage — Video 2 3-Bar Deck (`aria-hidden="true"`, `translate="no"`):**
   * Centered portrait-proportioned deck (`max-width: 440px`) matching Video 2's exact silhouette:
-    1. Subtle muted ghost card (`.eemts-welcome-peek`) peeking cleanly behind Bar 1 (`opacity: 0.72 -> 0.52` resting card-stack edge in `--ee-surface` / `--ee-border`, borderless `#131c31` dark).
+    1. Subtle muted ghost card (`.eemts-welcome-peek`) peeking cleanly behind Bar 1 (`opacity: 0.72 -> 0.42` resting card-stack edge in `--ee-surface` / `--ee-border`, borderless `#131c31` dark).
     2. **Bar 1 (full-width 3-column bar, `16px` radius):** Col 1 **`Active`** *(sub: `Events`)* in EE Blue |
        Col 2 **`Training Events`** *(sub: `Workshops & implementations`)* | Col 3 circular (`42px`) EE Blue
        medallion with an animated Calendar + drawing Checkmark inline SVG.
@@ -142,8 +142,8 @@ and SVG `stroke-dashoffset`. Never animate `width`, `height`, `top`, `left`, `ma
 | Start | Duration | Element | Motion |
 |---|---|---|---|
 | 0 ms | 1800 ms | 3-bar deck (`Training Events`, `Analytics`, `EE Story Coaching`) | Enters from the top and drops in one continuous move toward the lower stage, rises back into the upper stage with a slight overshoot, then settles softly (`--eemts-welcome-drop: clamp(72px, 12vh, 124px)`). |
-| 920 ms | 560 ms | Ghost peek card | Settles from `0.72` to `0.52` opacity behind Bar 1 as Bar 2 fans open, leaving a whisper-soft card-stack edge at rest. |
-| 880 ms | 700 ms | Bar 2 (`Analytics`) | Fans open cleanly from behind Bar 1 (`translateY` + `scale` + `opacity`). |
+| 920 ms | 560 ms | Ghost peek card | Settles from `0.72` to `0.42` opacity behind Bar 1 as Bar 2 fans open, leaving a whisper-soft card-stack edge at rest. |
+| 1050 ms | 700 ms | Bar 2 (`Analytics`) | Fans open cleanly from behind Bar 1 (`translateY` + `scale` + `opacity` + `clip-path`). |
 | 1360 ms | 620 ms | Bar 3 (`EE Story Coaching`) | Pops cleanly into center beneath Bar 2 as the deck settles. |
 | 1300–1740 ms | 540–600 ms | Column 3 animated SVG icons | Calendar checkmark draws (`1300 ms` / `600 ms`), chart bars rise from baseline (`1420 / 1540 / 1660 ms` / `540 ms`; `transform-box: fill-box`, origin `50% 100%`), story spark pulses from center (`1740 ms` / `580 ms`). |
 | 1680 ms | 640 ms | Headline line 1 (`Evangelism Explosion`) | Smooth masked single-line upward rise (`translateY 108%→0`). |
@@ -169,7 +169,7 @@ and SVG `stroke-dashoffset`. Never animate `width`, `height`, `top`, `left`, `ma
     (`is-from-welcome is-css-entrance`) with the same `400 ms` timings.
   * After the exit (cancelled if `eemts:context-ready` fires first), move focus (`{ preventScroll: true }`) to the email field, or to the PIN field for a remembered account.
 * **Reduced motion** (`prefers-reduced-motion: reduce`): no drop/rise, no icon animation, no drift, no shine,
-  no view transition. Content appears with one `150 ms` opacity fade (`.eemts-welcome-peek` stays at `0.52`). The exit is a `150 ms` cross-fade.
+  no view transition. Content appears with one `150 ms` opacity fade (`.eemts-welcome-peek` stays at `0.42`). The exit is a `150 ms` cross-fade.
 
 ## 8. Accessibility
 
@@ -187,7 +187,7 @@ and SVG `stroke-dashoffset`. Never animate `width`, `height`, `top`, `left`, `ma
 
 | File | Change |
 |---|---|
-| `BRAND_TOKENS.md`, `tailwind.config.js` | Register `Welcome Screen Soft Lavender Wash` tokens (`--ee-welcome-wash-*`, `--ee-welcome-bg`, `eemts-welcome-wash-*`, `tw-bg-eemts-welcome-wash`) |
+| `BRAND_TOKENS.md`, `tailwind.config.js` | Register `Welcome Screen EEI Brand Blue Wash` tokens (`--ee-welcome-wash-*`, `--ee-welcome-bg`, `eemts-welcome-wash-*`, `tw-bg-eemts-welcome-wash`) |
 | `frontend/src/auth/welcome.ts` (new) | `SIGNED_IN_BEFORE_KEY`, `isReturningDevice()`, `shouldShowWelcome(initialStep, params)` (pure, so it can be tested) |
 | `frontend/src/auth/WelcomeScreen.tsx` (new) | The component. Props: `returning: boolean`, `logoUrl: string`, `onContinue(): void`. Renders the language picker through the same code `AuthGate` uses; do not duplicate the locale logic, and omits obsolete upper `.eemts-welcome-bg` / `.eemts-welcome-aura-*` wrappers. |
 | `frontend/src/auth/AuthGate.tsx` | Add `'welcome'` to `AuthStep`. Choose it at start when `shouldShowWelcome()` is true, and remember the step it replaced. `onContinue` moves to that step, using the view transition where supported. Server-driven steps (section 3) override `'welcome'`. Keep the existing `email` / `pin` / `loading` logic unchanged. |
